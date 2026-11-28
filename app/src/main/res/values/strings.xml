@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">SUES 校园通</string>
+    <string name="electricity_accessibility_label">自动查询完美校园剩余电量</string>
+    <string name="electricity_accessibility_description">自动打开完美校园、进入缴费、选择已保存寝室并读取剩余电量。只操作完美校园 App。</string>
+    <string name="widget_name">SUES 下一节课</string>
+    <string name="widget_description">在桌面查看下一节课程、教室和最近考试。</string>
+</resources>
