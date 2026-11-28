@@ -1,0 +1,365 @@
+package com.sues.campusassistant
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.os.Bundle
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.webkit.CookieManager
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.FrameLayout
+import android.widget.LinearLayout
+import android.widget.ProgressBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import com.sues.campusassistant.data.ChaoxingClient
+import com.sues.campusassistant.data.ChaoxingCourse
+import com.sues.campusassistant.data.ChaoxingSessionExpiredException
+import com.sues.campusassistant.data.ChaoxingVerificationRequiredException
+import com.sues.campusassistant.data.LearningStore
+import com.sues.campusassistant.data.identityKey
+import com.sues.campusassistant.model.LearningSnapshot
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONTokener
+
+class LearningWebActivity : ComponentActivity() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private lateinit var webView: WebView
+    private lateinit var progressView: LinearLayout
+    private lateinit var statusText: TextView
+    private var syncing = false
+    private var awaitingVerification = false
+    private lateinit var loginWebViewClient: WebViewClient
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(Color.rgb(7, 19, 32))
+        }
+        webView = WebView(this).apply {
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.setSaveFormData(false)
+            settings.loadsImagesAutomatically = true
+            settings.userAgentString =
+                "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
+                "(KHTML, like Gecko) Chrome/125.0 Mobile Safari/537.36"
+        }
+        CookieManager.getInstance().apply {
+            setAcceptCookie(true)
+            setAcceptThirdPartyCookies(webView, true)
+        }
+        progressView = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(40, 40, 40, 40)
+            setBackgroundColor(Color.rgb(7, 19, 32))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT,
+            )
+            addView(
+                ProgressBar(this@LearningWebActivity),
+                LinearLayout.LayoutParams(56, 56),
+            )
+            statusText = TextView(this@LearningWebActivity).apply {
+                setTextColor(Color.rgb(234, 246, 255))
+                textSize = 14f
+                gravity = Gravity.CENTER
+                setPadding(0, 20, 0, 0)
+                text = "正在检查学习通登录状态"
+            }
+            addView(statusText)
+        }
+        root.addView(webView)
+        root.addView(progressView)
+        setContentView(root)
+
+        loginWebViewClient = object : WebViewClient() {
+            override fun onPageFinished(view: WebView, url: String?) {
+                CookieManager.getInstance().flush()
+                val verificationPage = url.orEmpty().contains("antispider", ignoreCase = true)
+                if (awaitingVerification) {
+                    if (verificationPage) return
+                    awaitingVerification = false
+                    if (!syncing && hasSessionCookie()) validateAndSync()
+                    return
+                }
+                val loginPage = url.orEmpty().contains("passport2.chaoxing.com") ||
+                    url.orEmpty().contains("login", ignoreCase = true)
+                if (!syncing && !loginPage && hasSessionCookie()) validateAndSync()
+            }
+
+            override fun onReceivedError(
+                view: WebView,
+                request: WebResourceRequest,
+                error: WebResourceError,
+            ) {
+                if (request.isForMainFrame && !syncing) {
+                    progressView.visibility = View.GONE
+                    webView.visibility = View.VISIBLE
+                }
+            }
+        }
+        webView.webViewClient = loginWebViewClient
+
+        if (hasSessionCookie()) {
+            validateAndSync()
+        } else {
+            showLogin("请在学习通页面登录；登录成功后将自动读取信息")
+        }
+    }
+
+    private fun hasSessionCookie(): Boolean {
+        val cookie = listOf(
+            "https://i.chaoxing.com",
+            "https://passport2.chaoxing.com",
+            "https://sso.chaoxing.com",
+        ).joinToString(";") { CookieManager.getInstance().getCookie(it).orEmpty() }
+        return cookie.contains("_uid=") || cookie.contains("UID=")
+    }
+
+    private fun validateAndSync() {
+        if (syncing) return
+        syncing = true
+        progressView.visibility = View.VISIBLE
+        webView.visibility = View.VISIBLE
+        scope.launch {
+            try {
+                val client = ChaoxingClient()
+                statusText.text = "验证学习通登录状态"
+                val courses = withContext(Dispatchers.IO) {
+                    client.fetchDisplayName()
+                    client.fetchCurrentCourses()
+                }
+                resolveHomeworkUrls(courses) { homeworkUrls ->
+                    scope.launch {
+                        try {
+                            val snapshot = withContext(Dispatchers.IO) {
+                                client.fetch(courses, homeworkUrls) { message ->
+                                    runOnUiThread { statusText.text = message }
+                                }
+                            }
+                            saveAndFinish(snapshot)
+                        } catch (error: Exception) {
+                            handleSyncError(error)
+                        }
+                    }
+                }
+            } catch (error: Exception) {
+                handleSyncError(error)
+            }
+        }
+    }
+
+    private fun resolveHomeworkUrls(
+        courses: List<ChaoxingCourse>,
+        onComplete: (Map<String, String>) -> Unit,
+    ) {
+        val results = mutableMapOf<String, String>()
+        var index = 0
+
+        fun nextCourse() {
+            if (index >= courses.size) {
+                webView.webViewClient = loginWebViewClient
+                onComplete(results)
+                return
+            }
+            val course = courses[index++]
+            statusText.text = "解析作业入口 ${index}/${courses.size} · ${course.name}"
+            if (course.pageUrl.isBlank()) {
+                nextCourse()
+                return
+            }
+            var completed = false
+
+            fun complete(value: String) {
+                if (completed) return
+                completed = true
+                if (value.isNotBlank()) results[course.identityKey()] = value
+                nextCourse()
+            }
+
+            webView.webViewClient = object : WebViewClient() {
+                private var pageHandled = false
+
+                override fun shouldInterceptRequest(
+                    view: WebView,
+                    request: WebResourceRequest,
+                ): WebResourceResponse? {
+                    if (request.url.toString().contains("work/list", ignoreCase = true)) {
+                        view.post { complete(request.url.toString()) }
+                    }
+                    return null
+                }
+
+                override fun onPageFinished(view: WebView, url: String?) {
+                    if (pageHandled) return
+                    pageHandled = true
+                    if (url.orEmpty().contains("passport2.chaoxing.com")) {
+                        handleSyncError(
+                            ChaoxingSessionExpiredException("学习通登录已失效，请重新登录")
+                        )
+                        return
+                    }
+                    checkWorkFrame(view, 0, ::complete)
+                }
+
+                override fun onReceivedError(
+                    view: WebView,
+                    request: WebResourceRequest,
+                    error: WebResourceError,
+                ) {
+                    if (request.isForMainFrame) view.post { complete("") }
+                }
+            }
+            webView.loadUrl(course.pageUrl)
+        }
+
+        nextCourse()
+    }
+
+    private fun checkWorkFrame(
+        view: WebView,
+        attempt: Int,
+        onComplete: (String) -> Unit,
+    ) {
+        view.evaluateJavascript(
+            """
+            (function() {
+              var frames = Array.prototype.slice.call(document.querySelectorAll('iframe'));
+              var resources = performance.getEntriesByType('resource')
+                .map(function(entry) { return entry.name || ''; });
+              var urls = frames.map(function(frame) { return frame.src || ''; }).concat(resources);
+              var existing = urls.filter(function(url) {
+                return /work\/list/i.test(url);
+              })[0] || '';
+              if (existing) return existing;
+              if ($attempt > 0) return '';
+              var candidates = Array.prototype.slice.call(document.querySelectorAll(
+                'span.nav_content, [dataname], a, [role="tab"]'
+              ));
+              var tab = candidates.filter(function(node) {
+                var text = (node.innerText || node.textContent || '').trim();
+                var title = (node.getAttribute('title') || '').trim();
+                var dataName = (
+                  node.getAttribute('dataname') ||
+                  node.getAttribute('data-dataname') ||
+                  node.getAttribute('data') ||
+                  ''
+                ).toLowerCase();
+                return text === '作业' || title === '作业' || dataName === 'zy';
+              })[0];
+              if (tab) tab.click();
+              return '';
+            })();
+            """.trimIndent(),
+        ) { raw ->
+            val url = decodeJavascriptString(raw)
+            when {
+                !url.isNullOrBlank() -> onComplete(url)
+                attempt < 10 -> view.postDelayed(
+                    { checkWorkFrame(view, attempt + 1, onComplete) },
+                    250,
+                )
+                else -> onComplete("")
+            }
+        }
+    }
+
+    private fun decodeJavascriptString(value: String?): String? {
+        if (value == null || value == "null" || value == "undefined") return null
+        return when (val decoded = JSONTokener(value).nextValue()) {
+            is String -> decoded
+            else -> null
+        }
+    }
+
+    private suspend fun saveAndFinish(snapshot: LearningSnapshot) {
+        withContext(Dispatchers.IO) {
+            LearningStore(this@LearningWebActivity).write(snapshot)
+        }
+        CookieManager.getInstance().flush()
+        Toast.makeText(this@LearningWebActivity, "学习通信息已更新", Toast.LENGTH_SHORT).show()
+        setResult(RESULT_OK)
+        finish()
+    }
+
+    private fun handleSyncError(error: Exception) {
+        if (error is ChaoxingSessionExpiredException) {
+            syncing = false
+            webView.webViewClient = loginWebViewClient
+            CookieManager.getInstance().flush()
+            showLogin(error.message ?: "学习通登录已失效，请重新登录")
+            return
+        }
+        if (error is ChaoxingVerificationRequiredException) {
+            syncing = false
+            awaitingVerification = true
+            webView.webViewClient = loginWebViewClient
+            progressView.visibility = View.GONE
+            webView.visibility = View.VISIBLE
+            Toast.makeText(
+                this@LearningWebActivity,
+                "学习通要求完成安全验证，完成后会自动继续更新",
+                Toast.LENGTH_LONG,
+            ).show()
+            webView.loadUrl(error.verifyUrl)
+            return
+        }
+        syncing = false
+        webView.webViewClient = loginWebViewClient
+        progressView.visibility = View.GONE
+        webView.visibility = View.VISIBLE
+        if (webView.url == null) webView.loadUrl(LOGIN_URL)
+        Toast.makeText(
+            this@LearningWebActivity,
+            error.message ?: "学习通同步失败",
+            Toast.LENGTH_LONG,
+        ).show()
+    }
+
+    private fun showLogin(message: String) {
+        progressView.visibility = View.GONE
+        webView.visibility = View.VISIBLE
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        if (webView.url == null) webView.loadUrl(LOGIN_URL)
+        else if (
+            webView.url?.contains("passport2.chaoxing.com") != true &&
+            webView.url?.contains("login") != true
+        ) {
+            webView.loadUrl(LOGIN_URL)
+        }
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        webView.stopLoading()
+        webView.destroy()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val LOGIN_URL =
+            "https://passport2.chaoxing.com/login?fid=&newversion=true&refer=https%3A%2F%2Fi.chaoxing.com"
+
+        fun intent(context: Context): Intent =
+            Intent(context, LearningWebActivity::class.java)
+    }
+}
