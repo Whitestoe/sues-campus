@@ -1947,10 +1947,7 @@ private fun ExpressPage(
     onOpenToolbox: () -> Unit,
 ) {
     val context = LocalContext.current
-    val parcels = viewModel.expressParcels.sortedWith(
-        compareBy<ExpressParcel> { it.picked }
-            .thenByDescending { it.receivedAt }
-    )
+    val parcels = viewModel.expressParcels.sortedByDescending(ExpressParcel::receivedAt)
     PullToRefreshBox(
         isRefreshing = viewModel.expressBusy,
         onRefresh = {
