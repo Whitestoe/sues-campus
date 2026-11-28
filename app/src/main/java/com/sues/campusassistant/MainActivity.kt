@@ -2,6 +2,8 @@ package com.sues.campusassistant
 
 import android.Manifest
 import android.app.AlarmManager
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -110,6 +112,7 @@ import com.sues.campusassistant.model.CampusCard
 import com.sues.campusassistant.model.CourseCatalogEntry
 import com.sues.campusassistant.model.CourseScheduleEntry
 import com.sues.campusassistant.model.ExamItem
+import com.sues.campusassistant.model.ExpressParcel
 import com.sues.campusassistant.model.LearningItem
 import com.sues.campusassistant.model.LearningItemKind
 import com.sues.campusassistant.model.ScoreRecord
@@ -418,10 +421,10 @@ private fun CampusApp(viewModel: CampusViewModel) {
                             startAcademicSync(AcademicSyncMode.EXAMS)
                         },
                     )
-                    Page.DELIVERY -> ComingSoonPage(
-                        title = "快递",
-                        description = "快递查询接口接入后将在这里显示待取件和取件码。",
+                    Page.DELIVERY -> ExpressPage(
+                        viewModel = viewModel,
                         modifier = Modifier.fillMaxSize(),
+                        onOpenToolbox = { pageName = Page.TOOLBOX.name },
                     )
                     Page.LEARNING -> LearningPage(
                         viewModel = viewModel,
@@ -1036,6 +1039,21 @@ private fun ToolboxPage(
             "learning" -> viewModel.updateLearningHomeworkReminders(true)
         }
     }
+    val smsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        val granted = result[Manifest.permission.READ_SMS] == true &&
+            result[Manifest.permission.RECEIVE_SMS] == true
+        if (granted) {
+            viewModel.updateExpressFeature(true)
+        } else {
+            Toast.makeText(
+                context,
+                "需要短信读取和接收权限才能开启校园快递测试功能",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
     val needsNotificationPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         ContextCompat.checkSelfPermission(
             context,
@@ -1175,6 +1193,69 @@ private fun ToolboxPage(
                     ) {
                         Text("允许精确提醒")
                     }
+                }
+            }
+        }
+        item {
+            CardBlock {
+                Text("测试功能", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("校园快递", fontSize = 13.sp)
+                        Text(
+                            if (viewModel.expressFeatureEnabled) {
+                                "已开启，仅显示含学校取件码的短信"
+                            } else {
+                                "默认关闭，需要短信权限"
+                            },
+                            color = Color(0xFF9CB6CC),
+                            fontSize = 10.sp,
+                        )
+                    }
+                    Switch(
+                        checked = viewModel.expressFeatureEnabled &&
+                            viewModel.expressSmsPermissionGranted,
+                        onCheckedChange = { enabled ->
+                            if (!enabled) {
+                                viewModel.updateExpressFeature(false)
+                            } else {
+                                val hasPermissions =
+                                    ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.READ_SMS,
+                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                                    ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.RECEIVE_SMS,
+                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                if (hasPermissions) {
+                                    viewModel.updateExpressFeature(true)
+                                } else {
+                                    smsPermissionLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.READ_SMS,
+                                            Manifest.permission.RECEIVE_SMS,
+                                        )
+                                    )
+                                }
+                            }
+                        },
+                    )
+                }
+                Text(
+                    "测试功能：短信只在本机解析，不保存短信正文；识别规则可能随通知模板变化。",
+                    color = Color(0xFFFFCC80),
+                    fontSize = 9.sp,
+                )
+                if (viewModel.expressMessage.isNotBlank()) {
+                    Text(
+                        viewModel.expressMessage,
+                        color = Color(0xFF67C2FF),
+                        fontSize = 10.sp,
+                    )
                 }
             }
         }
@@ -1854,6 +1935,157 @@ private fun LearningPage(
                     items = signIns,
                     emptyText = "暂无进行中或近期签到",
                 )
+            }
+            item { Spacer(Modifier.height(16.dp)) }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ExpressPage(
+    viewModel: CampusViewModel,
+    modifier: Modifier,
+    onOpenToolbox: () -> Unit,
+) {
+    val context = LocalContext.current
+    val parcels = viewModel.expressParcels.sortedWith(
+        compareBy<ExpressParcel> { it.picked }
+            .thenByDescending { it.receivedAt }
+    )
+    PullToRefreshBox(
+        isRefreshing = viewModel.expressBusy,
+        onRefresh = {
+            if (viewModel.expressFeatureEnabled && viewModel.expressSmsPermissionGranted) {
+                viewModel.refreshExpress()
+            }
+        },
+        modifier = modifier.fillMaxSize(),
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item { Spacer(Modifier.height(4.dp)) }
+            item {
+                CardBlock {
+                    Text("校园快递 · 测试", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        when {
+                            !viewModel.expressFeatureEnabled -> "功能未开启，请先在工具箱开启"
+                            !viewModel.expressSmsPermissionGranted -> "短信权限不可用，请重新开启功能"
+                            parcels.isEmpty() -> "下拉读取最近 90 天取件短信"
+                            else -> "仅显示同时含学校地点和取件码的短信"
+                        },
+                        color = Color(0xFFFFCC80),
+                        fontSize = 11.sp,
+                    )
+                    Text(
+                        "测试功能可能受短信模板变化影响；短信正文不会保存。",
+                        color = Color(0xFF9CB6CC),
+                        fontSize = 9.sp,
+                    )
+                    if (!viewModel.expressFeatureEnabled || !viewModel.expressSmsPermissionGranted) {
+                        OutlinedButton(onClick = onOpenToolbox) {
+                            Text("前往工具箱开启")
+                        }
+                    }
+                    if (viewModel.expressMessage.isNotBlank()) {
+                        Text(
+                            viewModel.expressMessage,
+                            color = Color(0xFF67C2FF),
+                            fontSize = 10.sp,
+                        )
+                    }
+                }
+            }
+            if (viewModel.expressFeatureEnabled && viewModel.expressSmsPermissionGranted) {
+                if (parcels.isNotEmpty()) {
+                    item {
+                        Text(
+                            "${parcels.count { !it.picked }} 件待取 · ${parcels.size} 条记录",
+                            color = Color(0xFF9CB6CC),
+                            fontSize = 11.sp,
+                        )
+                    }
+                }
+                parcels.forEach { parcel ->
+                    item(key = parcel.id) {
+                        CardBlock {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(
+                                        parcel.courier,
+                                        fontSize = 13.sp,
+                                        color = Color(0xFF67C2FF),
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    if (parcel.source.isNotBlank() &&
+                                        parcel.source != parcel.courier
+                                    ) {
+                                        Text(
+                                            "通知来源：${parcel.source}",
+                                            color = Color(0xFF718BA2),
+                                            fontSize = 9.sp,
+                                        )
+                                    }
+                                }
+                                if (parcel.picked) {
+                                    Text("已取", color = Color(0xFF718BA2), fontSize = 10.sp)
+                                }
+                            }
+                            Text(
+                                parcel.pickupCode,
+                                fontSize = 24.sp,
+                                fontFamily = FontFamily.Serif,
+                                color = if (parcel.picked) Color(0xFF718BA2)
+                                else Color(0xFFEAF6FF),
+                            )
+                            Text(
+                                parcel.location,
+                                color = Color(0xFF9CB6CC),
+                                fontSize = 11.sp,
+                            )
+                            if (parcel.deadline.isNotBlank()) {
+                                Text(
+                                    "请在 ${parcel.deadline} 前取件",
+                                    color = Color(0xFFFFCC80),
+                                    fontSize = 10.sp,
+                                )
+                            }
+                            Text(
+                                "收到 ${SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(parcel.receivedAt))}",
+                                color = Color(0xFF718BA2),
+                                fontSize = 9.sp,
+                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                OutlinedButton(
+                                    onClick = {
+                                        val clipboard = context.getSystemService(
+                                            ClipboardManager::class.java
+                                        )
+                                        clipboard.setPrimaryClip(
+                                            ClipData.newPlainText("取件码", parcel.pickupCode)
+                                        )
+                                        Toast.makeText(
+                                            context,
+                                            "取件码已复制",
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    },
+                                ) { Text("复制取件码") }
+                                Button(
+                                    onClick = {
+                                        viewModel.setExpressPicked(parcel.id, !parcel.picked)
+                                    },
+                                ) { Text(if (parcel.picked) "恢复待取" else "标记已取") }
+                            }
+                        }
+                    }
+                }
             }
             item { Spacer(Modifier.height(16.dp)) }
         }
