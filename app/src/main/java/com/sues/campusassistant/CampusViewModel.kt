@@ -346,7 +346,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
                     ExpressSmsImporter.importRecent(context, expressStore)
                 }
                 expressMessage = if (expressParcels.isEmpty()) {
-                    "没有找到含学校取件码的短信"
+                    "没有找到含学校货架号的取件短信"
                 } else {
                     "已更新 ${expressParcels.size} 条校园取件通知"
                 }

@@ -53,7 +53,9 @@ class ExpressSmsStore(context: Context) {
                     ExpressParcel(
                         id = row.getString("id"),
                         courier = row.getString("courier"),
-                        pickupCode = row.getString("pickupCode"),
+                        shelfCode = row.optString("shelfCode").ifBlank {
+                            row.optString("pickupCode")
+                        },
                         location = row.getString("location"),
                         deadline = row.optString("deadline"),
                         receivedAt = row.getLong("receivedAt"),
@@ -97,7 +99,7 @@ class ExpressSmsStore(context: Context) {
                     JSONObject()
                         .put("id", parcel.id)
                         .put("courier", parcel.courier)
-                        .put("pickupCode", parcel.pickupCode)
+                        .put("shelfCode", parcel.shelfCode)
                         .put("location", parcel.location)
                         .put("deadline", parcel.deadline)
                         .put("receivedAt", parcel.receivedAt)

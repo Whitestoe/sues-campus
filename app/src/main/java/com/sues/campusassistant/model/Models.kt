@@ -45,7 +45,7 @@ data class ElectricityReading(
 data class ExpressParcel(
     val id: String,
     val courier: String,
-    val pickupCode: String,
+    val shelfCode: String,
     val location: String,
     val deadline: String,
     val receivedAt: Long,
