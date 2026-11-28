@@ -84,9 +84,9 @@ class ExpressSmsStore(context: Context) {
     }
 
     @Synchronized
-    fun setPicked(id: String, picked: Boolean): List<ExpressParcel> =
+    fun markPicked(id: String): List<ExpressParcel> =
         write(
-            read().map { if (it.id == id) it.copy(picked = picked) else it }
+            read().map { if (it.id == id) it.copy(picked = true) else it }
                 .sortedByDescending(ExpressParcel::receivedAt)
         )
 
