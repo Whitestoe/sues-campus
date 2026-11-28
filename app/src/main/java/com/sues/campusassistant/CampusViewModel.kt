@@ -1,9 +1,12 @@
 package com.sues.campusassistant
 
 import android.app.Application
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.sues.campusassistant.data.AcademicCredentials
@@ -13,6 +16,9 @@ import com.sues.campusassistant.data.AccessibilityStatus
 import com.sues.campusassistant.data.CampusException
 import com.sues.campusassistant.data.CampusCardStore
 import com.sues.campusassistant.data.ElectricityAutomationStore
+import com.sues.campusassistant.data.ExpressFeatureStore
+import com.sues.campusassistant.data.ExpressSmsImporter
+import com.sues.campusassistant.data.ExpressSmsStore
 import com.sues.campusassistant.data.HomeLayoutStore
 import com.sues.campusassistant.data.HomeModule
 import com.sues.campusassistant.data.LearningStore
@@ -22,6 +28,7 @@ import com.sues.campusassistant.data.SessionStore
 import com.sues.campusassistant.data.WebSessionCleaner
 import com.sues.campusassistant.model.CampusCard
 import com.sues.campusassistant.model.ElectricityReading
+import com.sues.campusassistant.model.ExpressParcel
 import com.sues.campusassistant.model.PerfectCampusSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -36,6 +43,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     private val academicCredentials = AcademicCredentials(application)
     private val learningStore = LearningStore(application)
     private val homeLayoutStore = HomeLayoutStore(application)
+    private val expressStore = ExpressSmsStore(application)
     private var session: PerfectCampusSession? = store.read()
     private var pendingLogin: PendingLogin? = null
 
@@ -64,6 +72,18 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     var academicSnapshot by mutableStateOf(academicStore.read())
         private set
     var learningSnapshot by mutableStateOf(learningStore.read())
+        private set
+    var expressFeatureEnabled by mutableStateOf(ExpressFeatureStore.isEnabled(application))
+        private set
+    var expressSmsPermissionGranted by mutableStateOf(
+        hasExpressSmsPermission(application)
+    )
+        private set
+    var expressParcels by mutableStateOf(expressStore.read())
+        private set
+    var expressBusy by mutableStateOf(false)
+        private set
+    var expressMessage by mutableStateOf("")
         private set
     var homeModules by mutableStateOf(homeLayoutStore.read())
         private set
@@ -155,6 +175,13 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         roomPath = ElectricityAutomationStore.readRoomPath(context)
         academicSnapshot = academicStore.read()
         learningSnapshot = learningStore.read()
+        expressFeatureEnabled = ExpressFeatureStore.isEnabled(context)
+        expressSmsPermissionGranted = hasExpressSmsPermission(context)
+        if (expressFeatureEnabled && !expressSmsPermissionGranted) {
+            ExpressFeatureStore.writeEnabled(context, false)
+            expressFeatureEnabled = false
+        }
+        expressParcels = expressStore.read()
         academicUsername = academicCredentials.read()?.username.orEmpty()
         hasAcademicCredentials = academicUsername.isNotBlank()
         courseRemindersEnabled = AcademicReminderScheduler.isCourseEnabled(context)
@@ -291,6 +318,57 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun updateExpressFeature(enabled: Boolean) {
+        val context = getApplication<Application>()
+        if (enabled && !hasExpressSmsPermission(context)) {
+            expressMessage = "需要短信读取权限才能开启校园快递测试功能"
+            return
+        }
+        ExpressFeatureStore.writeEnabled(context, enabled)
+        expressFeatureEnabled = enabled
+        expressSmsPermissionGranted = hasExpressSmsPermission(context)
+        expressMessage = if (enabled) "校园快递测试功能已开启" else "校园快递测试功能已关闭"
+        if (enabled) refreshExpress()
+    }
+
+    fun refreshExpress() {
+        val context = getApplication<Application>()
+        if (!expressFeatureEnabled || expressBusy) return
+        if (!hasExpressSmsPermission(context)) {
+            expressMessage = "短信权限已失效，请重新开启校园快递测试功能"
+            return
+        }
+        viewModelScope.launch {
+            expressBusy = true
+            expressMessage = ""
+            try {
+                expressParcels = withContext(Dispatchers.IO) {
+                    ExpressSmsImporter.importRecent(context, expressStore)
+                }
+                expressMessage = if (expressParcels.isEmpty()) {
+                    "没有找到含学校取件码的短信"
+                } else {
+                    "已更新 ${expressParcels.size} 条校园取件通知"
+                }
+            } catch (_: SecurityException) {
+                expressSmsPermissionGranted = false
+                expressMessage = "短信权限已失效，请重新授权"
+            } catch (error: Exception) {
+                expressMessage = error.message ?: "读取取件短信失败"
+            } finally {
+                expressBusy = false
+            }
+        }
+    }
+
+    fun setExpressPicked(id: String, picked: Boolean) {
+        expressParcels = expressStore.setPicked(id, picked)
+    }
+
+    fun clearExpressMessage() {
+        expressMessage = ""
+    }
+
     fun updateHomeModules(modules: List<HomeModule>) {
         if (modules.isEmpty()) {
             message = "首页至少保留一个模块"
@@ -340,6 +418,8 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         academicStore.clear()
         learningStore.clear()
         homeLayoutStore.clear()
+        expressStore.clear()
+        ExpressFeatureStore.clear(context)
         ElectricityAutomationStore.clear(context)
         AcademicReminderScheduler.clear(context)
         LearningReminderScheduler.clear(context)
@@ -358,6 +438,11 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         roomPath = List(ElectricityAutomationStore.roomPathLabels.size) { "" }
         academicSnapshot = null
         learningSnapshot = null
+        expressFeatureEnabled = false
+        expressSmsPermissionGranted = hasExpressSmsPermission(context)
+        expressParcels = emptyList()
+        expressBusy = false
+        expressMessage = ""
         homeModules = homeLayoutStore.read()
         academicUsername = ""
         hasAcademicCredentials = false
@@ -368,6 +453,12 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         message = "本地数据已清空"
         return true
     }
+
+    private fun hasExpressSmsPermission(context: Application): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.READ_SMS) ==
+            PackageManager.PERMISSION_GRANTED &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) ==
+            PackageManager.PERMISSION_GRANTED
 
     private fun authenticate(block: () -> PerfectCampusSession) {
         if (busy) return

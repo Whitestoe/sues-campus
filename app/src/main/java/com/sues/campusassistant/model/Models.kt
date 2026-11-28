@@ -42,6 +42,17 @@ data class ElectricityReading(
     val fetchedAt: Long,
 )
 
+data class ExpressParcel(
+    val id: String,
+    val courier: String,
+    val pickupCode: String,
+    val location: String,
+    val deadline: String,
+    val receivedAt: Long,
+    val source: String,
+    val picked: Boolean = false,
+)
+
 data class CourseScheduleEntry(
     val course: String,
     val teacher: String,
