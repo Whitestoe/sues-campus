@@ -1975,7 +1975,7 @@ private fun ExpressPage(
                         when {
                             !viewModel.expressFeatureEnabled -> "功能未开启，请先在工具箱开启"
                             !viewModel.expressSmsPermissionGranted -> "短信权限不可用，请重新开启功能"
-                            parcels.isEmpty() -> "下拉读取最近 90 天取件短信"
+                            parcels.isEmpty() -> "下拉读取全部历史取件短信"
                             else -> "仅显示同时含学校地点和货架号的取件短信"
                         },
                         color = Color(0xFFFFCC80),

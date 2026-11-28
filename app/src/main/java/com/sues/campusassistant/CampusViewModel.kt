@@ -343,7 +343,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
             expressMessage = ""
             try {
                 expressParcels = withContext(Dispatchers.IO) {
-                    ExpressSmsImporter.importRecent(context, expressStore)
+                    ExpressSmsImporter.importAll(context, expressStore)
                 }
                 expressMessage = if (expressParcels.isEmpty()) {
                     "没有找到含学校货架号的取件短信"
