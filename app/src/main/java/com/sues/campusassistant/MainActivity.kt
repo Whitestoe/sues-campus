@@ -2,8 +2,6 @@ package com.sues.campusassistant
 
 import android.Manifest
 import android.app.AlarmManager
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -1207,7 +1205,7 @@ private fun ToolboxPage(
                         Text("校园快递", fontSize = 13.sp)
                         Text(
                             if (viewModel.expressFeatureEnabled) {
-                                "已开启，仅显示含学校取件码的短信"
+                                "已开启，仅显示含学校货架号的取件短信"
                             } else {
                                 "默认关闭，需要短信权限"
                             },
@@ -1978,7 +1976,7 @@ private fun ExpressPage(
                             !viewModel.expressFeatureEnabled -> "功能未开启，请先在工具箱开启"
                             !viewModel.expressSmsPermissionGranted -> "短信权限不可用，请重新开启功能"
                             parcels.isEmpty() -> "下拉读取最近 90 天取件短信"
-                            else -> "仅显示同时含学校地点和取件码的短信"
+                            else -> "仅显示同时含学校地点和货架号的取件短信"
                         },
                         color = Color(0xFFFFCC80),
                         fontSize = 11.sp,
@@ -2038,7 +2036,12 @@ private fun ExpressPage(
                                 }
                             }
                             Text(
-                                parcel.pickupCode,
+                                "货架号",
+                                color = Color(0xFF9CB6CC),
+                                fontSize = 9.sp,
+                            )
+                            Text(
+                                parcel.shelfCode,
                                 fontSize = 24.sp,
                                 fontFamily = FontFamily.Serif,
                                 color = if (parcel.picked) Color(0xFF718BA2)
@@ -2062,21 +2065,6 @@ private fun ExpressPage(
                                 fontSize = 9.sp,
                             )
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                OutlinedButton(
-                                    onClick = {
-                                        val clipboard = context.getSystemService(
-                                            ClipboardManager::class.java
-                                        )
-                                        clipboard.setPrimaryClip(
-                                            ClipData.newPlainText("取件码", parcel.pickupCode)
-                                        )
-                                        Toast.makeText(
-                                            context,
-                                            "取件码已复制",
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                    },
-                                ) { Text("复制取件码") }
                                 Button(
                                     onClick = {
                                         viewModel.setExpressPicked(parcel.id, !parcel.picked)

@@ -4,7 +4,7 @@ import com.sues.campusassistant.model.ExpressParcel
 import java.security.MessageDigest
 
 object ExpressSmsParser {
-    private val pickupCodePatterns = listOf(
+    private val shelfCodePatterns = listOf(
         Regex(
             """(?:请凭|凭)\s*(?:取件码\s*[:：]?)?\s*([A-Za-z0-9]+(?:-[A-Za-z0-9]+){1,3})\s*(?:到|取件)""",
             RegexOption.IGNORE_CASE,
@@ -39,7 +39,7 @@ object ExpressSmsParser {
             .trim()
         if (schoolMarkers.none(normalized::contains)) return null
         if (pickupMarkers.none(normalized::contains)) return null
-        val pickupCode = pickupCodePatterns.firstNotNullOfOrNull { pattern ->
+        val shelfCode = shelfCodePatterns.firstNotNullOfOrNull { pattern ->
             pattern.find(normalized)?.groupValues?.getOrNull(1)
         } ?: return null
         val location = sequenceOf(arrivalLocationPattern, destinationLocationPattern)
@@ -50,13 +50,13 @@ object ExpressSmsParser {
         val source = sourcePattern.find(normalized)?.groupValues?.getOrNull(1)
             ?.trim()
             .orEmpty()
-        val identity = listOf(courier, pickupCode, location)
+        val identity = listOf(courier, shelfCode, location)
             .joinToString("|")
             .lowercase()
         return ExpressParcel(
             id = sha256(identity),
             courier = courier,
-            pickupCode = pickupCode,
+            shelfCode = shelfCode,
             location = location,
             deadline = deadlinePattern.find(normalized)?.groupValues?.getOrNull(1).orEmpty(),
             receivedAt = receivedAt,

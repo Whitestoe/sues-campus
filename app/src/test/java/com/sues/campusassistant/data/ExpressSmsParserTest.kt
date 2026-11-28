@@ -29,11 +29,11 @@ class ExpressSmsParserTest {
         }
 
         assertEquals("顺丰速运", parcels[0].courier)
-        assertEquals("11-1-1001", parcels[0].pickupCode)
+        assertEquals("11-1-1001", parcels[0].shelfCode)
         assertEquals("19:30", parcels[0].deadline)
         assertTrue(parcels[0].location.contains("顺丰站点"))
         assertEquals("菜鸟驿站", parcels[2].courier)
-        assertEquals("11-6-10070", parcels[6].pickupCode)
+        assertEquals("11-6-10070", parcels[6].shelfCode)
         assertEquals("申通快递", parcels[6].courier)
         assertTrue(parcels[6].location.contains("快递服务中心"))
     }
