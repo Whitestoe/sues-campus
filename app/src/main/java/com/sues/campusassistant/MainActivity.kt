@@ -103,6 +103,7 @@ import com.sues.campusassistant.data.AcademicMetrics
 import com.sues.campusassistant.data.AccessibilityStatus
 import com.sues.campusassistant.data.ClassTimeTable
 import com.sues.campusassistant.data.ElectricityAutomationStore
+import com.sues.campusassistant.data.expressParcelSections
 import com.sues.campusassistant.data.HomeModule
 import com.sues.campusassistant.data.VpnStatus
 import com.sues.campusassistant.model.AcademicSnapshot
@@ -1946,8 +1947,11 @@ private fun ExpressPage(
     modifier: Modifier,
     onOpenToolbox: () -> Unit,
 ) {
-    val context = LocalContext.current
-    val parcels = viewModel.expressParcels.sortedByDescending(ExpressParcel::receivedAt)
+    val sections = expressParcelSections(viewModel.expressParcels, System.currentTimeMillis())
+    val pending = sections.pending
+    val completed = sections.completed
+    val recent = pending + completed
+    var showCompleted by rememberSaveable { mutableStateOf(false) }
     PullToRefreshBox(
         isRefreshing = viewModel.expressBusy,
         onRefresh = {
@@ -1972,8 +1976,8 @@ private fun ExpressPage(
                         when {
                             !viewModel.expressFeatureEnabled -> "功能未开启，请先在工具箱开启"
                             !viewModel.expressSmsPermissionGranted -> "短信权限不可用，请重新开启功能"
-                            parcels.isEmpty() -> "下拉读取全部历史取件短信"
-                            else -> "仅显示同时含学校地点和货架号的取件短信"
+                            recent.isEmpty() -> "最近 15 天没有有效取件短信"
+                            else -> "仅显示最近 15 天且含学校货架号的取件短信"
                         },
                         color = Color(0xFFFFCC80),
                         fontSize = 11.sp,
@@ -1998,81 +2002,100 @@ private fun ExpressPage(
                 }
             }
             if (viewModel.expressFeatureEnabled && viewModel.expressSmsPermissionGranted) {
-                if (parcels.isNotEmpty()) {
+                if (pending.isNotEmpty()) {
                     item {
                         Text(
-                            "${parcels.count { !it.picked }} 件待取 · ${parcels.size} 条记录",
+                            "${pending.size} 件待取",
                             color = Color(0xFF9CB6CC),
                             fontSize = 11.sp,
                         )
                     }
                 }
-                parcels.forEach { parcel ->
+                pending.forEach { parcel ->
                     item(key = parcel.id) {
-                        CardBlock {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(
-                                        parcel.courier,
-                                        fontSize = 13.sp,
-                                        color = Color(0xFF67C2FF),
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                    if (parcel.source.isNotBlank() &&
-                                        parcel.source != parcel.courier
-                                    ) {
-                                        Text(
-                                            "通知来源：${parcel.source}",
-                                            color = Color(0xFF718BA2),
-                                            fontSize = 9.sp,
-                                        )
-                                    }
+                        ExpressParcelCard(parcel) {
+                            viewModel.markExpressPicked(parcel.id)
+                            showCompleted = false
+                        }
+                    }
+                }
+                if (completed.isNotEmpty()) {
+                    item {
+                        OutlinedButton(
+                            onClick = { showCompleted = !showCompleted },
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(
+                                if (showCompleted) {
+                                    "收起已完成取件（${completed.size}）"
+                                } else {
+                                    "展开已完成取件（${completed.size}）"
                                 }
-                                if (parcel.picked) {
-                                    Text("已取", color = Color(0xFF718BA2), fontSize = 10.sp)
-                                }
-                            }
-                            Text(
-                                "货架号",
-                                color = Color(0xFF9CB6CC),
-                                fontSize = 9.sp,
                             )
-                            Text(
-                                parcel.shelfCode,
-                                fontSize = 24.sp,
-                                fontFamily = FontFamily.Serif,
-                                color = if (parcel.picked) Color(0xFF718BA2)
-                                else Color(0xFFEAF6FF),
-                            )
-                            Text(
-                                parcel.location,
-                                color = Color(0xFF9CB6CC),
-                                fontSize = 11.sp,
-                            )
-                            if (parcel.deadline.isNotBlank()) {
-                                Text(
-                                    "请在 ${parcel.deadline} 前取件",
-                                    color = Color(0xFFFFCC80),
-                                    fontSize = 10.sp,
-                                )
-                            }
-                            Text(
-                                "收到 ${SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(parcel.receivedAt))}",
-                                color = Color(0xFF718BA2),
-                                fontSize = 9.sp,
-                            )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Button(
-                                    onClick = {
-                                        viewModel.setExpressPicked(parcel.id, !parcel.picked)
-                                    },
-                                ) { Text(if (parcel.picked) "恢复待取" else "标记已取") }
-                            }
+                        }
+                    }
+                }
+                if (showCompleted) {
+                    completed.forEach { parcel ->
+                        item(key = parcel.id) {
+                            ExpressParcelCard(parcel, onMarkPicked = null)
                         }
                     }
                 }
             }
             item { Spacer(Modifier.height(16.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun ExpressParcelCard(
+    parcel: ExpressParcel,
+    onMarkPicked: (() -> Unit)?,
+) {
+    CardBlock {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    parcel.courier,
+                    fontSize = 13.sp,
+                    color = Color(0xFF67C2FF),
+                    fontWeight = FontWeight.SemiBold,
+                )
+                if (parcel.source.isNotBlank() && parcel.source != parcel.courier) {
+                    Text(
+                        "通知来源：${parcel.source}",
+                        color = Color(0xFF718BA2),
+                        fontSize = 9.sp,
+                    )
+                }
+            }
+            if (parcel.picked) {
+                Text("已取", color = Color(0xFF718BA2), fontSize = 10.sp)
+            }
+        }
+        Text("货架号", color = Color(0xFF9CB6CC), fontSize = 9.sp)
+        Text(
+            parcel.shelfCode,
+            fontSize = 24.sp,
+            fontFamily = FontFamily.Serif,
+            color = if (parcel.picked) Color(0xFF718BA2) else Color(0xFFEAF6FF),
+        )
+        Text(parcel.location, color = Color(0xFF9CB6CC), fontSize = 11.sp)
+        if (parcel.deadline.isNotBlank()) {
+            Text(
+                "请在 ${parcel.deadline} 前取件",
+                color = Color(0xFFFFCC80),
+                fontSize = 10.sp,
+            )
+        }
+        Text(
+            "收到 ${SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(parcel.receivedAt))}",
+            color = Color(0xFF718BA2),
+            fontSize = 9.sp,
+        )
+        if (!parcel.picked && onMarkPicked != null) {
+            Button(onClick = onMarkPicked) { Text("标记已取") }
         }
     }
 }

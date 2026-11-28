@@ -361,8 +361,8 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun setExpressPicked(id: String, picked: Boolean) {
-        expressParcels = expressStore.setPicked(id, picked)
+    fun markExpressPicked(id: String) {
+        expressParcels = expressStore.markPicked(id)
     }
 
     fun clearExpressMessage() {
