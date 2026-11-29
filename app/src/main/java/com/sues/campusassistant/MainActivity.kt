@@ -26,7 +26,9 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -46,6 +48,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -75,6 +85,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -83,15 +95,27 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -105,6 +129,9 @@ import com.sues.campusassistant.data.ClassTimeTable
 import com.sues.campusassistant.data.ElectricityAutomationStore
 import com.sues.campusassistant.data.expressParcelSections
 import com.sues.campusassistant.data.HomeModule
+import com.sues.campusassistant.data.HomeModuleConfig
+import com.sues.campusassistant.data.HomeModuleSize
+import com.sues.campusassistant.data.HomeLayoutStore
 import com.sues.campusassistant.data.VpnStatus
 import com.sues.campusassistant.model.AcademicSnapshot
 import com.sues.campusassistant.model.CampusCard
@@ -114,6 +141,8 @@ import com.sues.campusassistant.model.ExamItem
 import com.sues.campusassistant.model.ExpressParcel
 import com.sues.campusassistant.model.LearningItem
 import com.sues.campusassistant.model.LearningItemKind
+import com.sues.campusassistant.model.UjingUsageKind
+import com.sues.campusassistant.model.UjingUsageRecord
 import com.sues.campusassistant.model.ScoreRecord
 import com.sues.campusassistant.model.TransactionCategory
 import kotlinx.coroutines.delay
@@ -129,6 +158,9 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyListState
 
 private enum class Page(val label: String) {
     HOME("首页"),
@@ -138,10 +170,19 @@ private enum class Page(val label: String) {
     EXAMS("考试"),
     DELIVERY("快递"),
     LEARNING("学习通"),
-    CAMPUS_RUN("校园跑"),
+    LAUNDRY("U净"),
     TOOLBOX("工具箱"),
     ACCOUNT("账户"),
 }
+
+private val HOME_MODULE_HEIGHT = 182.dp
+private const val HOME_DROP_PLACEHOLDER_KEY = "__home_drop_placeholder__"
+
+private data class HomeGridEntry(
+    val key: String,
+    val config: HomeModuleConfig?,
+    val size: HomeModuleSize,
+)
 
 class MainActivity : ComponentActivity() {
     private val viewModel: CampusViewModel by viewModels()
@@ -219,19 +260,36 @@ private fun CampusApp(viewModel: CampusViewModel) {
     var pageName by rememberSaveable { mutableStateOf(Page.HOME.name) }
     var navigationVisible by rememberSaveable { mutableStateOf(false) }
     var loginVisible by remember { mutableStateOf(false) }
+    var laundryLoginVisible by remember { mutableStateOf(false) }
     var roomConfigVisible by remember { mutableStateOf(false) }
-    var layoutVisible by remember { mutableStateOf(false) }
+    var layoutMode by rememberSaveable { mutableStateOf(false) }
+    var modulePickerVisible by remember { mutableStateOf(false) }
     var academicConfigVisible by remember { mutableStateOf(false) }
     var clearDataConfirmVisible by remember { mutableStateOf(false) }
     var vpnAccessibilityPromptVisible by remember { mutableStateOf(false) }
     var pendingVpnMode by remember { mutableStateOf<AcademicSyncMode?>(null) }
     val page = Page.entries.firstOrNull { it.name == pageName } ?: Page.HOME
+    val visiblePages = viewModel.navigationOrder
+        .mapNotNull { name -> Page.entries.firstOrNull { it.name == name } }
+        .ifEmpty { Page.entries }
+        .filter { candidate ->
+            viewModel.isNavigationVisible(candidate.name) &&
+                (candidate != Page.DELIVERY || viewModel.expressFeatureEnabled)
+        }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var vpnConnected by remember { mutableStateOf(VpnStatus.isConnected(context)) }
 
     BackHandler(enabled = navigationVisible) {
         navigationVisible = false
+    }
+    LaunchedEffect(layoutMode) {
+        if (layoutMode) navigationVisible = false
+    }
+    LaunchedEffect(pageName, visiblePages, viewModel.expressFeatureEnabled) {
+        if (visiblePages.none { it.name == pageName }) {
+            pageName = Page.HOME.name
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -306,6 +364,7 @@ private fun CampusApp(viewModel: CampusViewModel) {
                 navigationIcon = {
                     IconButton(
                         onClick = { navigationVisible = !navigationVisible },
+                        enabled = !(page == Page.HOME && layoutMode),
                     ) {
                         Text(
                             if (navigationVisible) "✕" else "☰",
@@ -321,12 +380,15 @@ private fun CampusApp(viewModel: CampusViewModel) {
                     }
                 },
                 actions = {
-                    if (page == Page.HOME) {
-                        TextButton(onClick = { layoutVisible = true }) {
+                    if (page == Page.HOME && !layoutMode) {
+                        TextButton(onClick = { layoutMode = true }) {
                             Text("布局", fontSize = 11.sp)
                         }
                     }
-                    if (AcademicSyncStatus.running || viewModel.busy) {
+                    if (
+                        !(page == Page.HOME && layoutMode) &&
+                        (AcademicSyncStatus.running || viewModel.busy || viewModel.laundryBusy)
+                    ) {
                         Row(
                             modifier = Modifier.padding(end = 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -390,6 +452,9 @@ private fun CampusApp(viewModel: CampusViewModel) {
                         onNavigate = { pageName = it.name },
                         onConfigureRoom = { roomConfigVisible = true },
                         onAccessibilitySettings = { openAccessibilitySettings(context) },
+                        layoutMode = layoutMode,
+                        onAddModule = { modulePickerVisible = true },
+                        onFinishLayout = { layoutMode = false },
                     )
                     Page.CAMPUS_CARD -> CampusCardPage(
                         viewModel = viewModel,
@@ -431,10 +496,10 @@ private fun CampusApp(viewModel: CampusViewModel) {
                         onOpen = { context.startActivity(LearningWebActivity.intent(context)) },
                         onAccounts = { pageName = Page.ACCOUNT.name },
                     )
-                    Page.CAMPUS_RUN -> ComingSoonPage(
-                        title = "校园跑",
-                        description = "校园跑次数和有效记录接口接入后将在这里显示。",
+                    Page.LAUNDRY -> LaundryPage(
+                        viewModel = viewModel,
                         modifier = Modifier.fillMaxSize(),
+                        onAccounts = { pageName = Page.ACCOUNT.name },
                     )
                     Page.TOOLBOX -> ToolboxPage(
                         viewModel = viewModel,
@@ -446,6 +511,10 @@ private fun CampusApp(viewModel: CampusViewModel) {
                         viewModel = viewModel,
                         modifier = Modifier.fillMaxSize(),
                         onLogin = { loginVisible = true },
+                        onLaundryLogin = {
+                            viewModel.clearLaundryMessage()
+                            laundryLoginVisible = true
+                        },
                         vpnConnected = vpnConnected,
                         onConnectVpn = { requestVpnAutomation() },
                         onDisconnectVpn = {
@@ -476,7 +545,10 @@ private fun CampusApp(viewModel: CampusViewModel) {
                 enter = slideInHorizontally(initialOffsetX = { -it }) + fadeIn(),
                 exit = slideOutHorizontally(targetOffsetX = { -it }) + fadeOut(),
             ) {
-                SideNavigation(page) {
+                SideNavigation(
+                    selected = page,
+                    pages = visiblePages,
+                ) {
                     pageName = it.name
                     navigationVisible = false
                 }
@@ -486,6 +558,12 @@ private fun CampusApp(viewModel: CampusViewModel) {
 
     if (loginVisible) {
         LoginDialog(viewModel) { loginVisible = false }
+    }
+    if (laundryLoginVisible) {
+        LaundryLoginDialog(viewModel) {
+            laundryLoginVisible = false
+            viewModel.clearLaundryMessage()
+        }
     }
     if (roomConfigVisible) {
         RoomConfigDialog(
@@ -514,7 +592,7 @@ private fun CampusApp(viewModel: CampusViewModel) {
             title = { Text("清空全部本地数据？") },
             text = {
                 Text(
-                    "将删除完美校园、教务、学习通、VPN 自动化配置、寝室路径、首页布局、课程、成绩、考试、学习通缓存及网页登录状态。不会卸载 App，也不会主动断开当前 VPN。"
+                    "将删除完美校园、教务、学习通、U净、VPN 自动化配置、寝室路径、首页布局、导航顺序、课程、成绩、考试、缓存及网页登录状态。不会卸载 App，也不会主动断开当前 VPN。"
                 )
             },
             confirmButton = {
@@ -572,14 +650,14 @@ private fun CampusApp(viewModel: CampusViewModel) {
             },
         )
     }
-    if (layoutVisible) {
-        HomeLayoutDialog(
+    if (modulePickerVisible) {
+        HomeModulePickerDialog(
             current = viewModel.homeModules,
             electricityAvailable = viewModel.electricityFeatureEnabled,
-            onDismiss = { layoutVisible = false },
-            onSave = {
-                viewModel.updateHomeModules(it)
-                layoutVisible = false
+            deliveryAvailable = viewModel.expressFeatureEnabled,
+            onDismiss = { modulePickerVisible = false },
+            onAdd = { config ->
+                viewModel.updateHomeModules(viewModel.homeModules + config)
             },
         )
     }
@@ -606,6 +684,54 @@ private fun CampusApp(viewModel: CampusViewModel) {
     }
 }
 
+@Composable
+private fun NavigationRowPreview(
+    page: Page,
+    viewModel: CampusViewModel,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF17324A)),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("⋮⋮", color = Color(0xFF9CB6CC), fontSize = 11.sp)
+            Spacer(Modifier.width(8.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    if (page == Page.DELIVERY) "校园快递 · 测试" else page.label,
+                    fontSize = 13.sp,
+                    maxLines = 1,
+                )
+                if (page == Page.DELIVERY) {
+                    Text("拖动排序中", color = Color(0xFFFFCC80), fontSize = 8.sp)
+                }
+            }
+            Box(
+                modifier = Modifier
+                    .width(36.dp)
+                    .height(20.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(Color(0xFF67C2FF)),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.CenterEnd)
+                        .padding(2.dp)
+                        .size(16.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xFF071320)),
+                )
+            }
+        }
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HomePage(
@@ -614,80 +740,466 @@ private fun HomePage(
     onNavigate: (Page) -> Unit,
     onConfigureRoom: () -> Unit,
     onAccessibilitySettings: () -> Unit,
+    layoutMode: Boolean,
+    onAddModule: () -> Unit,
+    onFinishLayout: () -> Unit,
 ) {
     val context = LocalContext.current
     var accessibilityPromptVisible by remember { mutableStateOf(false) }
-    val modules = viewModel.homeModules.filter {
-        it != HomeModule.ELECTRICITY || viewModel.electricityFeatureEnabled
+    var ordered by remember(viewModel.homeModules) {
+        mutableStateOf(viewModel.homeModules)
     }
-    PullToRefreshBox(
-        isRefreshing = viewModel.busy || AcademicSyncStatus.running,
-        onRefresh = {
-            if (!AcademicSyncStatus.running) {
-                if (viewModel.loggedIn) viewModel.refresh()
+    val haptic = LocalHapticFeedback.current
+    val visibleConfigs = ordered.filter { config ->
+        config.module.isAvailable(
+            electricityEnabled = viewModel.electricityFeatureEnabled,
+            deliveryEnabled = viewModel.expressFeatureEnabled,
+        )
+    }
+    val hiddenConfigs = ordered.filterNot(visibleConfigs::contains)
+    val gridState = rememberLazyGridState()
+    val density = LocalDensity.current
+    val itemBounds = remember { mutableStateMapOf<String, Rect>() }
+    val hitSlop = with(LocalDensity.current) { 8.dp.toPx() }
+    var pageBounds by remember { mutableStateOf(Rect.Zero) }
+    var gridBounds by remember { mutableStateOf(Rect.Zero) }
+    var draggingConfig by remember { mutableStateOf<HomeModuleConfig?>(null) }
+    var dragPreview by remember { mutableStateOf<List<HomeGridEntry>>(emptyList()) }
+    var dragSourceBounds by remember { mutableStateOf(Rect.Zero) }
+    var dragOrigin by remember { mutableStateOf(Offset.Zero) }
+    var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    var dropActive by remember { mutableStateOf(false) }
+    val restingEntries = visibleConfigs.map {
+        HomeGridEntry(key = it.key, config = it, size = it.size)
+    }
+    val renderedEntries = if (draggingConfig == null) restingEntries else dragPreview
+    fun resetDrag() {
+        draggingConfig = null
+        dragPreview = emptyList()
+        dragSourceBounds = Rect.Zero
+        dragOrigin = Offset.Zero
+        dragOffset = Offset.Zero
+        dropActive = false
+    }
+    fun finishDrag() {
+        val source = draggingConfig
+        if (dropActive && source != null) {
+            val targetIndex = dragPreview.indexOfFirst {
+                it.key == HOME_DROP_PLACEHOLDER_KEY
             }
-        },
-        modifier = modifier.fillMaxSize(),
+            val finalVisible = HomeLayoutStore.moveToIndex(
+                configs = visibleConfigs,
+                sourceKey = source.key,
+                targetIndex = targetIndex,
+            )
+            ordered = finalVisible + hiddenConfigs
+            viewModel.updateHomeModules(ordered)
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+        resetDrag()
+    }
+    fun moduleRows(entries: List<HomeGridEntry>): List<Pair<List<HomeGridEntry>, Rect>> {
+        val rows = mutableListOf<Pair<List<HomeGridEntry>, Rect>>()
+        entries
+            .filter { it.config != null }
+            .mapNotNull { entry -> itemBounds[entry.key]?.let { entry to it } }
+            .sortedWith(compareBy({ it.second.top }, { it.second.left }))
+            .forEach { pair ->
+                val current = rows.lastOrNull()
+                if (current == null || pair.second.top - current.second.top > hitSlop) {
+                    rows += listOf(pair.first) to pair.second
+                } else {
+                    val row = current.first + pair.first
+                    val bounds = current.second
+                    val expanded = Rect(
+                        left = minOf(bounds.left, pair.second.left),
+                        top = minOf(bounds.top, pair.second.top),
+                        right = maxOf(bounds.right, pair.second.right),
+                        bottom = maxOf(bounds.bottom, pair.second.bottom),
+                    )
+                    rows[rows.lastIndex] = row to expanded
+                }
+            }
+        return rows
+    }
+    fun movePlaceholder(targetIndex: Int) {
+        val placeholder = dragPreview.firstOrNull {
+            it.key == HOME_DROP_PLACEHOLDER_KEY
+        } ?: return
+        val modules = dragPreview.filterNot {
+            it.key == HOME_DROP_PLACEHOLDER_KEY
+        }
+        val next = modules.toMutableList().apply {
+            add(targetIndex.coerceIn(0, size), placeholder)
+        }
+        if (next != dragPreview) {
+            dragPreview = next
+        }
+    }
+    fun updateDropPoint(point: Offset) {
+        if (!gridBounds.contains(point)) {
+            dropActive = false
+            return
+        }
+        dropActive = true
+        val source = draggingConfig ?: return
+        val modules = dragPreview.filter { it.config != null }
+        if (modules.isEmpty()) {
+            movePlaceholder(0)
+            return
+        }
+        val rows = moduleRows(modules)
+        if (rows.isEmpty()) {
+            movePlaceholder(0)
+            return
+        }
+        val targetIndex = when {
+            point.y < rows.first().second.top - hitSlop -> 0
+            point.y > rows.last().second.bottom + hitSlop -> modules.size
+            else -> {
+                val row = rows.minBy { (_, bounds) ->
+                    when {
+                        point.y < bounds.top -> bounds.top - point.y
+                        point.y > bounds.bottom -> point.y - bounds.bottom
+                        else -> 0f
+                    }
+                }
+                val rowEntries = row.first
+                val rowBounds = row.second
+                val globalIndex = { entry: HomeGridEntry ->
+                    modules.indexOfFirst { it.key == entry.key }
+                }
+                if (source.size == HomeModuleSize.FULL) {
+                    if (point.y < rowBounds.center.y) {
+                        globalIndex(rowEntries.first())
+                    } else {
+                        globalIndex(rowEntries.last()) + 1
+                    }
+                } else if (rowEntries.size == 1) {
+                    val only = rowEntries.first()
+                    if (only.size == HomeModuleSize.FULL) {
+                        if (point.y < rowBounds.center.y) {
+                            globalIndex(only)
+                        } else {
+                            globalIndex(only) + 1
+                        }
+                    } else if (point.x < rowBounds.center.x) {
+                        globalIndex(only)
+                    } else {
+                        globalIndex(only) + 1
+                    }
+                } else {
+                    val ordered = rowEntries.sortedBy {
+                        itemBounds[it.key]?.left ?: Float.MAX_VALUE
+                    }
+                    val left = ordered.first()
+                    val right = ordered.last()
+                    when {
+                        point.x < (itemBounds[left.key]?.center?.x ?: rowBounds.center.x) ->
+                            globalIndex(left)
+                        point.x < (itemBounds[right.key]?.center?.x ?: rowBounds.center.x) ->
+                            globalIndex(right)
+                        else -> globalIndex(right) + 1
+                    }
+                }
+            }
+        }
+        movePlaceholder(targetIndex)
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+    fun beginDrag(gridPosition: Offset) {
+        val point = gridBounds.topLeft + gridPosition
+        val sourceEntry = itemBounds.entries.firstOrNull { (_, bounds) ->
+            Rect(
+                left = bounds.left - hitSlop,
+                top = bounds.top - hitSlop,
+                right = bounds.right + hitSlop,
+                bottom = bounds.bottom + hitSlop,
+            ).contains(point)
+        }?.key?.let { key -> visibleConfigs.firstOrNull { it.key == key } } ?: return
+        val sourceIndex = visibleConfigs.indexOf(sourceEntry)
+        val placeholder = HomeGridEntry(
+            key = HOME_DROP_PLACEHOLDER_KEY,
+            config = null,
+            size = sourceEntry.size,
+        )
+        dragPreview = visibleConfigs.map {
+            HomeGridEntry(key = it.key, config = it, size = it.size)
+        }.toMutableList().also {
+            it[sourceIndex] = placeholder
+        }
+        draggingConfig = sourceEntry
+        dragSourceBounds = itemBounds[sourceEntry.key] ?: Rect.Zero
+        dragOrigin = point
+        dragOffset = Offset.Zero
+        dropActive = true
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .onGloballyPositioned { pageBounds = it.boundsInRoot() },
     ) {
-        LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(MaterialTheme.colorScheme.background)
-                .padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+        PullToRefreshBox(
+            isRefreshing = !layoutMode &&
+                (viewModel.busy || AcademicSyncStatus.running || viewModel.laundryBusy),
+            onRefresh = {
+                if (!layoutMode && !AcademicSyncStatus.running) {
+                    if (viewModel.loggedIn) viewModel.refresh()
+                    viewModel.refreshLaundry(silent = true)
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
         ) {
-            if (viewModel.message.isNotBlank()) {
-                item {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background)
+                    .padding(horizontal = 16.dp),
+            ) {
+                if (viewModel.message.isNotBlank()) {
                     Text(
                         viewModel.message,
                         color = if (viewModel.message.contains("已更新")) Color(0xFF8FE0C5)
                         else Color(0xFFFFCC80),
-                        fontSize = 11.sp,
+                        fontSize = 10.sp,
+                        maxLines = 2,
+                        modifier = Modifier.padding(top = 8.dp),
                     )
                 }
-            }
-            modules.forEach { module ->
-                item(key = module.name) {
-                    when (module) {
-                        HomeModule.NEXT_CLASS -> NextClassCard(
-                            snapshot = viewModel.academicSnapshot,
-                            onClick = { onNavigate(Page.ACADEMIC) },
-                        )
-                        HomeModule.CAMPUS_CARD -> CampusCardHomeModule(
-                            viewModel = viewModel,
-                            onClick = { onNavigate(Page.CAMPUS_CARD) },
-                        )
-                        HomeModule.LEARNING -> LearningHomeModule(
-                            viewModel = viewModel,
-                            onClick = { onNavigate(Page.LEARNING) },
-                        )
-                        HomeModule.EXAM -> ExamHomeCard(
-                            snapshot = viewModel.academicSnapshot,
-                            onClick = { onNavigate(Page.EXAMS) },
-                        )
-                        HomeModule.ELECTRICITY -> ElectricityHomeModule(
-                            viewModel = viewModel,
-                            onConfigureRoom = onConfigureRoom,
-                            onAccessibilityPrompt = { accessibilityPromptVisible = true },
-                        )
-                        HomeModule.GRADES -> GradesHomeModule(
-                            viewModel = viewModel,
-                            onClick = { onNavigate(Page.GRADES) },
+                if (visibleConfigs.isEmpty()) {
+                    CardBlock(modifier = Modifier.padding(top = 10.dp)) {
+                        Text("首页还没有模块", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (layoutMode) "点击屏幕下方的“添加模块”开始配置。"
+                            else "点击右上角“布局”，再添加需要的模块。",
+                            color = Color(0xFF9CB6CC),
+                            fontSize = 11.sp,
                         )
                     }
                 }
-            }
-            if (viewModel.electricityFeatureEnabled && viewModel.automationStatus.isNotBlank()) {
-                item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(top = 8.dp),
+                ) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        state = gridState,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .onGloballyPositioned {
+                                gridBounds = it.boundsInRoot()
+                            },
+                        contentPadding = PaddingValues(
+                            bottom = if (layoutMode) 96.dp else 16.dp
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(
+                            items = renderedEntries,
+                            key = HomeGridEntry::key,
+                            span = { entry ->
+                                if (entry.size == HomeModuleSize.FULL) {
+                                    GridItemSpan(maxLineSpan)
+                                } else {
+                                    GridItemSpan(1)
+                                }
+                            },
+                        ) { entry ->
+                            val config = entry.config
+                            if (config == null) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(HOME_MODULE_HEIGHT)
+                                        .animateItem()
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(
+                                            if (dropActive) Color(0x22FFCC66)
+                                            else Color(0x141A3550)
+                                        )
+                                        .border(
+                                            width = if (dropActive) 3.dp else 2.dp,
+                                            color = if (dropActive) Color(0xFFFFCC66)
+                                            else Color(0xFF365571),
+                                            shape = RoundedCornerShape(18.dp),
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        if (dropActive) "松手放置" else "拖动到这里",
+                                        color = if (dropActive) Color(0xFFFFCC66)
+                                        else Color(0xFF718BA2),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(HOME_MODULE_HEIGHT)
+                                        .animateItem()
+                                        .onGloballyPositioned {
+                                            val bounds = it.boundsInRoot()
+                                            if (itemBounds[config.key] != bounds) {
+                                                itemBounds[config.key] = bounds
+                                            }
+                                        },
+                                ) {
+                                    HomeModuleFrame(
+                                        config = config,
+                                        viewModel = viewModel,
+                                        layoutMode = layoutMode,
+                                        showRemove = false,
+                                        onNavigate = onNavigate,
+                                        onConfigureRoom = onConfigureRoom,
+                                        onAccessibilityPrompt = {
+                                            accessibilityPromptVisible = true
+                                        },
+                                        onRemove = {
+                                            ordered = ordered.filterNot {
+                                                it.key == config.key
+                                            }
+                                            viewModel.updateHomeModules(ordered)
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    if (layoutMode) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .pointerInput(layoutMode, visibleConfigs) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = ::beginDrag,
+                                        onDrag = { change, amount ->
+                                            change.consume()
+                                            dragOffset += amount
+                                            updateDropPoint(dragOrigin + dragOffset)
+                                        },
+                                        onDragEnd = ::finishDrag,
+                                        onDragCancel = ::resetDrag,
+                                    )
+                                },
+                        )
+                        if (draggingConfig == null) {
+                            val buttonSize = with(density) { 32.dp.toPx() }
+                            val buttonInset = with(density) { 4.dp.toPx() }
+                            visibleConfigs.forEach { config ->
+                                val bounds = itemBounds[config.key] ?: return@forEach
+                                Box(
+                                    modifier = Modifier
+                                        .offset {
+                                            IntOffset(
+                                                x = (bounds.right - gridBounds.left -
+                                                    buttonSize - buttonInset).roundToInt(),
+                                                y = (bounds.top - gridBounds.top +
+                                                    buttonInset).roundToInt(),
+                                            )
+                                        }
+                                        .size(32.dp)
+                                        .zIndex(2f)
+                                        .clickable {
+                                            ordered = ordered.filterNot {
+                                                it.key == config.key
+                                            }
+                                            viewModel.updateHomeModules(ordered)
+                                        },
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .clip(RoundedCornerShape(50))
+                                            .background(Color(0xFFE34848)),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Text("×", color = Color.White, fontSize = 15.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (viewModel.electricityFeatureEnabled &&
+                    viewModel.automationStatus.isNotBlank()
+                ) {
                     Text(
                         viewModel.automationStatus,
                         color = Color(0xFF8FE0C5),
                         fontSize = 9.sp,
-                        maxLines = 2,
+                        modifier = Modifier.padding(bottom = 4.dp),
                     )
                 }
             }
-            item { Spacer(Modifier.height(16.dp)) }
+        }
+        draggingConfig?.let { config ->
+            val width = with(density) { dragSourceBounds.width.toDp() }
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            x = (dragSourceBounds.left - pageBounds.left + dragOffset.x)
+                                .roundToInt(),
+                            y = (dragSourceBounds.top - pageBounds.top + dragOffset.y)
+                                .roundToInt(),
+                        )
+                    }
+                    .width(width)
+                    .height(HOME_MODULE_HEIGHT)
+                    .zIndex(20f)
+                    .graphicsLayer {
+                        scaleX = 1.025f
+                        scaleY = 1.025f
+                    }
+                    .shadow(
+                        elevation = 18.dp,
+                        shape = RoundedCornerShape(18.dp),
+                    ),
+            ) {
+                HomeModuleFrame(
+                    config = config,
+                    viewModel = viewModel,
+                    layoutMode = true,
+                    showRemove = false,
+                    onNavigate = onNavigate,
+                    onConfigureRoom = onConfigureRoom,
+                    onAccessibilityPrompt = {
+                        accessibilityPromptVisible = true
+                    },
+                    onRemove = {},
+                )
+            }
+        }
+        if (layoutMode) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedButton(onClick = onFinishLayout) {
+                    Text("完成布局")
+                }
+                Button(onClick = onAddModule) {
+                    Text("＋ 添加模块")
+                }
+            }
+        }
+    }
+    LaunchedEffect(viewModel.laundryOrder?.orderId, viewModel.laundryLoggedIn) {
+        if (viewModel.laundryLoggedIn && viewModel.laundryOrder?.running == true) {
+            while (true) {
+                delay(30_000)
+                viewModel.refreshLaundry(silent = true)
+            }
         }
     }
     if (accessibilityPromptVisible) {
@@ -712,37 +1224,253 @@ private fun HomePage(
     }
 }
 
+private enum class HomeModuleCategory(val label: String) {
+    STUDY("学习规划"),
+    CAMPUS("校园生活"),
+    ACADEMIC("学业数据"),
+}
+
+private fun HomeModule.category(): HomeModuleCategory = when (this) {
+    HomeModule.NEXT_CLASS, HomeModule.LEARNING, HomeModule.EXAM -> HomeModuleCategory.STUDY
+    HomeModule.CAMPUS_CARD, HomeModule.UJING, HomeModule.ELECTRICITY,
+    HomeModule.DELIVERY -> HomeModuleCategory.CAMPUS
+    HomeModule.GRADES -> HomeModuleCategory.ACADEMIC
+}
+
+private fun HomeModule.description(): String = when (this) {
+    HomeModule.NEXT_CLASS -> "课程、时间、教室和倒计时"
+    HomeModule.LEARNING -> "作业、签到和最近截止事项"
+    HomeModule.EXAM -> "最近考试、地点和剩余时间"
+    HomeModule.GRADES -> "本学期 GPA、学分和课程数"
+    HomeModule.CAMPUS_CARD -> "余额、本月消费和最近交易"
+    HomeModule.UJING -> "运行倒计时、本月花费和最近记录"
+    HomeModule.ELECTRICITY -> "寝室剩余电量与查询入口"
+    HomeModule.DELIVERY -> "待取快递、货架位置和通知"
+}
+
+private fun HomeModule.isAvailable(
+    electricityEnabled: Boolean,
+    deliveryEnabled: Boolean,
+): Boolean = when (this) {
+    HomeModule.ELECTRICITY -> electricityEnabled
+    HomeModule.DELIVERY -> deliveryEnabled
+    else -> true
+}
+
+@Composable
+private fun HomeModuleFrame(
+    config: HomeModuleConfig,
+    viewModel: CampusViewModel,
+    layoutMode: Boolean,
+    showRemove: Boolean = layoutMode,
+    onNavigate: (Page) -> Unit,
+    onConfigureRoom: () -> Unit,
+    onAccessibilityPrompt: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    val context = LocalContext.current
+    Box(
+        modifier = Modifier.fillMaxSize(),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = if (layoutMode) 32.dp else 0.dp),
+        ) {
+            HomeWidgetBody(
+                config = config,
+                viewModel = viewModel,
+                interactive = !layoutMode,
+                onNavigate = onNavigate,
+                onConfigureRoom = onConfigureRoom,
+                onAccessibilityPrompt = onAccessibilityPrompt,
+            )
+        }
+        if (layoutMode && showRemove) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0xFFE34848))
+                        .clickable(onClick = onRemove),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("×", color = Color.White, fontSize = 15.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeWidgetBody(
+    config: HomeModuleConfig,
+    viewModel: CampusViewModel,
+    interactive: Boolean,
+    onNavigate: (Page) -> Unit,
+    onConfigureRoom: () -> Unit,
+    onAccessibilityPrompt: () -> Unit,
+) {
+    val clickAt = { page: Page ->
+        if (interactive) {
+            ({ onNavigate(page) })
+        } else {
+            null
+        }
+    }
+    when (config.module) {
+        HomeModule.NEXT_CLASS -> NextClassHomeModule(
+            snapshot = viewModel.academicSnapshot,
+            compact = config.size == HomeModuleSize.HALF,
+            onClick = clickAt(Page.ACADEMIC),
+        )
+        HomeModule.CAMPUS_CARD -> CampusCardHomeModule(
+            viewModel = viewModel,
+            compact = config.size == HomeModuleSize.HALF,
+            onClick = clickAt(Page.CAMPUS_CARD),
+        )
+        HomeModule.LEARNING -> LearningHomeModule(
+            viewModel = viewModel,
+            compact = config.size == HomeModuleSize.HALF,
+            onClick = clickAt(Page.LEARNING),
+        )
+        HomeModule.EXAM -> ExamHomeModule(
+            snapshot = viewModel.academicSnapshot,
+            compact = config.size == HomeModuleSize.HALF,
+            onClick = clickAt(Page.EXAMS),
+        )
+        HomeModule.ELECTRICITY -> ElectricityHomeModule(
+            viewModel = viewModel,
+            compact = config.size == HomeModuleSize.HALF,
+            enabled = interactive,
+            onConfigureRoom = onConfigureRoom,
+            onAccessibilityPrompt = onAccessibilityPrompt,
+        )
+        HomeModule.GRADES -> GradesHomeModule(
+            viewModel = viewModel,
+            compact = config.size == HomeModuleSize.HALF,
+            onClick = clickAt(Page.GRADES),
+        )
+        HomeModule.UJING -> UjingHomeModule(
+            viewModel = viewModel,
+            compact = config.size == HomeModuleSize.HALF,
+            onClick = clickAt(Page.LAUNDRY),
+        )
+        HomeModule.DELIVERY -> DeliveryHomeModule(
+            viewModel = viewModel,
+            compact = config.size == HomeModuleSize.HALF,
+            onClick = clickAt(Page.DELIVERY),
+        )
+    }
+}
+
+@Composable
+private fun HomeModuleCard(
+    title: String,
+    badge: String,
+    badgeColor: Color = Color(0xFF67C2FF),
+    onClick: (() -> Unit)?,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    title,
+                    modifier = Modifier.weight(1f),
+                    color = Color(0xFF9CB6CC),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Medium,
+                )
+                Text(badge, color = badgeColor, fontSize = 9.sp, maxLines = 1)
+            }
+            Spacer(Modifier.height(7.dp))
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                verticalArrangement = Arrangement.SpaceBetween,
+                content = content,
+            )
+        }
+    }
+}
+
 @Composable
 private fun CampusCardHomeModule(
     viewModel: CampusViewModel,
-    onClick: () -> Unit,
+    compact: Boolean,
+    onClick: (() -> Unit)?,
 ) {
-    DashboardCard(modifier = Modifier.clickable(onClick = onClick)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("校园卡", fontSize = 11.sp, color = Color(0xFF9CB6CC))
-            Spacer(Modifier.weight(1f))
-            if (viewModel.busy) {
-                CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 1.5.dp)
-            }
-        }
-        Text(
-            viewModel.card?.balance?.setScale(2, RoundingMode.HALF_UP)?.toPlainString() ?: "—",
-            fontSize = 24.sp,
-            fontFamily = FontFamily.Serif,
-        )
-        Text(
-            "本月 ${viewModel.card?.transactions?.size ?: 0} 笔 · 点击查看全部分类与明细",
-            color = if (viewModel.cardNeedsLogin) Color(0xFFFFCC80) else Color(0xFF67C2FF),
-            fontSize = 9.sp,
-        )
-        viewModel.card?.transactions?.firstOrNull()?.let { latest ->
+    val card = viewModel.card
+    HomeModuleCard(
+        title = "校园卡",
+        badge = if (viewModel.cardNeedsLogin) "需登录" else "本月",
+        badgeColor = if (viewModel.cardNeedsLogin) Color(0xFFFFCC80) else Color(0xFF67C2FF),
+        onClick = onClick,
+    ) {
+        Column {
             Text(
-                "最近  ${latest.place} · ${latest.amount?.let(::formatSigned) ?: "金额未识别"} 元",
+                card?.balance?.setScale(2, RoundingMode.HALF_UP)?.toPlainString() ?: "—",
+                fontSize = if (compact) 22.sp else 27.sp,
+                fontFamily = FontFamily.Serif,
+            )
+            Text(
+                "余额 · 元",
                 color = Color(0xFF9CB6CC),
                 fontSize = 9.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
             )
+        }
+        Column {
+            card?.transactions?.firstOrNull()?.let { latest ->
+                Text(
+                    latest.place,
+                    color = Color(0xFFEAF6FF),
+                    fontSize = 10.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    latest.amount?.let { "${formatSigned(it)} 元" } ?: "金额未识别",
+                    color = if (latest.isExpense) Color(0xFFFFCC66) else Color(0xFF8FE0C5),
+                    fontSize = 9.sp,
+                )
+            } ?: Text("暂无最近交易", color = Color(0xFF718BA2), fontSize = 9.sp)
+            Text(
+                "本月 ${card?.transactions?.size ?: 0} 笔",
+                color = Color(0xFF67C2FF),
+                fontSize = 9.sp,
+            )
+            if (!compact) {
+                card?.transactions?.drop(1)?.firstOrNull()?.let { previous ->
+                    Text(
+                        "${previous.place} · ${previous.amount?.let(::formatSigned) ?: "金额未识别"} 元",
+                        color = Color(0xFF718BA2),
+                        fontSize = 8.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }
@@ -750,25 +1478,35 @@ private fun CampusCardHomeModule(
 @Composable
 private fun ElectricityHomeModule(
     viewModel: CampusViewModel,
+    compact: Boolean,
+    enabled: Boolean,
     onConfigureRoom: () -> Unit,
     onAccessibilityPrompt: () -> Unit,
 ) {
     val context = LocalContext.current
-    DashboardCard {
-        Text("宿舍余电", fontSize = 11.sp, color = Color(0xFF9CB6CC))
+    HomeModuleCard(
+        title = "宿舍余电",
+        badge = if (viewModel.accessibilityEnabled) "可查询" else "需无障碍",
+        badgeColor = if (viewModel.accessibilityEnabled) Color(0xFF8FE0C5)
+        else Color(0xFFFFCC80),
+        onClick = null,
+    ) {
         Text(
             viewModel.electricityReading?.remaining ?: "—",
-            fontSize = 24.sp,
+            fontSize = if (compact) 22.sp else 27.sp,
             fontFamily = FontFamily.Serif,
         )
         Text(
             viewModel.electricityReading?.roomName ?: "尚未查询",
-            color = Color(0xFF718BA2),
+            color = Color(0xFF9CB6CC),
             fontSize = 9.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             Button(
                 onClick = {
+                    if (!enabled) return@Button
                     when {
                         !viewModel.roomPath.all(String::isNotBlank) -> onConfigureRoom()
                         !viewModel.accessibilityEnabled -> onAccessibilityPrompt()
@@ -776,11 +1514,15 @@ private fun ElectricityHomeModule(
                             Toast.makeText(context, "自动查询服务尚未就绪", Toast.LENGTH_SHORT).show()
                     }
                 },
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 6.dp),
-            ) { Text("查询余电", fontSize = 10.sp) }
+                enabled = enabled,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(32.dp),
+                contentPadding = PaddingValues(horizontal = 3.dp),
+            ) { Text("查询", fontSize = 9.sp) }
             OutlinedButton(
                 onClick = {
+                    if (!enabled) return@OutlinedButton
                     when {
                         !viewModel.roomPath.all(String::isNotBlank) -> onConfigureRoom()
                         !viewModel.accessibilityEnabled -> onAccessibilityPrompt()
@@ -788,9 +1530,12 @@ private fun ElectricityHomeModule(
                             Toast.makeText(context, "自动充值服务尚未就绪", Toast.LENGTH_SHORT).show()
                     }
                 },
-                modifier = Modifier.weight(1f),
-                contentPadding = PaddingValues(horizontal = 6.dp),
-            ) { Text("充值", fontSize = 10.sp) }
+                enabled = enabled,
+                modifier = Modifier
+                    .weight(1f)
+                    .height(32.dp),
+                contentPadding = PaddingValues(horizontal = 3.dp),
+            ) { Text("充值", fontSize = 9.sp) }
         }
     }
 }
@@ -798,69 +1543,532 @@ private fun ElectricityHomeModule(
 @Composable
 private fun LearningHomeModule(
     viewModel: CampusViewModel,
-    onClick: () -> Unit,
+    compact: Boolean,
+    onClick: (() -> Unit)?,
 ) {
     val items = viewModel.learningSnapshot?.items.orEmpty()
     val pending = items.count { it.kind == LearningItemKind.HOMEWORK && it.active }
     val signIns = items.count { it.kind == LearningItemKind.SIGN_IN && it.active }
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000)
-            now = LocalDateTime.now()
+    val nowMillis = rememberWallClockMillis(60_000)
+    val now = java.time.Instant.ofEpochMilli(nowMillis)
+        .atZone(ZoneId.systemDefault())
+        .toLocalDateTime()
+    val upcomingEvents = items
+        .filter {
+            it.active && (
+                it.kind == LearningItemKind.HOMEWORK ||
+                    it.kind == LearningItemKind.SIGN_IN
+                )
         }
-    }
-    val nextHomework = items.filter { it.kind == LearningItemKind.HOMEWORK && it.active }
-        .minByOrNull { it.eventAt ?: Long.MAX_VALUE }
-    val nextSignIn = items.filter { it.kind == LearningItemKind.SIGN_IN && it.active }
-        .minByOrNull { it.eventAt ?: Long.MAX_VALUE }
-    val nextEvent = listOfNotNull(nextHomework, nextSignIn)
-        .minByOrNull { it.eventAt ?: Long.MAX_VALUE }
-    DashboardCard(modifier = Modifier.clickable(onClick = onClick)) {
-        Text("学习通", fontSize = 11.sp, color = Color(0xFF9CB6CC))
-        Text(
-            "作业 $pending · 签到 $signIns",
-            fontSize = 14.sp,
-            fontFamily = FontFamily.Serif,
-        )
-        if (nextEvent != null) {
-            Text(
-                "${nextEvent.course} · ${nextEvent.title}",
-                color = Color(0xFF67C2FF),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                fontSize = 9.sp,
-            )
-            Text(
-                remainingTimeLabel(nextEvent.eventAt, now),
-                color = Color(0xFFFFCC66),
-                fontSize = 9.sp,
-            )
+        .sortedBy { it.eventAt ?: Long.MAX_VALUE }
+        .take(if (compact) 1 else 2)
+    HomeModuleCard(
+        title = "学习通",
+        badge = "待办 ${pending + signIns}",
+        onClick = onClick,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Column {
+                Text("$pending", fontSize = if (compact) 19.sp else 23.sp, fontFamily = FontFamily.Serif)
+                Text("作业", color = Color(0xFF9CB6CC), fontSize = 8.sp)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("$signIns", fontSize = if (compact) 19.sp else 23.sp, fontFamily = FontFamily.Serif)
+                Text("签到", color = Color(0xFF9CB6CC), fontSize = 8.sp)
+            }
+        }
+        if (upcomingEvents.isNotEmpty()) {
+            Column {
+                upcomingEvents.forEach { event ->
+                    Text(
+                        "${event.course} · ${event.title}",
+                        color = Color(0xFF67C2FF),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        fontSize = 9.sp,
+                    )
+                    Text(
+                        remainingTimeLabel(event.eventAt, now),
+                        color = Color(0xFFFFCC66),
+                        fontSize = 8.sp,
+                    )
+                }
+            }
         } else {
-            Text("暂无待交作业或进行中签到", color = Color(0xFF718BA2), fontSize = 9.sp)
+            Text("暂无待交作业或签到", color = Color(0xFF718BA2), fontSize = 9.sp)
         }
     }
 }
 
 @Composable
+private fun rememberWallClockMillis(intervalMillis: Long): Long {
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                nowMillis = System.currentTimeMillis()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(lifecycleOwner, intervalMillis) {
+        while (true) {
+            nowMillis = System.currentTimeMillis()
+            delay(intervalMillis)
+        }
+    }
+    return nowMillis
+}
+
+@Composable
 private fun GradesHomeModule(
     viewModel: CampusViewModel,
-    onClick: () -> Unit,
+    compact: Boolean,
+    onClick: (() -> Unit)?,
 ) {
     val snapshot = viewModel.academicSnapshot
     val currentSemester = snapshot?.semester.orEmpty()
     val scores = snapshot?.scores.orEmpty().filter { it.semester == currentSemester }
-    DashboardCard(modifier = Modifier.clickable(onClick = onClick)) {
-        Text("成绩", fontSize = 11.sp, color = Color(0xFF9CB6CC))
+    val best = scores.maxByOrNull { it.gradePoint }
+    HomeModuleCard(
+        title = "成绩",
+        badge = "本学期",
+        onClick = onClick,
+    ) {
+        Column {
+            Text(
+                formatGpa(AcademicMetrics.gpa(scores)),
+                fontSize = if (compact) 22.sp else 27.sp,
+                fontFamily = FontFamily.Serif,
+            )
+            Text("GPA", color = Color(0xFF9CB6CC), fontSize = 9.sp)
+        }
+        Column {
+            Text(
+                "${scores.size} 门 · ${formatCredit(AcademicMetrics.credits(scores))} 学分",
+                color = Color(0xFF67C2FF),
+                fontSize = 9.sp,
+            )
+            Text(
+                best?.let { "最高 ${it.course}" } ?: "暂无已评课程",
+                color = Color(0xFF718BA2),
+                fontSize = 9.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (!compact) {
+                val lowest = scores.minByOrNull { it.gradePoint }
+                Text(
+                    lowest?.let { "最低 ${it.course} · ${it.grade}" } ?: "暂无最低成绩",
+                    color = Color(0xFF718BA2),
+                    fontSize = 8.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UjingHomeModule(
+    viewModel: CampusViewModel,
+    compact: Boolean,
+    onClick: (() -> Unit)?,
+) {
+    val order = viewModel.laundryOrder?.takeIf { it.running }
+    val now = System.currentTimeMillis()
+    val monthStart = LocalDate.now()
+        .withDayOfMonth(1)
+        .atStartOfDay(ZoneId.systemDefault())
+        .toInstant()
+        .toEpochMilli()
+    val monthRecords = viewModel.laundryHistory.filter {
+        it.createdAt >= monthStart && it.amountUnit == "元"
+    }
+    val monthly = monthRecords.mapNotNull(UjingUsageRecord::amount)
+        .fold(BigDecimal.ZERO, BigDecimal::add)
+    val latest = viewModel.laundryHistory.maxByOrNull(UjingUsageRecord::createdAt)
+    HomeModuleCard(
+        title = "U净",
+        badge = if (order != null) "运行中" else if (viewModel.laundryLoggedIn) "本月" else "未登录",
+        badgeColor = if (order != null) Color(0xFF8FE0C5) else Color(0xFF67C2FF),
+        onClick = onClick,
+    ) {
+        if (order != null) {
+            val estimatedEnd = LaundryReminderScheduler.finishAtMillis(order)
+            val remaining = when {
+                order.remainSeconds > 0 ->
+                    (
+                        order.remainSeconds -
+                            (now - order.fetchedAt).coerceAtLeast(0) / 1_000
+                        ).coerceAtLeast(0L).toInt()
+                estimatedEnd != null -> ((estimatedEnd - now).coerceAtLeast(0) / 1_000).toInt()
+                else -> 0
+            }
+            Column {
+                Text(
+                    formatLaundryCountdown(remaining),
+                    fontSize = if (compact) 22.sp else 27.sp,
+                    fontFamily = FontFamily.Serif,
+                )
+                Text(
+                    listOfNotNull(order.storeName, order.deviceNo)
+                        .joinToString(" · ")
+                        .ifBlank { "${order.kind.label}订单" },
+                    color = Color(0xFF67C2FF),
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        } else {
+            Column {
+                Text(
+                    "¥${monthly.setScale(2, RoundingMode.HALF_UP)}",
+                    fontSize = if (compact) 22.sp else 27.sp,
+                    fontFamily = FontFamily.Serif,
+                )
+                Text(
+                    if (viewModel.laundryLoggedIn) "本月花费" else "登录后查看",
+                    color = Color(0xFF9CB6CC),
+                    fontSize = 9.sp,
+                )
+            }
+        }
+        Column {
+            val washers = viewModel.laundryHistory.count {
+                it.createdAt >= monthStart && it.kind == UjingUsageKind.WASH
+            }
+            val dryers = viewModel.laundryHistory.count {
+                it.createdAt >= monthStart && it.kind == UjingUsageKind.DRY
+            }
+            val water = viewModel.laundryHistory.count {
+                it.createdAt >= monthStart && it.kind == UjingUsageKind.WATER
+            }
+            if (compact) {
+                Text(
+                    "洗衣 $washers · 烘干 $dryers · 饮水 $water",
+                    color = Color(0xFF67C2FF),
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                )
+            } else {
+                val kindTotals = UjingUsageKind.entries
+                    .filter { it != UjingUsageKind.OTHER }
+                    .joinToString(" · ") { kind ->
+                        val total = viewModel.laundryHistory
+                            .filter {
+                                it.createdAt >= monthStart &&
+                                    it.kind == kind &&
+                                    it.amountUnit == "元"
+                            }
+                            .mapNotNull(UjingUsageRecord::amount)
+                            .fold(BigDecimal.ZERO, BigDecimal::add)
+                        "${kind.label} ¥${total.setScale(2, RoundingMode.HALF_UP)}"
+                    }
+                Text(
+                    kindTotals,
+                    color = Color(0xFF67C2FF),
+                    fontSize = 8.sp,
+                    maxLines = 1,
+                )
+            }
+            Text(
+                latest?.let {
+                    "${it.kind.label} · ${it.title}"
+                } ?: "暂无 U净记录",
+                color = Color(0xFF718BA2),
+                fontSize = 9.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun DeliveryHomeModule(
+    viewModel: CampusViewModel,
+    compact: Boolean,
+    onClick: (() -> Unit)?,
+) {
+    val sections = expressParcelSections(viewModel.expressParcels, System.currentTimeMillis())
+    val latest = sections.pending.firstOrNull()
+    HomeModuleCard(
+        title = "校园快递",
+        badge = "${sections.pending.size} 待取",
+        badgeColor = if (sections.pending.isEmpty()) Color(0xFF8FE0C5)
+        else Color(0xFFFFCC66),
+        onClick = onClick,
+    ) {
+        Column {
+            Text(
+                "${sections.pending.size}",
+                fontSize = if (compact) 22.sp else 27.sp,
+                fontFamily = FontFamily.Serif,
+            )
+            Text("待取快递", color = Color(0xFF9CB6CC), fontSize = 9.sp)
+        }
+        Column {
+            if (latest != null) {
+                Text(
+                    latest.courier,
+                    color = Color(0xFF67C2FF),
+                    fontSize = 9.sp,
+                )
+                Text(
+                    "${latest.location} · ${latest.shelfCode}",
+                    color = Color(0xFFEAF6FF),
+                    fontSize = 9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            } else {
+                Text("暂无待取通知", color = Color(0xFF718BA2), fontSize = 9.sp)
+            }
+            Text(
+                "已完成 ${sections.completed.size}",
+                color = Color(0xFF718BA2),
+                fontSize = 8.sp,
+            )
+            if (!compact) {
+                sections.pending.drop(1).firstOrNull()?.let { second ->
+                    Text(
+                        "${second.courier} · ${second.location} · ${second.shelfCode}",
+                        color = Color(0xFF9CB6CC),
+                        fontSize = 8.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LaundryPage(
+    viewModel: CampusViewModel,
+    modifier: Modifier,
+    onAccounts: () -> Unit,
+) {
+    var selectedKindName by rememberSaveable { mutableStateOf(UjingUsageKind.WASH.name) }
+    val selectedKind = runCatching {
+        UjingUsageKind.valueOf(selectedKindName)
+    }.getOrDefault(UjingUsageKind.WASH)
+    var now by remember { mutableStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(60_000)
+            now = System.currentTimeMillis()
+        }
+    }
+    val cutoff = now - 30L * 24 * 60 * 60 * 1_000
+    val recent = viewModel.laundryHistory.filter { it.createdAt >= cutoff }
+    val counts = UjingUsageKind.entries
+        .filter { it != UjingUsageKind.OTHER }
+        .associateWith { kind -> recent.count { it.kind == kind } }
+    val selectedRecords = recent.filter { it.kind == selectedKind }
+    val monthStart = LocalDate.now()
+        .withDayOfMonth(1)
+        .atStartOfDay(ZoneId.systemDefault())
+        .toInstant()
+        .toEpochMilli()
+    val monthlyAmount = selectedRecords
+        .filter { it.createdAt >= monthStart && it.amountUnit == "元" }
+        .mapNotNull(UjingUsageRecord::amount)
+        .fold(BigDecimal.ZERO, BigDecimal::add)
+    PullToRefreshBox(
+        isRefreshing = viewModel.laundryBusy,
+        onRefresh = {
+            if (viewModel.laundryLoggedIn && !viewModel.laundryBusy) {
+                viewModel.refreshLaundry()
+            }
+        },
+        modifier = modifier.fillMaxSize(),
+    ) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            item { Spacer(Modifier.height(4.dp)) }
+            item {
+                CardBlock {
+                    Text("U净", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        if (viewModel.laundryLoggedIn) {
+                            "最近 30 天 · 下拉刷新"
+                        } else {
+                            "尚未登录 U净"
+                        },
+                        color = if (viewModel.laundryLoggedIn) Color(0xFF8FE0C5)
+                        else Color(0xFFFFCC80),
+                        fontSize = 11.sp,
+                    )
+                    Text(
+                        "只读展示洗衣、烘干和饮水记录；金额来自官方订单详情或饮水记录。",
+                        color = Color(0xFF9CB6CC),
+                        fontSize = 9.sp,
+                    )
+                    if (!viewModel.laundryLoggedIn) {
+                        Button(onClick = onAccounts) { Text("前往账户登录") }
+                    }
+                    if (viewModel.laundryMessage.isNotBlank()) {
+                        Text(
+                            viewModel.laundryMessage,
+                            color = Color(0xFF67C2FF),
+                            fontSize = 10.sp,
+                        )
+                    }
+                }
+            }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf(
+                        UjingUsageKind.WASH,
+                        UjingUsageKind.DRY,
+                        UjingUsageKind.WATER,
+                    ).forEach { kind ->
+                        val selected = kind == selectedKind
+                        val label = "${kind.label} ${counts[kind] ?: 0}"
+                        if (selected) {
+                            Button(
+                                onClick = { selectedKindName = kind.name },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(42.dp),
+                                contentPadding = PaddingValues(horizontal = 2.dp),
+                            ) { Text(label, fontSize = 10.sp) }
+                        } else {
+                            OutlinedButton(
+                                onClick = { selectedKindName = kind.name },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(42.dp),
+                                contentPadding = PaddingValues(horizontal = 2.dp),
+                            ) { Text(label, fontSize = 10.sp) }
+                        }
+                    }
+                }
+            }
+            item {
+                CardBlock {
+                    Text(
+                        "${selectedKind.label} · 本月花费",
+                        color = Color(0xFF9CB6CC),
+                        fontSize = 10.sp,
+                    )
+                    Text(
+                        "¥${monthlyAmount.setScale(2, RoundingMode.HALF_UP)}",
+                        fontSize = 22.sp,
+                        fontFamily = FontFamily.Serif,
+                    )
+                    Text(
+                        "最近 30 天 ${selectedRecords.size} 条记录",
+                        color = Color(0xFF67C2FF),
+                        fontSize = 9.sp,
+                    )
+                }
+            }
+            viewModel.laundryOrder?.takeIf { it.running }?.let { order ->
+                item(key = "active-order") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(HOME_MODULE_HEIGHT),
+                    ) {
+                        UjingHomeModule(
+                            viewModel = viewModel,
+                            compact = false,
+                            onClick = null,
+                        )
+                    }
+                }
+            }
+            if (viewModel.laundryLoggedIn) {
+                item {
+                    Text(
+                        "${selectedKind.label}记录",
+                        color = Color(0xFF9CB6CC),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+                if (selectedRecords.isEmpty()) {
+                    item {
+                        CardBlock {
+                            Text("最近 30 天没有${selectedKind.label}记录", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                "完成一次洗衣后，可在这里查看设备、洗衣房、时间和状态。",
+                                color = Color(0xFF9CB6CC),
+                                fontSize = 10.sp,
+                            )
+                        }
+                    }
+                } else {
+                    selectedRecords.forEach { order ->
+                        item(key = order.id) {
+                            LaundryHistoryCard(order)
+                        }
+                    }
+                }
+            }
+            item { Spacer(Modifier.height(16.dp)) }
+        }
+    }
+}
+
+@Composable
+private fun LaundryHistoryCard(order: UjingUsageRecord) {
+    CardBlock {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                order.title.ifBlank { "U净记录" },
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+            )
+            Text(
+                "${order.kind.label} · ${order.statusText}",
+                color = if (order.kind == UjingUsageKind.WATER) {
+                    Color(0xFF67C2FF)
+                } else {
+                    Color(0xFFFFCC66)
+                },
+                fontSize = 10.sp,
+            )
+        }
+        order.storeName?.let {
+            Text(it, color = Color(0xFF67C2FF), fontSize = 11.sp)
+        }
         Text(
-            "本学期 GPA ${formatGpa(AcademicMetrics.gpa(scores))}",
-            fontSize = 16.sp,
-            fontFamily = FontFamily.Serif,
-        )
-        Text(
-            "${scores.size} 门已评课程 · ${formatCredit(AcademicMetrics.credits(scores))} 学分",
-            color = Color(0xFF67C2FF),
+            SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(Date(order.createdAt)),
+            color = Color(0xFF718BA2),
             fontSize = 10.sp,
+        )
+        order.amountText?.let {
+            Text(it, color = Color(0xFF8FE0C5), fontSize = 10.sp)
+        }
+        Text(
+            "记录尾号 ${order.id.drop(1).takeLast(6)}",
+            color = Color(0xFF718BA2),
+            fontSize = 9.sp,
         )
     }
 }
@@ -870,6 +2078,7 @@ private fun AccountPage(
     viewModel: CampusViewModel,
     modifier: Modifier,
     onLogin: () -> Unit,
+    onLaundryLogin: () -> Unit,
     vpnConnected: Boolean,
     onConnectVpn: () -> Unit,
     onDisconnectVpn: () -> Unit,
@@ -993,9 +2202,46 @@ private fun AccountPage(
         }
         item {
             CardBlock {
+                Text("U净", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    if (viewModel.laundryLoggedIn) {
+                        "已登录 ${viewModel.laundryPhoneMasked}"
+                    } else {
+                        "尚未登录"
+                    },
+                    color = if (viewModel.laundryLoggedIn) Color(0xFF8FE0C5)
+                    else Color(0xFFFFCC80),
+                    fontSize = 12.sp,
+                )
+                Text(
+                    "测试功能：读取全部可访问的洗衣、烘干和饮水记录，不会下单、付款、启动或控制设备。第三方登录可能使官方 U净 App 下线。",
+                    color = Color(0xFF9CB6CC),
+                    fontSize = 10.sp,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (viewModel.laundryLoggedIn) {
+                        OutlinedButton(onClick = onLaundryLogin) {
+                            Text("重新登录")
+                        }
+                        OutlinedButton(
+                            onClick = viewModel::logoutLaundry,
+                            enabled = !viewModel.laundryBusy,
+                        ) {
+                            Text("退出 U净")
+                        }
+                    } else {
+                        Button(onClick = onLaundryLogin) {
+                            Text("登录 U净")
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            CardBlock {
                 Text("本地数据", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "清空后会退出所有已保存账户，并删除课程、成绩、考试、校园卡、学习通和自动化配置。",
+                    "清空后会退出所有已保存账户，并删除课程、成绩、考试、校园卡、学习通、U净和自动化配置。",
                     color = Color(0xFF9CB6CC),
                     fontSize = 10.sp,
                 )
@@ -1036,6 +2282,7 @@ private fun ToolboxPage(
             "course" -> viewModel.updateCourseReminders(true)
             "exam" -> viewModel.updateExamReminders(true)
             "learning" -> viewModel.updateLearningHomeworkReminders(true)
+            "laundry" -> viewModel.updateLaundryReminder(true)
         }
     }
     val smsPermissionLauncher = rememberLauncherForActivityResult(
@@ -1044,6 +2291,7 @@ private fun ToolboxPage(
         val granted = result[Manifest.permission.READ_SMS] == true &&
             result[Manifest.permission.RECEIVE_SMS] == true
         if (granted) {
+            viewModel.updateNavigationVisibility(Page.DELIVERY.name, true)
             viewModel.updateExpressFeature(true)
         } else {
             Toast.makeText(
@@ -1060,7 +2308,42 @@ private fun ToolboxPage(
         ) != android.content.pm.PackageManager.PERMISSION_GRANTED
     val exactAlarmAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
         context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+    val fixedNavigationPages = setOf(Page.HOME, Page.TOOLBOX, Page.ACCOUNT)
+    val initialNavigationPages = viewModel.navigationOrder
+        .mapNotNull { name -> Page.entries.firstOrNull { it.name == name } }
+        .filterNot(fixedNavigationPages::contains)
+        .ifEmpty { Page.entries.filterNot(fixedNavigationPages::contains) }
+    var navigationPages by remember(viewModel.navigationOrder) {
+        mutableStateOf(initialNavigationPages)
+    }
+    val haptic = LocalHapticFeedback.current
+    val pageListState = rememberLazyListState()
+    val navigationListState = rememberLazyListState()
+    var navigationOrderDirty by remember { mutableStateOf(false) }
+    val navigationReorderState = rememberReorderableLazyListState(navigationListState) { from, to ->
+        val fromIndex = navigationPages.indexOfFirst { it.name == from.key }
+        val toIndex = navigationPages.indexOfFirst { it.name == to.key }
+        if (fromIndex >= 0 && toIndex >= 0 && fromIndex != toIndex) {
+            navigationPages = navigationPages.toMutableList().also {
+                it.add(toIndex, it.removeAt(fromIndex))
+            }
+            navigationOrderDirty = true
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
+    LaunchedEffect(navigationReorderState.isAnyItemDragging, navigationOrderDirty) {
+        if (navigationOrderDirty && !navigationReorderState.isAnyItemDragging) {
+            viewModel.updateNavigationOrder(
+                listOf(Page.HOME.name) +
+                    navigationPages.map(Page::name) +
+                    listOf(Page.TOOLBOX.name, Page.ACCOUNT.name)
+            )
+            navigationOrderDirty = false
+        }
+    }
     LazyColumn(
+        state = pageListState,
+        userScrollEnabled = !navigationReorderState.isAnyItemDragging,
         modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
@@ -1096,6 +2379,12 @@ private fun ToolboxPage(
                     ) { Text("奇安信 VPN") }
                 }
                 OutlinedButton(
+                    onClick = { openUjing(context) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp),
+                ) { Text("U净") }
+                OutlinedButton(
                     onClick = onAccessibilitySettings,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1110,7 +2399,138 @@ private fun ToolboxPage(
         }
         item {
             CardBlock {
-                Text("课程与事项提醒", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("导航栏与排序", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "首页固定在最上方。长按整行可调整顺序，松手后保存；开关控制是否显示，工具箱和账户固定保留。",
+                    color = Color(0xFF9CB6CC),
+                    fontSize = 10.sp,
+                )
+                LazyColumn(
+                    state = navigationListState,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 420.dp),
+                    userScrollEnabled = !navigationReorderState.isAnyItemDragging,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    items(navigationPages, key = Page::name) { navigationPage ->
+                        ReorderableItem(navigationReorderState, navigationPage.name) { isDragging ->
+                            val interactionSource = remember {
+                                MutableInteractionSource()
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 56.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        if (isDragging) Color(0xFF274E69)
+                                        else Color(0xFF10283D)
+                                    )
+                                    .longPressDraggableHandle(
+                                        interactionSource = interactionSource,
+                                        onDragStarted = {
+                                            haptic.performHapticFeedback(
+                                                HapticFeedbackType.LongPress
+                                            )
+                                        },
+                                        onDragStopped = {
+                                            haptic.performHapticFeedback(
+                                                HapticFeedbackType.TextHandleMove
+                                            )
+                                        },
+                                    )
+                                    .graphicsLayer {
+                                        scaleX = if (isDragging) 1.015f else 1f
+                                        scaleY = if (isDragging) 1.015f else 1f
+                                    }
+                                    .shadow(
+                                        elevation = if (isDragging) 12.dp else 0.dp,
+                                        shape = RoundedCornerShape(10.dp),
+                                    )
+                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text("⋮⋮", color = Color(0xFF718BA2), fontSize = 11.sp)
+                                Spacer(Modifier.width(7.dp))
+                                Column(Modifier.weight(1f)) {
+                                    if (navigationPage == Page.DELIVERY) {
+                                        Text("校园快递 · 测试", fontSize = 13.sp)
+                                        Text(
+                                            "只读取含学校货架号的短信，正文不保存；关闭后同时停用功能并隐藏导航。",
+                                            color = Color(0xFFFFCC80),
+                                            fontSize = 8.sp,
+                                        )
+                                    } else {
+                                        Text(navigationPage.label, fontSize = 13.sp)
+                                    }
+                                }
+                                when (navigationPage) {
+                                    Page.DELIVERY -> Switch(
+                                        checked = viewModel.expressFeatureEnabled &&
+                                            viewModel.expressSmsPermissionGranted,
+                                        onCheckedChange = { enabled ->
+                                            if (!enabled) {
+                                                viewModel.updateExpressFeature(false)
+                                                viewModel.updateNavigationVisibility(
+                                                    Page.DELIVERY.name,
+                                                    false,
+                                                )
+                                            } else {
+                                                viewModel.updateNavigationVisibility(
+                                                    Page.DELIVERY.name,
+                                                    true,
+                                                )
+                                                val hasPermissions =
+                                                    ContextCompat.checkSelfPermission(
+                                                        context,
+                                                        Manifest.permission.READ_SMS,
+                                                    ) == android.content.pm.PackageManager
+                                                        .PERMISSION_GRANTED &&
+                                                    ContextCompat.checkSelfPermission(
+                                                        context,
+                                                        Manifest.permission.RECEIVE_SMS,
+                                                    ) == android.content.pm.PackageManager
+                                                        .PERMISSION_GRANTED
+                                                if (hasPermissions) {
+                                                    viewModel.updateExpressFeature(true)
+                                                } else {
+                                                    smsPermissionLauncher.launch(
+                                                        arrayOf(
+                                                            Manifest.permission.READ_SMS,
+                                                            Manifest.permission.RECEIVE_SMS,
+                                                        )
+                                                    )
+                                                }
+                                            }
+                                        },
+                                    )
+                                    else -> Switch(
+                                        checked = viewModel.isNavigationVisible(navigationPage.name),
+                                        onCheckedChange = {
+                                            viewModel.updateNavigationVisibility(
+                                                navigationPage.name,
+                                                it,
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+                if (viewModel.expressMessage.isNotBlank()) {
+                    Text(
+                        viewModel.expressMessage,
+                        color = Color(0xFF67C2FF),
+                        fontSize = 9.sp,
+                    )
+                }
+            }
+        }
+        item {
+            CardBlock {
+                Text("事项提醒", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
@@ -1179,6 +2599,33 @@ private fun ToolboxPage(
                         },
                     )
                 }
+                HorizontalDivider(color = Color(0xFF24435D))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("U净洗衣完成提醒", fontSize = 13.sp)
+                        Text(
+                            "订单到达预计结束时间时提醒",
+                            color = Color(0xFF9CB6CC),
+                            fontSize = 10.sp,
+                        )
+                    }
+                    Switch(
+                        checked = viewModel.laundryReminderEnabled,
+                        onCheckedChange = { enabled ->
+                            if (enabled && needsNotificationPermission) {
+                                pendingReminderType = "laundry"
+                                notificationPermissionLauncher.launch(
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                )
+                            } else {
+                                viewModel.updateLaundryReminder(enabled)
+                            }
+                        },
+                    )
+                }
                 if (!exactAlarmAllowed) {
                     HorizontalDivider(color = Color(0xFF24435D))
                     Text(
@@ -1192,69 +2639,6 @@ private fun ToolboxPage(
                     ) {
                         Text("允许精确提醒")
                     }
-                }
-            }
-        }
-        item {
-            CardBlock {
-                Text("测试功能", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("校园快递", fontSize = 13.sp)
-                        Text(
-                            if (viewModel.expressFeatureEnabled) {
-                                "已开启，仅显示含学校货架号的取件短信"
-                            } else {
-                                "默认关闭，需要短信权限"
-                            },
-                            color = Color(0xFF9CB6CC),
-                            fontSize = 10.sp,
-                        )
-                    }
-                    Switch(
-                        checked = viewModel.expressFeatureEnabled &&
-                            viewModel.expressSmsPermissionGranted,
-                        onCheckedChange = { enabled ->
-                            if (!enabled) {
-                                viewModel.updateExpressFeature(false)
-                            } else {
-                                val hasPermissions =
-                                    ContextCompat.checkSelfPermission(
-                                        context,
-                                        Manifest.permission.READ_SMS,
-                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
-                                    ContextCompat.checkSelfPermission(
-                                        context,
-                                        Manifest.permission.RECEIVE_SMS,
-                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                                if (hasPermissions) {
-                                    viewModel.updateExpressFeature(true)
-                                } else {
-                                    smsPermissionLauncher.launch(
-                                        arrayOf(
-                                            Manifest.permission.READ_SMS,
-                                            Manifest.permission.RECEIVE_SMS,
-                                        )
-                                    )
-                                }
-                            }
-                        },
-                    )
-                }
-                Text(
-                    "测试功能：短信只在本机解析，不保存短信正文；识别规则可能随通知模板变化。",
-                    color = Color(0xFFFFCC80),
-                    fontSize = 9.sp,
-                )
-                if (viewModel.expressMessage.isNotBlank()) {
-                    Text(
-                        viewModel.expressMessage,
-                        color = Color(0xFF67C2FF),
-                        fontSize = 10.sp,
-                    )
                 }
             }
         }
@@ -1947,6 +3331,23 @@ private fun ExpressPage(
     modifier: Modifier,
     onOpenToolbox: () -> Unit,
 ) {
+    if (!viewModel.expressFeatureEnabled || !viewModel.expressSmsPermissionGranted) {
+        Column(
+            modifier = modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text("校园快递已关闭", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(10.dp))
+            OutlinedButton(onClick = onOpenToolbox) {
+                Text("前往工具箱开启")
+            }
+        }
+        return
+    }
     val sections = expressParcelSections(viewModel.expressParcels, System.currentTimeMillis())
     val pending = sections.pending
     val completed = sections.completed
@@ -1955,9 +3356,7 @@ private fun ExpressPage(
     PullToRefreshBox(
         isRefreshing = viewModel.expressBusy,
         onRefresh = {
-            if (viewModel.expressFeatureEnabled && viewModel.expressSmsPermissionGranted) {
-                viewModel.refreshExpress()
-            }
+            viewModel.refreshExpress()
         },
         modifier = modifier.fillMaxSize(),
     ) {
@@ -1973,12 +3372,8 @@ private fun ExpressPage(
                 CardBlock {
                     Text("校园快递 · 测试", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                     Text(
-                        when {
-                            !viewModel.expressFeatureEnabled -> "功能未开启，请先在工具箱开启"
-                            !viewModel.expressSmsPermissionGranted -> "短信权限不可用，请重新开启功能"
-                            recent.isEmpty() -> "最近 15 天没有有效取件短信"
-                            else -> "仅显示最近 15 天且含学校货架号的取件短信"
-                        },
+                        if (recent.isEmpty()) "最近 15 天没有有效取件短信"
+                        else "仅显示最近 15 天且含学校货架号的取件短信",
                         color = Color(0xFFFFCC80),
                         fontSize = 11.sp,
                     )
@@ -1987,11 +3382,6 @@ private fun ExpressPage(
                         color = Color(0xFF9CB6CC),
                         fontSize = 9.sp,
                     )
-                    if (!viewModel.expressFeatureEnabled || !viewModel.expressSmsPermissionGranted) {
-                        OutlinedButton(onClick = onOpenToolbox) {
-                            Text("前往工具箱开启")
-                        }
-                    }
                     if (viewModel.expressMessage.isNotBlank()) {
                         Text(
                             viewModel.expressMessage,
@@ -2001,45 +3391,43 @@ private fun ExpressPage(
                     }
                 }
             }
-            if (viewModel.expressFeatureEnabled && viewModel.expressSmsPermissionGranted) {
-                if (pending.isNotEmpty()) {
-                    item {
+            if (pending.isNotEmpty()) {
+                item {
+                    Text(
+                        "${pending.size} 件待取",
+                        color = Color(0xFF9CB6CC),
+                        fontSize = 11.sp,
+                    )
+                }
+            }
+            pending.forEach { parcel ->
+                item(key = parcel.id) {
+                    ExpressParcelCard(parcel) {
+                        viewModel.markExpressPicked(parcel.id)
+                        showCompleted = false
+                    }
+                }
+            }
+            if (completed.isNotEmpty()) {
+                item {
+                    OutlinedButton(
+                        onClick = { showCompleted = !showCompleted },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Text(
-                            "${pending.size} 件待取",
-                            color = Color(0xFF9CB6CC),
-                            fontSize = 11.sp,
+                            if (showCompleted) {
+                                "收起已完成取件（${completed.size}）"
+                            } else {
+                                "展开已完成取件（${completed.size}）"
+                            }
                         )
                     }
                 }
-                pending.forEach { parcel ->
+            }
+            if (showCompleted) {
+                completed.forEach { parcel ->
                     item(key = parcel.id) {
-                        ExpressParcelCard(parcel) {
-                            viewModel.markExpressPicked(parcel.id)
-                            showCompleted = false
-                        }
-                    }
-                }
-                if (completed.isNotEmpty()) {
-                    item {
-                        OutlinedButton(
-                            onClick = { showCompleted = !showCompleted },
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(
-                                if (showCompleted) {
-                                    "收起已完成取件（${completed.size}）"
-                                } else {
-                                    "展开已完成取件（${completed.size}）"
-                                }
-                            )
-                        }
-                    }
-                }
-                if (showCompleted) {
-                    completed.forEach { parcel ->
-                        item(key = parcel.id) {
-                            ExpressParcelCard(parcel, onMarkPicked = null)
-                        }
+                        ExpressParcelCard(parcel, onMarkPicked = null)
                     }
                 }
             }
@@ -2161,30 +3549,6 @@ private fun LearningSection(
                     }
                 }
             }
-        }
-    }
-}
-
-@Composable
-private fun ComingSoonPage(
-    title: String,
-    description: String,
-    modifier: Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(16.dp),
-    ) {
-        CardBlock {
-            Text(title, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            Text(description, color = Color(0xFF9CB6CC), fontSize = 12.sp)
-            Text(
-                "接口已预留，接入后直接在此页面展示。",
-                color = Color(0xFF718BA2),
-                fontSize = 10.sp,
-            )
         }
     }
 }
@@ -2453,7 +3817,11 @@ private fun courseColor(course: String): Color {
 }
 
 @Composable
-private fun NextClassCard(snapshot: AcademicSnapshot?, onClick: () -> Unit) {
+private fun NextClassHomeModule(
+    snapshot: AcademicSnapshot?,
+    compact: Boolean,
+    onClick: (() -> Unit)?,
+) {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -2462,28 +3830,47 @@ private fun NextClassCard(snapshot: AcademicSnapshot?, onClick: () -> Unit) {
         }
     }
     val next = AcademicSchedule.nextCourse(snapshot, now)
-    DashboardCard(modifier = Modifier.clickable(onClick = onClick)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text("下一节课", fontSize = 10.sp, color = Color(0xFF9CB6CC))
-            next?.let {
-                Text(
-                    remainingTimeLabel(
-                        it.startsAt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
-                        now,
-                    ),
-                    color = Color(0xFFFFCC66),
-                    fontSize = 9.sp,
-                )
-            }
-        }
+    HomeModuleCard(
+        title = "下一节课",
+        badge = next?.let {
+            remainingTimeLabel(
+                it.startsAt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli(),
+                now,
+            )
+        } ?: "近期",
+        badgeColor = Color(0xFFFFCC66),
+        onClick = onClick,
+    ) {
         when {
-            snapshot == null -> Text("同步课表后显示下一节课", fontSize = 12.sp)
-            next == null -> Text("近期没有课程安排", fontSize = 16.sp, fontFamily = FontFamily.Serif)
+            snapshot == null -> Text("同步课表后显示下一节课", fontSize = 11.sp)
+            next == null -> Text(
+                "近期没有课程安排",
+                fontSize = 16.sp,
+                fontFamily = FontFamily.Serif,
+            )
             else -> {
-                Text(next.entry.course, fontSize = 16.sp, fontFamily = FontFamily.Serif, maxLines = 1)
+                Text(
+                    next.entry.course,
+                    fontSize = if (compact) 16.sp else 18.sp,
+                    fontFamily = FontFamily.Serif,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (!compact) {
+                    Text(
+                        "${snapshot.semester} · 第 ${
+                            AcademicRules.currentWeek(
+                                snapshot.semesterStartDate,
+                                snapshot.currentWeek,
+                                now.toLocalDate(),
+                            )
+                        } 周",
+                        color = Color(0xFF718BA2),
+                        fontSize = 9.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 val classTime = ClassTimeTable.forPeriods(next.entry.periods, next.entry.room)
                 Text(
                     listOfNotNull(
@@ -2492,7 +3879,7 @@ private fun NextClassCard(snapshot: AcademicSnapshot?, onClick: () -> Unit) {
                         next.entry.periods,
                     ).joinToString(" · "),
                     color = Color(0xFF67C2FF),
-                    fontSize = 10.sp,
+                    fontSize = 9.sp,
                 )
                 Text(
                     listOf(next.entry.room, next.entry.teacher)
@@ -2500,6 +3887,8 @@ private fun NextClassCard(snapshot: AcademicSnapshot?, onClick: () -> Unit) {
                         .joinToString(" · "),
                     color = Color(0xFF9CB6CC),
                     fontSize = 9.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
         }
@@ -2507,7 +3896,11 @@ private fun NextClassCard(snapshot: AcademicSnapshot?, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ExamHomeCard(snapshot: AcademicSnapshot?, onClick: () -> Unit) {
+private fun ExamHomeModule(
+    snapshot: AcademicSnapshot?,
+    compact: Boolean,
+    onClick: (() -> Unit)?,
+) {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -2523,24 +3916,27 @@ private fun ExamHomeCard(snapshot: AcademicSnapshot?, onClick: () -> Unit) {
         .sortedBy { it.startsAt }
         .toList()
     val next = exams.firstOrNull()
-    DashboardCard(modifier = Modifier.clickable(onClick = onClick)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-        ) {
-            Text("最近考试", fontSize = 10.sp, color = Color(0xFF9CB6CC))
-            if (exams.isNotEmpty()) {
-                Text("${exams.size} 场待考", color = Color(0xFFFFCC66), fontSize = 10.sp)
-            }
-        }
+    HomeModuleCard(
+        title = "考试安排",
+        badge = "${exams.size} 场待考",
+        badgeColor = Color(0xFFFFCC66),
+        onClick = onClick,
+    ) {
         if (next == null) {
-            Text("暂无待考考试", fontSize = 12.sp)
-            return@DashboardCard
+            Text("暂无待考考试", fontSize = 11.sp)
+            Text(
+                "同步教务考试后显示最近安排",
+                color = Color(0xFF718BA2),
+                fontSize = 9.sp,
+            )
+            return@HomeModuleCard
         }
         Text(
             next.entry.course.ifBlank { "考试" },
             fontWeight = FontWeight.SemiBold,
-            fontSize = 15.sp,
+            fontSize = if (compact) 14.sp else 16.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
         Text(
             listOf(
@@ -2562,6 +3958,25 @@ private fun ExamHomeCard(snapshot: AcademicSnapshot?, onClick: () -> Unit) {
             color = Color(0xFF9CB6CC),
             fontSize = 9.sp,
         )
+        if (!compact) {
+            exams.getOrNull(1)?.let { second ->
+                Text(
+                    "下一场：${second.entry.course} · ${
+                        SimpleDateFormat("MM-dd HH:mm", Locale.CHINA).format(
+                            Date(
+                                second.startsAt.atZone(ZoneId.systemDefault())
+                                    .toInstant()
+                                    .toEpochMilli()
+                            )
+                        )
+                    }",
+                    color = Color(0xFF9CB6CC),
+                    fontSize = 8.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
@@ -2647,7 +4062,12 @@ private fun weekdayOrder(value: String): Int =
         .let { if (it < 0) 99 else it }
 
 @Composable
-private fun SideNavigation(selected: Page, onSelect: (Page) -> Unit) {
+private fun SideNavigation(
+    selected: Page,
+    pages: List<Page>,
+    onSelect: (Page) -> Unit,
+) {
+    val homePage = pages.firstOrNull { it == Page.HOME }
     Column(
         modifier = Modifier
             .width(108.dp)
@@ -2667,13 +4087,40 @@ private fun SideNavigation(selected: Page, onSelect: (Page) -> Unit) {
             color = Color(0xFF718BA2),
             fontSize = 8.sp,
         )
-        Spacer(Modifier.height(12.dp))
+        Text(
+            "首页固定 · 排序在工具箱",
+            color = Color(0xFF718BA2),
+            fontSize = 7.sp,
+        )
+        Spacer(Modifier.height(8.dp))
+        if (homePage != null) {
+            val active = selected == homePage
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (active) Color(0xFF1A3D57) else Color.Transparent)
+                    .clickable { onSelect(homePage) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    homePage.label,
+                    color = if (active) Color(0xFF67C2FF) else Color(0xFFB7CADB),
+                    fontSize = 12.sp,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
+        }
         LazyColumn(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Page.entries.forEach { page ->
-                item {
+            pages.filterNot {
+                it == Page.HOME || it == Page.TOOLBOX || it == Page.ACCOUNT
+            }.forEach { page ->
+                item(key = page.name) {
                     val active = page == selected
                     Box(
                         modifier = Modifier
@@ -2696,6 +4143,27 @@ private fun SideNavigation(selected: Page, onSelect: (Page) -> Unit) {
                     }
                 }
             }
+        }
+        Spacer(Modifier.height(4.dp))
+        pages.filter { it == Page.TOOLBOX || it == Page.ACCOUNT }.forEach { page ->
+            val active = page == selected
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(if (active) Color(0xFF1A3D57) else Color.Transparent)
+                    .clickable { onSelect(page) },
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    page.label,
+                    color = if (active) Color(0xFF67C2FF) else Color(0xFFB7CADB),
+                    fontSize = 12.sp,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                )
+            }
+            Spacer(Modifier.height(6.dp))
         }
     }
 }
@@ -2764,106 +4232,155 @@ private fun CardContent(card: CampusCard) {
 }
 
 @Composable
-private fun HomeLayoutDialog(
-    current: List<HomeModule>,
+private fun HomeModulePickerDialog(
+    current: List<HomeModuleConfig>,
     electricityAvailable: Boolean,
+    deliveryAvailable: Boolean,
     onDismiss: () -> Unit,
-    onSave: (List<HomeModule>) -> Unit,
+    onAdd: (HomeModuleConfig) -> Unit,
 ) {
-    var selected by remember(current) { mutableStateOf(current) }
-    val unselected = HomeModule.entries.filterNot(selected::contains)
-
-    fun label(module: HomeModule): String =
-        if (module == HomeModule.ELECTRICITY && !electricityAvailable) {
-            "${module.label}（需在工具箱开启）"
-        } else {
-            module.label
-        }
+    val selectedVariants = current.map(HomeModuleConfig::key).toSet()
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("自定义首页") },
+        title = { Text("添加首页模块") },
         text = {
             Column(
                 modifier = Modifier
                     .heightIn(max = 500.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-                Text(
-                    "已显示模块",
-                    color = Color(0xFF67C2FF),
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                selected.forEachIndexed { index, module ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(label(module), modifier = Modifier.weight(1f), fontSize = 12.sp)
-                        TextButton(
-                            onClick = {
-                                selected = selected.toMutableList().also {
-                                    val moved = it.removeAt(index)
-                                    it.add(index - 1, moved)
-                                }
-                            },
-                            enabled = index > 0,
-                            contentPadding = PaddingValues(4.dp),
-                        ) { Text("↑") }
-                        TextButton(
-                            onClick = {
-                                selected = selected.toMutableList().also {
-                                    val moved = it.removeAt(index)
-                                    it.add(index + 1, moved)
-                                }
-                            },
-                            enabled = index < selected.lastIndex,
-                            contentPadding = PaddingValues(4.dp),
-                        ) { Text("↓") }
-                        Switch(
-                            checked = true,
-                            onCheckedChange = {
-                                if (selected.size > 1) selected = selected - module
-                            },
-                        )
-                    }
-                }
-                if (unselected.isNotEmpty()) {
-                    HorizontalDivider(color = Color(0xFF24435D))
+                HomeModuleCategory.entries.forEach { category ->
                     Text(
-                        "可选模块",
+                        category.label,
                         color = Color(0xFF67C2FF),
                         fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
-                    unselected.forEach { module ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(label(module), modifier = Modifier.weight(1f), fontSize = 12.sp)
-                            Switch(
-                                checked = false,
-                                enabled = module != HomeModule.ELECTRICITY || electricityAvailable,
-                                onCheckedChange = { selected = selected + module },
-                            )
-                        }
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                    ) {
+                        HomeModule.entries.filter { it.category() == category }
+                            .forEach { module ->
+                                HomeModuleSize.entries.forEach { size ->
+                                    val config = HomeModuleConfig(module, size)
+                                    item(key = config.key) {
+                                        HomeModuleThumbnail(
+                                            config = config,
+                                            added = config.key in selectedVariants,
+                                            available = module.isAvailable(
+                                                electricityEnabled = electricityAvailable,
+                                                deliveryEnabled = deliveryAvailable,
+                                            ),
+                                            onAdd = { onAdd(config) },
+                                        )
+                                    }
+                                }
+                            }
                     }
                 }
             }
         },
         confirmButton = {
-            TextButton(
-                onClick = { onSave(selected) },
-                enabled = selected.isNotEmpty(),
-            ) { Text("保存布局") }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            TextButton(onClick = onDismiss) { Text("完成") }
         },
     )
+}
+
+@Composable
+private fun HomeModuleThumbnail(
+    config: HomeModuleConfig,
+    added: Boolean,
+    available: Boolean,
+    onAdd: () -> Unit,
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF0D1B2A)),
+        shape = RoundedCornerShape(14.dp),
+        modifier = Modifier
+            .width(154.dp)
+            .then(
+                if (available && !added) Modifier.clickable(onClick = onAdd)
+                else Modifier
+            ),
+    ) {
+        Column(
+            modifier = Modifier.padding(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(
+                "${config.module.label} · ${config.size.label}组件",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+            )
+            Text(
+                "${config.module.description()}\n${
+                    if (config.size == HomeModuleSize.HALF) "仅显示核心指标"
+                    else "扩展显示第二层数据"
+                }",
+                color = Color(0xFF718BA2),
+                fontSize = 8.sp,
+                minLines = 2,
+                maxLines = 2,
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(9.dp))
+                    .background(Color(0xFF17324A))
+                    .padding(7.dp),
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(
+                        if (config.size == HomeModuleSize.HALF) 0.58f else 1f
+                    ),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Box(
+                        Modifier
+                            .fillMaxWidth(0.68f)
+                            .height(5.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xFF67C2FF))
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxWidth(0.9f)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xFF355873))
+                    )
+                    Box(
+                        Modifier
+                            .fillMaxWidth(0.5f)
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(50))
+                            .background(Color(0xFF355873))
+                    )
+                }
+            }
+            when {
+                !available -> Text(
+                    "需在工具箱开启",
+                    color = Color(0xFFFFCC80),
+                    fontSize = 8.sp,
+                )
+                added -> Text(
+                    "已添加",
+                    color = Color(0xFF8FE0C5),
+                    fontSize = 8.sp,
+                )
+                else -> Text(
+                    "点击添加",
+                    color = Color(0xFF67C2FF),
+                    fontSize = 8.sp,
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -2977,21 +4494,57 @@ private fun LoginDialog(viewModel: CampusViewModel, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun DashboardCard(
-    modifier: Modifier = Modifier,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        shape = RoundedCornerShape(18.dp),
-        modifier = modifier.fillMaxWidth(),
-    ) {
-        Column(
-            modifier = Modifier.padding(11.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-            content = content,
-        )
-    }
+private fun LaundryLoginDialog(viewModel: CampusViewModel, onDismiss: () -> Unit) {
+    var phone by remember { mutableStateOf("") }
+    var code by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("登录 U净") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "使用 U净账号短信登录。JWT 仅加密保存在本机，不保存密码。登录可能使官方 U净 App 下线。",
+                    color = Color(0xFFFFCC80),
+                    fontSize = 11.sp,
+                )
+                OutlinedTextField(
+                    value = phone,
+                    onValueChange = { phone = it.filter(Char::isDigit).take(20) },
+                    label = { Text("手机号") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = code,
+                    onValueChange = { code = it.filter(Char::isDigit).take(8) },
+                    label = { Text("短信验证码") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (viewModel.laundryMessage.isNotBlank()) {
+                    Text(
+                        viewModel.laundryMessage,
+                        color = if (viewModel.laundryMessage.contains("已发送")) Color(0xFF8FE0C5)
+                        else Color(0xFFFFCC80),
+                        fontSize = 11.sp,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { viewModel.sendLaundryCode(phone) },
+                        enabled = !viewModel.laundryBusy && phone.length >= 6,
+                    ) { Text(if (viewModel.laundryCodeSent) "重新发送" else "发送验证码") }
+                    Button(
+                        onClick = { viewModel.loginLaundry(phone, code) },
+                        enabled = !viewModel.laundryBusy && phone.length >= 6 && code.length >= 4,
+                    ) { Text(if (viewModel.laundryBusy) "连接中…" else "登录") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("关闭") } },
+    )
 }
 
 @Composable
@@ -3036,6 +4589,32 @@ private fun openPerfectCampus(context: Context) {
     val launch = context.packageManager.getLaunchIntentForPackage("com.newcapec.mobile.ncp")
     if (launch != null) context.startActivity(launch)
     else Toast.makeText(context, "未安装完美校园", Toast.LENGTH_SHORT).show()
+}
+
+private fun openUjing(context: Context) {
+    val launch = context.packageManager.getLaunchIntentForPackage("com.midea.vm.washer")
+        ?: runCatching {
+            Intent(Intent.ACTION_VIEW, Uri.parse("ujing://index")).apply {
+                setPackage("com.midea.vm.washer")
+            }
+        }.getOrNull()
+    if (launch != null) {
+        context.startActivity(launch)
+    } else {
+        Toast.makeText(context, "未安装 U净", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun formatLaundryCountdown(seconds: Int): String {
+    val safe = seconds.coerceAtLeast(0)
+    val hours = safe / 3_600
+    val minutes = safe % 3_600 / 60
+    val remainingSeconds = safe % 60
+    return if (hours > 0) {
+        "%d:%02d:%02d".format(Locale.CHINA, hours, minutes, remainingSeconds)
+    } else {
+        "%02d:%02d".format(Locale.CHINA, minutes, remainingSeconds)
+    }
 }
 
 private fun openExactAlarmSettings(context: Context) {

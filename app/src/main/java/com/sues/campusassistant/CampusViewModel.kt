@@ -20,15 +20,21 @@ import com.sues.campusassistant.data.ExpressFeatureStore
 import com.sues.campusassistant.data.ExpressSmsImporter
 import com.sues.campusassistant.data.ExpressSmsStore
 import com.sues.campusassistant.data.HomeLayoutStore
-import com.sues.campusassistant.data.HomeModule
+import com.sues.campusassistant.data.HomeModuleConfig
 import com.sues.campusassistant.data.LearningStore
+import com.sues.campusassistant.data.NavigationOrderStore
 import com.sues.campusassistant.data.PendingLogin
 import com.sues.campusassistant.data.PerfectCampusClient
 import com.sues.campusassistant.data.SessionStore
+import com.sues.campusassistant.data.UjingClient
+import com.sues.campusassistant.data.UjingException
+import com.sues.campusassistant.data.UjingState
+import com.sues.campusassistant.data.UjingStore
 import com.sues.campusassistant.data.WebSessionCleaner
 import com.sues.campusassistant.model.CampusCard
 import com.sues.campusassistant.model.ElectricityReading
 import com.sues.campusassistant.model.ExpressParcel
+import com.sues.campusassistant.model.LaundryOrder
 import com.sues.campusassistant.model.PerfectCampusSession
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -43,8 +49,12 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     private val academicCredentials = AcademicCredentials(application)
     private val learningStore = LearningStore(application)
     private val homeLayoutStore = HomeLayoutStore(application)
+    private val navigationOrderStore = NavigationOrderStore(application)
     private val expressStore = ExpressSmsStore(application)
+    private val ujingStore = UjingStore(application)
+    private val ujingClient = UjingClient()
     private var session: PerfectCampusSession? = store.read()
+    private var ujingState: UjingState? = ujingStore.read()
     private var pendingLogin: PendingLogin? = null
 
     var deviceId: String = store.deviceId()
@@ -87,6 +97,10 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         private set
     var homeModules by mutableStateOf(homeLayoutStore.read())
         private set
+    var navigationOrder by mutableStateOf(navigationOrderStore.read())
+        private set
+    var navigationVisibility by mutableStateOf(navigationOrderStore.readVisibility())
+        private set
     var academicUsername by mutableStateOf(academicCredentials.read()?.username.orEmpty())
         private set
     var hasAcademicCredentials by mutableStateOf(academicUsername.isNotBlank())
@@ -103,6 +117,24 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         LearningReminderScheduler.isHomeworkEnabled(application)
     )
         private set
+    var laundryReminderEnabled by mutableStateOf(
+        LaundryReminderScheduler.isEnabled(application)
+    )
+        private set
+    var laundryLoggedIn by mutableStateOf(ujingState != null)
+        private set
+    var laundryPhoneMasked by mutableStateOf(ujingState?.session?.phone?.let(::maskPhone).orEmpty())
+        private set
+    var laundryOrder by mutableStateOf(ujingState?.order)
+        private set
+    var laundryHistory by mutableStateOf(ujingState?.history.orEmpty())
+        private set
+    var laundryBusy by mutableStateOf(false)
+        private set
+    var laundryCodeSent by mutableStateOf(false)
+        private set
+    var laundryMessage by mutableStateOf("")
+        private set
     var busy by mutableStateOf(false)
         private set
     var message by mutableStateOf(if (session == null) "尚未连接完美校园" else "")
@@ -112,7 +144,12 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         electricityReading = ElectricityAutomationStore.readResult(application)
         automationStatus = ElectricityAutomationStore.readStatus(application)
         accessibilityEnabled = AccessibilityStatus.isEnabled(application)
-        if (session != null) refresh()
+        if (session != null && card == null) refresh()
+        ujingState?.order?.takeIf {
+            it.running && laundryReminderEnabled
+        }?.let {
+            LaundryReminderScheduler.schedule(application, it)
+        }
     }
 
     fun sendCode(phone: String) {
@@ -187,9 +224,13 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         courseRemindersEnabled = AcademicReminderScheduler.isCourseEnabled(context)
         examRemindersEnabled = AcademicReminderScheduler.isExamEnabled(context)
         learningHomeworkRemindersEnabled = LearningReminderScheduler.isHomeworkEnabled(context)
+        laundryReminderEnabled = LaundryReminderScheduler.isEnabled(context)
         AcademicReminderScheduler.refresh(context, academicSnapshot)
         LearningReminderScheduler.refresh(context, learningSnapshot)
         NextClassWidgetProvider.updateAll(context)
+        if (ujingState?.order?.running == true) {
+            refreshLaundry(silent = true)
+        }
         if (ElectricityAutomationStore.consumeCompleted(context)) {
             needsReloginAfterElectricity = true
             message = "余电已更新；官方完美校园登录可能使校园卡会话失效"
@@ -318,6 +359,12 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    fun updateLaundryReminder(enabled: Boolean) {
+        LaundryReminderScheduler.setEnabled(getApplication(), enabled, laundryOrder)
+        laundryReminderEnabled = enabled
+        message = if (enabled) "U净洗衣完成提醒已开启" else "U净洗衣完成提醒已关闭"
+    }
+
     fun updateExpressFeature(enabled: Boolean) {
         val context = getApplication<Application>()
         if (enabled && !hasExpressSmsPermission(context)) {
@@ -369,14 +416,112 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         expressMessage = ""
     }
 
-    fun updateHomeModules(modules: List<HomeModule>) {
-        if (modules.isEmpty()) {
-            message = "首页至少保留一个模块"
+    fun sendLaundryCode(phone: String) {
+        val actualPhone = phone.trim()
+        if (actualPhone.length < 6 || laundryBusy) return
+        viewModelScope.launch {
+            laundryBusy = true
+            laundryMessage = ""
+            try {
+                withContext(Dispatchers.IO) { ujingClient.sendCode(actualPhone) }
+                laundryCodeSent = true
+                laundryMessage = "U净验证码已发送"
+            } catch (error: Exception) {
+                laundryMessage = friendly(error)
+            } finally {
+                laundryBusy = false
+            }
+        }
+    }
+
+    fun loginLaundry(phone: String, code: String) {
+        val actualPhone = phone.trim()
+        val actualCode = code.trim()
+        if (actualPhone.length < 6 || actualCode.length < 4 || laundryBusy) return
+        viewModelScope.launch {
+            laundryBusy = true
+            laundryMessage = ""
+            try {
+                val loginSession = withContext(Dispatchers.IO) {
+                    ujingClient.login(actualPhone, actualCode)
+                }
+                val state = UjingState(loginSession, null)
+                ujingStore.write(state)
+                ujingState = state
+                laundryLoggedIn = true
+                laundryPhoneMasked = maskPhone(actualPhone)
+                laundryOrder = null
+        laundryHistory = emptyList()
+                laundryCodeSent = false
+                LaundryReminderScheduler.cancel(getApplication())
+                refreshLaundryInternal(silent = false)
+            } catch (error: Exception) {
+                laundryMessage = friendly(error)
+            } finally {
+                laundryBusy = false
+            }
+        }
+    }
+
+    fun refreshLaundry(silent: Boolean = false) {
+        if (laundryBusy) return
+        val current = ujingState
+        if (current == null) {
+            if (!silent) laundryMessage = "请先在账户页登录 U净"
             return
         }
+        viewModelScope.launch {
+            laundryBusy = true
+            if (!silent) laundryMessage = ""
+            try {
+                refreshLaundryInternal(silent)
+            } catch (error: Exception) {
+                laundryMessage = friendly(error)
+            } finally {
+                laundryBusy = false
+            }
+        }
+    }
+
+    fun logoutLaundry() {
+        if (laundryBusy) {
+            laundryMessage = "请等待当前洗衣状态更新完成"
+            return
+        }
+        ujingStore.clear()
+        ujingState = null
+        laundryLoggedIn = false
+        laundryPhoneMasked = ""
+        laundryOrder = null
+        laundryHistory = emptyList()
+        laundryBusy = false
+        laundryCodeSent = false
+        LaundryReminderScheduler.cancel(getApplication())
+        laundryMessage = "已退出 U净并清除本机洗衣数据"
+    }
+
+    fun clearLaundryMessage() {
+        laundryMessage = ""
+    }
+
+    fun updateNavigationOrder(order: List<String>) {
+        navigationOrderStore.write(order)
+        navigationOrder = navigationOrderStore.read()
+    }
+
+    fun isNavigationVisible(pageName: String): Boolean =
+        if (pageName in setOf("HOME", "TOOLBOX", "ACCOUNT")) true
+        else navigationVisibility[pageName] ?: true
+
+    fun updateNavigationVisibility(pageName: String, visible: Boolean) {
+        if (pageName in setOf("HOME", "TOOLBOX", "ACCOUNT")) return
+        navigationOrderStore.writeVisible(pageName, visible)
+        navigationVisibility = navigationOrderStore.readVisibility()
+    }
+
+    fun updateHomeModules(modules: List<HomeModuleConfig>) {
         homeLayoutStore.write(modules)
         homeModules = homeLayoutStore.read()
-        message = "首页布局已保存"
     }
 
     fun dismissReloginPrompt() {
@@ -406,26 +551,30 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun clearAllLocalData(): Boolean {
-        if (busy || AcademicSyncStatus.running) {
+        if (busy || laundryBusy || AcademicSyncStatus.running) {
             message = "请等待当前操作结束后再清空本地数据"
             return false
         }
         val context = getApplication<Application>()
         store.clear()
         store.clearDeviceId()
+        ujingStore.clear()
         cardStore.clear()
         academicCredentials.clear()
         academicStore.clear()
         learningStore.clear()
         homeLayoutStore.clear()
+        navigationOrderStore.clear()
         expressStore.clear()
         ExpressFeatureStore.clear(context)
         ElectricityAutomationStore.clear(context)
         AcademicReminderScheduler.clear(context)
         LearningReminderScheduler.clear(context)
+        LaundryReminderScheduler.clear(context)
         WebSessionCleaner.clearAll(context)
 
         deviceId = store.deviceId()
+        ujingState = null
         session = null
         pendingLogin = null
         loggedIn = false
@@ -444,11 +593,21 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         expressBusy = false
         expressMessage = ""
         homeModules = homeLayoutStore.read()
+        navigationOrder = navigationOrderStore.read()
+        navigationVisibility = navigationOrderStore.readVisibility()
         academicUsername = ""
         hasAcademicCredentials = false
         courseRemindersEnabled = false
         examRemindersEnabled = false
         learningHomeworkRemindersEnabled = false
+        laundryReminderEnabled = LaundryReminderScheduler.isEnabled(context)
+        laundryLoggedIn = false
+        laundryPhoneMasked = ""
+        laundryOrder = null
+        laundryHistory = emptyList()
+        laundryBusy = false
+        laundryCodeSent = false
+        laundryMessage = ""
         NextClassWidgetProvider.updateAll(context)
         message = "本地数据已清空"
         return true
@@ -479,6 +638,55 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
             } finally {
                 busy = false
             }
+        }
+    }
+
+    private suspend fun refreshLaundryInternal(silent: Boolean) {
+        val current = ujingState ?: return
+        try {
+            val (order, history) = withContext(Dispatchers.IO) {
+                val running = ujingClient.fetchRunningOrder(current.session)
+                val washerAndDryer = ujingClient.fetchHistory(current.session)
+                val water = try {
+                    ujingClient.fetchWaterHistory(current.session)
+                } catch (error: UjingException) {
+                    if (error.authorizationFailure) throw error
+                    emptyList()
+                }
+                running to (washerAndDryer + water)
+                    .distinctBy { it.id }
+                    .sortedByDescending { it.createdAt }
+            }
+            val state = current.copy(order = order, history = history)
+            ujingStore.write(state)
+            ujingState = state
+            laundryOrder = order
+            laundryHistory = history
+            if (laundryReminderEnabled && order?.running == true) {
+                LaundryReminderScheduler.schedule(getApplication(), order)
+            } else {
+                LaundryReminderScheduler.cancel(getApplication())
+            }
+            if (!silent) {
+                laundryMessage = if (order == null) {
+                    "暂无进行中的 U净订单"
+                } else if (order.running) {
+                    "U净订单运行中"
+                } else {
+                    "订单状态：${order.statusRemark.ifBlank { "等待启动" }}"
+                }
+            }
+        } catch (error: UjingException) {
+            if (error.authorizationFailure) {
+                ujingStore.clear()
+                ujingState = null
+                laundryLoggedIn = false
+                laundryPhoneMasked = ""
+                laundryOrder = null
+                laundryHistory = emptyList()
+                LaundryReminderScheduler.cancel(getApplication())
+            }
+            throw error
         }
     }
 
@@ -523,8 +731,12 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun friendly(error: Throwable): String = when (error) {
+        is UjingException -> error.message
         is CampusException -> error.message.orEmpty()
         is IOException -> "网络连接失败，请检查网络后重试"
         else -> error.message ?: "操作暂未完成"
     }
+
+    private fun maskPhone(phone: String): String =
+        if (phone.length < 7) phone else "${phone.take(3)}****${phone.takeLast(4)}"
 }

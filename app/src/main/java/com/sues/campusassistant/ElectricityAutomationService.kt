@@ -61,7 +61,6 @@ class ElectricityAutomationService : AccessibilityService() {
     private var activePickerIndex = -1
     private var pickerScrollAttempts = 0
     private var homeReadyAt = 0L
-    private var returnAttempts = 0
     private var nextReturnAt = 0L
     private var returnDeadline = 0L
     private var action = ElectricityAutomationAction.QUERY
@@ -676,7 +675,6 @@ class ElectricityAutomationService : AccessibilityService() {
     private fun finishFlow(returnToApp: Boolean) {
         if (returnToApp) {
             stage = Stage.RETURN_TO_APP
-            returnAttempts = 0
             nextReturnAt = 0L
             returnDeadline = System.currentTimeMillis() + RETURN_TIMEOUT_MS
             ElectricityAutomationStore.writeStatus(this, "正在返回校园通")
@@ -692,7 +690,8 @@ class ElectricityAutomationService : AccessibilityService() {
             schedule()
             return
         }
-        val activePackage = rootInActiveWindow?.packageName?.toString()
+        val activePackage = windows.firstOrNull { it.isActive }?.root?.packageName?.toString()
+            ?: rootInActiveWindow?.packageName?.toString()
         if (activePackage == packageName) {
             stage = Stage.IDLE
             handler.removeCallbacksAndMessages(null)
@@ -700,19 +699,17 @@ class ElectricityAutomationService : AccessibilityService() {
             return
         }
         if (System.currentTimeMillis() >= returnDeadline) {
-            performGlobalAction(GLOBAL_ACTION_HOME)
             stage = Stage.IDLE
             handler.removeCallbacksAndMessages(null)
-            ElectricityAutomationStore.writeStatus(this, "余电已更新，请手动返回校园通")
+            runCatching { startActivity(returnIntent()) }
+            ElectricityAutomationStore.writeStatus(
+                this,
+                "余电已更新；若未自动切回，请点开校园通",
+            )
             return
         }
-        if (returnAttempts in listOf(3, 6)) {
-            runCatching { startActivity(returnIntent()) }
-        } else {
-            performGlobalAction(GLOBAL_ACTION_BACK)
-        }
-        returnAttempts++
-        nextReturnAt = System.currentTimeMillis() + 320
+        runCatching { startActivity(returnIntent()) }
+        nextReturnAt = System.currentTimeMillis() + 800
         schedule()
     }
 

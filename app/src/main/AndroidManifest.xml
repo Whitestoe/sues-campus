@@ -14,6 +14,7 @@
     <queries>
         <package android:name="com.newcapec.mobile.ncp" />
         <package android:name="com.legendsec.sslvpn" />
+        <package android:name="com.midea.vm.washer" />
     </queries>
 
     <application
