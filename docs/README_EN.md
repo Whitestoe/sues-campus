@@ -57,9 +57,10 @@ and removes expired items from the home dashboard immediately.
   Android accessibility service;
 - Qianxin VPN launch and accessibility-assisted connection;
 - Optional “Chaoxing event monitor · test” switch, disabled by default;
-- Daily GitHub Release checks plus a manual version and release-summary check in
-  the toolbox. APK downloads run through WorkManager with notification progress,
-  and SHA-256 is verified before handing the file to the Android installer;
+- Daily GitHub Release checks, with the manual update entry located in the
+  toolbox. Notes accumulate across skipped versions. APK downloads run through
+  WorkManager with notification progress, and SHA-256 is verified before
+  handing the file to the Android installer;
 - Android home-screen widget.
 
 When the monitor test is enabled, the app attempts to observe

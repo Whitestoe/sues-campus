@@ -81,10 +81,16 @@ internal object AndroidReleaseParser {
                 ))
             }
         }
-        val latest = candidates.maxWithOrNull { left, right ->
-            compareVersions(left.versionName, right.versionName)
-        } ?: return null
-        return latest.takeIf { compareVersions(it.versionName, currentVersion) > 0 }
+        val newerReleases = candidates
+            .filter { compareVersions(it.versionName, currentVersion) > 0 }
+            .sortedWith { left, right ->
+                compareVersions(right.versionName, left.versionName)
+            }
+        val latest = newerReleases.firstOrNull() ?: return null
+        val accumulatedNotes = newerReleases.joinToString("\n\n") { release ->
+            "版本 ${release.versionName}\n${release.releaseNotes}"
+        }.take(8_000)
+        return latest.copy(releaseNotes = accumulatedNotes)
     }
 
     fun compareVersions(left: String, right: String): Int {

@@ -7,9 +7,15 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.LinearProgressIndicator
@@ -18,11 +24,14 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.sues.campusassistant.data.AndroidUpdateViewModel
 import com.sues.campusassistant.ui.theme.DialogDismissButton
+import com.sues.campusassistant.ui.theme.SuesColors
 import java.io.File
 
 @Composable
@@ -66,7 +75,21 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
                         "当前版本 ${viewModel.currentVersionName} → " +
                             "新版本 ${release.versionName}"
                     )
-                    Text("更新内容\n${release.releaseNotes}")
+                    Text("更新内容")
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(220.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(SuesColors.Surface)
+                            .padding(12.dp)
+                            .verticalScroll(rememberScrollState())
+                    ) {
+                        Text(
+                            release.releaseNotes,
+                            color = SuesColors.SecondaryText,
+                        )
+                    }
                     Text(
                         "更新包只会从本项目的 GitHub Release 下载，并在安装前校验 SHA-256。"
                     )

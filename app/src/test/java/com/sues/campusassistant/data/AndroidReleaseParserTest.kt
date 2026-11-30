@@ -45,7 +45,11 @@ class AndroidReleaseParserTest {
         assertEquals("0.28.10", release?.versionName)
         assertEquals("SUES-Campus-0.28.10.apk", release?.apkName)
         assertEquals(digest, release?.sha256)
-        assertEquals("修复横屏侧栏\n优化 U净登录", release?.releaseNotes)
+        assertEquals(
+            "版本 0.28.10\n修复横屏侧栏\n优化 U净登录\n\n" +
+                "版本 0.28.9\n旧版本",
+            release?.releaseNotes,
+        )
     }
 
     @Test

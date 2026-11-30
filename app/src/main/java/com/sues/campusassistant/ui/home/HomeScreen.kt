@@ -429,7 +429,7 @@ fun HomeScreen(
                                         )
                                     }
                                     Text(
-                                        "前往账户页 ›",
+                                        "前往工具箱检查 ›",
                                         color = HomeWidgetTokens.Accent,
                                         fontSize = HomeWidgetTokens.SecondarySize,
                                     )

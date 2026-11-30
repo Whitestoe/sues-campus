@@ -7,6 +7,8 @@ import android.content.pm.ApplicationInfo
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Base64
 import android.view.View
 import android.view.WindowManager
@@ -79,6 +81,19 @@ class AcademicWebActivity : ComponentActivity() {
     private var parsedCourses: ParsedCourses? = null
     private var completed = false
     private var requestBrowser: (String) -> Unit = {}
+    private val syncTimeoutHandler = Handler(Looper.getMainLooper())
+    private val syncTimeoutTask = Runnable {
+        if (!completed) {
+            completed = true
+            AcademicSyncStatus.stop()
+            Toast.makeText(
+                this,
+                "教务刷新超时，请连接 VPN 后重试",
+                Toast.LENGTH_LONG,
+            ).show()
+            finish()
+        }
+    }
     private val syncMode by lazy {
         intent.getStringExtra(EXTRA_MODE)
             ?.let { runCatching { AcademicSyncMode.valueOf(it) }.getOrNull() }
@@ -91,6 +106,7 @@ class AcademicWebActivity : ComponentActivity() {
         if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true)
         }
+        syncTimeoutHandler.postDelayed(syncTimeoutTask, SYNC_TIMEOUT_MS)
         window.addFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
         setContent { AcademicScreen() }
     }
@@ -104,6 +120,7 @@ class AcademicWebActivity : ComponentActivity() {
         var status by remember { mutableStateOf("正在打开教务系统") }
         var showBrowser by remember { mutableStateOf(false) }
         requestBrowser = { reason ->
+            syncTimeoutHandler.removeCallbacks(syncTimeoutTask)
             status = reason
             window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
             showBrowser = true
@@ -674,6 +691,7 @@ class AcademicWebActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        syncTimeoutHandler.removeCallbacks(syncTimeoutTask)
         AcademicSyncStatus.stop()
         webView?.apply {
             stopLoading()
@@ -684,6 +702,7 @@ class AcademicWebActivity : ComponentActivity() {
     }
 
     companion object {
+        private const val SYNC_TIMEOUT_MS = 30_000L
         private const val LOGIN_URL = "https://jxfw.sues.edu.cn/student/login"
         private const val COURSE_URL = "https://jxfw.sues.edu.cn/student/for-std/course-table"
         private const val EXAM_URL = "https://jxfw.sues.edu.cn/student/for-std/exam-arrange"

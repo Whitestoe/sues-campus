@@ -217,6 +217,12 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         viewModel.onResume()
         resumePendingVpnIfReady()
+        val pendingMode = ElectricityAutomationStore.readPendingVpnMode(this)
+            .let { runCatching { AcademicSyncMode.valueOf(it) }.getOrNull() }
+        if (pendingMode != null && VpnStatus.isConnected(this)) {
+            ElectricityAutomationStore.writePendingVpnMode(this, "")
+            startActivity(AcademicWebActivity.intent(this, pendingMode))
+        }
     }
 
     override fun onPause() {
@@ -232,7 +238,10 @@ class MainActivity : ComponentActivity() {
         ) {
             return
         }
-        if (ElectricityAutomationService.requestVpnConnection()) {
+        val mode = ElectricityAutomationStore.readPendingVpnMode(this)
+            .let { runCatching { AcademicSyncMode.valueOf(it) }.getOrNull() }
+        if (mode == null) ElectricityAutomationStore.writePendingVpnMode(this, "")
+        if (ElectricityAutomationService.requestVpnConnection(mode)) {
             ElectricityAutomationStore.writePendingVpnResume(this, false)
             vpnResumeAttempts = 0
         } else if (vpnResumeAttempts++ < 20) {
@@ -282,6 +291,7 @@ private fun CampusApp(viewModel: CampusViewModel) {
     var academicConfigVisible by remember { mutableStateOf(false) }
     var clearDataConfirmVisible by remember { mutableStateOf(false) }
     var vpnAccessibilityPromptVisible by remember { mutableStateOf(false) }
+    var pendingVpnMode by remember { mutableStateOf<AcademicSyncMode?>(null) }
     var restrictedSettingsGuideVisible by remember { mutableStateOf(false) }
     val page = Page.entries.firstOrNull { it.name == pageName } ?: Page.HOME
     val visiblePages = viewModel.navigationOrder
@@ -340,15 +350,31 @@ private fun CampusApp(viewModel: CampusViewModel) {
         }
     }
 
-    fun requestVpnAutomation() {
+    fun requestVpnAutomation(mode: AcademicSyncMode? = null) {
         if (!AccessibilityStatus.isEnabled(context)) {
+            pendingVpnMode = mode
             vpnAccessibilityPromptVisible = true
             return
         }
         scope.launch {
             repeat(12) {
-                if (ElectricityAutomationService.requestVpnConnection()) {
+                if (ElectricityAutomationService.requestVpnConnection(mode)) {
                     vpnAccessibilityPromptVisible = false
+                    if (mode != null) {
+                        delay(30_000)
+                        val stillPending = ElectricityAutomationStore.readPendingVpnMode(context) ==
+                            mode.name
+                        if (stillPending && !VpnStatus.isConnected(context)) {
+                            ElectricityAutomationStore.writePendingVpnMode(context, "")
+                            ElectricityAutomationStore.writePendingVpnResume(context, false)
+                            AcademicSyncStatus.stop()
+                            Toast.makeText(
+                                context,
+                                "教务刷新超时，请手动连接 VPN 后重试",
+                                Toast.LENGTH_LONG,
+                            ).show()
+                        }
+                    }
                     return@launch
                 }
                 delay(250)
@@ -364,7 +390,11 @@ private fun CampusApp(viewModel: CampusViewModel) {
 
     fun startAcademicSync(mode: AcademicSyncMode) {
         if (AcademicSyncStatus.running) return
-        context.startActivity(AcademicWebActivity.intent(context, mode))
+        if (VpnStatus.isConnected(context)) {
+            context.startActivity(AcademicWebActivity.intent(context, mode))
+        } else {
+            requestVpnAutomation(mode)
+        }
     }
 
     LaunchedEffect(viewModel.loggedIn) {
@@ -489,7 +519,7 @@ private fun CampusApp(viewModel: CampusViewModel) {
                         layoutMode = layoutMode,
                         updateVersion = updateViewModel.state.release?.versionName,
                         onOpenWidget = { pageName = it.targetPage().name },
-                        onOpenUpdate = { pageName = Page.ACCOUNT.name },
+                        onOpenUpdate = { pageName = Page.TOOLBOX.name },
                         onConfigureRoom = { roomConfigVisible = true },
                         onAccessibilitySettings = { openAccessibilitySettings(context) },
                         onFinishLayout = { layoutMode = false },
@@ -568,7 +598,6 @@ private fun CampusApp(viewModel: CampusViewModel) {
                         },
                         onLogoutLearning = viewModel::logoutLearning,
                         onClearLocalData = { clearDataConfirmVisible = true },
-                        onCheckUpdates = updateViewModel::checkManually,
                     )
                 }
             }
@@ -658,6 +687,8 @@ private fun CampusApp(viewModel: CampusViewModel) {
             onDismissRequest = {
                 vpnAccessibilityPromptVisible = false
                 ElectricityAutomationStore.writePendingVpnResume(context, false)
+                ElectricityAutomationStore.writePendingVpnMode(context, "")
+                pendingVpnMode = null
             },
             title = { Text("需要开启无障碍服务") },
             text = {
@@ -671,6 +702,9 @@ private fun CampusApp(viewModel: CampusViewModel) {
                 TextButton(
                     onClick = {
                         vpnAccessibilityPromptVisible = false
+                        pendingVpnMode?.let {
+                            ElectricityAutomationStore.writePendingVpnMode(context, it.name)
+                        }
                         ElectricityAutomationStore.writePendingVpnResume(context, true)
                         openAccessibilitySettings(context)
                     }
@@ -680,6 +714,9 @@ private fun CampusApp(viewModel: CampusViewModel) {
                 TextButton(
                     onClick = {
                         vpnAccessibilityPromptVisible = false
+                        pendingVpnMode?.let {
+                            ElectricityAutomationStore.writePendingVpnMode(context, it.name)
+                        }
                         ElectricityAutomationStore.writePendingVpnResume(context, true)
                         openAppDetails(context)
                     }
@@ -1036,7 +1073,6 @@ private fun AccountPage(
     onLearning: () -> Unit,
     onLogoutLearning: () -> Unit,
     onClearLocalData: () -> Unit,
-    onCheckUpdates: () -> Unit,
 ) {
     LazyColumn(
         modifier = modifier
@@ -1046,19 +1082,6 @@ private fun AccountPage(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item { Spacer(Modifier.height(4.dp)) }
-        item {
-            CardBlock {
-                AccountSectionTitle("应用更新")
-                AccountDescription(
-                    "从 GitHub Release 检查正式 Android 版本，并查看新版本号和简洁更新内容。"
-                )
-                AccountSecondaryButton(
-                    text = "检查更新",
-                    onClick = onCheckUpdates,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
         item {
             CardBlock {
                 AccountSectionTitle("完美校园")
