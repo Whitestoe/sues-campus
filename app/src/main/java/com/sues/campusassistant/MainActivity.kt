@@ -1295,6 +1295,23 @@ private fun ToolboxPage(
                         .fillMaxWidth()
                         .height(42.dp),
                 ) { Text("无障碍服务设置") }
+                OutlinedButton(
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                            )
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp),
+                ) { Text("学习通通知使用权") }
+                Text(
+                    "授予通知使用权后，学习通 App 发布新通知会触发一次后台只读同步；不会读取或保存通知正文。",
+                    color = SuesColors.TertiaryText,
+                    fontSize = 9.sp,
+                )
                 Text(
                     "桌面小组件：长按桌面 → 小组件 → SUES 下一节课。",
                     color = SuesColors.TertiaryText,

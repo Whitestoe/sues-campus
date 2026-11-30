@@ -12,7 +12,9 @@ import androidx.core.content.ContextCompat
 import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
@@ -117,6 +119,7 @@ class LearningBackgroundWorker(
 
 object LearningBackgroundScheduler {
     private const val UNIQUE_WORK = "learning-background-refresh"
+    private const val UNIQUE_NOW = "learning-background-refresh-now"
 
     fun schedule(context: Context) {
         val request = PeriodicWorkRequestBuilder<LearningBackgroundWorker>(
@@ -144,5 +147,22 @@ object LearningBackgroundScheduler {
 
     fun cancel(context: Context) {
         WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK)
+        WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_NOW)
+    }
+
+    /** 学习通通知到达时立即排队；Worker 不会启动 WebView 或占用主界面。 */
+    fun runNow(context: Context) {
+        val request = OneTimeWorkRequestBuilder<LearningBackgroundWorker>()
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build()
+            )
+            .build()
+        WorkManager.getInstance(context).enqueueUniqueWork(
+            UNIQUE_NOW,
+            ExistingWorkPolicy.REPLACE,
+            request,
+        )
     }
 }
