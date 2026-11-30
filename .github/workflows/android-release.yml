@@ -16,6 +16,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Set up Java
         uses: actions/setup-java@v4
@@ -69,15 +71,23 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION_NAME=$(sed -n 's/^[[:space:]]*versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
+          PREVIOUS_TAG=$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^" 2>/dev/null || true)
+          if [ -n "$PREVIOUS_TAG" ]; then
+            NOTES=$(git log --pretty=format:'- %s' "$PREVIOUS_TAG..$GITHUB_REF_NAME")
+          else
+            NOTES="- 首个 Android 正式版本"
+          fi
+          printf '## 更新内容\n%s\n' "$NOTES" > release-notes.md
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" \
               "release-assets/SUES-Campus-$VERSION_NAME.apk" \
               "release-assets/SUES-Campus-$VERSION_NAME.apk.sha256" \
               --clobber
+            gh release edit "$GITHUB_REF_NAME" --notes-file release-notes.md
           else
             gh release create "$GITHUB_REF_NAME" \
               "release-assets/SUES-Campus-$VERSION_NAME.apk" \
               "release-assets/SUES-Campus-$VERSION_NAME.apk.sha256" \
               --title "SUES 校园通 $VERSION_NAME" \
-              --generate-notes
+              --notes-file release-notes.md
           fi
