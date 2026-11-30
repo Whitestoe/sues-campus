@@ -24,6 +24,7 @@ import com.sues.campusassistant.data.ChaoxingCourse
 import com.sues.campusassistant.data.ChaoxingSessionExpiredException
 import com.sues.campusassistant.data.ChaoxingVerificationRequiredException
 import com.sues.campusassistant.data.LearningStore
+import com.sues.campusassistant.data.LearningSessionStore
 import com.sues.campusassistant.data.identityKey
 import com.sues.campusassistant.model.LearningSnapshot
 import kotlinx.coroutines.CoroutineScope
@@ -156,7 +157,7 @@ class LearningWebActivity : ComponentActivity() {
                                     runOnUiThread { statusText.text = message }
                                 }
                             }
-                            saveAndFinish(snapshot)
+                            saveAndFinish(snapshot, courses, homeworkUrls)
                         } catch (error: Exception) {
                             handleSyncError(error)
                         }
@@ -291,9 +292,18 @@ class LearningWebActivity : ComponentActivity() {
         }
     }
 
-    private suspend fun saveAndFinish(snapshot: LearningSnapshot) {
+    private suspend fun saveAndFinish(
+        snapshot: LearningSnapshot,
+        courses: List<ChaoxingCourse>,
+        homeworkUrls: Map<String, String>,
+    ) {
         withContext(Dispatchers.IO) {
             LearningStore(this@LearningWebActivity).write(snapshot)
+            LearningSessionStore(this@LearningWebActivity).write(
+                displayName = snapshot.displayName,
+                courses = courses,
+                homeworkUrls = homeworkUrls,
+            )
         }
         CookieManager.getInstance().flush()
         Toast.makeText(this@LearningWebActivity, "学习通信息已更新", Toast.LENGTH_SHORT).show()

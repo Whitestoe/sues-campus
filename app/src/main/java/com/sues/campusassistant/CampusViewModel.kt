@@ -22,6 +22,7 @@ import com.sues.campusassistant.data.ExpressSmsStore
 import com.sues.campusassistant.data.HomeLayoutStore
 import com.sues.campusassistant.ui.home.model.HomeWidgetPlacement
 import com.sues.campusassistant.data.LearningStore
+import com.sues.campusassistant.data.LearningSessionStore
 import com.sues.campusassistant.data.NavigationOrderStore
 import com.sues.campusassistant.data.PendingLogin
 import com.sues.campusassistant.data.PerfectCampusClient
@@ -48,6 +49,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     private val academicStore = AcademicStore(application)
     private val academicCredentials = AcademicCredentials(application)
     private val learningStore = LearningStore(application)
+    private val learningSessionStore = LearningSessionStore(application)
     private val homeLayoutStore = HomeLayoutStore(application)
     private val navigationOrderStore = NavigationOrderStore(application)
     private val expressStore = ExpressSmsStore(application)
@@ -309,6 +311,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     fun logoutLearning() {
         val context = getApplication<Application>()
         learningStore.clear()
+        learningSessionStore.clear()
         learningSnapshot = null
         WebSessionCleaner.clearLearning()
         LearningReminderScheduler.clear(context)
@@ -564,6 +567,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         academicCredentials.clear()
         academicStore.clear()
         learningStore.clear()
+        learningSessionStore.clear()
         homeLayoutStore.clear()
         navigationOrderStore.clear()
         expressStore.clear()

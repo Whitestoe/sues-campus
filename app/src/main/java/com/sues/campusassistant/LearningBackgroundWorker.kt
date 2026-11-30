@@ -19,6 +19,7 @@ import androidx.work.WorkerParameters
 import com.sues.campusassistant.data.ChaoxingClient
 import com.sues.campusassistant.data.ChaoxingSessionExpiredException
 import com.sues.campusassistant.data.LearningStore
+import com.sues.campusassistant.data.LearningSessionStore
 import com.sues.campusassistant.model.LearningItem
 import com.sues.campusassistant.model.LearningSnapshot
 
@@ -30,7 +31,11 @@ class LearningBackgroundWorker(
         val context = applicationContext
         return try {
             val previous = LearningStore(context).read()
-            val snapshot = ChaoxingClient().fetch()
+            val routeSession = LearningSessionStore(context).read()
+            val snapshot = ChaoxingClient().fetch(
+                courses = routeSession?.courses,
+                homeworkUrls = routeSession?.homeworkUrls.orEmpty(),
+            )
             // 后台直连接口可能因缺少 WebView 课程上下文返回空结果，不能覆盖已有缓存。
             if (snapshot.items.isEmpty() && previous?.items?.isNotEmpty() == true) {
                 return Result.success()
