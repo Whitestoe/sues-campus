@@ -144,7 +144,6 @@ enum AcademicParser {
     private static func classTime(periods: String, room: String) -> (String, String) {
         let values = regexNumbers(periods)
         let start = values.first ?? 1
-        let end = values.dropFirst().first ?? start
         let category = roomCategory(room)
         switch start {
         case 1, 2: return ("08:15", "09:35")
@@ -173,7 +172,7 @@ enum AcademicParser {
         return .b
     }
 
-    private static enum RoomCategory {
+    private enum RoomCategory {
         case a
         case b
         case d
