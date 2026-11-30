@@ -1048,146 +1048,156 @@ private fun AccountPage(
         item { Spacer(Modifier.height(4.dp)) }
         item {
             CardBlock {
-                Text("应用更新", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "从 GitHub Release 检查正式 Android 版本，并查看新版本号和简洁更新内容。",
-                    color = SuesColors.SecondaryText,
-                    fontSize = 10.sp,
+                AccountSectionTitle("应用更新")
+                AccountDescription(
+                    "从 GitHub Release 检查正式 Android 版本，并查看新版本号和简洁更新内容。"
                 )
-                OutlinedButton(
+                AccountSecondaryButton(
+                    text = "检查更新",
                     onClick = onCheckUpdates,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("检查更新") }
+                )
             }
         }
         item {
             CardBlock {
-                Text("完美校园", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            when {
-                                viewModel.cardNeedsLogin -> "登录已失效，请重新连接"
-                                viewModel.loggedIn -> "已连接本机账户"
-                                else -> "尚未连接"
-                            },
-                    color = if (viewModel.loggedIn) SuesColors.Success else SuesColors.Notice,
-                    fontSize = 12.sp,
+                AccountSectionTitle("完美校园")
+                val connected = viewModel.loggedIn && !viewModel.cardNeedsLogin
+                AccountStatusText(
+                    text = when {
+                        viewModel.cardNeedsLogin -> "登录已失效，请重新连接"
+                        viewModel.loggedIn -> "已连接本机账户"
+                        else -> "尚未连接"
+                    },
+                    active = connected,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Button(onClick = onLogin) {
-                        Text(if (viewModel.loggedIn) "重新登录" else "连接账号")
+                if (viewModel.loggedIn) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AccountSecondaryButton(
+                            text = "重新登录",
+                            onClick = onLogin,
+                            modifier = Modifier.weight(1f),
+                        )
+                        AccountSecondaryButton(
+                            text = "断开",
+                            onClick = viewModel::disconnect,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
-                    if (viewModel.loggedIn) {
-                        OutlinedButton(onClick = viewModel::disconnect) { Text("断开") }
-                    }
+                } else {
+                    AccountPrimaryButton(
+                        text = "连接账号",
+                        onClick = onLogin,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
-                Text(
-                    "登录后官方完美校园 App 可能下线。",
-                    color = SuesColors.TertiaryText,
-                    fontSize = 10.sp,
-                )
+                AccountDescription("登录后官方完美校园 App 可能下线。")
             }
         }
         item {
             CardBlock {
-                Text("U净", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    if (viewModel.laundryLoggedIn) {
+                AccountSectionTitle("U净")
+                AccountStatusText(
+                    text = if (viewModel.laundryLoggedIn) {
                         "已登录 ${viewModel.laundryPhoneMasked}"
                     } else {
                         "尚未登录"
                     },
-                    color = if (viewModel.laundryLoggedIn) SuesColors.Success
-                    else SuesColors.Notice,
-                    fontSize = 12.sp,
+                    active = viewModel.laundryLoggedIn,
                 )
-                Text(
+                AccountDescription(
                     "读取洗衣、烘干、饮水记录，不会下单、付款或控制设备；登录可能使官方 U净 App 下线。",
-                    color = SuesColors.SecondaryText,
-                    fontSize = 10.sp,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (viewModel.laundryLoggedIn) {
-                        OutlinedButton(onClick = onLaundryLogin) {
-                            Text("重新登录")
-                        }
-                        OutlinedButton(
+                if (viewModel.laundryLoggedIn) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AccountSecondaryButton(
+                            text = "重新登录",
+                            onClick = onLaundryLogin,
+                            enabled = !viewModel.laundryBusy,
+                            modifier = Modifier.weight(1f),
+                        )
+                        AccountDangerButton(
+                            text = "退出 U净",
                             onClick = viewModel::logoutLaundry,
                             enabled = !viewModel.laundryBusy,
-                        ) {
-                            Text("退出 U净")
-                        }
-                    } else {
-                        Button(onClick = onLaundryLogin) {
-                            Text("登录 U净")
-                        }
+                            modifier = Modifier.weight(1f),
+                        )
                     }
+                } else {
+                    AccountPrimaryButton(
+                        text = "登录 U净",
+                        onClick = onLaundryLogin,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }
         item {
             CardBlock {
                 val snapshot = viewModel.learningSnapshot
-                Text("学习通", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    if (snapshot == null) "尚未登录" else {
+                AccountSectionTitle("学习通")
+                AccountStatusText(
+                    text = if (snapshot == null) "尚未登录" else {
                         snapshot.displayName.takeIf(String::isNotBlank) ?: "已登录"
                     },
-                    color = if (snapshot == null) SuesColors.Notice else SuesColors.Success,
-                    fontSize = 12.sp,
+                    active = snapshot != null,
                 )
-                Text(
+                AccountDescription(
                     "独立网页会话，不保存密码，不影响官方 App 登录。",
-                    color = SuesColors.SecondaryText,
-                    fontSize = 10.sp,
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (snapshot == null) {
-                        Button(onClick = onLearning) {
-                            Text("登录学习通")
-                        }
-                    }
-                    if (snapshot != null) {
-                        OutlinedButton(onClick = onLogoutLearning) {
-                            Text("退出学习通")
-                        }
+                if (snapshot == null) {
+                    AccountPrimaryButton(
+                        text = "登录学习通",
+                        onClick = onLearning,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AccountSecondaryButton(
+                            text = "切换账号",
+                            onClick = onLearning,
+                            modifier = Modifier.weight(1f),
+                        )
+                        AccountDangerButton(
+                            text = "退出学习通",
+                            onClick = onLogoutLearning,
+                            modifier = Modifier.weight(1f),
+                        )
                     }
                 }
             }
         }
         item {
             CardBlock {
-                Text("教务账号", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    if (viewModel.hasAcademicCredentials) {
+                AccountSectionTitle("教务账号")
+                AccountStatusText(
+                    text = if (viewModel.hasAcademicCredentials) {
                         "已在本机加密保存：${viewModel.academicUsername}"
                     } else {
                         "尚未保存教务账号"
                     },
-                    color = if (viewModel.hasAcademicCredentials) SuesColors.Success
-                    else SuesColors.Notice,
-                    fontSize = 12.sp,
+                    active = viewModel.hasAcademicCredentials,
                 )
-                Text(
+                AccountDescription(
                     "教务入口可直接访问；若学校网络策略调整，可手动连接 VPN 后重试。" +
                         "账号仅用于自动填写登录页，密码不写入日志。",
-                    color = SuesColors.SecondaryText,
-                    fontSize = 10.sp,
                 )
-                OutlinedButton(onClick = onConfigureAcademic) { Text("设置账号") }
+                AccountSecondaryButton(
+                    text = "设置账号",
+                    onClick = onConfigureAcademic,
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
         item {
             CardBlock {
-                Text("奇安信 VPN", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    if (vpnConnected) "已连接" else "未连接",
-                    color = if (vpnConnected) SuesColors.Success else SuesColors.Notice,
-                    fontSize = 12.sp,
+                AccountSectionTitle("奇安信 VPN")
+                AccountStatusText(
+                    text = if (vpnConnected) "已连接" else "未连接",
+                    active = vpnConnected,
                 )
-                Text(
+                AccountDescription(
                     "自动勾选协议并登录；断开需关闭奇安信 VPN 应用。",
-                    color = SuesColors.SecondaryText,
-                    fontSize = 10.sp,
                 )
                 if (!viewModel.accessibilityEnabled) {
                     Text(
@@ -1197,33 +1207,121 @@ private fun AccountPage(
                     )
                 }
                 if (vpnConnected) {
-                    OutlinedButton(onClick = onDisconnectVpn) { Text("断开 VPN") }
+                    AccountSecondaryButton(
+                        text = "断开 VPN",
+                        onClick = onDisconnectVpn,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 } else {
-                    Button(onClick = onConnectVpn) { Text("连接 VPN") }
+                    AccountPrimaryButton(
+                        text = "连接 VPN",
+                        onClick = onConnectVpn,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
                 }
             }
         }
         item {
             CardBlock {
-                Text("本地数据", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
-                Text(
+                AccountSectionTitle("本地数据")
+                AccountDescription(
                     "清空后会退出所有已保存账户，并删除课程、成绩、考试、校园卡、学习通、U净和自动化配置。",
-                    color = SuesColors.SecondaryText,
-                    fontSize = 10.sp,
                 )
-                OutlinedButton(
+                AccountDangerButton(
+                    text = "清空本地数据",
                     onClick = onClearLocalData,
                     enabled = !viewModel.busy && !AcademicSyncStatus.running,
-                    colors = ButtonDefaults.outlinedButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
-                ) {
-                    Text("清空本地数据")
-                }
+                    modifier = Modifier.fillMaxWidth(),
+                )
             }
         }
         item { Spacer(Modifier.height(16.dp)) }
     }
+}
+
+@Composable
+private fun AccountSectionTitle(text: String) {
+    Text(
+        text,
+        color = SuesColors.PrimaryText,
+        fontSize = 18.sp,
+        fontWeight = FontWeight.SemiBold,
+    )
+}
+
+@Composable
+private fun AccountStatusText(text: String, active: Boolean) {
+    Text(
+        text,
+        color = if (active) SuesColors.Success else SuesColors.Notice,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Medium,
+    )
+}
+
+@Composable
+private fun AccountDescription(text: String) {
+    Text(
+        text,
+        color = SuesColors.SecondaryText,
+        fontSize = 10.sp,
+    )
+}
+
+@Composable
+private fun AccountPrimaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    Button(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.height(38.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = SuesColors.Primary,
+            contentColor = SuesColors.OnPrimary,
+            disabledContainerColor = SuesColors.PrimaryContainer,
+            disabledContentColor = SuesColors.TertiaryText,
+        ),
+    ) { Text(text) }
+}
+
+@Composable
+private fun AccountSecondaryButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.height(38.dp),
+        colors = ButtonDefaults.outlinedButtonColors(
+            contentColor = SuesColors.Primary,
+            disabledContentColor = SuesColors.TertiaryText,
+        ),
+    ) { Text(text) }
+}
+
+@Composable
+private fun AccountDangerButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+) {
+    OutlinedButton(
+        onClick = onClick,
+        enabled = enabled,
+        modifier = modifier.height(38.dp),
+        colors = ButtonDefaults.outlinedButtonColors(
+            contentColor = SuesColors.Error,
+            disabledContentColor = SuesColors.TertiaryText,
+        ),
+    ) { Text(text) }
 }
 
 @Composable
