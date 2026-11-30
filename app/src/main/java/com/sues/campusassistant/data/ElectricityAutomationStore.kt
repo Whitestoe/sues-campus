@@ -12,6 +12,7 @@ object ElectricityAutomationStore {
     private const val KEY_PATH = "room_path"
     private const val KEY_PENDING_VPN_RESUME = "pending_vpn_resume"
     private const val KEY_FEATURE_ENABLED = "feature_enabled"
+    private const val KEY_RESTRICTED_SETTINGS_GUIDE_SHOWN = "restricted_settings_guide_shown"
 
     val roomPathLabels = listOf(
         "电控校区",
@@ -89,6 +90,13 @@ object ElectricityAutomationStore {
 
     fun hasPendingVpnResume(context: Context): Boolean =
         preferences(context).getBoolean(KEY_PENDING_VPN_RESUME, false)
+
+    fun hasShownRestrictedSettingsGuide(context: Context): Boolean =
+        preferences(context).getBoolean(KEY_RESTRICTED_SETTINGS_GUIDE_SHOWN, false)
+
+    fun markRestrictedSettingsGuideShown(context: Context) {
+        preferences(context).edit().putBoolean(KEY_RESTRICTED_SETTINGS_GUIDE_SHOWN, true).apply()
+    }
 
     fun clear(context: Context) {
         preferences(context).edit().clear().commit()

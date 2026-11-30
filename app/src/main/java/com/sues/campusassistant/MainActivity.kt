@@ -281,6 +281,7 @@ private fun CampusApp(viewModel: CampusViewModel) {
     var academicConfigVisible by remember { mutableStateOf(false) }
     var clearDataConfirmVisible by remember { mutableStateOf(false) }
     var vpnAccessibilityPromptVisible by remember { mutableStateOf(false) }
+    var restrictedSettingsGuideVisible by remember { mutableStateOf(false) }
     val page = Page.entries.firstOrNull { it.name == pageName } ?: Page.HOME
     val visiblePages = viewModel.navigationOrder
         .mapNotNull { name -> Page.entries.firstOrNull { it.name == name } }
@@ -294,6 +295,16 @@ private fun CampusApp(viewModel: CampusViewModel) {
     val scope = rememberCoroutineScope()
     var vpnConnected by remember { mutableStateOf(VpnStatus.isConnected(context)) }
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    LaunchedEffect(Unit) {
+        if (
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            !AccessibilityStatus.isEnabled(context) &&
+            !ElectricityAutomationStore.hasShownRestrictedSettingsGuide(context)
+        ) {
+            restrictedSettingsGuideVisible = true
+        }
+    }
 
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
@@ -529,6 +540,7 @@ private fun CampusApp(viewModel: CampusViewModel) {
                         viewModel = viewModel,
                         modifier = Modifier.fillMaxSize(),
                         onAccessibilitySettings = { openAccessibilitySettings(context) },
+                        onOpenAppDetails = { openAppDetails(context) },
                         onConfigureRoom = { roomConfigVisible = true },
                         onCheckUpdates = updateViewModel::checkManually,
                     )
@@ -670,6 +682,41 @@ private fun CampusApp(viewModel: CampusViewModel) {
                         openAppDetails(context)
                     }
                 ) { Text("应用信息") }
+            },
+        )
+    }
+    if (restrictedSettingsGuideVisible) {
+        AlertDialog(
+            onDismissRequest = {
+                restrictedSettingsGuideVisible = false
+                ElectricityAutomationStore.markRestrictedSettingsGuideShown(context)
+            },
+            title = { Text("首次使用：解除应用限制") },
+            text = {
+                Text(
+                    "Android 13 及以上会限制侧载应用启用无障碍服务。\n\n" +
+                        "1. 点击下方“打开应用信息”\n" +
+                        "2. 点击右上角菜单，选择“允许受限设置”\n" +
+                        "3. 返回后进入“无障碍设置”，开启“SUES 校园通”\n\n" +
+                        "该引导只显示一次，之后可在工具箱中重新查看。"
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        restrictedSettingsGuideVisible = false
+                        ElectricityAutomationStore.markRestrictedSettingsGuideShown(context)
+                        openAppDetails(context)
+                    }
+                ) { Text("打开应用信息") }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        restrictedSettingsGuideVisible = false
+                        ElectricityAutomationStore.markRestrictedSettingsGuideShown(context)
+                    }
+                ) { Text("稍后") }
             },
         )
     }
@@ -1166,6 +1213,7 @@ private fun ToolboxPage(
     viewModel: CampusViewModel,
     modifier: Modifier,
     onAccessibilitySettings: () -> Unit,
+    onOpenAppDetails: () -> Unit,
     onConfigureRoom: () -> Unit,
     onCheckUpdates: () -> Unit,
 ) {
@@ -1338,6 +1386,37 @@ private fun ToolboxPage(
                         .fillMaxWidth()
                         .height(42.dp),
                 ) { Text("检查更新") }
+            }
+        }
+        item {
+            CardBlock {
+                Text("首次安装与无障碍", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "Android 13 及以上若无法启用无障碍服务：先打开应用信息，点击右上角菜单" +
+                        "选择“允许受限设置”，再进入无障碍设置开启“SUES 校园通”。",
+                    color = SuesColors.Notice,
+                    fontSize = 10.sp,
+                )
+                Text(
+                    if (viewModel.accessibilityEnabled) "无障碍服务已启用" else "无障碍服务未启用",
+                    color = if (viewModel.accessibilityEnabled) SuesColors.Success
+                    else SuesColors.TertiaryText,
+                    fontSize = 10.sp,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = onOpenAppDetails,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(42.dp),
+                    ) { Text("应用信息") }
+                    Button(
+                        onClick = onAccessibilitySettings,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(42.dp),
+                    ) { Text("无障碍设置") }
+                }
             }
         }
         item {
