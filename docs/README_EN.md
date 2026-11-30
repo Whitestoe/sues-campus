@@ -1,6 +1,6 @@
 # SUES Campus
 
-[简体中文](README.md) | **English**
+[简体中文](../README.md) | **English**
 
 > **Unofficial project.** This app is independently developed and maintained for
 > personal learning, research, and private use. It is not affiliated with,
@@ -10,7 +10,7 @@
 > availability, completeness, accuracy, or continued operation. Open-source
 > license compliance does not guarantee compliance with university or
 > third-party terms of service. Rights granted by this project are governed by
-> the `GPL-3.0-only` license.
+> GNU General Public License v3.0 (GPL-3.0).
 
 > **AI-assisted development disclosure.** Generative AI tools were used for
 > requirements analysis, code generation, refactoring, test cases, and
@@ -18,7 +18,7 @@
 > and data handling rules, build and release decisions, and real-device
 > verification. AI output may contain errors, omissions, or security risks.
 > Review the source code and verify it independently before use. This
-> disclosure does not alter the `GPL-3.0-only` license, third-party copyright
+> disclosure does not alter the project's GPL-3.0 license, third-party copyright
 > notices, or the user's responsibility to comply with university and
 > third-party terms of service.
 
@@ -28,9 +28,9 @@
 - iOS: SwiftUI foundation, version `0.1.0`
 - Android uses Kotlin, Jetpack Compose, and Material 3
 - iOS uses SwiftUI and WebKit
-- Both platforms use GPL-3.0-only
+- Both platforms use GPL-3.0
 
-See [docs/IOS_INSTALL_SIDESTORE.md](docs/IOS_INSTALL_SIDESTORE.md) for free iOS
+See [IOS_INSTALL_SIDESTORE.md](IOS_INSTALL_SIDESTORE.md) for free iOS
 signing and installation.
 
 ## Shared features
@@ -137,12 +137,12 @@ xcodebuild \
 
 ## License
 
-This project is licensed under GNU General Public License v3.0 only
-(`GPL-3.0-only`). The complete text is in [LICENSE](LICENSE). If you distribute
-a modified version or APK, provide the corresponding complete source code,
-build instructions, license text, and existing copyright notices. Third-party
-sources and dependencies are listed in
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+This project is licensed under GNU General Public License v3.0 (GPL-3.0). The
+SPDX license identifier is `GPL-3.0-only`. The complete text is in
+[LICENSE](../LICENSE). If you distribute a modified version or APK, provide the
+corresponding complete source code, build instructions, license text, and
+existing copyright notices. Third-party sources and dependencies are listed in
+[THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
 ## Credits
 

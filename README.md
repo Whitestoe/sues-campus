@@ -1,17 +1,17 @@
 # SUES 校园通
 
-**简体中文** | [English](README_EN.md)
+**简体中文** | [English](docs/README_EN.md)
 
 > **非官方项目。**本项目由独立开发者按个人学习、研究和自用目的开发与维护，
 > 与上海工程技术大学及完美校园、新开普、学习通、U净、美的、奇安信等第三方
 > 产品或服务不存在隶属、委托、授权或合作关系。项目按“现状”提供，不保证数据
 > 实时性、完整性、准确性或持续可用性。开源许可证合规不等于学校或第三方服务
-> 条款合规。本项目授予的权利以 `GPL-3.0-only` 许可证为准。
+> 条款合规。本项目授予的权利以 GNU General Public License v3.0（GPL-3.0）为准。
 
 > **AI 辅助开发声明。**本项目在需求分析、代码生成、重构、测试用例和文档编写
 > 过程中使用了生成式 AI 工具。项目的功能取舍、账号与数据处理规则、构建发布
 > 决定和实际设备验证由发布者负责。AI 输出可能存在错误、遗漏或安全风险，使用
-> 前应审阅源码并自行验证。本声明不改变 `GPL-3.0-only` 许可证、第三方版权声明，
+> 前应审阅源码并自行验证。本声明不改变本项目采用的 GPL-3.0 许可证、第三方版权声明，
 > 也不免除使用者遵守学校及第三方服务条款的责任。
 
 ## 当前状态
@@ -20,7 +20,7 @@
 - iOS：SwiftUI 基础版，版本 `0.1.0`
 - Android 使用 Kotlin、Jetpack Compose 和 Material 3
 - iOS 使用 SwiftUI 和 WebKit
-- 双端均采用 GPL-3.0-only
+- 双端均采用 GPL-3.0
 
 iOS 免费签名和安装流程见
 [docs/IOS_INSTALL_SIDESTORE.md](docs/IOS_INSTALL_SIDESTORE.md)。
@@ -76,7 +76,8 @@ iOS 免费签名和安装流程见
 - 完美校园通常只允许一个有效会话，第三方登录可能使官方 App 下线；
 - 第三方接口变化时需要重新适配。
 
-完整说明见 [PRIVACY.md](PRIVACY.md) 和 [PRIVACY_EN.md](PRIVACY_EN.md)。
+完整说明见 [PRIVACY.md](docs/PRIVACY.md) 和
+[PRIVACY_EN.md](docs/PRIVACY_EN.md)。
 
 ## 构建
 
@@ -112,9 +113,9 @@ xcodebuild \
 
 ## 开源许可
 
-本项目采用 GNU General Public License v3.0 only（`GPL-3.0-only`）。完整文本见
-[LICENSE](LICENSE)。分发修改版本或 APK 时，应同时提供对应完整源代码、构建方式、
-许可证文本和原有版权声明。第三方来源和依赖见
+本项目采用 GNU General Public License v3.0（GPL-3.0）。SPDX 许可证标识为
+`GPL-3.0-only`。完整文本见 [LICENSE](LICENSE)。分发修改版本或 APK 时，应同时提供
+对应完整源代码、构建方式、许可证文本和原有版权声明。第三方来源和依赖见
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ## 参考项目

@@ -1,5 +1,7 @@
 # SUES Campus Privacy and Data Handling
 
+[简体中文](PRIVACY.md) | **English**
+
 Last updated: 2026-11-29
 
 This document describes the SUES Campus Android application in this repository.

@@ -1,7 +1,8 @@
 # 第三方来源、依赖与许可证
 
-本项目按 `GPL-3.0-only` 发布，完整文本见 [LICENSE](LICENSE)。本文件汇总主要
-参考项目、直接依赖和已知许可证，不构成法律意见。
+本项目按 GNU General Public License v3.0（GPL-3.0，SPDX：`GPL-3.0-only`）
+发布，完整文本见 [LICENSE](LICENSE)。本文件汇总主要参考项目、直接依赖和已知
+许可证，不构成法律意见。
 
 ## 参考或改编项目
 
