@@ -148,6 +148,7 @@ fun HomeScreen(
     var gridBounds by remember { mutableStateOf(Rect.Zero) }
     var dragging by remember { mutableStateOf<HomeGridEntry?>(null) }
     var dragPreview by remember { mutableStateOf<List<HomeGridEntry>>(emptyList()) }
+    var dragSlots by remember { mutableStateOf<List<HomeDragSlot>>(emptyList()) }
     var dragSourceBounds by remember { mutableStateOf(Rect.Zero) }
     var dragOrigin by remember { mutableStateOf(Offset.Zero) }
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
@@ -165,6 +166,7 @@ fun HomeScreen(
     fun resetDrag() {
         dragging = null
         dragPreview = emptyList()
+        dragSlots = emptyList()
         dragSourceBounds = Rect.Zero
         dragOrigin = Offset.Zero
         dragOffset = Offset.Zero
@@ -188,96 +190,22 @@ fun HomeScreen(
         resetDrag()
     }
 
-    fun moduleRows(entries: List<HomeGridEntry>): List<Pair<List<HomeGridEntry>, Rect>> {
-        val rows = mutableListOf<Pair<List<HomeGridEntry>, Rect>>()
-        entries
-            .filterNot { it.isPlaceholder }
-            .mapNotNull { entry -> itemBounds[entry.key]?.let { entry to it } }
-            .sortedWith(compareBy({ it.second.top }, { it.second.left }))
-            .forEach { pair ->
-                val current = rows.lastOrNull()
-                if (current == null || pair.second.top - current.second.top > hitSlop) {
-                    rows += listOf(pair.first) to pair.second
-                } else {
-                    val row = current.first + pair.first
-                    val bounds = current.second
-                    val expanded = Rect(
-                        left = minOf(bounds.left, pair.second.left),
-                        top = minOf(bounds.top, pair.second.top),
-                        right = maxOf(bounds.right, pair.second.right),
-                        bottom = maxOf(bounds.bottom, pair.second.bottom),
-                    )
-                    rows[rows.lastIndex] = row to expanded
-                }
-            }
-        return rows
-    }
-
     fun updateDropPoint(point: Offset) {
-        if (!gridBounds.contains(point)) {
-            dropActive = false
-            return
+        val targetIndex = HomeDragTargetResolver.resolve(
+            point = point,
+            gridBounds = gridBounds,
+            slots = dragSlots,
+            itemCount = visibleItems.size,
+            hitSlop = hitSlop,
+        )
+        dropActive = targetIndex != null
+        if (targetIndex == null) return
+
+        val next = HomeLayoutEditor.movePlaceholder(dragPreview, targetIndex)
+        if (next.map(HomeGridEntry::key) != dragPreview.map(HomeGridEntry::key)) {
+            dragPreview = next
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         }
-        dropActive = true
-        val source = dragging ?: return
-        val modules = dragPreview.filterNot { it.isPlaceholder }
-        if (modules.isEmpty()) {
-            dragPreview = HomeLayoutEditor.movePlaceholder(dragPreview, 0)
-            return
-        }
-        val rows = moduleRows(modules)
-        if (rows.isEmpty()) {
-            dragPreview = HomeLayoutEditor.movePlaceholder(dragPreview, 0)
-            return
-        }
-        val targetIndex = when {
-            point.y < rows.first().second.top - hitSlop -> 0
-            point.y > rows.last().second.bottom + hitSlop -> modules.size
-            else -> {
-                val row = rows.minBy { (_, bounds) ->
-                    when {
-                        point.y < bounds.top -> bounds.top - point.y
-                        point.y > bounds.bottom -> point.y - bounds.bottom
-                        else -> 0f
-                    }
-                }
-                val rowEntries = row.first
-                val rowBounds = row.second
-                val globalIndex = { entry: HomeGridEntry ->
-                    modules.indexOfFirst { it.key == entry.key }
-                }
-                if (source.span == HomeWidgetSpan.WIDE) {
-                    if (point.y < rowBounds.center.y) {
-                        globalIndex(rowEntries.first())
-                    } else {
-                        globalIndex(rowEntries.last()) + 1
-                    }
-                } else if (rowEntries.size == 1) {
-                    val only = rowEntries.first()
-                    if (only.span == HomeWidgetSpan.WIDE) {
-                        if (point.y < rowBounds.center.y) globalIndex(only) else globalIndex(only) + 1
-                    } else if (point.x < rowBounds.center.x) {
-                        globalIndex(only)
-                    } else {
-                        globalIndex(only) + 1
-                    }
-                } else {
-                    val orderedRow = rowEntries.sortedBy {
-                        itemBounds[it.key]?.left ?: Float.MAX_VALUE
-                    }
-                    val nearest = orderedRow.minByOrNull { entry ->
-                        kotlin.math.abs(
-                            (itemBounds[entry.key]?.center?.x ?: rowBounds.center.x) - point.x
-                        )
-                    } ?: orderedRow.first()
-                    val index = globalIndex(nearest)
-                    val centerX = itemBounds[nearest.key]?.center?.x ?: rowBounds.center.x
-                    if (point.x > centerX) index + 1 else index
-                }
-            }
-        }
-        dragPreview = HomeLayoutEditor.movePlaceholder(dragPreview, targetIndex)
-        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
     }
 
     fun beginDrag(layerPosition: Offset) {
@@ -292,6 +220,23 @@ fun HomeScreen(
         }?.key ?: return
         val source = renderedEntries.firstOrNull { it.key == hitKey && !it.isPlaceholder } ?: return
         dragPreview = HomeLayoutEditor.withPlaceholder(visibleItems, source.key)
+        dragSlots = visibleItems.mapIndexedNotNull { index, placement ->
+            itemBounds[placement.key]
+                ?.takeIf { bounds ->
+                    bounds.width > 0f &&
+                        bounds.height > 0f &&
+                        bounds.right > gridBounds.left &&
+                        bounds.left < gridBounds.right &&
+                        bounds.bottom > gridBounds.top &&
+                        bounds.top < gridBounds.bottom
+                }
+                ?.let { bounds ->
+                    HomeDragSlot(
+                        originalIndex = index,
+                        bounds = bounds,
+                    )
+                }
+        }
         dragging = source
         dragSourceBounds = itemBounds[source.key] ?: Rect.Zero
         dragOrigin = point
@@ -321,8 +266,14 @@ fun HomeScreen(
                 y > bottomTrigger -> maxStep * ((y - bottomTrigger) / edge).coerceIn(0.15f, 1f)
                 else -> 0f
             }
-            if (delta != 0f && gridState.scrollBy(delta) != 0f) {
-                updateDropPoint(lastDragPoint)
+            if (delta != 0f) {
+                val consumed = gridState.scrollBy(delta)
+                if (consumed != 0f) {
+                    dragSlots = dragSlots.map { slot ->
+                        slot.copy(bounds = slot.bounds.translate(0f, -consumed))
+                    }
+                    updateDropPoint(lastDragPoint)
+                }
             }
             delay(16)
         }

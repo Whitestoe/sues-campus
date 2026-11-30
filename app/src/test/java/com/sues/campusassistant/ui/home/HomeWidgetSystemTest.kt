@@ -1,5 +1,7 @@
 package com.sues.campusassistant.ui.home
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import com.sues.campusassistant.model.ExamItem
 import com.sues.campusassistant.model.LearningItem
 import com.sues.campusassistant.model.LearningItemKind
@@ -205,6 +207,63 @@ class HomeWidgetSystemTest {
             ),
             committed.map { it.widgetId },
         )
+    }
+
+    @Test
+    fun `对角拖动按冻结槽位命中目标且直接放置不会跳回`() {
+        val visible = listOf(
+            placement(HomeWidgetId.NEXT_CLASS_COMPACT),
+            placement(HomeWidgetId.LEARNING_COMPACT),
+            placement(HomeWidgetId.EXAM_COMPACT),
+            placement(HomeWidgetId.CAMPUS_CARD_COMPACT),
+        )
+        val slots = listOf(
+            HomeDragSlot(0, Rect(0f, 0f, 100f, 100f)),
+            HomeDragSlot(1, Rect(112f, 0f, 212f, 100f)),
+            HomeDragSlot(2, Rect(0f, 112f, 100f, 212f)),
+            HomeDragSlot(3, Rect(112f, 112f, 212f, 212f)),
+        )
+        val source = visible[1]
+        val target = visible[2]
+        val point = Offset(50f, 162f)
+        val grid = Rect(0f, 0f, 224f, 224f)
+
+        assertEquals(
+            2,
+            HomeDragTargetResolver.resolve(point, grid, slots, visible.size, 8f),
+        )
+        val preview = HomeLayoutEditor.movePlaceholder(
+            HomeLayoutEditor.withPlaceholder(visible, source.widgetId.name),
+            targetIndex = 2,
+        )
+        assertEquals(
+            listOf(
+                HomeWidgetId.NEXT_CLASS_COMPACT,
+                HomeWidgetId.EXAM_COMPACT,
+                HomeWidgetId.LEARNING_COMPACT,
+                HomeWidgetId.CAMPUS_CARD_COMPACT,
+            ),
+            HomeLayoutEditor.commit(visible, emptyList(), preview, true)
+                ?.map(HomeWidgetPlacement::widgetId),
+        )
+    }
+
+    @Test
+    fun `冻结槽位在同一位置重复计算时保持稳定`() {
+        val visible = listOf(
+            placement(HomeWidgetId.LEARNING_COMPACT),
+            placement(HomeWidgetId.EXAM_COMPACT),
+        )
+        val slots = listOf(
+            HomeDragSlot(0, Rect(0f, 0f, 100f, 100f)),
+            HomeDragSlot(1, Rect(100f, 100f, 200f, 200f)),
+        )
+        val point = Offset(100f, 100f)
+        val grid = Rect(0f, 0f, 200f, 200f)
+        val results = List(10) {
+            HomeDragTargetResolver.resolve(point, grid, slots, visible.size, 8f)
+        }
+        assertEquals(setOf(0), results.toSet())
     }
 
     @Test

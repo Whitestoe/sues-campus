@@ -1,5 +1,7 @@
 package com.sues.campusassistant.ui.home
 
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import com.sues.campusassistant.ui.home.model.HomeWidgetPlacement
 import com.sues.campusassistant.ui.home.model.HomeWidgetSpan
 
@@ -21,6 +23,61 @@ internal data class HomeGridEntry(
     /** 该条目涉及的组件 ID（单个 1 个；占位符 0 个）。 */
     val widgetIds: List<com.sues.campusassistant.ui.home.model.HomeWidgetId>
         get() = placement?.let { listOf(it.widgetId) }.orEmpty()
+}
+
+/** 拖拽开始时冻结的槽位，避免重排动画反向影响下一次命中。 */
+internal data class HomeDragSlot(
+    val originalIndex: Int,
+    val bounds: Rect,
+)
+
+/**
+ * 将手指位置解析为原始组件顺序中的插入下标。
+ *
+ * 拖动期间只使用长按瞬间的槽位坐标；目标组件移动后不会反过来改变命中结果，
+ * 因而对角拖动和对角槽位直接跳转不会在相邻下标之间反复碰撞。
+ */
+internal object HomeDragTargetResolver {
+    fun resolve(
+        point: Offset,
+        gridBounds: Rect,
+        slots: List<HomeDragSlot>,
+        itemCount: Int,
+        hitSlop: Float,
+    ): Int? {
+        if (!gridBounds.contains(point)) return null
+        if (slots.isEmpty()) return 0
+
+        val ordered = slots.sortedBy(HomeDragSlot::originalIndex)
+        val first = ordered.first()
+        val last = ordered.last()
+        if (point.y < first.bounds.top - hitSlop) return first.originalIndex
+        if (point.y > last.bounds.bottom + hitSlop) {
+            return (last.originalIndex + 1).coerceAtMost(itemCount)
+        }
+
+        val nearest = ordered.minWithOrNull(
+            compareBy<HomeDragSlot> { distanceSquared(it.bounds, point) }
+                .thenBy { it.bounds.top }
+                .thenBy { it.bounds.left }
+                .thenBy { it.originalIndex }
+        ) ?: return 0
+        return nearest.originalIndex
+    }
+
+    private fun distanceSquared(bounds: Rect, point: Offset): Float {
+        val dx = when {
+            point.x < bounds.left -> bounds.left - point.x
+            point.x > bounds.right -> point.x - bounds.right
+            else -> 0f
+        }
+        val dy = when {
+            point.y < bounds.top -> bounds.top - point.y
+            point.y > bounds.bottom -> point.y - bounds.bottom
+            else -> 0f
+        }
+        return dx * dx + dy * dy
+    }
 }
 
 /**
