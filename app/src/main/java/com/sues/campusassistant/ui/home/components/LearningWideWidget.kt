@@ -57,16 +57,6 @@ fun LearningWideWidget(
                     )
                 },
                 secondary = {
-                    WidgetLine(
-                        "作业 $homework · 签到 $signIns",
-                        color = HomeWidgetTokens.Accent,
-                        maxLines = 1,
-                    )
-                    WidgetLine(
-                        "考试 $exams",
-                        color = HomeWidgetTokens.Accent,
-                        maxLines = 1,
-                    )
                     next.eventAt?.let {
                         WidgetLine(
                             remainingTimeLabel(it, nowMillis, pastLabel),

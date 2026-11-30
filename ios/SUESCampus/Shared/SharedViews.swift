@@ -120,4 +120,20 @@ enum Formatters {
         if hours > 0 { return "\(hours)小时\(minutes)分钟后" }
         return "\(minutes)分钟后"
     }
+
+    static func countdownParts(
+        _ date: Date?,
+        now: Date,
+        pastLabel: String
+    ) -> (value: String, unit: String) {
+        guard let date else { return ("—", "时间待确认") }
+        let seconds = Int(date.timeIntervalSince(now))
+        if seconds <= 0 { return (pastLabel, "") }
+        let days = seconds / 86_400
+        let hours = seconds % 86_400 / 3_600
+        let minutes = seconds % 3_600 / 60
+        if days > 0 { return ("\(days)", "天\(hours)小时") }
+        if hours > 0 { return ("\(hours)", "小时\(minutes)分") }
+        return ("\(minutes)", "分钟")
+    }
 }

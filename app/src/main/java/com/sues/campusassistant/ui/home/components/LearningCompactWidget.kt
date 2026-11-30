@@ -68,12 +68,6 @@ fun LearningCompactWidget(
                 },
                 secondary = {
                     WidgetLine(
-                        "作业$homework · 签到$signIns · 考试$exams",
-                        color = HomeWidgetTokens.Accent,
-                        tertiary = true,
-                        maxLines = 1,
-                    )
-                    WidgetLine(
                         selected.title,
                         color = HomeWidgetTokens.PrimaryText,
                         maxLines = 1,

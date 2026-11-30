@@ -441,19 +441,21 @@ private struct LearningCompactHomeWidget: View {
         let selected = candidates.isEmpty
             ? nil
             : candidates[rotation % candidates.count]
+        let countdown = Formatters.countdownParts(
+            selected?.dueAt,
+            now: now,
+            pastLabel: selected.map { learningPastLabel($0.kind) } ?? "已结束"
+        )
 
         SectionCard(title: "学习通", badge: "\(counts.total) 项") {
             if let selected {
                 MetricText(
-                    value: Formatters.relative(
-                        selected.dueAt,
-                        pastLabel: learningPastLabel(selected.kind)
-                    ),
-                    caption: selected.title
+                    value: countdown.value,
+                    caption: countdown.unit
                 )
-                Text("作业 \(counts.homework) · 签到 \(counts.signIns) · 考试 \(counts.exams)")
-                    .font(.caption2)
-                    .foregroundStyle(AppTheme.accent)
+                Text(selected.title)
+                    .font(.callout.weight(.medium))
+                    .foregroundStyle(AppTheme.textPrimary)
                     .lineLimit(1)
                 Text(selected.course)
                     .font(.caption2)

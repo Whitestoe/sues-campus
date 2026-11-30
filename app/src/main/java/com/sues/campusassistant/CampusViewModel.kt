@@ -212,6 +212,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         roomPath = ElectricityAutomationStore.readRoomPath(context)
         academicSnapshot = academicStore.read()
         learningSnapshot = learningStore.read()
+        if (learningSnapshot != null) LearningBackgroundScheduler.schedule(context)
         expressFeatureEnabled = ExpressFeatureStore.isEnabled(context)
         expressSmsPermissionGranted = hasExpressSmsPermission(context)
         if (expressFeatureEnabled && !expressSmsPermissionGranted) {
@@ -312,6 +313,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         learningSnapshot = null
         WebSessionCleaner.clearLearning()
         LearningReminderScheduler.clear(context)
+        LearningBackgroundScheduler.cancel(context)
         learningHomeworkRemindersEnabled = false
         message = "已退出学习通并清除本机缓存"
     }
@@ -570,6 +572,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         ElectricityAutomationStore.clear(context)
         AcademicReminderScheduler.clear(context)
         LearningReminderScheduler.clear(context)
+        LearningBackgroundScheduler.cancel(context)
         LaundryReminderScheduler.clear(context)
         WebSessionCleaner.clearAll(context)
 
