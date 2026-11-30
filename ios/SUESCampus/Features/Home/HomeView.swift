@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct HomeView: View {
     @EnvironmentObject private var store: AppStore
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var editing = false
     @State private var showingPicker = false
     @State private var draggingWidget: HomeWidgetKind?
@@ -11,6 +12,8 @@ struct HomeView: View {
     var body: some View {
         GeometryReader { proxy in
             let columns = adaptiveColumns(for: proxy.size.width)
+            let contentWidth = max(0, proxy.size.width - 32)
+            let cardHeight = widgetCardHeight(contentWidth: contentWidth, columns: columns)
             ScrollView {
                 VStack(spacing: 12) {
                 HStack(alignment: .top) {
@@ -45,7 +48,7 @@ struct HomeView: View {
                 ForEach(Array(widgetRows(columns: columns).enumerated()), id: \.offset) { _, row in
                     HStack(spacing: 12) {
                         ForEach(row) { widget in
-                            widgetCell(widget)
+                            widgetCell(widget, height: cardHeight)
                                 .frame(maxWidth: .infinity)
                         }
                     }
@@ -106,6 +109,47 @@ struct HomeView: View {
         return 2
     }
 
+    /// 按最窄单元格和系统字号计算统一高度，避免窄屏或大字体裁切截止时间。
+    private func widgetCardHeight(contentWidth: CGFloat, columns: Int) -> CGFloat {
+        let gap: CGFloat = 12
+        let cellWidth = max(
+            0,
+            (contentWidth - gap * CGFloat(columns - 1)) / CGFloat(columns)
+        )
+        let base: CGFloat
+        if cellWidth < 150 {
+            base = 216
+        } else if cellWidth < 190 {
+            base = 204
+        } else {
+            base = 188
+        }
+        let extra: CGFloat
+        switch dynamicTypeSize {
+        case .xSmall, .small, .medium, .large:
+            extra = 0
+        case .xLarge:
+            extra = 8
+        case .xxLarge:
+            extra = 16
+        case .xxxLarge:
+            extra = 24
+        case .accessibility1:
+            extra = 32
+        case .accessibility2:
+            extra = 40
+        case .accessibility3:
+            extra = 48
+        case .accessibility4:
+            extra = 56
+        case .accessibility5:
+            extra = 64
+        @unknown default:
+            extra = 16
+        }
+        return base + extra
+    }
+
     private func widgetRows(columns: Int) -> [[HomeWidgetKind]] {
         var rows: [[HomeWidgetKind]] = []
         var pending: [HomeWidgetKind] = []
@@ -129,10 +173,10 @@ struct HomeView: View {
     }
 
     @ViewBuilder
-    private func widgetCell(_ widget: HomeWidgetKind) -> some View {
+    private func widgetCell(_ widget: HomeWidgetKind, height: CGFloat) -> some View {
         let cell = ZStack(alignment: .topTrailing) {
             WidgetContentView(widget: widget, now: now)
-                .frame(height: 176)
+                .frame(height: height)
                 .contentShape(Rectangle())
                 .onTapGesture {
                     guard !editing else { return }

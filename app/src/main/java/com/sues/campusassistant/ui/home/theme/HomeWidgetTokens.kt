@@ -10,7 +10,6 @@ import com.sues.campusassistant.ui.theme.SuesColors
 object HomeWidgetTokens {
     val ScreenPadding = 16.dp
     val GridGap = 12.dp
-    val WidgetHeight = 176.dp
     val CardPadding = 14.dp
     val CardRadius = 22.dp
     val HeaderHeight = 24.dp
@@ -32,6 +31,22 @@ object HomeWidgetTokens {
         width >= 840.dp -> 4
         width >= 600.dp -> 3
         else -> 2
+    }
+
+    /**
+     * 按实际内容宽度和系统字体倍率计算统一卡片高度。
+     *
+     * 首页传入最窄的一列宽度，添加面板传入预览宽度，保证长标题、倒计时和
+     * 截止时间在窄屏、平板分栏及大字体模式下不会被固定 176dp 裁切。
+     */
+    fun heightForContentWidth(width: Dp, fontScale: Float): Dp {
+        val base = when {
+            width < 150.dp -> 216.dp
+            width < 190.dp -> 204.dp
+            else -> 188.dp
+        }
+        val extraForFontScale = ((fontScale - 1f).coerceAtLeast(0f) * 64f).dp
+        return base + extraForFontScale
     }
 
     /** 卡片视觉：浅层渐变 + 细描边 + 柔和投影，与应用整体深蓝基调一致。 */

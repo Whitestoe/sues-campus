@@ -115,11 +115,12 @@ internal fun WidgetCompactLayout(
     primary: @Composable ColumnScope.() -> Unit,
     secondary: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Column(content = primary)
+    Column(modifier = Modifier.fillMaxSize()) {
+        // 先为底部时间信息保留空间；标题过长时只压缩主信息区，避免截止时间被裁掉。
+        Column(
+            modifier = Modifier.weight(1f),
+            content = primary,
+        )
         Column(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(HomeWidgetTokens.GridGap / 3),

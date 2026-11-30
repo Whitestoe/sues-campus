@@ -328,11 +328,20 @@ fun HomeScreen(
         }
     }
 
-    Box(
+    BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
             .onGloballyPositioned { pageBounds = it.boundsInRoot() },
     ) {
+        val contentWidth = (maxWidth - HomeWidgetTokens.ScreenPadding * 2).coerceAtLeast(0.dp)
+        val homeColumns = HomeWidgetTokens.columnsFor(contentWidth)
+        val compactCellWidth = (
+            contentWidth - HomeWidgetTokens.GridGap * (homeColumns - 1)
+        ) / homeColumns
+        val cardHeight = HomeWidgetTokens.heightForContentWidth(
+            compactCellWidth,
+            density.fontScale,
+        )
         PullToRefreshBox(
             isRefreshing = !layoutMode &&
                 (viewModel.busy || AcademicSyncStatus.running || viewModel.laundryBusy),
@@ -445,7 +454,7 @@ fun HomeScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(HomeWidgetTokens.WidgetHeight)
+                                        .height(cardHeight)
                                         .animateItem()
                                         .clip(RoundedCornerShape(HomeWidgetTokens.CardRadius))
                                         .background(
@@ -472,7 +481,7 @@ fun HomeScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(HomeWidgetTokens.WidgetHeight)
+                                        .height(cardHeight)
                                         .animateItem()
                                         .onGloballyPositioned {
                                             val bounds = it.boundsInRoot()
@@ -559,7 +568,7 @@ fun HomeScreen(
                         )
                     }
                     .width(width)
-                    .height(HomeWidgetTokens.WidgetHeight)
+                    .height(cardHeight)
                     .zIndex(20f)
                     .graphicsLayer {
                         scaleX = 1.025f

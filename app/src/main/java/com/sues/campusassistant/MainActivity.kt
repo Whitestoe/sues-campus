@@ -892,7 +892,12 @@ private fun LaundryPage(
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(HomeWidgetTokens.WidgetHeight),
+                            .height(
+                                HomeWidgetTokens.heightForContentWidth(
+                                    LocalConfiguration.current.screenWidthDp.dp,
+                                    LocalDensity.current.fontScale,
+                                )
+                            ),
                     ) {
                         UjingWideWidget(
                             order = viewModel.laundryOrder,
