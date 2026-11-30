@@ -1,0 +1,272 @@
+import Foundation
+
+struct AcademicSyncResult {
+    var semester: String
+    var semesterStart: Date
+    var currentWeek: Int
+    var courses: [CourseEntry]
+    var exams: [ExamEntry]
+}
+
+enum AcademicParserError: LocalizedError {
+    case invalidData
+    case empty
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidData: "教务返回的数据格式无法识别"
+        case .empty: "教务页面未返回课程或考试数据"
+        }
+    }
+}
+
+enum AcademicParser {
+    static func parseCourses(base64: String) throws -> AcademicSyncResult {
+        guard let data = Data(base64Encoded: base64),
+              let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw AcademicParserError.invalidData
+        }
+        let lessons = root["lessons"] as? [[String: Any]] ?? []
+        let semester = string(root["semester"])
+        let startText = string(root["startDate"])
+        let date = parseStartDate(startText) ?? Calendar.current.date(byAdding: .weekOfYear, value: -1, to: Date()) ?? Date()
+        let currentWeek = int(root["currentWeek"])
+        var courses: [CourseEntry] = []
+
+        for lesson in lessons {
+            let courseObject = lesson["course"] as? [String: Any] ?? [:]
+            let courseName = string(courseObject["nameZh"]).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !courseName.isEmpty else { continue }
+            let teacher = string(lesson["teacherAssignmentString"])
+            let schedule = (lesson["scheduleText"] as? [String: Any])?["dateTimePlacePersonText"] as? [String: Any]
+            let text = string(schedule?["text"])
+            for line in scheduleLines(text) {
+                if let entry = parseCourseLine(line, course: courseName, teacher: teacher, semester: semester) {
+                    courses.append(entry)
+                }
+            }
+        }
+
+        courses = uniqueCourses(courses)
+        guard !courses.isEmpty else { throw AcademicParserError.empty }
+        return AcademicSyncResult(
+            semester: semester,
+            semesterStart: date,
+            currentWeek: currentWeek,
+            courses: courses,
+            exams: []
+        )
+    }
+
+    static func parseExams(html: String) throws -> [ExamEntry] {
+        let rowRegex = try NSRegularExpression(
+            pattern: #"<tr\b[^>]*data-finished="(true|false)"[^>]*>(.*?)</tr>"#,
+            options: [.caseInsensitive, .dotMatchesLineSeparators]
+        )
+        let cellRegex = try NSRegularExpression(
+            pattern: #"<td\b[^>]*>(.*?)</td>"#,
+            options: [.caseInsensitive, .dotMatchesLineSeparators]
+        )
+        let range = NSRange(html.startIndex..., in: html)
+        var exams: [ExamEntry] = []
+        for match in rowRegex.matches(in: html, range: range) {
+            guard let bodyRange = Range(match.range(at: 2), in: html) else { continue }
+            let body = String(html[bodyRange])
+            let bodyNSRange = NSRange(body.startIndex..., in: body)
+            let cells = cellRegex.matches(in: body, range: bodyNSRange).compactMap { cell -> String? in
+                guard let cellRange = Range(cell.range(at: 1), in: body) else { return nil }
+                return cleanHTML(String(body[cellRange]))
+            }
+            guard cells.count >= 2 else { continue }
+            let date = parseExamDate(cells.joined(separator: " "))
+            guard let date else { continue }
+            let type = cells.first { ["考试", "考查", "闭卷", "开卷", "机考", "口试"].contains(where: $0.contains) } ?? "考试"
+            let location = cells.first {
+                $0.contains("教学楼") || $0.contains("教室") || $0.contains("校区") ||
+                    $0.range(of: #"[A-Za-z]\d{3,}"#, options: .regularExpression) != nil
+            } ?? ""
+            let course = cells.first {
+                $0 != type && $0 != location && !containsDate($0) && !$0.isEmpty && $0.count > 1
+            } ?? "考试"
+            exams.append(ExamEntry(course: course, type: type, startAt: date, location: location))
+        }
+        return uniqueExams(exams)
+    }
+
+    private static func parseCourseLine(
+        _ raw: String,
+        course: String,
+        teacher: String,
+        semester: String
+    ) -> CourseEntry? {
+        let line = raw.replacingOccurrences(of: "&nbsp;", with: " ")
+        guard let weekdayRange = line.range(
+            of: #"星期[一二三四五六日天]"#,
+            options: .regularExpression
+        ) else { return nil }
+        let weekdayText = String(line[weekdayRange])
+        guard let periodRange = line.range(
+            of: #"第?\s*\d{1,2}\s*(?:[~～\-至]\s*\d{1,2})?\s*节"#,
+            options: .regularExpression
+        ) else { return nil }
+        let periodText = String(line[periodRange])
+        let numbers = regexNumbers(periodText)
+        guard let startPeriod = numbers.first else { return nil }
+        let endPeriod = numbers.dropFirst().first ?? startPeriod
+        let weeks = String(line[..<weekdayRange.lowerBound]).trimmingCharacters(in: .whitespaces)
+        let remaining = String(line[periodRange.upperBound...])
+            .split(whereSeparator: { $0.isWhitespace })
+            .map(String.init)
+            .filter { !$0.hasSuffix("校区") }
+        let teacherNames = teacher
+            .split(whereSeparator: { $0 == "," || $0 == "，" })
+            .map { $0.trimmingCharacters(in: .whitespaces) }
+        let scheduledTeacher = remaining.last.flatMap { value in
+            teacherNames.contains(value) ? value : nil
+        } ?? teacher
+        let room = remaining
+            .filter { $0 != scheduledTeacher }
+            .joined(separator: " ")
+        let time = classTime(periods: periodText, room: room)
+        return CourseEntry(
+            name: course,
+            teacher: scheduledTeacher,
+            room: room,
+            weekday: weekdayNumber(weekdayText),
+            startPeriod: startPeriod,
+            endPeriod: endPeriod,
+            weeks: weeks,
+            startTime: time.0,
+            endTime: time.1
+        )
+    }
+
+    private static func classTime(periods: String, room: String) -> (String, String) {
+        let values = regexNumbers(periods)
+        let start = values.first ?? 1
+        let end = values.dropFirst().first ?? start
+        let category = roomCategory(room)
+        switch start {
+        case 1, 2: return ("08:15", "09:35")
+        case 3: return ("10:15", category == .d ? "11:35" : "11:15")
+        case 4: return (category == .d ? "11:40" : "11:20", category == .d ? "12:20" : "12:00")
+        case 5: return (category == .d ? "11:40" : "11:20", category == .d ? "12:20" : "12:00")
+        case 6, 7: return ("13:20", "14:40")
+        case 8, 9: return ("15:00", "16:20")
+        case 10, 11: return ("16:35", "17:55")
+        case 12, 13: return ("18:10", "19:30")
+        case 14: return ("19:35", "20:15")
+        case 15: return ("20:20", "21:00")
+        default: return ("", "")
+        }
+    }
+
+    private static func roomCategory(_ room: String) -> RoomCategory {
+        let value = room.uppercased()
+        if value.contains("J303") || value.range(of: #"(?:^|[^0-9])(?:D|E)(?:[0-9]|楼|座|$)"#, options: .regularExpression) != nil {
+            return .d
+        }
+        if value.contains("J301") ||
+            value.range(of: #"(?:^|[^0-9])(?:A|F)(?:[0-9]|楼|座|$)"#, options: .regularExpression) != nil {
+            return .a
+        }
+        return .b
+    }
+
+    private static enum RoomCategory {
+        case a
+        case b
+        case d
+    }
+
+    private static func weekdayNumber(_ value: String) -> Int {
+        switch value {
+        case "星期一": 1
+        case "星期二": 2
+        case "星期三": 3
+        case "星期四": 4
+        case "星期五": 5
+        case "星期六": 6
+        default: 7
+        }
+    }
+
+    private static func scheduleLines(_ value: String) -> [String] {
+        value
+            .replacingOccurrences(of: #"<[^>]+>"#, with: "\n", options: .regularExpression)
+            .components(separatedBy: CharacterSet(charactersIn: "\n;；"))
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+
+    private static func uniqueCourses(_ courses: [CourseEntry]) -> [CourseEntry] {
+        var seen = Set<String>()
+        return courses.filter { course in
+            let key = "\(course.name)|\(course.weeks)|\(course.weekday)|\(course.startPeriod)|\(course.room)"
+            return seen.insert(key).inserted
+        }
+    }
+
+    private static func uniqueExams(_ exams: [ExamEntry]) -> [ExamEntry] {
+        var seen = Set<String>()
+        return exams.filter { exam in
+            let key = "\(exam.course)|\(exam.startAt.timeIntervalSince1970)|\(exam.location)"
+            return seen.insert(key).inserted
+        }
+    }
+
+    private static func parseStartDate(_ value: String) -> Date? {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-MM-dd"
+        return formatter.date(from: value.prefix(10).description)
+    }
+
+    private static func parseExamDate(_ value: String) -> Date? {
+        let datePattern = #"\d{4}[-/年]\d{1,2}[-/月]\d{1,2}"#
+        guard let dateRange = value.range(of: datePattern, options: .regularExpression) else { return nil }
+        let dateText = String(value[dateRange])
+            .replacingOccurrences(of: "年", with: "-")
+            .replacingOccurrences(of: "月", with: "-")
+            .replacingOccurrences(of: "日", with: "")
+            .replacingOccurrences(of: "/", with: "-")
+        let timeRange = value.range(of: #"\d{1,2}:\d{2}"#, options: .regularExpression)
+        let timeText = timeRange.map { String(value[$0]) } ?? "00:00"
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-M-d H:mm"
+        return formatter.date(from: "\(dateText) \(timeText)")
+    }
+
+    private static func containsDate(_ value: String) -> Bool {
+        value.range(of: #"\d{4}[-/年]\d{1,2}[-/月]\d{1,2}"#, options: .regularExpression) != nil
+    }
+
+    private static func cleanHTML(_ value: String) -> String {
+        value
+            .replacingOccurrences(of: #"<[^>]+>"#, with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "&nbsp;", with: " ")
+            .replacingOccurrences(of: "&amp;", with: "&")
+            .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func regexNumbers(_ value: String) -> [Int] {
+        guard let regex = try? NSRegularExpression(pattern: #"\d{1,2}"#) else { return [] }
+        let range = NSRange(value.startIndex..., in: value)
+        return regex.matches(in: value, range: range).compactMap { match in
+            guard let range = Range(match.range, in: value) else { return nil }
+            return Int(value[range])
+        }
+    }
+
+    private static func string(_ value: Any?) -> String {
+        guard let value, !(value is NSNull) else { return "" }
+        return String(describing: value)
+    }
+
+    private static func int(_ value: Any?) -> Int {
+        if let number = value as? NSNumber { return number.intValue }
+        return Int(string(value)) ?? 0
+    }
+}

@@ -107,6 +107,19 @@ final class AppStore: ObservableObject {
         statusMessage = "已保存到本机"
     }
 
+    func applyAcademic(_ result: AcademicSyncResult) {
+        snapshot.semester = result.semester
+        snapshot.semesterStart = result.semesterStart
+        snapshot.courses = result.courses
+        snapshot.exams = result.exams
+        persistSnapshot()
+        isDemoData = false
+        statusMessage = "教务信息已更新"
+        Task {
+            await NotificationScheduler.schedule(snapshot: snapshot)
+        }
+    }
+
     func sendUjingCode(phone: String) async {
         ujingBusy = true
         defer { ujingBusy = false }

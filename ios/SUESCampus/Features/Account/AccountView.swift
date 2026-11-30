@@ -9,6 +9,7 @@ struct AccountView: View {
     @State private var ujingPhone = ""
     @State private var ujingCode = ""
     @State private var activeWeb: WebDestination?
+    @State private var showingAcademicSync = false
     @State private var confirmingClear = false
 
     var body: some View {
@@ -32,7 +33,7 @@ struct AccountView: View {
                         .tint(AppTheme.accent)
                         Spacer()
                         Button("打开教务登录") {
-                            activeWeb = .academic
+                            showingAcademicSync = true
                         }
                         .buttonStyle(.bordered)
                         .tint(AppTheme.accent)
@@ -181,6 +182,10 @@ struct AccountView: View {
         .sheet(item: $activeWeb) { destination in
             WebLoginView(title: destination.title, url: destination.url)
         }
+        .fullScreenCover(isPresented: $showingAcademicSync) {
+            AcademicSyncView()
+                .environmentObject(store)
+        }
         .confirmationDialog("确认清除本地数据？", isPresented: $confirmingClear) {
             Button("清除", role: .destructive) {
                 store.clearAllData()
@@ -199,22 +204,18 @@ struct AccountView: View {
 }
 
 private enum WebDestination: String, Identifiable {
-    case academic
     case learning
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .academic: "教务登录"
         case .learning: "学习通登录"
         }
     }
 
     var url: URL {
         switch self {
-        case .academic:
-            URL(string: "https://jxfw.sues.edu.cn/student/login")!
         case .learning:
             URL(string: "https://passport2.chaoxing.com/login?fid=&newversion=true&refer=https%3A%2F%2Fi.chaoxing.com")!
         }
