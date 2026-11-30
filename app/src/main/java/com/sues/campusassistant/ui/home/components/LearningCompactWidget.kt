@@ -6,9 +6,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.sues.campusassistant.model.LearningItem
 import com.sues.campusassistant.model.LearningItemKind
 import com.sues.campusassistant.ui.home.AtomicWidgetSurface
@@ -70,7 +77,7 @@ fun LearningCompactWidget(
                     Text(
                         selected.title,
                         color = HomeWidgetTokens.PrimaryText,
-                        fontSize = 14.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
                     )
@@ -82,16 +89,40 @@ fun LearningCompactWidget(
                     )
                 },
                 secondary = {
-                    WidgetPrimaryValue(
-                        value = value,
-                        caption = when (selected.kind) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Bottom,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(
+                            value,
+                            color = HomeWidgetTokens.PrimaryText,
+                            fontSize = 22.sp,
+                            fontFamily = FontFamily.Serif,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                        )
+                        if (unit.isNotBlank()) {
+                            Text(
+                                unit,
+                                color = HomeWidgetTokens.SecondaryText,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                    WidgetLine(
+                        when (selected.kind) {
                             LearningItemKind.HOMEWORK ->
-                                if (unit.isBlank()) "作业截止" else "${unit}后截止"
+                                if (unit.isBlank()) "作业截止" else "后截止"
                             LearningItemKind.SIGN_IN ->
-                                if (unit.isBlank()) "签到剩余" else "${unit}后结束"
+                                if (unit.isBlank()) "签到剩余" else "后结束"
                             LearningItemKind.EXAM ->
-                                if (unit.isBlank()) "考试开始" else "${unit}后开考"
+                                if (unit.isBlank()) "考试开始" else "后开考"
                         },
+                        color = HomeWidgetTokens.Accent,
+                        tertiary = true,
+                        maxLines = 1,
                     )
                     selected.eventAt?.let { eventAt ->
                         WidgetLine(

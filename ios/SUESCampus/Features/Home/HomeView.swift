@@ -456,7 +456,7 @@ private struct LearningCompactHomeWidget: View {
         SectionCard(title: "学习通", badge: selected?.kind.rawValue ?? "\(counts.total) 项") {
             if let selected {
                 Text(selected.title)
-                    .font(.callout.weight(.semibold))
+                    .font(.system(size: 13, weight: .semibold))
                     .foregroundStyle(AppTheme.textPrimary)
                     .lineLimit(2)
                 Text(selected.course)
@@ -465,7 +465,7 @@ private struct LearningCompactHomeWidget: View {
                     .lineLimit(1)
                 HStack(alignment: .firstTextBaseline, spacing: 4) {
                     Text(countdown.value)
-                        .font(.system(size: 25, weight: .semibold, design: .serif))
+                        .font(.system(size: 22, weight: .semibold, design: .serif))
                         .foregroundStyle(AppTheme.textPrimary)
                     Text(countdown.unit)
                         .font(.caption)
