@@ -1,0 +1,171 @@
+package com.sues.campusassistant.ui.home.components
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
+
+/** 主数据：大数字或倒计时，衬线字体，单位与基线对齐。 */
+@Composable
+internal fun WidgetPrimaryValue(
+    value: String,
+    caption: String,
+    modifier: Modifier = Modifier,
+    wide: Boolean = false,
+    valueColor: Color = HomeWidgetTokens.PrimaryText,
+) {
+    Column(modifier = modifier) {
+        Text(
+            value,
+            color = valueColor,
+            fontSize = if (wide) HomeWidgetTokens.PrimaryWideValueSize
+            else HomeWidgetTokens.PrimaryValueSize,
+            fontFamily = FontFamily.Serif,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        if (caption.isNotBlank()) {
+            Text(
+                caption,
+                color = HomeWidgetTokens.SecondaryText,
+                fontSize = HomeWidgetTokens.PrimaryUnitSize,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+internal fun WidgetLine(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = HomeWidgetTokens.SecondaryText,
+    maxLines: Int = 1,
+    tertiary: Boolean = false,
+    semibold: Boolean = false,
+) {
+    Text(
+        text,
+        modifier = modifier,
+        color = color,
+        fontSize = if (tertiary) HomeWidgetTokens.TertiarySize else HomeWidgetTokens.SecondarySize,
+        fontWeight = if (semibold) FontWeight.SemiBold else FontWeight.Normal,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+internal fun WidgetEmptyHint(text: String, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        WidgetLine(text, color = HomeWidgetTokens.TertiaryText, maxLines = 2)
+    }
+}
+
+/** 宽版统一布局：左侧主指标区 55%，右侧第二层信息 45%。 */
+@Composable
+internal fun WidgetWideLayout(
+    primary: @Composable ColumnScope.() -> Unit,
+    secondary: @Composable ColumnScope.() -> Unit,
+) {
+    Row(modifier = Modifier.fillMaxSize()) {
+        Column(
+            modifier = Modifier
+                .weight(HomeWidgetTokens.WidePrimaryFraction)
+                .fillMaxHeight(),
+            verticalArrangement = Arrangement.SpaceBetween,
+            content = primary,
+        )
+        Column(
+            modifier = Modifier
+                .weight(1f - HomeWidgetTokens.WidePrimaryFraction)
+                .fillMaxHeight(),
+            verticalArrangement = Arrangement.spacedBy(
+                HomeWidgetTokens.GridGap / 2,
+                Alignment.CenterVertically,
+            ),
+            content = secondary,
+        )
+    }
+}
+
+/** 紧凑版统一布局：主数据占主要面积，底部保留一条上下文或一个操作。 */
+@Composable
+internal fun WidgetCompactLayout(
+    primary: @Composable ColumnScope.() -> Unit,
+    secondary: @Composable ColumnScope.() -> Unit,
+) {
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.SpaceBetween,
+    ) {
+        Column(content = primary)
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(HomeWidgetTokens.GridGap / 3),
+            content = secondary,
+        )
+    }
+}
+
+@Composable
+internal fun RowScope.WidgetActionButton(
+    text: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    outlined: Boolean = false,
+) {
+    val modifier = Modifier
+        .weight(1f)
+        .height(HomeWidgetTokens.ActionHeight)
+    val label: @Composable () -> Unit = {
+        Text(text, fontSize = HomeWidgetTokens.ActionTextSize, maxLines = 1)
+    }
+    if (outlined) {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                horizontal = HomeWidgetTokens.GridGap / 4
+            ),
+            content = { label() },
+        )
+    } else {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier,
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                horizontal = HomeWidgetTokens.GridGap / 4
+            ),
+            content = { label() },
+        )
+    }
+}
+
+/** 组件在工具箱未开启时的正常业务状态，预览中同样如此展示。 */
+@Composable
+internal fun WidgetFeatureDisabled() {
+    WidgetEmptyHint("需在工具箱开启")
+}

@@ -4,16 +4,56 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
+
+    <!-- 深蓝底色 -->
     <path
-        android:fillColor="#0B2136"
+        android:fillColor="#0A1E36"
         android:pathData="M0,0h108v108h-108z" />
+
+    <!-- 中心微光，增加层次 -->
     <path
-        android:fillColor="#67C2FF"
-        android:pathData="M22,30h64v48h-64z" />
+        android:fillColor="#163A60"
+        android:pathData="M54,8m46,0a46,46 0,1 1,-92 0a46,46 0,1 1,92 0" />
+
+    <!-- 「工」字下横（展翅，加宽） -->
     <path
-        android:fillColor="#EAF6FF"
-        android:pathData="M30,38h48v8h-48zM30,52h20v20h-20zM56,52h22v6h-22zM56,64h22v8h-22z" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M15,60h78v9h-78z" />
+
+    <!-- 「工」字上横 -->
     <path
-        android:fillColor="#FFCC66"
-        android:pathData="M78,22m-8,0a8,8 0,1 1,16 0a8,8 0,1 1,-16 0" />
+        android:fillColor="#FFFFFF"
+        android:pathData="M30,28h48v8h-48z" />
+
+    <!-- 「工」字竖画，向右上扬起，寓意展翅腾飞 -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M51,61L59.5,61L71.5,28L63,28Z" />
+
+    <!-- 蓝色飞羽点缀 -->
+    <path
+        android:fillColor="#49B4FF"
+        android:pathData="M58,60L62.5,60L75.5,27L71,27Z" />
+
+    <!-- SUES 字标 -->
+    <path
+        android:fillColor="#CBE4FF"
+        android:pathData="
+M24,76L37,76L37,79L24,79Z
+M34,76L37,76L37,83.5L34,83.5Z
+M24,82L37,82L37,85L24,85Z
+M24,82L27,82L27,91L24,91Z
+M24,88L37,88L37,91L24,91Z
+M40.5,76L43.5,76L43.5,91L40.5,91Z
+M50.5,76L53.5,76L53.5,91L50.5,91Z
+M40.5,88L53.5,88L53.5,91L40.5,91Z
+M57,76L60,76L60,91L57,91Z
+M57,76L70,76L70,79L57,79Z
+M57,82L66,82L66,85L57,85Z
+M57,88L70,88L70,91L57,91Z
+M73.5,76L86.5,76L86.5,79L73.5,79Z
+M83.5,76L86.5,76L86.5,83.5L83.5,83.5Z
+M73.5,82L86.5,82L86.5,85L73.5,85Z
+M73.5,82L76.5,82L76.5,91L73.5,91Z
+M73.5,88L86.5,88L86.5,91L73.5,91Z" />
 </vector>

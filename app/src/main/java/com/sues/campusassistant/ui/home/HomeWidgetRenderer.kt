@@ -1,0 +1,135 @@
+package com.sues.campusassistant.ui.home
+
+import androidx.compose.runtime.Composable
+import com.sues.campusassistant.ui.home.components.CampusCardCompactWidget
+import com.sues.campusassistant.ui.home.components.CampusCardWideWidget
+import com.sues.campusassistant.ui.home.components.DeliveryCompactWidget
+import com.sues.campusassistant.ui.home.components.DeliveryWideWidget
+import com.sues.campusassistant.ui.home.components.ElectricityCompactWidget
+import com.sues.campusassistant.ui.home.components.ElectricityWideWidget
+import com.sues.campusassistant.ui.home.components.ExamCompactWidget
+import com.sues.campusassistant.ui.home.components.ExamWideWidget
+import com.sues.campusassistant.ui.home.components.GradesCompactWidget
+import com.sues.campusassistant.ui.home.components.GradesWideWidget
+import com.sues.campusassistant.ui.home.components.LearningCompactWidget
+import com.sues.campusassistant.ui.home.components.LearningWideWidget
+import com.sues.campusassistant.ui.home.components.NextClassCompactWidget
+import com.sues.campusassistant.ui.home.components.NextClassWideWidget
+import com.sues.campusassistant.ui.home.components.UjingCompactWidget
+import com.sues.campusassistant.ui.home.components.UjingWideWidget
+import com.sues.campusassistant.ui.home.model.HomeWidgetActions
+import com.sues.campusassistant.ui.home.model.HomeWidgetId
+import com.sues.campusassistant.ui.home.model.HomeWidgetRenderMode
+import com.sues.campusassistant.ui.home.model.HomeWidgetRenderState
+
+/**
+ * 按组件 ID 分派到独立 Composable，不再传入 compact 布尔值。
+ * 首页正文与添加面板预览共用此渲染器、同一份状态和同一个分钟级时钟。
+ */
+@Composable
+fun HomeWidgetRenderer(
+    widgetId: HomeWidgetId,
+    state: HomeWidgetRenderState,
+    mode: HomeWidgetRenderMode,
+    actions: HomeWidgetActions = HomeWidgetActions(),
+) {
+    val interactive = mode == HomeWidgetRenderMode.CONTENT
+    val onOpen: (() -> Unit)? = if (interactive) {
+        { actions.onOpen(widgetId) }
+    } else {
+        null
+    }
+    val onQuery = if (interactive) actions.onQueryElectricity else null
+    val onRecharge = if (interactive) actions.onRechargeElectricity else null
+    when (widgetId) {
+        HomeWidgetId.NEXT_CLASS_COMPACT -> NextClassCompactWidget(
+            snapshot = state.academic,
+            nowMillis = state.nowMillis,
+            onClick = onOpen,
+        )
+        HomeWidgetId.NEXT_CLASS_WIDE -> NextClassWideWidget(
+            snapshot = state.academic,
+            nowMillis = state.nowMillis,
+            onClick = onOpen,
+        )
+        HomeWidgetId.LEARNING_COMPACT -> LearningCompactWidget(
+            items = state.learning?.items.orEmpty(),
+            nowMillis = state.nowMillis,
+            onClick = onOpen,
+        )
+        HomeWidgetId.LEARNING_WIDE -> LearningWideWidget(
+            items = state.learning?.items.orEmpty(),
+            nowMillis = state.nowMillis,
+            onClick = onOpen,
+        )
+        HomeWidgetId.EXAM_COMPACT -> ExamCompactWidget(
+            exams = state.academic?.exams.orEmpty(),
+            nowMillis = state.nowMillis,
+            onClick = onOpen,
+        )
+        HomeWidgetId.EXAM_WIDE -> ExamWideWidget(
+            exams = state.academic?.exams.orEmpty(),
+            nowMillis = state.nowMillis,
+            onClick = onOpen,
+        )
+        HomeWidgetId.CAMPUS_CARD_COMPACT -> CampusCardCompactWidget(
+            card = state.card,
+            needsLogin = state.cardNeedsLogin,
+            onClick = onOpen,
+        )
+        HomeWidgetId.CAMPUS_CARD_WIDE -> CampusCardWideWidget(
+            card = state.card,
+            needsLogin = state.cardNeedsLogin,
+            onClick = onOpen,
+        )
+        HomeWidgetId.GRADES_COMPACT -> GradesCompactWidget(
+            scores = HomeWidgetSelectors.currentSemesterScores(state.academic),
+            onClick = onOpen,
+        )
+        HomeWidgetId.GRADES_WIDE -> GradesWideWidget(
+            scores = HomeWidgetSelectors.currentSemesterScores(state.academic),
+            onClick = onOpen,
+        )
+        HomeWidgetId.UJING_COMPACT -> UjingCompactWidget(
+            order = state.laundryOrder,
+            history = state.laundryHistory,
+            loggedIn = state.laundryLoggedIn,
+            nowMillis = state.nowMillis,
+            onClick = onOpen,
+        )
+        HomeWidgetId.UJING_WIDE -> UjingWideWidget(
+            order = state.laundryOrder,
+            history = state.laundryHistory,
+            loggedIn = state.laundryLoggedIn,
+            nowMillis = state.nowMillis,
+            onClick = onOpen,
+        )
+        HomeWidgetId.ELECTRICITY_COMPACT -> ElectricityCompactWidget(
+            reading = state.electricity,
+            featureEnabled = state.electricityFeatureEnabled,
+            accessibilityEnabled = state.accessibilityEnabled,
+            onQuery = onQuery,
+        )
+        HomeWidgetId.ELECTRICITY_WIDE -> ElectricityWideWidget(
+            reading = state.electricity,
+            featureEnabled = state.electricityFeatureEnabled,
+            accessibilityEnabled = state.accessibilityEnabled,
+            roomPath = state.roomPath,
+            nowMillis = state.nowMillis,
+            onQuery = onQuery,
+            onRecharge = onRecharge,
+        )
+        HomeWidgetId.DELIVERY_COMPACT -> DeliveryCompactWidget(
+            parcels = state.expressParcels,
+            featureEnabled = state.expressFeatureEnabled,
+            nowMillis = state.nowMillis,
+            onClick = onOpen,
+        )
+        HomeWidgetId.DELIVERY_WIDE -> DeliveryWideWidget(
+            parcels = state.expressParcels,
+            featureEnabled = state.expressFeatureEnabled,
+            nowMillis = state.nowMillis,
+            onClick = onOpen,
+        )
+    }
+}

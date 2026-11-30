@@ -20,7 +20,7 @@ import com.sues.campusassistant.data.ExpressFeatureStore
 import com.sues.campusassistant.data.ExpressSmsImporter
 import com.sues.campusassistant.data.ExpressSmsStore
 import com.sues.campusassistant.data.HomeLayoutStore
-import com.sues.campusassistant.data.HomeModuleConfig
+import com.sues.campusassistant.ui.home.model.HomeWidgetPlacement
 import com.sues.campusassistant.data.LearningStore
 import com.sues.campusassistant.data.NavigationOrderStore
 import com.sues.campusassistant.data.PendingLogin
@@ -519,7 +519,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         navigationVisibility = navigationOrderStore.readVisibility()
     }
 
-    fun updateHomeModules(modules: List<HomeModuleConfig>) {
+    fun updateHomeModules(modules: List<HomeWidgetPlacement>) {
         homeLayoutStore.write(modules)
         homeModules = homeLayoutStore.read()
     }

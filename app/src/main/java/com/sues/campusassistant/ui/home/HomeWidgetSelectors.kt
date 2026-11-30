@@ -1,0 +1,151 @@
+package com.sues.campusassistant.ui.home
+
+import com.sues.campusassistant.LaundryReminderScheduler
+import com.sues.campusassistant.data.AcademicRules
+import com.sues.campusassistant.data.AcademicSchedule
+import com.sues.campusassistant.data.ClassTimeTable
+import com.sues.campusassistant.data.CourseOccurrence
+import com.sues.campusassistant.data.ExamOccurrence
+import com.sues.campusassistant.data.ExpressParcelSections
+import com.sues.campusassistant.data.expressParcelSections
+import com.sues.campusassistant.model.AcademicSnapshot
+import com.sues.campusassistant.model.ExamItem
+import com.sues.campusassistant.model.ExpressParcel
+import com.sues.campusassistant.model.LaundryOrder
+import com.sues.campusassistant.model.LearningItem
+import com.sues.campusassistant.model.LearningItemKind
+import com.sues.campusassistant.model.ScoreRecord
+import com.sues.campusassistant.model.UjingUsageKind
+import com.sues.campusassistant.model.UjingUsageRecord
+import java.math.BigDecimal
+import java.math.RoundingMode
+import java.time.LocalDate
+import java.time.ZoneId
+
+/**
+ * 组件派生数据的唯一来源。首页正文与添加面板预览都调用这里，
+ * 不复制近似逻辑；全部为纯函数，可在单元测试中直接验证。
+ */
+object HomeWidgetSelectors {
+
+    fun nextCourse(snapshot: AcademicSnapshot?, nowMillis: Long): CourseOccurrence? =
+        AcademicSchedule.nextCourse(snapshot, localDateTimeOf(nowMillis))
+
+    fun courseStartMillis(course: CourseOccurrence): Long =
+        course.startsAt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    fun courseWeekLabel(snapshot: AcademicSnapshot, nowMillis: Long): String {
+        val week = AcademicRules.currentWeek(
+            snapshot.semesterStartDate,
+            snapshot.currentWeek,
+            localDateTimeOf(nowMillis).toLocalDate(),
+        )
+        return "第 $week 周"
+    }
+
+    fun courseTimeLabel(course: CourseOccurrence, nowMillis: Long): String {
+        val classTime = ClassTimeTable.forPeriods(course.entry.periods, course.entry.room)
+        return listOfNotNull(
+            relativeDateLabel(course.date, localDateTimeOf(nowMillis).toLocalDate()),
+            classTime?.let { "${it.start}–${it.end}" },
+            course.entry.periods,
+        ).joinToString(" · ")
+    }
+
+    fun activeLearning(items: List<LearningItem>): List<LearningItem> =
+        items.filter {
+            it.active && (
+                it.kind == LearningItemKind.HOMEWORK || it.kind == LearningItemKind.SIGN_IN
+                )
+        }.sortedBy { it.eventAt ?: Long.MAX_VALUE }
+
+    fun learningHomeworkCount(items: List<LearningItem>): Int =
+        items.count { it.kind == LearningItemKind.HOMEWORK && it.active }
+
+    fun learningSignInCount(items: List<LearningItem>): Int =
+        items.count { it.kind == LearningItemKind.SIGN_IN && it.active }
+
+    fun upcomingExams(exams: List<ExamItem>, nowMillis: Long): List<ExamOccurrence> {
+        val now = localDateTimeOf(nowMillis)
+        return exams.asSequence()
+            .filter { it.status != "已结束" }
+            .mapNotNull(AcademicSchedule::examOccurrence)
+            .filter { it.startsAt >= now }
+            .sortedBy { it.startsAt }
+            .toList()
+    }
+
+    fun examStartMillis(exam: ExamOccurrence): Long =
+        exam.startsAt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+
+    fun currentSemesterScores(snapshot: AcademicSnapshot?): List<ScoreRecord> =
+        snapshot?.scores.orEmpty().filter { it.semester == snapshot?.semester.orEmpty() }
+
+    fun monthStartMillis(nowMillis: Long): Long =
+        localDateTimeOf(nowMillis).toLocalDate()
+            .withDayOfMonth(1)
+            .atStartOfDay(ZoneId.systemDefault())
+            .toInstant()
+            .toEpochMilli()
+
+    fun monthlyLaundryRecords(
+        history: List<UjingUsageRecord>,
+        nowMillis: Long,
+    ): List<UjingUsageRecord> {
+        val monthStart = monthStartMillis(nowMillis)
+        return history.filter { it.createdAt >= monthStart && it.amountUnit == "元" }
+    }
+
+    fun monthlyLaundrySpend(records: List<UjingUsageRecord>): BigDecimal =
+        records.mapNotNull(UjingUsageRecord::amount).fold(BigDecimal.ZERO, BigDecimal::add)
+
+    fun monthlyLaundryCount(
+        history: List<UjingUsageRecord>,
+        kind: UjingUsageKind,
+        nowMillis: Long,
+    ): Int {
+        val monthStart = monthStartMillis(nowMillis)
+        return history.count { it.createdAt >= monthStart && it.kind == kind }
+    }
+
+    fun monthlyLaundryKindTotal(
+        history: List<UjingUsageRecord>,
+        kind: UjingUsageKind,
+        nowMillis: Long,
+    ): BigDecimal {
+        val monthStart = monthStartMillis(nowMillis)
+        return history.filter {
+            it.createdAt >= monthStart && it.kind == kind && it.amountUnit == "元"
+        }.mapNotNull(UjingUsageRecord::amount).fold(BigDecimal.ZERO, BigDecimal::add)
+    }
+
+    fun latestLaundryRecord(history: List<UjingUsageRecord>): UjingUsageRecord? =
+        history.maxByOrNull(UjingUsageRecord::createdAt)
+
+    /** 运行中订单剩余秒数，与 U净页面和提醒调度使用同一预估结束时刻。 */
+    fun laundryRemainingSeconds(order: LaundryOrder, nowMillis: Long): Int {
+        val estimatedEnd = LaundryReminderScheduler.finishAtMillis(order)
+        return when {
+            order.remainSeconds > 0 ->
+                (order.remainSeconds - (nowMillis - order.fetchedAt).coerceAtLeast(0) / 1_000)
+                    .coerceAtLeast(0L).toInt()
+            estimatedEnd != null -> ((estimatedEnd - nowMillis).coerceAtLeast(0) / 1_000).toInt()
+            else -> 0
+        }
+    }
+
+    fun expressSections(parcels: List<ExpressParcel>, nowMillis: Long): ExpressParcelSections =
+        expressParcelSections(parcels, nowMillis)
+
+    fun money(value: BigDecimal): String = value.setScale(2, RoundingMode.HALF_UP).toPlainString()
+
+    fun lastUpdatedLabel(fetchedAt: Long, nowMillis: Long): String {
+        if (fetchedAt <= 0L) return "尚未更新"
+        val minutes = ((nowMillis - fetchedAt).coerceAtLeast(0)) / 60_000
+        return when {
+            minutes < 1 -> "刚刚更新"
+            minutes < 60 -> "$minutes 分钟前更新"
+            else -> "${formatMonthDayTime(fetchedAt)} 更新"
+        }
+    }
+}

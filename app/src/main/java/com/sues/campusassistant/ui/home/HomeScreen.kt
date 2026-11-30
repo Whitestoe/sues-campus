@@ -1,0 +1,628 @@
+package com.sues.campusassistant.ui.home
+
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.scrollBy
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
+import com.sues.campusassistant.CampusViewModel
+import com.sues.campusassistant.data.AcademicSyncStatus
+import com.sues.campusassistant.ui.home.model.HomeWidgetActions
+import com.sues.campusassistant.ui.home.model.HomeWidgetId
+import com.sues.campusassistant.ui.home.model.HomeWidgetPlacement
+import com.sues.campusassistant.ui.home.model.HomeWidgetRenderMode
+import com.sues.campusassistant.ui.home.model.HomeWidgetRenderState
+import com.sues.campusassistant.ui.home.model.HomeWidgetSpan
+import com.sues.campusassistant.ui.home.model.isAvailable
+import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
+import com.sues.campusassistant.ui.theme.suesScreenBackground
+import kotlin.math.roundToInt
+import kotlinx.coroutines.delay
+
+/**
+ * 首页：两列原子组件网格 + 布局编辑。
+ * 组件只接收 HomeWidgetRenderState；拖拽期间只更新预览顺序，松手后才保存。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun HomeScreen(
+    viewModel: CampusViewModel,
+    modifier: Modifier,
+    layoutMode: Boolean,
+    onOpenWidget: (HomeWidgetId) -> Unit,
+    onConfigureRoom: () -> Unit,
+    onAccessibilitySettings: () -> Unit,
+    onFinishLayout: () -> Unit,
+) {
+    val context = LocalContext.current
+    var accessibilityPromptVisible by remember { mutableStateOf(false) }
+    var pickerVisible by remember { mutableStateOf(false) }
+    var ordered by remember(viewModel.homeModules) { mutableStateOf(viewModel.homeModules) }
+    val haptic = LocalHapticFeedback.current
+    val nowMillis = rememberHomeNowMillis()
+    val renderState = HomeWidgetRenderState(
+        nowMillis = nowMillis,
+        academic = viewModel.academicSnapshot,
+        card = viewModel.card,
+        learning = viewModel.learningSnapshot,
+        electricity = viewModel.electricityReading,
+        laundryOrder = viewModel.laundryOrder,
+        laundryHistory = viewModel.laundryHistory,
+        laundryLoggedIn = viewModel.laundryLoggedIn,
+        expressParcels = viewModel.expressParcels,
+        expressFeatureEnabled = viewModel.expressFeatureEnabled,
+        electricityFeatureEnabled = viewModel.electricityFeatureEnabled,
+        cardNeedsLogin = viewModel.cardNeedsLogin,
+        roomPath = viewModel.roomPath,
+        accessibilityEnabled = viewModel.accessibilityEnabled,
+    )
+    val actions = HomeWidgetActions(
+        onOpen = onOpenWidget,
+        onConfigureRoom = onConfigureRoom,
+        onAccessibilityPrompt = { accessibilityPromptVisible = true },
+        onQueryElectricity = {
+            when {
+                !viewModel.roomPath.all(String::isNotBlank) -> onConfigureRoom()
+                !viewModel.accessibilityEnabled -> accessibilityPromptVisible = true
+                !viewModel.startElectricityAutomation() ->
+                    Toast.makeText(context, "自动查询服务尚未就绪", Toast.LENGTH_SHORT).show()
+            }
+        },
+        onRechargeElectricity = {
+            when {
+                !viewModel.roomPath.all(String::isNotBlank) -> onConfigureRoom()
+                !viewModel.accessibilityEnabled -> accessibilityPromptVisible = true
+                !viewModel.startElectricityRecharge() ->
+                    Toast.makeText(context, "自动充值服务尚未就绪", Toast.LENGTH_SHORT).show()
+            }
+        },
+    )
+    val visibleItems = ordered.filter {
+        it.widgetId.isAvailable(
+            electricityEnabled = viewModel.electricityFeatureEnabled,
+            deliveryEnabled = viewModel.expressFeatureEnabled,
+        )
+    }
+    val hiddenItems = ordered.filterNot(visibleItems::contains)
+    val gridState = rememberLazyGridState()
+    val density = LocalDensity.current
+    val itemBounds = remember { mutableStateMapOf<String, Rect>() }
+    val hitSlop = with(LocalDensity.current) { 8.dp.toPx() }
+    var pageBounds by remember { mutableStateOf(Rect.Zero) }
+    var gridBounds by remember { mutableStateOf(Rect.Zero) }
+    var dragging by remember { mutableStateOf<HomeGridEntry?>(null) }
+    var dragPreview by remember { mutableStateOf<List<HomeGridEntry>>(emptyList()) }
+    var dragSourceBounds by remember { mutableStateOf(Rect.Zero) }
+    var dragOrigin by remember { mutableStateOf(Offset.Zero) }
+    var dragOffset by remember { mutableStateOf(Offset.Zero) }
+    var dropActive by remember { mutableStateOf(false) }
+    /** 承载拖拽手势的容器在根坐标中的位置（网格外层 Box）。 */
+    var dragLayerBounds by remember { mutableStateOf(Rect.Zero) }
+    /** 手指最近一次的根坐标位置，供拖拽自动滚动使用。 */
+    var lastDragPoint by remember { mutableStateOf(Offset.Zero) }
+    val renderedEntries = if (dragging == null) {
+        HomeLayoutEditor.entriesOf(visibleItems)
+    } else {
+        dragPreview
+    }
+
+    fun resetDrag() {
+        dragging = null
+        dragPreview = emptyList()
+        dragSourceBounds = Rect.Zero
+        dragOrigin = Offset.Zero
+        dragOffset = Offset.Zero
+        dropActive = false
+    }
+
+    fun finishDrag() {
+        if (dragging != null) {
+            val committed = HomeLayoutEditor.commit(
+                visible = visibleItems,
+                hidden = hiddenItems,
+                preview = dragPreview,
+                dropActive = dropActive,
+            )
+            if (committed != null) {
+                ordered = committed
+                viewModel.updateHomeModules(committed)
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            }
+        }
+        resetDrag()
+    }
+
+    fun moduleRows(entries: List<HomeGridEntry>): List<Pair<List<HomeGridEntry>, Rect>> {
+        val rows = mutableListOf<Pair<List<HomeGridEntry>, Rect>>()
+        entries
+            .filterNot { it.isPlaceholder }
+            .mapNotNull { entry -> itemBounds[entry.key]?.let { entry to it } }
+            .sortedWith(compareBy({ it.second.top }, { it.second.left }))
+            .forEach { pair ->
+                val current = rows.lastOrNull()
+                if (current == null || pair.second.top - current.second.top > hitSlop) {
+                    rows += listOf(pair.first) to pair.second
+                } else {
+                    val row = current.first + pair.first
+                    val bounds = current.second
+                    val expanded = Rect(
+                        left = minOf(bounds.left, pair.second.left),
+                        top = minOf(bounds.top, pair.second.top),
+                        right = maxOf(bounds.right, pair.second.right),
+                        bottom = maxOf(bounds.bottom, pair.second.bottom),
+                    )
+                    rows[rows.lastIndex] = row to expanded
+                }
+            }
+        return rows
+    }
+
+    fun updateDropPoint(point: Offset) {
+        if (!gridBounds.contains(point)) {
+            dropActive = false
+            return
+        }
+        dropActive = true
+        val source = dragging ?: return
+        val modules = dragPreview.filterNot { it.isPlaceholder }
+        if (modules.isEmpty()) {
+            dragPreview = HomeLayoutEditor.movePlaceholder(dragPreview, 0)
+            return
+        }
+        val rows = moduleRows(modules)
+        if (rows.isEmpty()) {
+            dragPreview = HomeLayoutEditor.movePlaceholder(dragPreview, 0)
+            return
+        }
+        val targetIndex = when {
+            point.y < rows.first().second.top - hitSlop -> 0
+            point.y > rows.last().second.bottom + hitSlop -> modules.size
+            else -> {
+                val row = rows.minBy { (_, bounds) ->
+                    when {
+                        point.y < bounds.top -> bounds.top - point.y
+                        point.y > bounds.bottom -> point.y - bounds.bottom
+                        else -> 0f
+                    }
+                }
+                val rowEntries = row.first
+                val rowBounds = row.second
+                val globalIndex = { entry: HomeGridEntry ->
+                    modules.indexOfFirst { it.key == entry.key }
+                }
+                if (source.span == HomeWidgetSpan.WIDE) {
+                    if (point.y < rowBounds.center.y) {
+                        globalIndex(rowEntries.first())
+                    } else {
+                        globalIndex(rowEntries.last()) + 1
+                    }
+                } else if (rowEntries.size == 1) {
+                    val only = rowEntries.first()
+                    if (only.span == HomeWidgetSpan.WIDE) {
+                        if (point.y < rowBounds.center.y) globalIndex(only) else globalIndex(only) + 1
+                    } else if (point.x < rowBounds.center.x) {
+                        globalIndex(only)
+                    } else {
+                        globalIndex(only) + 1
+                    }
+                } else {
+                    val orderedRow = rowEntries.sortedBy {
+                        itemBounds[it.key]?.left ?: Float.MAX_VALUE
+                    }
+                    val left = orderedRow.first()
+                    val right = orderedRow.last()
+                    when {
+                        point.x < (itemBounds[left.key]?.center?.x ?: rowBounds.center.x) ->
+                            globalIndex(left)
+                        point.x < (itemBounds[right.key]?.center?.x ?: rowBounds.center.x) ->
+                            globalIndex(right)
+                        else -> globalIndex(right) + 1
+                    }
+                }
+            }
+        }
+        dragPreview = HomeLayoutEditor.movePlaceholder(dragPreview, targetIndex)
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
+    fun beginDrag(layerPosition: Offset) {
+        val point = dragLayerBounds.topLeft + layerPosition
+        val hitKey = itemBounds.entries.firstOrNull { (_, bounds) ->
+            Rect(
+                left = bounds.left - hitSlop,
+                top = bounds.top - hitSlop,
+                right = bounds.right + hitSlop,
+                bottom = bounds.bottom + hitSlop,
+            ).contains(point)
+        }?.key ?: return
+        val source = renderedEntries.firstOrNull { it.key == hitKey && !it.isPlaceholder } ?: return
+        dragPreview = HomeLayoutEditor.withPlaceholder(visibleItems, source.key)
+        dragging = source
+        dragSourceBounds = itemBounds[source.key] ?: Rect.Zero
+        dragOrigin = point
+        lastDragPoint = point
+        dragOffset = Offset.Zero
+        dropActive = true
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+    }
+
+    fun removeEntry(entry: HomeGridEntry) {
+        val ids = entry.widgetIds.toSet()
+        ordered = ordered.filterNot { it.widgetId in ids }
+        viewModel.updateHomeModules(ordered)
+    }
+
+    // 拖拽到网格上下边缘时自动滚动，便于把组件拖到屏幕外的位置。
+    LaunchedEffect(dragging) {
+        if (dragging == null) return@LaunchedEffect
+        val edge = with(density) { 64.dp.toPx() }
+        val maxStep = with(density) { 12.dp.toPx() }
+        while (dragging != null) {
+            val y = lastDragPoint.y
+            val topTrigger = gridBounds.top + edge
+            val bottomTrigger = gridBounds.bottom - edge
+            val delta = when {
+                y < topTrigger -> -maxStep * ((topTrigger - y) / edge).coerceIn(0.15f, 1f)
+                y > bottomTrigger -> maxStep * ((y - bottomTrigger) / edge).coerceIn(0.15f, 1f)
+                else -> 0f
+            }
+            if (delta != 0f && gridState.scrollBy(delta) != 0f) {
+                updateDropPoint(lastDragPoint)
+            }
+            delay(16)
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .onGloballyPositioned { pageBounds = it.boundsInRoot() },
+    ) {
+        PullToRefreshBox(
+            isRefreshing = !layoutMode &&
+                (viewModel.busy || AcademicSyncStatus.running || viewModel.laundryBusy),
+            onRefresh = {
+                if (!layoutMode && !AcademicSyncStatus.running) {
+                    if (viewModel.loggedIn) viewModel.refresh()
+                    viewModel.refreshLaundry(silent = true)
+                }
+            },
+            modifier = Modifier.fillMaxSize(),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .suesScreenBackground()
+                    .padding(horizontal = HomeWidgetTokens.ScreenPadding),
+            ) {
+                if (viewModel.message.isNotBlank()) {
+                    Text(
+                        viewModel.message,
+                        color = if (viewModel.message.contains("已更新")) HomeWidgetTokens.Success
+                        else HomeWidgetTokens.Notice,
+                        fontSize = HomeWidgetTokens.TertiarySize,
+                        maxLines = 2,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                }
+                if (visibleItems.isEmpty()) {
+                    Card(
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                        ),
+                        shape = RoundedCornerShape(HomeWidgetTokens.CardRadius),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 10.dp),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(HomeWidgetTokens.CardPadding),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text("首页还没有模块", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                if (layoutMode) "点击屏幕下方的“添加模块”开始配置。"
+                                else "点击右上角“布局”，再添加需要的模块。",
+                                color = HomeWidgetTokens.SecondaryText,
+                                fontSize = HomeWidgetTokens.SecondarySize,
+                            )
+                        }
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .padding(top = 8.dp)
+                        .onGloballyPositioned { dragLayerBounds = it.boundsInRoot() }
+                        .then(
+                            // 手势挂在外层容器而不是覆盖层：子级网格仍能正常上下滚动，
+                            // 长按后才进入拖拽，从而同时支持滚动与拖拽重排。
+                            if (layoutMode) {
+                                Modifier.pointerInput(layoutMode, visibleItems) {
+                                    detectDragGesturesAfterLongPress(
+                                        onDragStart = { offset -> beginDrag(offset) },
+                                        onDrag = { change, amount ->
+                                            if (dragging != null) {
+                                                change.consume()
+                                                dragOffset += amount
+                                                lastDragPoint = dragOrigin + dragOffset
+                                                updateDropPoint(lastDragPoint)
+                                            }
+                                        },
+                                        onDragEnd = { finishDrag() },
+                                        onDragCancel = { resetDrag() },
+                                    )
+                                }
+                            } else {
+                                Modifier
+                            }
+                        ),
+                ) {
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(2),
+                        state = gridState,
+                        // 拖拽进行时关闭网格自身滚动，避免与重排手势抢事件；
+                        // 此时由自动滚动逻辑代劳。
+                        userScrollEnabled = dragging == null,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .onGloballyPositioned { gridBounds = it.boundsInRoot() },
+                        contentPadding = PaddingValues(
+                            bottom = if (layoutMode) 96.dp else 16.dp
+                        ),
+                        horizontalArrangement = Arrangement.spacedBy(HomeWidgetTokens.GridGap),
+                        verticalArrangement = Arrangement.spacedBy(HomeWidgetTokens.GridGap),
+                    ) {
+                        items(
+                            items = renderedEntries,
+                            key = HomeGridEntry::key,
+                            span = { entry ->
+                                if (entry.span == HomeWidgetSpan.WIDE) {
+                                    GridItemSpan(maxLineSpan)
+                                } else {
+                                    GridItemSpan(1)
+                                }
+                            },
+                        ) { entry ->
+                            if (entry.isPlaceholder) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(HomeWidgetTokens.WidgetHeight)
+                                        .animateItem()
+                                        .clip(RoundedCornerShape(HomeWidgetTokens.CardRadius))
+                                        .background(
+                                            if (dropActive) HomeWidgetTokens.PlaceholderFill
+                                            else HomeWidgetTokens.PlaceholderIdleFill
+                                        )
+                                        .border(
+                                            width = if (dropActive) 3.dp else 2.dp,
+                                            color = if (dropActive) HomeWidgetTokens.PlaceholderBorder
+                                            else HomeWidgetTokens.PlaceholderIdleBorder,
+                                            shape = RoundedCornerShape(HomeWidgetTokens.CardRadius),
+                                        ),
+                                    contentAlignment = Alignment.Center,
+                                ) {
+                                    Text(
+                                        if (dropActive) "松手放置" else "拖动到这里",
+                                        color = if (dropActive) HomeWidgetTokens.PlaceholderBorder
+                                        else HomeWidgetTokens.TertiaryText,
+                                        fontSize = HomeWidgetTokens.TertiarySize,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                }
+                            } else {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(HomeWidgetTokens.WidgetHeight)
+                                        .animateItem()
+                                        .onGloballyPositioned {
+                                            val bounds = it.boundsInRoot()
+                                            if (itemBounds[entry.key] != bounds) {
+                                                itemBounds[entry.key] = bounds
+                                            }
+                                        },
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .padding(top = if (layoutMode) 28.dp else 0.dp),
+                                    ) {
+                                        val contentMode = if (layoutMode) {
+                                            HomeWidgetRenderMode.PREVIEW
+                                        } else {
+                                            HomeWidgetRenderMode.CONTENT
+                                        }
+                                        entry.placement?.let { placement ->
+                                            HomeWidgetRenderer(
+                                                widgetId = placement.widgetId,
+                                                state = renderState,
+                                                mode = contentMode,
+                                                actions = actions,
+                                            )
+                                        }
+                                    }
+                                    // 删除按钮放在卡片内部，随网格滚动一起移动，不会与内容错位。
+                                    if (layoutMode && dragging == null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .align(Alignment.TopEnd)
+                                                .padding(top = 2.dp, end = 2.dp)
+                                                .size(HomeWidgetTokens.RemoveTouchSize)
+                                                .clickable { removeEntry(entry) },
+                                            contentAlignment = Alignment.Center,
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(24.dp)
+                                                    .clip(RoundedCornerShape(50))
+                                                    .background(HomeWidgetTokens.Error),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text("×", color = Color.White, fontSize = 15.sp)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                if (viewModel.electricityFeatureEnabled &&
+                    viewModel.automationStatus.isNotBlank()
+                ) {
+                    Text(
+                        viewModel.automationStatus,
+                        color = HomeWidgetTokens.Success,
+                        fontSize = 9.sp,
+                        modifier = Modifier.padding(bottom = 4.dp),
+                    )
+                }
+            }
+        }
+        dragging?.let { entry ->
+            val width = with(density) { dragSourceBounds.width.toDp() }
+            Box(
+                modifier = Modifier
+                    .offset {
+                        IntOffset(
+                            x = (dragSourceBounds.left - pageBounds.left + dragOffset.x)
+                                .roundToInt(),
+                            y = (dragSourceBounds.top - pageBounds.top + dragOffset.y)
+                                .roundToInt(),
+                        )
+                    }
+                    .width(width)
+                    .height(HomeWidgetTokens.WidgetHeight)
+                    .zIndex(20f)
+                    .graphicsLayer {
+                        scaleX = 1.025f
+                        scaleY = 1.025f
+                    }
+                    .shadow(
+                        elevation = 18.dp,
+                        shape = RoundedCornerShape(HomeWidgetTokens.CardRadius),
+                    ),
+            ) {
+                entry.placement?.let { placement ->
+                    HomeWidgetRenderer(
+                        widgetId = placement.widgetId,
+                        state = renderState,
+                        mode = HomeWidgetRenderMode.PREVIEW,
+                        actions = actions,
+                    )
+                }
+            }
+        }
+        if (layoutMode) {
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 18.dp),
+                horizontalArrangement = Arrangement.spacedBy(HomeWidgetTokens.GridGap),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                OutlinedButton(onClick = onFinishLayout) {
+                    Text("完成布局")
+                }
+                Button(onClick = { pickerVisible = true }) {
+                    Text("＋ 添加模块")
+                }
+            }
+        }
+    }
+    LaunchedEffect(viewModel.laundryOrder?.orderId, viewModel.laundryLoggedIn) {
+        if (viewModel.laundryLoggedIn && viewModel.laundryOrder?.running == true) {
+            while (true) {
+                delay(30_000)
+                viewModel.refreshLaundry(silent = true)
+            }
+        }
+    }
+    if (pickerVisible) {
+        HomeWidgetPicker(
+            state = renderState,
+            added = ordered.map(HomeWidgetPlacement::widgetId).toSet(),
+            onAdd = { id -> viewModel.updateHomeModules(ordered + HomeWidgetPlacement(id)) },
+            onDismiss = { pickerVisible = false },
+        )
+    }
+    if (accessibilityPromptVisible) {
+        AlertDialog(
+            onDismissRequest = { accessibilityPromptVisible = false },
+            title = { Text("需要开启无障碍服务") },
+            text = {
+                Text("查询余电需要自动操作完美校园。请在系统设置中开启“SUES 校园通”的无障碍服务。")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        accessibilityPromptVisible = false
+                        onAccessibilitySettings()
+                    },
+                ) { Text("去开启") }
+            },
+            dismissButton = {
+                TextButton(onClick = { accessibilityPromptVisible = false }) { Text("取消") }
+            },
+        )
+    }
+}
