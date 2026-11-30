@@ -90,7 +90,7 @@ struct PerfectCampusClient {
         let decrypted = decryptedRepresentation as Data
         let info = try jsonObject(decrypted)
         let sessionId = string(info, "session")
-        let appKey = String(prefix(string(info, "key"), 24))
+        let appKey = String(string(info, "key").prefix(24))
         guard !sessionId.isEmpty, appKey.utf8.count == 24 else {
             throw PerfectCampusError.invalidResponse
         }
@@ -342,7 +342,12 @@ struct PerfectCampusClient {
     }
 
     private func requireSuccess(_ root: [String: Any], fallback: String) throws {
-        let result = root["result_"] as? Bool ?? string(root, "result_") == "true"
+        let result: Bool
+        if let boolean = root["result_"] as? Bool {
+            result = boolean
+        } else {
+            result = string(root, "result_").lowercased() == "true"
+        }
         if !result {
             throw PerfectCampusError.failed(
                 firstNonEmpty(string(root, "message_"), string(root, "message"), fallback)
