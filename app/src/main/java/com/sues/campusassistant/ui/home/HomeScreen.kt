@@ -48,7 +48,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -483,9 +482,7 @@ fun HomeScreen(
                                         },
                                 ) {
                                     Box(
-                                        modifier = Modifier
-                                            .fillMaxSize()
-                                            .padding(top = if (layoutMode) 28.dp else 0.dp),
+                                        modifier = Modifier.fillMaxSize(),
                                     ) {
                                         val contentMode = if (layoutMode) {
                                             HomeWidgetRenderMode.PREVIEW
@@ -506,19 +503,29 @@ fun HomeScreen(
                                         Box(
                                             modifier = Modifier
                                                 .align(Alignment.TopEnd)
-                                                .padding(top = 2.dp, end = 2.dp)
+                                                .padding(top = 8.dp, end = 8.dp)
                                                 .size(HomeWidgetTokens.RemoveTouchSize)
                                                 .clickable { removeEntry(entry) },
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(24.dp)
+                                                    .size(26.dp)
                                                     .clip(RoundedCornerShape(50))
-                                                    .background(HomeWidgetTokens.Error),
+                                                    .background(HomeWidgetTokens.PillScrim)
+                                                    .border(
+                                                        width = 1.dp,
+                                                        color = HomeWidgetTokens.Error.copy(alpha = 0.7f),
+                                                        shape = RoundedCornerShape(50),
+                                                    ),
                                                 contentAlignment = Alignment.Center,
                                             ) {
-                                                Text("×", color = Color.White, fontSize = 15.sp)
+                                                Text(
+                                                    "×",
+                                                    color = HomeWidgetTokens.Error,
+                                                    fontSize = 16.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                )
                                             }
                                         }
                                     }

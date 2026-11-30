@@ -132,13 +132,21 @@ struct HomeView: View {
                 Button {
                     store.removeWidget(widget)
                 } label: {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 11, weight: .bold))
-                        .foregroundStyle(.white)
-                        .frame(width: 25, height: 25)
-                        .background(AppTheme.danger, in: Circle())
+                    ZStack {
+                        Circle()
+                            .fill(.black.opacity(0.42))
+                            .frame(width: 34, height: 34)
+                        Circle()
+                            .fill(AppTheme.danger)
+                            .frame(width: 24, height: 24)
+                        Image(systemName: "xmark")
+                            .font(.system(size: 10, weight: .bold))
+                            .foregroundStyle(.white)
+                    }
                 }
-                .padding(8)
+                .buttonStyle(.plain)
+                .padding(5)
+                .accessibilityLabel("删除\(widget.title)组件")
             }
         }
 
