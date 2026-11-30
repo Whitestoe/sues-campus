@@ -24,7 +24,7 @@
 
 ## Status
 
-- Android: `0.28.13`, `versionCode 161`
+- Android: `0.28.14`, `versionCode 162`
 - iOS: SwiftUI foundation, version `0.1.0`
 - Android uses Kotlin, Jetpack Compose, and Material 3
 - iOS uses SwiftUI and WebKit
