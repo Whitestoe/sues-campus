@@ -123,11 +123,13 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sues.campusassistant.data.AcademicSchedule
 import com.sues.campusassistant.data.AcademicRules
 import com.sues.campusassistant.data.AcademicSyncStatus
 import com.sues.campusassistant.data.AcademicMetrics
 import com.sues.campusassistant.data.AccessibilityStatus
+import com.sues.campusassistant.data.AndroidUpdateViewModel
 import com.sues.campusassistant.data.ClassTimeTable
 import com.sues.campusassistant.data.ElectricityAutomationStore
 import com.sues.campusassistant.data.expressParcelSections
@@ -141,6 +143,7 @@ import com.sues.campusassistant.ui.home.model.HomeWidgetId
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
 import com.sues.campusassistant.ui.theme.SuesColors
 import com.sues.campusassistant.ui.theme.suesScreenBackground
+import com.sues.campusassistant.ui.update.AndroidUpdateHost
 import com.sues.campusassistant.data.VpnStatus
 import com.sues.campusassistant.model.AcademicSnapshot
 import com.sues.campusassistant.model.CampusCard
@@ -279,6 +282,7 @@ private fun SuesTheme(content: @Composable () -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CampusApp(viewModel: CampusViewModel) {
+    val updateViewModel: AndroidUpdateViewModel = viewModel()
     var pageName by rememberSaveable { mutableStateOf(Page.HOME.name) }
     var navigationVisible by rememberSaveable { mutableStateOf(false) }
     var loginVisible by remember { mutableStateOf(false) }
@@ -706,6 +710,7 @@ private fun CampusApp(viewModel: CampusViewModel) {
             },
         )
     }
+    AndroidUpdateHost(updateViewModel)
 }
 
 @Composable

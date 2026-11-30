@@ -31,6 +31,10 @@ components:
   summaries, and U净 orders: cached locally for display and offline use.
 - Dormitory query path, home-widget layout, navigation order, reminder settings,
   and feature switches: stored locally.
+- GitHub Release update packages: downloaded from this project's official
+  releases into the app's private directory, verified with SHA-256, and handed
+  to the Android system installer. Expired update packages are cleaned up on a
+  later launch.
 - Parcel-pickup information: only the courier, pickup location, shelf code, and
   timestamp parsed from a matching school pickup SMS are retained. Original SMS
   bodies are not stored.
@@ -53,6 +57,9 @@ components:
   the payment page, select the user's saved room, and read the remaining
   electricity value. It is not used to collect passwords or messages from other
   apps.
+- Install unknown apps: requested only when the user chooses to download and
+  install an APK update for this project. Android always requires confirmation
+  and checks whether the old and new APKs have the same signing identity.
 
 ## 4. Network requests
 
@@ -65,6 +72,10 @@ processing by those services.
 
 The app does not intentionally write real accounts, passwords, cookies, tokens,
 SMS bodies, or dormitory paths into the source repository.
+
+The automatic update checker reads only public GitHub Releases metadata. It does
+not upload accounts, cookies, tokens, student IDs, room identifiers, or campus
+business data to GitHub.
 
 ## 5. Deletion
 

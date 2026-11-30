@@ -16,6 +16,7 @@ captures/
 *.p12
 *.pem
 *.key
+*.dpapi
 secrets.properties
 .env
 
