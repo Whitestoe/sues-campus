@@ -24,7 +24,8 @@ Program，也不需要 Mac。
 3. 在 SideStore 中使用自己的 Apple ID 完成首次登录和签名。
 4. 打开本仓库的 GitHub Actions，进入最新成功的
    `Build unsigned iOS IPA` 运行记录。
-5. 下载 `SUESCampus-unsigned-ipa` Artifact 并解压。
+5. 从 [iOS 最新未签名 IPA](https://github.com/Whitestoe/sues-campus/releases/download/ios-latest/SUESCampus-unsigned.ipa)
+   下载安装文件；也可以在 Actions Artifact 中下载 `SUESCampus-unsigned-ipa`。
 6. 在 iPhone 上通过 SideStore 导入 `SUESCampus-unsigned.ipa`。
 7. 选择该 IPA，使用免费 Apple ID 签名并安装。
 
