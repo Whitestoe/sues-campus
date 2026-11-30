@@ -16,7 +16,7 @@
 
 ## 当前状态
 
-- Android：`0.28.9`，`versionCode 157`
+- Android：`0.28.10`，`versionCode 158`
 - iOS：SwiftUI 基础版，版本 `0.1.0`
 - Android 使用 Kotlin、Jetpack Compose 和 Material 3
 - iOS 使用 SwiftUI 和 WebKit
@@ -82,6 +82,8 @@ iOS 免费签名和安装流程见
 [PRIVACY_EN.md](docs/PRIVACY_EN.md)。安全问题请按照
 [SECURITY.md](SECURITY.md) 使用私密漏洞报告，不要公开提交账号、Cookie、token
 或可复现的敏感数据。
+
+版本变更见 [CHANGELOG.md](CHANGELOG.md)。
 
 ## 构建
 

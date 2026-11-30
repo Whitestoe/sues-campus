@@ -71,11 +71,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           VERSION_NAME=$(sed -n 's/^[[:space:]]*versionName = "\(.*\)"/\1/p' app/build.gradle.kts)
-          PREVIOUS_TAG=$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^" 2>/dev/null || true)
-          if [ -n "$PREVIOUS_TAG" ]; then
-            NOTES=$(git log --pretty=format:'- %s' "$PREVIOUS_TAG..$GITHUB_REF_NAME")
-          else
-            NOTES="- 首个 Android 正式版本"
+          NOTES=""
+          if [ -f CHANGELOG.md ]; then
+            NOTES=$(awk -v heading="## [$VERSION_NAME]" '
+              index($0, heading) == 1 { found=1; next }
+              found && /^## \[/ { exit }
+              found { print }
+            ' CHANGELOG.md)
+          fi
+          if [ -z "$NOTES" ]; then
+            PREVIOUS_TAG=$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^" 2>/dev/null || true)
+            if [ -n "$PREVIOUS_TAG" ]; then
+              NOTES=$(git log --pretty=format:'- %s' "$PREVIOUS_TAG..$GITHUB_REF_NAME")
+            else
+              NOTES="- 首个 Android 正式版本"
+            fi
           fi
           printf '## 更新内容\n%s\n' "$NOTES" > release-notes.md
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then

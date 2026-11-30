@@ -24,7 +24,7 @@
 
 ## Status
 
-- Android: `0.28.9`, `versionCode 157`
+- Android: `0.28.10`, `versionCode 158`
 - iOS: SwiftUI foundation, version `0.1.0`
 - Android uses Kotlin, Jetpack Compose, and Material 3
 - iOS uses SwiftUI and WebKit
@@ -107,6 +107,8 @@ See [PRIVACY.md](PRIVACY.md) and [PRIVACY_EN.md](PRIVACY_EN.md) for the complete
 disclosure. For security issues, follow [SECURITY.md](../SECURITY.md) and use
 private vulnerability reporting. Never post credentials, cookies, tokens, or
 sensitive reproduction data publicly.
+
+See [CHANGELOG.md](../CHANGELOG.md) for user-facing version changes.
 
 ## Build
 
