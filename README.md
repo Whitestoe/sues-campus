@@ -77,7 +77,9 @@ iOS 免费签名和安装流程见
 - 第三方接口变化时需要重新适配。
 
 完整说明见 [PRIVACY.md](docs/PRIVACY.md) 和
-[PRIVACY_EN.md](docs/PRIVACY_EN.md)。
+[PRIVACY_EN.md](docs/PRIVACY_EN.md)。安全问题请按照
+[SECURITY.md](SECURITY.md) 使用私密漏洞报告，不要公开提交账号、Cookie、token
+或可复现的敏感数据。
 
 ## 构建
 

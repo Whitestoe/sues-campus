@@ -101,7 +101,9 @@ still require user interaction.
 - Third-party interfaces may require updates when their fields change.
 
 See [PRIVACY.md](PRIVACY.md) and [PRIVACY_EN.md](PRIVACY_EN.md) for the complete
-disclosure.
+disclosure. For security issues, follow [SECURITY.md](../SECURITY.md) and use
+private vulnerability reporting. Never post credentials, cookies, tokens, or
+sensitive reproduction data publicly.
 
 ## Build
 
