@@ -24,7 +24,7 @@
 
 ## Status
 
-- Android: `0.28.6`, `versionCode 154`
+- Android: `0.28.7`, `versionCode 155`
 - iOS: SwiftUI foundation, version `0.1.0`
 - Android uses Kotlin, Jetpack Compose, and Material 3
 - iOS uses SwiftUI and WebKit
@@ -57,8 +57,9 @@ and removes expired items from the home dashboard immediately.
   Android accessibility service;
 - Qianxin VPN launch and accessibility-assisted connection;
 - Optional “Chaoxing event monitor · test” switch, disabled by default;
-- Daily GitHub Release checks with SHA-256 verification before handing a
-  downloaded APK to the Android system installer;
+- Daily GitHub Release checks plus a manual version and release-summary check in
+  the toolbox, with SHA-256 verification before handing a downloaded APK to the
+  Android system installer;
 - Android home-screen widget.
 
 When the monitor test is enabled, the app attempts to observe

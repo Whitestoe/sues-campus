@@ -16,7 +16,7 @@ class AndroidReleaseParserTest {
                 "draft": false,
                 "prerelease": false,
                 "html_url": "https://github.com/Whitestoe/sues-campus/releases/tag/android-v0.28.9",
-                "body": "旧版本",
+                "body": "## 更新内容\n- 旧版本",
                 "assets": [{
                   "name": "SUES-Campus-0.28.9.apk",
                   "size": 1000,
@@ -29,7 +29,7 @@ class AndroidReleaseParserTest {
                 "draft": false,
                 "prerelease": false,
                 "html_url": "https://github.com/Whitestoe/sues-campus/releases/tag/android-v0.28.10",
-                "body": "新版本",
+                "body": "## 更新内容\n- 修复横屏侧栏\n- 优化 U净登录\n\n**Full Changelog**: https://github.com/Whitestoe/sues-campus/compare/a...b",
                 "assets": [{
                   "name": "SUES-Campus-0.28.10.apk",
                   "size": 2000,
@@ -45,6 +45,7 @@ class AndroidReleaseParserTest {
         assertEquals("0.28.10", release?.versionName)
         assertEquals("SUES-Campus-0.28.10.apk", release?.apkName)
         assertEquals(digest, release?.sha256)
+        assertEquals("更新内容\n修复横屏侧栏\n优化 U净登录", release?.releaseNotes)
     }
 
     @Test
@@ -105,5 +106,16 @@ class AndroidReleaseParserTest {
         assertNull(AndroidReleaseParser.latest(json, "0.28.5"))
         assertEquals(1, AndroidReleaseParser.compareVersions("0.28.10", "0.28.9"))
         assertEquals(-1, AndroidReleaseParser.compareVersions("0.28.5", "0.28.10"))
+    }
+
+    @Test
+    fun `更新说明限制行数并去除 Markdown 前缀`() {
+        val body = (1..8).joinToString("\n") { "## 第 $it 项\n- 内容 $it" }
+
+        val notes = AndroidReleaseParser.conciseReleaseNotes(body)
+
+        assertEquals(6, notes.lines().size)
+        assertEquals("第 1 项", notes.lines().first())
+        assertEquals("内容 3", notes.lines().last())
     }
 }

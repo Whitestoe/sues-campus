@@ -10,7 +10,6 @@ object ElectricityAutomationStore {
     private const val KEY_COMPLETED = "completed"
     private const val KEY_STATUS = "status"
     private const val KEY_PATH = "room_path"
-    private const val KEY_PENDING_VPN_MODE = "pending_vpn_mode"
     private const val KEY_PENDING_VPN_RESUME = "pending_vpn_resume"
     private const val KEY_FEATURE_ENABLED = "feature_enabled"
 
@@ -83,13 +82,6 @@ object ElectricityAutomationStore {
 
     fun readStatus(context: Context): String =
         preferences(context).getString(KEY_STATUS, "").orEmpty()
-
-    fun readPendingVpnMode(context: Context): String =
-        preferences(context).getString(KEY_PENDING_VPN_MODE, "").orEmpty()
-
-    fun writePendingVpnMode(context: Context, value: String) {
-        preferences(context).edit().putString(KEY_PENDING_VPN_MODE, value).apply()
-    }
 
     fun writePendingVpnResume(context: Context, pending: Boolean) {
         preferences(context).edit().putBoolean(KEY_PENDING_VPN_RESUME, pending).apply()

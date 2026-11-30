@@ -158,9 +158,7 @@ import com.sues.campusassistant.model.UjingUsageRecord
 import com.sues.campusassistant.model.ScoreRecord
 import com.sues.campusassistant.model.TransactionCategory
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.text.SimpleDateFormat
@@ -218,12 +216,6 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         viewModel.onResume()
         resumePendingVpnIfReady()
-        val pendingMode = ElectricityAutomationStore.readPendingVpnMode(this)
-            .let { runCatching { AcademicSyncMode.valueOf(it) }.getOrNull() }
-        if (pendingMode != null && VpnStatus.isConnected(this)) {
-            ElectricityAutomationStore.writePendingVpnMode(this, "")
-            startActivity(AcademicWebActivity.intent(this, pendingMode))
-        }
     }
 
     override fun onPause() {
@@ -239,10 +231,7 @@ class MainActivity : ComponentActivity() {
         ) {
             return
         }
-        val mode = ElectricityAutomationStore.readPendingVpnMode(this)
-            .let { runCatching { AcademicSyncMode.valueOf(it) }.getOrNull() }
-        if (mode == null) ElectricityAutomationStore.writePendingVpnMode(this, "")
-        if (ElectricityAutomationService.requestVpnConnection(mode)) {
+        if (ElectricityAutomationService.requestVpnConnection()) {
             ElectricityAutomationStore.writePendingVpnResume(this, false)
             vpnResumeAttempts = 0
         } else if (vpnResumeAttempts++ < 20) {
@@ -292,7 +281,6 @@ private fun CampusApp(viewModel: CampusViewModel) {
     var academicConfigVisible by remember { mutableStateOf(false) }
     var clearDataConfirmVisible by remember { mutableStateOf(false) }
     var vpnAccessibilityPromptVisible by remember { mutableStateOf(false) }
-    var pendingVpnMode by remember { mutableStateOf<AcademicSyncMode?>(null) }
     val page = Page.entries.firstOrNull { it.name == pageName } ?: Page.HOME
     val visiblePages = viewModel.navigationOrder
         .mapNotNull { name -> Page.entries.firstOrNull { it.name == name } }
@@ -305,6 +293,21 @@ private fun CampusApp(viewModel: CampusViewModel) {
     val persistentNavigation = LocalConfiguration.current.screenWidthDp >= 840
     val scope = rememberCoroutineScope()
     var vpnConnected by remember { mutableStateOf(VpnStatus.isConnected(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (
+                event == Lifecycle.Event.ON_RESUME &&
+                ElectricityAutomationStore.hasPendingVpnResume(context) &&
+                !AccessibilityStatus.isEnabled(context)
+            ) {
+                vpnAccessibilityPromptVisible = true
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     BackHandler(enabled = navigationVisible) {
         navigationVisible = false
@@ -325,15 +328,14 @@ private fun CampusApp(viewModel: CampusViewModel) {
         }
     }
 
-    fun requestVpnAutomation(mode: AcademicSyncMode? = null) {
+    fun requestVpnAutomation() {
         if (!AccessibilityStatus.isEnabled(context)) {
-            pendingVpnMode = mode
             vpnAccessibilityPromptVisible = true
             return
         }
         scope.launch {
             repeat(12) {
-                if (ElectricityAutomationService.requestVpnConnection(mode)) {
+                if (ElectricityAutomationService.requestVpnConnection()) {
                     vpnAccessibilityPromptVisible = false
                     return@launch
                 }
@@ -350,22 +352,7 @@ private fun CampusApp(viewModel: CampusViewModel) {
 
     fun startAcademicSync(mode: AcademicSyncMode) {
         if (AcademicSyncStatus.running) return
-        if (VpnStatus.isConnected(context)) {
-            context.startActivity(AcademicWebActivity.intent(context, mode))
-            return
-        }
-        AcademicSyncStatus.start("检测校园网")
-        scope.launch {
-            val reachable = withContext(Dispatchers.IO) {
-                VpnStatus.canReachAcademicDirectly()
-            }
-            if (reachable) {
-                context.startActivity(AcademicWebActivity.intent(context, mode))
-            } else {
-                AcademicSyncStatus.stop()
-                requestVpnAutomation(mode)
-            }
-        }
+        context.startActivity(AcademicWebActivity.intent(context, mode))
     }
 
     LaunchedEffect(viewModel.loggedIn) {
@@ -452,8 +439,6 @@ private fun CampusApp(viewModel: CampusViewModel) {
                             Text(
                                 if (AcademicSyncStatus.running) {
                                     when {
-                                        AcademicSyncStatus.label == "检测校园网" ->
-                                            "检测校园网…"
                                         AcademicSyncStatus.label == "连接 VPN" ->
                                             "正在连接 VPN…"
                                         AcademicSyncStatus.label == "断开 VPN" ->
@@ -545,6 +530,7 @@ private fun CampusApp(viewModel: CampusViewModel) {
                         modifier = Modifier.fillMaxSize(),
                         onAccessibilitySettings = { openAccessibilitySettings(context) },
                         onConfigureRoom = { roomConfigVisible = true },
+                        onCheckUpdates = updateViewModel::checkManually,
                     )
                     Page.ACCOUNT -> AccountPage(
                         viewModel = viewModel,
@@ -657,35 +643,33 @@ private fun CampusApp(viewModel: CampusViewModel) {
         AlertDialog(
             onDismissRequest = {
                 vpnAccessibilityPromptVisible = false
-                pendingVpnMode = null
+                ElectricityAutomationStore.writePendingVpnResume(context, false)
             },
             title = { Text("需要开启无障碍服务") },
             text = {
                 Text(
-                    "VPN 自动跳转、勾选协议和点击连接依赖无障碍服务。未开启时只会打开 VPN 页面，无法自动完成操作。"
+                    "VPN 自动跳转、勾选协议和点击连接依赖无障碍服务。\n\n" +
+                        "如果“SUES 校园通”的无障碍开关不可用或显示为灰色，请先打开应用信息，" +
+                        "点击右上角菜单中的“允许受限设置”，再开启无障碍服务。"
                 )
             },
             confirmButton = {
                 TextButton(
                     onClick = {
                         vpnAccessibilityPromptVisible = false
-                        pendingVpnMode?.let {
-                            ElectricityAutomationStore.writePendingVpnMode(context, it.name)
-                        }
                         ElectricityAutomationStore.writePendingVpnResume(context, true)
                         openAccessibilitySettings(context)
                     }
-                ) { Text("去开启") }
+                ) { Text("无障碍设置") }
             },
             dismissButton = {
                 TextButton(
                     onClick = {
                         vpnAccessibilityPromptVisible = false
-                        ElectricityAutomationStore.writePendingVpnResume(context, false)
-                        ElectricityAutomationStore.writePendingVpnMode(context, "")
-                        pendingVpnMode = null
+                        ElectricityAutomationStore.writePendingVpnResume(context, true)
+                        openAppDetails(context)
                     }
-                ) { Text("取消") }
+                ) { Text("应用信息") }
             },
         )
     }
@@ -1119,7 +1103,8 @@ private fun AccountPage(
                     fontSize = 12.sp,
                 )
                 Text(
-                    "同步前先连 VPN；账号仅用于自动填写登录页，密码不写入日志。",
+                    "教务入口可直接访问；若学校网络策略调整，可手动连接 VPN 后重试。" +
+                        "账号仅用于自动填写登录页，密码不写入日志。",
                     color = SuesColors.SecondaryText,
                     fontSize = 10.sp,
                 )
@@ -1182,6 +1167,7 @@ private fun ToolboxPage(
     modifier: Modifier,
     onAccessibilitySettings: () -> Unit,
     onConfigureRoom: () -> Unit,
+    onCheckUpdates: () -> Unit,
 ) {
     val context = LocalContext.current
     var pendingReminderType by remember { mutableStateOf("") }
@@ -1336,6 +1322,22 @@ private fun ToolboxPage(
                     color = SuesColors.TertiaryText,
                     fontSize = 9.sp,
                 )
+            }
+        }
+        item {
+            CardBlock {
+                Text("版本更新", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "从 GitHub Release 检查正式 Android 版本，并显示新版本号和简洁更新内容。",
+                    color = SuesColors.SecondaryText,
+                    fontSize = 10.sp,
+                )
+                OutlinedButton(
+                    onClick = onCheckUpdates,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp),
+                ) { Text("检查更新") }
             }
         }
         item {
@@ -2880,7 +2882,7 @@ private fun SideNavigation(
     onSelect: (Page) -> Unit,
 ) {
     val homePage = pages.firstOrNull { it == Page.HOME }
-    Column(
+    LazyColumn(
         modifier = Modifier
             .width(112.dp)
             .fillMaxHeight()
@@ -2890,55 +2892,61 @@ private fun SideNavigation(
                 )
             )
             .padding(horizontal = 10.dp, vertical = 14.dp),
+        contentPadding = PaddingValues(bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(width = 3.dp, height = 18.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(SuesColors.Primary),
-            )
-            Spacer(Modifier.width(7.dp))
+        item(key = "navigation-header") {
             Column {
-                Text(
-                    "SUES",
-                    color = SuesColors.PrimaryText,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                )
-                Text("校园速查", color = SuesColors.TertiaryText, fontSize = 8.sp)
-            }
-        }
-        Text(
-            "首页固定 · 排序在工具箱",
-            color = SuesColors.TertiaryText,
-            fontSize = 7.sp,
-            modifier = Modifier.padding(top = 6.dp),
-        )
-        Spacer(Modifier.height(10.dp))
-        HorizontalDivider(color = SuesColors.Divider)
-        Spacer(Modifier.height(10.dp))
-        if (homePage != null) {
-            SideNavItem(homePage.label, selected == homePage) { onSelect(homePage) }
-            Spacer(Modifier.height(6.dp))
-        }
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(5.dp),
-        ) {
-            pages.filterNot {
-                it == Page.HOME || it == Page.TOOLBOX || it == Page.ACCOUNT
-            }.forEach { page ->
-                item(key = page.name) {
-                    SideNavItem(page.label, page == selected) { onSelect(page) }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 3.dp, height = 18.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(SuesColors.Primary),
+                    )
+                    Spacer(Modifier.width(7.dp))
+                    Column {
+                        Text(
+                            "SUES",
+                            color = SuesColors.PrimaryText,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                        Text("校园速查", color = SuesColors.TertiaryText, fontSize = 8.sp)
+                    }
                 }
+                Text(
+                    "首页固定 · 排序在工具箱",
+                    color = SuesColors.TertiaryText,
+                    fontSize = 7.sp,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+                Spacer(Modifier.height(10.dp))
+                HorizontalDivider(color = SuesColors.Divider)
             }
         }
-        HorizontalDivider(color = SuesColors.Divider)
-        Spacer(Modifier.height(8.dp))
+        if (homePage != null) {
+            item(key = homePage.name) {
+                SideNavItem(homePage.label, selected == homePage) { onSelect(homePage) }
+            }
+        }
+        pages.filterNot {
+            it == Page.HOME || it == Page.TOOLBOX || it == Page.ACCOUNT
+        }.forEach { page ->
+            item(key = page.name) {
+                SideNavItem(page.label, page == selected) { onSelect(page) }
+            }
+        }
+        item(key = "navigation-footer-divider") {
+            Column {
+                HorizontalDivider(color = SuesColors.Divider)
+                Spacer(Modifier.height(3.dp))
+            }
+        }
         pages.filter { it == Page.TOOLBOX || it == Page.ACCOUNT }.forEach { page ->
-            SideNavItem(page.label, page == selected) { onSelect(page) }
-            Spacer(Modifier.height(6.dp))
+            item(key = page.name) {
+                SideNavItem(page.label, page == selected) { onSelect(page) }
+            }
         }
     }
 }
@@ -3148,8 +3156,16 @@ private fun LoginDialog(viewModel: CampusViewModel, onDismiss: () -> Unit) {
 
 @Composable
 private fun LaundryLoginDialog(viewModel: CampusViewModel, onDismiss: () -> Unit) {
+    val context = LocalContext.current
     var phone by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
+    var loginAttempted by remember { mutableStateOf(false) }
+    LaunchedEffect(viewModel.laundryLoggedIn, viewModel.laundryBusy, loginAttempted) {
+        if (loginAttempted && viewModel.laundryLoggedIn && !viewModel.laundryBusy) {
+            Toast.makeText(context, "U净登录成功", Toast.LENGTH_SHORT).show()
+            onDismiss()
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("登录 U净") },
@@ -3190,7 +3206,10 @@ private fun LaundryLoginDialog(viewModel: CampusViewModel, onDismiss: () -> Unit
                         enabled = !viewModel.laundryBusy && phone.length >= 6,
                     ) { Text(if (viewModel.laundryCodeSent) "重新发送" else "发送验证码") }
                     Button(
-                        onClick = { viewModel.loginLaundry(phone, code) },
+                        onClick = {
+                            loginAttempted = true
+                            viewModel.loginLaundry(phone, code)
+                        },
                         enabled = !viewModel.laundryBusy && phone.length >= 6 && code.length >= 4,
                     ) { Text(if (viewModel.laundryBusy) "连接中…" else "登录") }
                 }
@@ -3231,9 +3250,25 @@ private fun maskCardNumber(value: String): String =
     if (value.length <= 4) value else "**** ${value.takeLast(4)}"
 
 private fun openAccessibilitySettings(context: Context) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        Toast.makeText(
+            context,
+            "若无障碍开关不可用，请在应用信息右上角允许受限设置",
+            Toast.LENGTH_LONG,
+        ).show()
+    }
     context.startActivity(
         Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    )
+}
+
+private fun openAppDetails(context: Context) {
+    context.startActivity(
+        Intent(
+            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            Uri.parse("package:${context.packageName}"),
+        ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     )
 }
 

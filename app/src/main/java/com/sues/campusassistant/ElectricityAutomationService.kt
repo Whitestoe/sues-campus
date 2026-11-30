@@ -70,19 +70,9 @@ class ElectricityAutomationService : AccessibilityService() {
     private var vpnConnectClickedAt = 0L
     private var vpnDisconnectStopClickedAt = 0L
     private var vpnDisconnectConfirmClickedAt = 0L
-    private var pendingAcademicMode: AcademicSyncMode? = null
 
     override fun onServiceConnected() {
         instance = this
-        val savedMode = ElectricityAutomationStore.readPendingVpnMode(this)
-            .let { runCatching { AcademicSyncMode.valueOf(it) }.getOrNull() }
-        if (savedMode != null) {
-            pendingAcademicMode = savedMode
-            vpnStage = VpnStage.CONNECTING
-            vpnDeadline = System.currentTimeMillis() + VPN_TIMEOUT_MS
-            AcademicSyncStatus.start("连接 VPN")
-            scheduleVpn()
-        }
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -497,11 +487,9 @@ class ElectricityAutomationService : AccessibilityService() {
 
     private val evaluateRunnable = Runnable { evaluate() }
 
-    private fun startVpnConnection(mode: AcademicSyncMode?): Boolean {
+    private fun startVpnConnection(): Boolean {
         if (stage != Stage.IDLE || vpnStage != VpnStage.IDLE) return false
         val launch = packageManager.getLaunchIntentForPackage(VPN_PACKAGE) ?: return false
-        pendingAcademicMode = mode
-        ElectricityAutomationStore.writePendingVpnMode(this, mode?.name.orEmpty())
         ElectricityAutomationStore.writeStatus(this, "正在启动奇安信 VPN")
         vpnStage = VpnStage.CONNECTING
         vpnDeadline = System.currentTimeMillis() + VPN_TIMEOUT_MS
@@ -621,17 +609,9 @@ class ElectricityAutomationService : AccessibilityService() {
     }
 
     private fun completeVpnConnection() {
-        val mode = pendingAcademicMode
         vpnStage = VpnStage.IDLE
-        pendingAcademicMode = null
-        ElectricityAutomationStore.writeStatus(
-            this,
-            if (mode == null) "VPN 已连接" else "VPN 已连接，正在继续同步",
-        )
-        if (mode == null) {
-            ElectricityAutomationStore.writePendingVpnMode(this, "")
-            AcademicSyncStatus.stop()
-        }
+        ElectricityAutomationStore.writeStatus(this, "VPN 已连接")
+        AcademicSyncStatus.stop()
         handler.removeCallbacks(vpnRunnable)
         performGlobalAction(GLOBAL_ACTION_BACK)
     }
@@ -646,8 +626,6 @@ class ElectricityAutomationService : AccessibilityService() {
 
     private fun failVpnOperation(message: String) {
         vpnStage = VpnStage.IDLE
-        pendingAcademicMode = null
-        ElectricityAutomationStore.writePendingVpnMode(this, "")
         ElectricityAutomationStore.writeStatus(this, message)
         handler.removeCallbacks(vpnRunnable)
         AcademicSyncStatus.stop()
@@ -763,9 +741,9 @@ class ElectricityAutomationService : AccessibilityService() {
             return true
         }
 
-        fun requestVpnConnection(mode: AcademicSyncMode? = null): Boolean {
+        fun requestVpnConnection(): Boolean {
             val service = instance ?: return false
-            return service.startVpnConnection(mode)
+            return service.startVpnConnection()
         }
 
         fun requestVpnDisconnection(): Boolean {

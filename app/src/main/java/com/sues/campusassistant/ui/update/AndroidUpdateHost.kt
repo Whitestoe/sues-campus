@@ -44,16 +44,37 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
         viewModel.checkAutomatically()
     }
 
-    val release = state.release ?: return
     if (!state.visible) return
+    val release = state.release
 
     AlertDialog(
         onDismissRequest = viewModel::dismiss,
-        title = { Text("发现新版本 ${release.versionName}") },
+        title = {
+            Text(
+                when {
+                    state.checking -> "正在检查更新"
+                    release != null -> "发现新版本 ${release.versionName}"
+                    else -> "检查更新"
+                }
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("更新包只会从本项目的 GitHub Release 下载，并在安装前校验 SHA-256。")
+                if (release != null) {
+                    Text(
+                        "当前版本 ${viewModel.currentVersionName} → " +
+                            "新版本 ${release.versionName}"
+                    )
+                    Text("更新内容\n${release.releaseNotes}")
+                    Text(
+                        "更新包只会从本项目的 GitHub Release 下载，并在安装前校验 SHA-256。"
+                    )
+                }
                 when {
+                    state.checking -> {
+                        Text("正在读取 GitHub Release…")
+                        LinearProgressIndicator(Modifier.fillMaxWidth())
+                    }
                     state.downloading -> {
                         Text(
                             state.progress?.let { "正在下载：$it%" }
@@ -72,6 +93,9 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
                     state.error != null -> {
                         Text(state.error)
                     }
+                    state.statusMessage != null -> {
+                        Text(state.statusMessage)
+                    }
                     else -> {
                         Text("当前版本升级后，GitHub Release 检查最多每 24 小时执行一次。")
                     }
@@ -80,6 +104,9 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
         },
         confirmButton = {
             when {
+                state.checking -> {
+                    TextButton(onClick = {}, enabled = false) { Text("检查中…") }
+                }
                 state.downloading -> {
                     TextButton(onClick = viewModel::cancelDownload) { Text("取消下载") }
                 }
@@ -101,7 +128,15 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
                     ) { Text("安装更新") }
                 }
                 state.error != null -> {
-                    Button(onClick = viewModel::download) { Text("重试") }
+                    Button(
+                        onClick = {
+                            if (state.release == null) viewModel.checkManually()
+                            else viewModel.download()
+                        }
+                    ) { Text("重试") }
+                }
+                state.statusMessage != null -> {
+                    Button(onClick = viewModel::dismiss) { Text("关闭") }
                 }
                 else -> {
                     Button(onClick = viewModel::download) { Text("下载更新") }
@@ -109,7 +144,15 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
             }
         },
         dismissButton = {
-            TextButton(onClick = viewModel::dismiss) { Text("稍后") }
+            TextButton(onClick = viewModel::dismiss) {
+                Text(
+                    when {
+                        state.downloading -> "取消下载"
+                        release == null -> "关闭"
+                        else -> "稍后"
+                    }
+                )
+            }
         },
     )
 }

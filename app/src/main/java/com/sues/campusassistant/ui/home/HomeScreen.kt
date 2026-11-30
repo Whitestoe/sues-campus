@@ -1,5 +1,8 @@
 package com.sues.campusassistant.ui.home
 
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -578,7 +581,11 @@ fun HomeScreen(
             onDismissRequest = { accessibilityPromptVisible = false },
             title = { Text("需要开启无障碍服务") },
             text = {
-                Text("查询余电需要自动操作完美校园。请在系统设置中开启“SUES 校园通”的无障碍服务。")
+                Text(
+                    "查询余电需要自动操作完美校园。请在系统设置中开启“SUES 校园通”的无障碍服务。\n\n" +
+                        "如果开关不可用或显示为灰色，请先打开应用信息，点击右上角菜单中的" +
+                        "“允许受限设置”。"
+                )
             },
             confirmButton = {
                 TextButton(
@@ -586,10 +593,20 @@ fun HomeScreen(
                         accessibilityPromptVisible = false
                         onAccessibilitySettings()
                     },
-                ) { Text("去开启") }
+                ) { Text("无障碍设置") }
             },
             dismissButton = {
-                TextButton(onClick = { accessibilityPromptVisible = false }) { Text("取消") }
+                TextButton(
+                    onClick = {
+                        accessibilityPromptVisible = false
+                        context.startActivity(
+                            Intent(
+                                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                Uri.parse("package:${context.packageName}"),
+                            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                ) { Text("应用信息") }
             },
         )
     }

@@ -33,6 +33,7 @@ data class AndroidAppRelease(
     val apkUrl: String,
     val assetSize: Long,
     val sha256: String,
+    val releaseNotes: String,
 )
 
 internal object AndroidReleaseParser {
@@ -69,6 +70,7 @@ internal object AndroidReleaseParser {
                     apkUrl = apkUrl,
                     assetSize = assetSize,
                     sha256 = sha256.lowercase(),
+                    releaseNotes = conciseReleaseNotes(release.optString("body")),
                 ))
             }
         }
@@ -103,6 +105,26 @@ internal object AndroidReleaseParser {
             .map { part -> part.toLongOrNull() ?: 0L }
             .let { parts -> parts + List(3 - parts.size) { 0L } }
 
+    internal fun conciseReleaseNotes(body: String): String =
+        body.lineSequence()
+            .map(String::trim)
+            .filter(String::isNotBlank)
+            .map { line ->
+                line.trimStart('#')
+                    .trim()
+                    .removePrefix("- ")
+                    .removePrefix("* ")
+                    .trim()
+            }
+            .filterNot {
+                it.startsWith("**Full Changelog**", ignoreCase = true) ||
+                    it.startsWith("Full Changelog", ignoreCase = true)
+            }
+            .take(6)
+            .joinToString("\n")
+            .take(600)
+            .ifBlank { "暂无更新说明" }
+
     private fun isTrustedApkUrl(value: String): Boolean = runCatching {
         val uri = URI(value)
         uri.scheme == "https" &&
@@ -114,16 +136,21 @@ internal object AndroidReleaseParser {
 data class AndroidUpdateUiState(
     val release: AndroidAppRelease? = null,
     val visible: Boolean = false,
+    val checking: Boolean = false,
     val downloading: Boolean = false,
     val progress: Int? = null,
     val readyFile: File? = null,
     val error: String? = null,
+    val statusMessage: String? = null,
 )
 
 class AndroidUpdateViewModel(application: Application) : AndroidViewModel(application) {
     private val client = AndroidUpdateClient(application)
     private var checkedThisSession = false
+    private var checkJob: Job? = null
     private var downloadJob: Job? = null
+    val currentVersionName: String =
+        application.packageManager.getPackageInfo(application.packageName, 0).versionName.orEmpty()
 
     var state by mutableStateOf(AndroidUpdateUiState())
         private set
@@ -133,7 +160,7 @@ class AndroidUpdateViewModel(application: Application) : AndroidViewModel(applic
         checkedThisSession = true
         if (!client.shouldCheckAutomatically()) return
 
-        viewModelScope.launch {
+        checkJob = viewModelScope.launch {
             try {
                 val release = client.checkForUpdate()
                 client.markChecked()
@@ -146,6 +173,36 @@ class AndroidUpdateViewModel(application: Application) : AndroidViewModel(applic
             } catch (_: Throwable) {
                 // 网络不可用时保留上次成功检查时间，下次启动可再次尝试。
                 checkedThisSession = false
+            }
+        }
+    }
+
+    fun checkManually() {
+        if (downloadJob?.isActive == true) return
+        checkJob?.cancel()
+        checkedThisSession = true
+        state = AndroidUpdateUiState(visible = true, checking = true)
+        checkJob = viewModelScope.launch {
+            try {
+                val release = client.checkForUpdate()
+                client.markChecked()
+                state = AndroidUpdateUiState(
+                    release = release,
+                    visible = true,
+                    statusMessage = if (release == null) {
+                        "当前已是最新版本 $currentVersionName"
+                    } else {
+                        null
+                    },
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Throwable) {
+                checkedThisSession = false
+                state = AndroidUpdateUiState(
+                    visible = true,
+                    error = "检查更新失败，请检查网络后重试",
+                )
             }
         }
     }
@@ -194,6 +251,8 @@ class AndroidUpdateViewModel(application: Application) : AndroidViewModel(applic
     }
 
     fun dismiss() {
+        checkJob?.cancel()
+        checkJob = null
         cancelDownload()
         state = state.copy(visible = false)
     }

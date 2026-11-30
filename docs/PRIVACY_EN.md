@@ -22,8 +22,9 @@ The following data is stored only in the app sandbox or Android system
 components:
 
 - Academic username and password: encrypted with Android Keystore and stored in
-  the app's private directory for automatic form filling after the user connects
-  the Qianxin VPN.
+  the app's private directory for automatic school login form filling. Whether
+  to connect the Qianxin VPN is left to the user based on the university's
+  current network policy.
 - Perfect Campus sessions, U净 session tokens, and related account information:
   encrypted with Android Keystore and used to maintain sessions established by
   the user.
