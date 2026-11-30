@@ -31,6 +31,10 @@ class LearningBackgroundWorker(
         return try {
             val previous = LearningStore(context).read()
             val snapshot = ChaoxingClient().fetch()
+            // 后台直连接口可能因缺少 WebView 课程上下文返回空结果，不能覆盖已有缓存。
+            if (snapshot.items.isEmpty() && previous?.items?.isNotEmpty() == true) {
+                return Result.success()
+            }
             LearningStore(context).write(snapshot)
             LearningReminderScheduler.refresh(context, snapshot)
             previous?.let { notifyNewItems(context, it, snapshot) }
