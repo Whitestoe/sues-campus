@@ -43,8 +43,8 @@ signing and installation.
 - Read-only U净 washing, drying, and water-use records with monthly spending;
 - Local reminders for courses, exams, and tasks;
 - Local caching, manual refresh, and local data clearing;
-- Responsive widget columns and sidebar behavior based on available window
-  width. See [docs/ADAPTIVE_LAYOUT.md](docs/ADAPTIVE_LAYOUT.md).
+- Responsive widget columns, widget heights, and sidebar behavior based on
+  available window width.
 
 The compact Chaoxing home widget rotates through the nearest homework, active
 check-in, and nearest exam. It shows a numeric countdown and exact deadline,

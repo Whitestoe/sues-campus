@@ -40,3 +40,13 @@ ios/**/xcuserdata/
 ios/**/*.xcuserstate
 *.ipa
 *.dSYM/
+
+# Local agent and development-only files, not part of the published source
+AGENTS.md
+CLAUDE.md
+AGENT_HANDOFF.md
+.agents/
+.codex/
+tools/
+docs/ADAPTIVE_LAYOUT.md
+docs/HOME_ATOMIC_WIDGET_SPEC.md
