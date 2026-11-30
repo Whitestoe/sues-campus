@@ -8,6 +8,7 @@ import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -76,7 +77,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
 /**
- * 首页：两列原子组件网格 + 布局编辑。
+ * 首页：按窗口宽度自适应的原子组件网格 + 布局编辑。
  * 组件只接收 HomeWidgetRenderState；拖拽期间只更新预览顺序，松手后才保存。
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -265,15 +266,14 @@ fun HomeScreen(
                     val orderedRow = rowEntries.sortedBy {
                         itemBounds[it.key]?.left ?: Float.MAX_VALUE
                     }
-                    val left = orderedRow.first()
-                    val right = orderedRow.last()
-                    when {
-                        point.x < (itemBounds[left.key]?.center?.x ?: rowBounds.center.x) ->
-                            globalIndex(left)
-                        point.x < (itemBounds[right.key]?.center?.x ?: rowBounds.center.x) ->
-                            globalIndex(right)
-                        else -> globalIndex(right) + 1
-                    }
+                    val nearest = orderedRow.minByOrNull { entry ->
+                        kotlin.math.abs(
+                            (itemBounds[entry.key]?.center?.x ?: rowBounds.center.x) - point.x
+                        )
+                    } ?: orderedRow.first()
+                    val index = globalIndex(nearest)
+                    val centerX = itemBounds[nearest.key]?.center?.x ?: rowBounds.center.x
+                    if (point.x > centerX) index + 1 else index
                 }
             }
         }
@@ -385,7 +385,7 @@ fun HomeScreen(
                         }
                     }
                 }
-                Box(
+                BoxWithConstraints(
                     modifier = Modifier
                         .fillMaxWidth()
                         .weight(1f)
@@ -415,8 +415,9 @@ fun HomeScreen(
                             }
                         ),
                 ) {
+                    val adaptiveColumns = HomeWidgetTokens.columnsFor(maxWidth)
                     LazyVerticalGrid(
-                        columns = GridCells.Fixed(2),
+                        columns = GridCells.Fixed(adaptiveColumns),
                         state = gridState,
                         // 拖拽进行时关闭网格自身滚动，避免与重排手势抢事件；
                         // 此时由自动滚动逻辑代劳。

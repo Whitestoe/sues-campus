@@ -1,6 +1,7 @@
 package com.sues.campusassistant.ui.home.theme
 
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sues.campusassistant.ui.theme.SuesColors
@@ -25,6 +26,13 @@ object HomeWidgetTokens {
     val SecondarySize = 11.sp
     val TertiarySize = 10.sp
     val ActionTextSize = 11.sp
+
+    /** 官方 WindowSizeClass 断点的简化版：按可用宽度而不是设备型号选择列数。 */
+    fun columnsFor(width: Dp): Int = when {
+        width >= 840.dp -> 4
+        width >= 600.dp -> 3
+        else -> 2
+    }
 
     /** 卡片视觉：浅层渐变 + 细描边 + 柔和投影，与应用整体深蓝基调一致。 */
     val CardBrush = SuesColors.CardBrush

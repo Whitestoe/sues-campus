@@ -4,41 +4,58 @@ struct RootView: View {
     @EnvironmentObject private var store: AppStore
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            AppTheme.background
-                .ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                topBar
-                content
-            }
-
-            if store.sidebarOpen {
-                Color.black.opacity(0.52)
+        GeometryReader { proxy in
+            let expanded = proxy.size.width >= 700
+            ZStack(alignment: .leading) {
+                AppTheme.background
                     .ignoresSafeArea()
-                    .onTapGesture {
-                        withAnimation(.snappy) { store.sidebarOpen = false }
-                    }
-                    .transition(.opacity)
 
-                SidebarView()
-                    .frame(width: 218)
-                    .transition(.move(edge: .leading))
-                    .zIndex(2)
+                if expanded {
+                    HStack(spacing: 0) {
+                        SidebarView()
+                            .frame(width: 218)
+                        VStack(spacing: 0) {
+                            topBar(showMenu: false)
+                            content
+                        }
+                    }
+                } else {
+                    VStack(spacing: 0) {
+                        topBar(showMenu: true)
+                        content
+                    }
+
+                    if store.sidebarOpen {
+                        Color.black.opacity(0.52)
+                            .ignoresSafeArea()
+                            .onTapGesture {
+                                withAnimation(.snappy) { store.sidebarOpen = false }
+                            }
+                            .transition(.opacity)
+
+                        SidebarView()
+                            .frame(width: min(278, proxy.size.width * 0.78))
+                            .transition(.move(edge: .leading))
+                            .zIndex(2)
+                    }
+                }
             }
+            .animation(.snappy, value: store.sidebarOpen)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
-        .animation(.snappy, value: store.sidebarOpen)
     }
 
-    private var topBar: some View {
+    private func topBar(showMenu: Bool) -> some View {
         HStack(spacing: 12) {
-            Button {
-                withAnimation(.snappy) { store.sidebarOpen.toggle() }
-            } label: {
-                Image(systemName: "line.3.horizontal")
-                    .font(.system(size: 19, weight: .semibold))
-                    .frame(width: 38, height: 38)
-                    .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+            if showMenu {
+                Button {
+                    withAnimation(.snappy) { store.sidebarOpen.toggle() }
+                } label: {
+                    Image(systemName: "line.3.horizontal")
+                        .font(.system(size: 19, weight: .semibold))
+                        .frame(width: 38, height: 38)
+                        .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                }
             }
 
             VStack(alignment: .leading, spacing: 2) {

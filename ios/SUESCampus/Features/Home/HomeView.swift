@@ -8,8 +8,10 @@ struct HomeView: View {
     @State private var draggingWidget: HomeWidgetKind?
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 12) {
+        GeometryReader { proxy in
+            let columns = adaptiveColumns(for: proxy.size.width)
+            ScrollView {
+                VStack(spacing: 12) {
                 HStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("即时信息")
@@ -39,7 +41,7 @@ struct HomeView: View {
                     .background(AppTheme.gold.opacity(0.09), in: RoundedRectangle(cornerRadius: 14))
                 }
 
-                ForEach(Array(widgetRows.enumerated()), id: \.offset) { _, row in
+                ForEach(Array(widgetRows(columns: columns).enumerated()), id: \.offset) { _, row in
                     HStack(spacing: 12) {
                         ForEach(row) { widget in
                             widgetCell(widget)
@@ -67,18 +69,19 @@ struct HomeView: View {
                     .tint(AppTheme.accent)
                 }
             }
-            .padding(16)
-            .padding(.bottom, 24)
+                .padding(16)
+                .padding(.bottom, 24)
+            }
+            .refreshable {
+                if store.campusLoggedIn {
+                    await store.refreshCampusCard()
+                }
+                if store.ujingLoggedIn {
+                    await store.refreshUjing()
+                }
+            }
         }
         .appScreen()
-        .refreshable {
-            if store.campusLoggedIn {
-                await store.refreshCampusCard()
-            }
-            if store.ujingLoggedIn {
-                await store.refreshUjing()
-            }
-        }
         .sheet(isPresented: $showingPicker) {
             WidgetPickerView()
                 .environmentObject(store)
@@ -86,24 +89,31 @@ struct HomeView: View {
         }
     }
 
-    private var widgetRows: [[HomeWidgetKind]] {
+    private func adaptiveColumns(for width: CGFloat) -> Int {
+        if width >= 900 { return 4 }
+        if width >= 700 { return 3 }
+        return 2
+    }
+
+    private func widgetRows(columns: Int) -> [[HomeWidgetKind]] {
         var rows: [[HomeWidgetKind]] = []
-        var pending: HomeWidgetKind?
+        var pending: [HomeWidgetKind] = []
         for widget in store.homeWidgets {
             if widget.span == .wide {
-                if let firstPending = pending {
-                    rows.append([firstPending])
-                    pending = nil
+                if !pending.isEmpty {
+                    rows.append(pending)
+                    pending = []
                 }
                 rows.append([widget])
-            } else if let first = pending {
-                rows.append([first, widget])
-                pending = nil
             } else {
-                pending = widget
+                pending.append(widget)
+                if pending.count == columns {
+                    rows.append(pending)
+                    pending = []
+                }
             }
         }
-        if let pending { rows.append([pending]) }
+        if !pending.isEmpty { rows.append(pending) }
         return rows
     }
 

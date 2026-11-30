@@ -106,6 +106,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontFamily
@@ -296,6 +297,7 @@ private fun CampusApp(viewModel: CampusViewModel) {
                 (candidate != Page.DELIVERY || viewModel.expressFeatureEnabled)
         }
     val context = LocalContext.current
+    val persistentNavigation = LocalConfiguration.current.screenWidthDp >= 840
     val scope = rememberCoroutineScope()
     var vpnConnected by remember { mutableStateOf(VpnStatus.isConnected(context)) }
 
@@ -377,20 +379,33 @@ private fun CampusApp(viewModel: CampusViewModel) {
         }
     }
 
-    Scaffold(
+    Row(Modifier.fillMaxSize()) {
+        if (persistentNavigation) {
+            SideNavigation(
+                selected = page,
+                pages = visiblePages,
+            ) {
+                pageName = it.name
+                navigationVisible = false
+            }
+        }
+        Scaffold(
+        modifier = Modifier.weight(1f),
         containerColor = SuesColors.Background,
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    IconButton(
-                        onClick = { navigationVisible = !navigationVisible },
-                        enabled = !(page == Page.HOME && layoutMode),
-                    ) {
-                        Text(
-                            if (navigationVisible) "✕" else "☰",
-                            fontSize = 21.sp,
-                            color = SuesColors.PrimaryText,
-                        )
+                    if (!persistentNavigation) {
+                        IconButton(
+                            onClick = { navigationVisible = !navigationVisible },
+                            enabled = !(page == Page.HOME && layoutMode),
+                        ) {
+                            Text(
+                                if (navigationVisible) "✕" else "☰",
+                                fontSize = 21.sp,
+                                color = SuesColors.PrimaryText,
+                            )
+                        }
                     }
                 },
                 title = {
@@ -550,7 +565,7 @@ private fun CampusApp(viewModel: CampusViewModel) {
                     )
                 }
             }
-            if (navigationVisible) {
+            if (!persistentNavigation && navigationVisible) {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
@@ -558,20 +573,20 @@ private fun CampusApp(viewModel: CampusViewModel) {
                         .clickable { navigationVisible = false },
                 )
             }
-            AnimatedVisibility(
-                visible = navigationVisible,
-                modifier = Modifier.align(Alignment.CenterStart),
-                enter = slideInHorizontally(initialOffsetX = { -it }) + fadeIn(),
-                exit = slideOutHorizontally(targetOffsetX = { -it }) + fadeOut(),
-            ) {
-                SideNavigation(
-                    selected = page,
-                    pages = visiblePages,
-                ) {
-                    pageName = it.name
-                    navigationVisible = false
+            if (!persistentNavigation) {
+                if (navigationVisible) {
+                    Box(Modifier.align(Alignment.CenterStart)) {
+                        SideNavigation(
+                            selected = page,
+                            pages = visiblePages,
+                        ) {
+                            pageName = it.name
+                            navigationVisible = false
+                        }
+                    }
                 }
             }
+        }
         }
     }
 
