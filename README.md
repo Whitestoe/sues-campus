@@ -6,6 +6,8 @@ iOS 免费签名版源码位于 [`ios/`](ios/)，安装流程见
 [`docs/IOS_INSTALL_SIDESTORE.md`](docs/IOS_INSTALL_SIDESTORE.md)。
 当前基础版包含课程表、成绩、考试、校园卡、学习通事项、U净只读数据、本地提醒和
 SwiftUI 首页组件；余电、快递短信和跨 App 自动化按 iOS 平台限制移除。
+双端当前按窗口宽度切换组件列数和侧栏形态，详见
+[`docs/ADAPTIVE_LAYOUT.md`](docs/ADAPTIVE_LAYOUT.md)。
 
 > **非官方项目。**本项目由独立开发者按个人学习、研究和自用目的开发与维护，
 > 与上海工程技术大学及完美校园、新开普、学习通、U净、美的、奇安信等第三方
