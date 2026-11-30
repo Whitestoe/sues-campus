@@ -8,8 +8,8 @@ struct AccountView: View {
     @State private var campusCode = ""
     @State private var ujingPhone = ""
     @State private var ujingCode = ""
-    @State private var activeWeb: WebDestination?
     @State private var showingAcademicSync = false
+    @State private var showingLearningSync = false
     @State private var confirmingClear = false
 
     var body: some View {
@@ -45,7 +45,7 @@ struct AccountView: View {
                         .font(.caption)
                         .foregroundStyle(AppTheme.textSecondary)
                     Button {
-                        activeWeb = .learning
+                        showingLearningSync = true
                     } label: {
                         Label("打开学习通登录", systemImage: "graduationcap.fill")
                             .frame(maxWidth: .infinity)
@@ -179,11 +179,12 @@ struct AccountView: View {
         .onAppear {
             username = store.savedAcademicUsername
         }
-        .sheet(item: $activeWeb) { destination in
-            WebLoginView(title: destination.title, url: destination.url)
-        }
         .fullScreenCover(isPresented: $showingAcademicSync) {
             AcademicSyncView()
+                .environmentObject(store)
+        }
+        .fullScreenCover(isPresented: $showingLearningSync) {
+            LearningSyncView()
                 .environmentObject(store)
         }
         .confirmationDialog("确认清除本地数据？", isPresented: $confirmingClear) {
@@ -199,25 +200,6 @@ struct AccountView: View {
             Button("取消", role: .cancel) {}
         } message: {
             Text("课程、成绩、校园卡缓存、首页布局和 Keychain 账号都会被删除。")
-        }
-    }
-}
-
-private enum WebDestination: String, Identifiable {
-    case learning
-
-    var id: String { rawValue }
-
-    var title: String {
-        switch self {
-        case .learning: "学习通登录"
-        }
-    }
-
-    var url: URL {
-        switch self {
-        case .learning:
-            URL(string: "https://passport2.chaoxing.com/login?fid=&newversion=true&refer=https%3A%2F%2Fi.chaoxing.com")!
         }
     }
 }

@@ -37,5 +37,8 @@ struct LearningView: View {
             .padding(16)
         }
         .appScreen()
+        .refreshable {
+            await store.refreshLearning()
+        }
     }
 }

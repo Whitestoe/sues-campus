@@ -15,10 +15,14 @@ final class AppStore: ObservableObject {
     @Published var campusBusy = false
     @Published var campusLoggedIn = false
     @Published var campusStatus = ""
+    @Published var learningBusy = false
+    @Published var learningLoggedIn = false
+    @Published var learningStatus = ""
 
     private let secureStore = SecureStore()
     private let ujingClient = UjingClient()
     private let perfectCampusClient = PerfectCampusClient()
+    private let chaoxingClient = ChaoxingClient()
     private let snapshotKey = "ios-app-snapshot-v1"
     private let widgetsKey = "ios-home-widgets-v1"
     private var ujingSession: UjingSession?
@@ -116,6 +120,41 @@ final class AppStore: ObservableObject {
         persistSnapshot()
         isDemoData = false
         statusMessage = "教务信息已更新"
+        Task {
+            await NotificationScheduler.schedule(snapshot: snapshot)
+        }
+    }
+
+    func syncLearning(cookieHeader: String) async throws -> [LearningTask] {
+        learningBusy = true
+        defer { learningBusy = false }
+        let tasks = try await chaoxingClient.fetch(cookieHeader: cookieHeader)
+        learningLoggedIn = true
+        learningStatus = "学习通已更新"
+        return tasks
+    }
+
+    func refreshLearning() async {
+        learningBusy = true
+        defer { learningBusy = false }
+        do {
+            let cookies = await ChaoxingClient.cookieHeader()
+            guard !cookies.isEmpty else { throw ChaoxingError.signedOut }
+            let tasks = try await chaoxingClient.fetch(cookieHeader: cookies)
+            applyLearning(tasks)
+        } catch {
+            learningLoggedIn = false
+            learningStatus = error.localizedDescription
+        }
+    }
+
+    func applyLearning(_ tasks: [LearningTask]) {
+        snapshot.learning = tasks
+        persistSnapshot()
+        isDemoData = false
+        learningLoggedIn = true
+        learningStatus = "学习通已更新"
+        statusMessage = "学习通已更新"
         Task {
             await NotificationScheduler.schedule(snapshot: snapshot)
         }
@@ -275,6 +314,9 @@ final class AppStore: ObservableObject {
         pendingCampusLogin = nil
         campusLoggedIn = false
         campusStatus = ""
+        learningBusy = false
+        learningLoggedIn = false
+        learningStatus = ""
         persistWidgets()
         isDemoData = false
         statusMessage = "本地数据已清空"

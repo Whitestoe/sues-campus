@@ -1,0 +1,358 @@
+import Foundation
+import WebKit
+
+struct ChaoxingCourse {
+    var courseId: String
+    var classId: String
+    var cpi: String
+    var name: String
+
+    var identity: String { "\(courseId)_\(classId)_\(cpi)" }
+
+    var pageURL: String {
+        "https://mooc1.chaoxing.com/visit/stucoursemiddle?courseid=\(courseId)&clazzid=\(classId)&cpi=\(cpi)&ismooc2=1&v=2"
+    }
+}
+
+enum ChaoxingError: LocalizedError {
+    case signedOut
+    case invalidData
+
+    var errorDescription: String? {
+        switch self {
+        case .signedOut: "学习通登录已失效，请重新登录"
+        case .invalidData: "学习通返回的数据无法识别"
+        }
+    }
+}
+
+struct ChaoxingClient {
+    private let userAgent =
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+        "(KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
+    private let session: URLSession
+
+    init() {
+        let configuration = URLSessionConfiguration.default
+        configuration.timeoutIntervalForRequest = 20
+        configuration.timeoutIntervalForResource = 35
+        session = URLSession(configuration: configuration)
+    }
+
+    static func cookieHeader() async -> String {
+        let cookies = await withCheckedContinuation { continuation in
+            WKWebsiteDataStore.default().httpCookieStore.getAllCookies {
+                continuation.resume(returning: $0)
+            }
+        }
+        return cookies
+            .filter { $0.domain.contains("chaoxing.com") }
+            .map { "\($0.name)=\($0.value)" }
+            .joined(separator: "; ")
+    }
+
+    func fetch(cookieHeader: String) async throws -> [LearningTask] {
+        guard !cookieHeader.isEmpty else { throw ChaoxingError.signedOut }
+        let courses = try await fetchCourses(cookieHeader: cookieHeader)
+        var tasks: [LearningTask] = []
+        for course in courses.prefix(20) {
+            if let items = try? await fetchHomework(course, cookieHeader: cookieHeader) {
+                tasks += items
+            }
+            if let items = try? await fetchExams(course, cookieHeader: cookieHeader) {
+                tasks += items
+            }
+            if let items = try? await fetchSignIns(course, cookieHeader: cookieHeader) {
+                tasks += items
+            }
+        }
+        var seen = Set<String>()
+        return tasks
+            .filter {
+                seen.insert("\($0.kind.rawValue)|\($0.title)|\($0.course)|\($0.dueAt?.timeIntervalSince1970 ?? 0)")
+                    .inserted
+            }
+            .sorted {
+                if $0.active != $1.active { return $0.active }
+                return ($0.dueAt ?? .distantFuture) < ($1.dueAt ?? .distantFuture)
+            }
+    }
+
+    private func fetchCourses(cookieHeader: String) async throws -> [ChaoxingCourse] {
+        let url = "https://mooc1-api.chaoxing.com/mycourse/backclazzdata" +
+            "?view=json&rss=1&pageSize=100&pageIndex=1"
+        let data = try await request(
+            url: url,
+            cookieHeader: cookieHeader,
+            referer: "https://i.chaoxing.com/base?ws=1"
+        )
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let channels = root["channelList"] as? [[String: Any]] else {
+            throw ChaoxingError.invalidData
+        }
+        var courses: [ChaoxingCourse] = []
+        for channel in channels {
+            guard let content = channel["content"] as? [String: Any],
+                  let course = content["course"] as? [String: Any],
+                  let values = course["data"] as? [[String: Any]],
+                  let item = values.first else { continue }
+            if int(content["isretire"]) == 1 { continue }
+            let courseId = firstNonEmpty(
+                string(item["courseId"]),
+                string(item["id"]),
+                string(channel["key"])
+            )
+            let classId = firstNonEmpty(
+                string(content["id"]),
+                string(channel["key"]),
+                string(item["classId"])
+            )
+            guard !courseId.isEmpty, !classId.isEmpty else { continue }
+            courses.append(ChaoxingCourse(
+                courseId: courseId,
+                classId: classId,
+                cpi: firstNonEmpty(string(content["cpi"]), string(item["cpi"])),
+                name: firstNonEmpty(
+                    string(item["name"]),
+                    string(item["courseName"]),
+                    "课程 \(courseId)"
+                )
+            ))
+        }
+        guard !courses.isEmpty else { throw ChaoxingError.invalidData }
+        var seen = Set<String>()
+        return courses.filter { seen.insert($0.identity).inserted }
+    }
+
+    private func fetchHomework(
+        _ course: ChaoxingCourse,
+        cookieHeader: String
+    ) async throws -> [LearningTask] {
+        let url = "https://mooc1.chaoxing.com/mooc2/work/list" +
+            "?courseId=\(course.courseId)&classId=\(course.classId)" +
+            "&cpi=\(course.cpi)&ut=s"
+        let data = try await request(
+            url: url,
+            cookieHeader: cookieHeader,
+            referer: course.pageURL
+        )
+        return parseList(html: text(data), kind: .homework, course: course.name)
+    }
+
+    private func fetchExams(
+        _ course: ChaoxingCourse,
+        cookieHeader: String
+    ) async throws -> [LearningTask] {
+        let url = "https://mooc1.chaoxing.com/exam-ans/mooc2/exam/exam-list" +
+            "?courseid=\(course.courseId)&clazzid=\(course.classId)" +
+            "&cpi=\(course.cpi)&ut=s"
+        let data = try await request(
+            url: url,
+            cookieHeader: cookieHeader,
+            referer: course.pageURL
+        )
+        return parseList(html: text(data), kind: .exam, course: course.name)
+    }
+
+    private func fetchSignIns(
+        _ course: ChaoxingCourse,
+        cookieHeader: String
+    ) async throws -> [LearningTask] {
+        let timestamp = Int(Date().timeIntervalSince1970 * 1000)
+        let url = "https://mobilelearn.chaoxing.com/v2/apis/active/student/activelist" +
+            "?fid=0&courseId=\(course.courseId)&classId=\(course.classId)&_=\(timestamp)"
+        let data = try await request(
+            url: url,
+            cookieHeader: cookieHeader,
+            referer: course.pageURL
+        )
+        guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              int(root["result"]) == 1,
+              let body = root["data"] as? [String: Any],
+              let items = body["activeList"] as? [[String: Any]] else {
+            return []
+        }
+        let cutoff = Date().addingTimeInterval(-7 * 86_400)
+        return items.compactMap { item in
+            guard int(item["activeType"]) == 2 else { return nil }
+            let statusCode = int(item["status"])
+            let start = epochDate(item["startTime"])
+            let end = epochDate(item["endTime"])
+            let reference = end ?? start
+            if statusCode != 1 && (reference == nil || reference! < cutoff) { return nil }
+            let active = statusCode == 1
+            return LearningTask(
+                kind: .signIn,
+                title: firstNonEmpty(string(item["nameOne"]), string(item["name"]), "签到"),
+                course: course.name,
+                status: active ? "进行中" : "已结束",
+                dueAt: reference,
+                active: active
+            )
+        }
+    }
+
+    private func request(
+        url: String,
+        cookieHeader: String,
+        referer: String
+    ) async throws -> Data {
+        guard let target = URL(string: url) else { throw ChaoxingError.invalidData }
+        var request = URLRequest(url: target)
+        request.setValue(cookieHeader, forHTTPHeaderField: "Cookie")
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue("application/json, text/html, */*", forHTTPHeaderField: "Accept")
+        request.setValue(referer, forHTTPHeaderField: "Referer")
+        request.setValue("XMLHttpRequest", forHTTPHeaderField: "X-Requested-With")
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse else {
+            throw ChaoxingError.invalidData
+        }
+        if http.statusCode == 401 || http.statusCode == 403 {
+            throw ChaoxingError.signedOut
+        }
+        guard (200..<300).contains(http.statusCode) else {
+            throw ChaoxingError.invalidData
+        }
+        if let body = String(data: data, encoding: .utf8),
+           body.contains("passport2.chaoxing.com"),
+           body.contains("fanyalogin") {
+            throw ChaoxingError.signedOut
+        }
+        return data
+    }
+
+    private func parseList(html: String, kind: LearningKind, course: String) -> [LearningTask] {
+        guard !html.isEmpty, !html.contains("passport2.chaoxing.com") else { return [] }
+        guard let rowRegex = try? NSRegularExpression(
+            pattern: #"<li\b([^>]*)>(.*?)</li>"#,
+            options: [.caseInsensitive, .dotMatchesLineSeparators]
+        ) else { return [] }
+        let range = NSRange(html.startIndex..., in: html)
+        return rowRegex.matches(in: html, range: range).compactMap { match -> LearningTask? in
+            guard let bodyRange = Range(match.range(at: 2), in: html) else { return nil }
+            let rawBody = String(html[bodyRange])
+            let body = cleanHTML(rawBody)
+            guard !body.isEmpty else { return nil }
+            let title = firstMatch(
+                rawBody,
+                pattern: #"class="[^"]*overHidden2[^"]*"[^>]*(?:title="([^"]+)")?"#
+            ) ?? body.components(separatedBy: "   ").first ?? body
+            let status = firstMatch(
+                rawBody,
+                pattern: #"class="[^"]*status[^"]*"[^>]*>(.*?)</"#
+            ) ?? (kind == .homework ? "未交" : "待查看")
+            if ["已完成", "已交", "已结束", "已过期", "已批阅"].contains(where: status.contains) {
+                return nil
+            }
+            return LearningTask(
+                kind: kind,
+                title: title.trimmingCharacters(in: .whitespacesAndNewlines),
+                course: course,
+                status: status,
+                dueAt: parseEventTime(body),
+                active: true
+            )
+        }
+        .prefix(40)
+        .map { $0 }
+    }
+
+    private func cleanHTML(_ value: String) -> String {
+        decodeEntities(
+            value
+                .replacingOccurrences(of: #"<br\s*/?>"#, with: " ", options: .regularExpression)
+                .replacingOccurrences(of: #"<[^>]+>"#, with: " ", options: .regularExpression)
+                .replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        )
+    }
+
+    private func parseEventTime(_ value: String) -> Date? {
+        if let relative = value.range(
+            of: #"剩余\s*(?:(\d+)\s*天)?\s*(?:(\d+)\s*小时)?\s*(?:(\d+)\s*分钟)?"#,
+            options: .regularExpression
+        )?.description {
+            let numbers = regexNumbers(relative)
+            let days = numbers.indices.contains(0) ? numbers[0] : 0
+            let hours = numbers.indices.contains(1) ? numbers[1] : 0
+            let minutes = numbers.indices.contains(2) ? numbers[2] : 0
+            let seconds = (days * 86_400) + (hours * 3_600) + (minutes * 60)
+            if seconds > 0 { return Date().addingTimeInterval(TimeInterval(seconds)) }
+        }
+        guard let range = value.range(
+            of: #"(?:截止|结束)[^0-9]*(20\d{2}[-/]\d{1,2}[-/]\d{1,2}\s+\d{1,2}:\d{2})"#,
+            options: .regularExpression
+        ) else { return nil }
+        let matched = String(value[range])
+        guard let dateRange = matched.range(
+            of: #"20\d{2}[-/]\d{1,2}[-/]\d{1,2}\s+\d{1,2}:\d{2}"#,
+            options: .regularExpression
+        ) else { return nil }
+        let normalized = String(matched[dateRange])
+            .replacingOccurrences(of: "/", with: "-")
+            .replacingOccurrences(of: " ", with: " ")
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.dateFormat = "yyyy-M-d H:mm"
+        return formatter.date(from: normalized)
+    }
+
+    private func regexNumbers(_ value: String) -> [Int] {
+        guard let regex = try? NSRegularExpression(pattern: #"\d+"#) else { return [] }
+        let range = NSRange(value.startIndex..., in: value)
+        return regex.matches(in: value, range: range).compactMap { match in
+            guard let range = Range(match.range, in: value) else { return nil }
+            return Int(value[range])
+        }
+    }
+
+    private func firstMatch(_ value: String, pattern: String) -> String? {
+        guard let regex = try? NSRegularExpression(
+            pattern: pattern,
+            options: [.caseInsensitive, .dotMatchesLineSeparators]
+        ) else { return nil }
+        let range = NSRange(value.startIndex..., in: value)
+        guard let match = regex.firstMatch(in: value, range: range) else { return nil }
+        if match.numberOfRanges > 1,
+           let capture = Range(match.range(at: 1), in: value) {
+            return cleanHTML(String(value[capture]))
+        }
+        return nil
+    }
+
+    private func decodeEntities(_ value: String) -> String {
+        value
+            .replacingOccurrences(of: "&nbsp;", with: " ")
+            .replacingOccurrences(of: "&amp;", with: "&")
+            .replacingOccurrences(of: "&quot;", with: "\"")
+            .replacingOccurrences(of: "&#39;", with: "'")
+    }
+
+    private func text(_ data: Data) -> String {
+        String(data: data, encoding: .utf8) ??
+            String(data: data, encoding: .isoLatin1) ??
+            ""
+    }
+
+    private func epochDate(_ value: Any?) -> Date? {
+        guard let raw = value as? NSNumber else { return nil }
+        let seconds = raw.doubleValue > 10_000_000_000 ? raw.doubleValue / 1000 : raw.doubleValue
+        guard seconds > 0 else { return nil }
+        return Date(timeIntervalSince1970: seconds)
+    }
+
+    private func string(_ value: Any?) -> String {
+        guard let value, !(value is NSNull) else { return "" }
+        return String(describing: value).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func int(_ value: Any?) -> Int {
+        if let number = value as? NSNumber { return number.intValue }
+        return Int(string(value)) ?? 0
+    }
+
+    private func firstNonEmpty(_ values: String...) -> String {
+        values.first { !$0.isEmpty } ?? ""
+    }
+}
