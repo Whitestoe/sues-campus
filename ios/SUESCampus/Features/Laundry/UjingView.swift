@@ -12,6 +12,24 @@ struct UjingView: View {
                     subtitle: "只读订单 · 近 30 天 · 本月 \(String(format: "¥%.2f", store.thisMonthLaundrySpend))"
                 )
 
+                if let order = store.snapshot.runningLaundry {
+                    SectionCard(title: "当前订单", badge: "运行中", badgeColor: AppTheme.success) {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text("\(order.kind.rawValue) · \(order.deviceNo)")
+                                    .font(.callout.weight(.medium))
+                                Text(order.storeName)
+                                    .font(.caption)
+                                    .foregroundStyle(AppTheme.textSecondary)
+                            }
+                            Spacer()
+                            Text(countdown(order.estimatedEnd))
+                                .font(.title3.monospacedDigit().weight(.semibold))
+                                .foregroundStyle(AppTheme.success)
+                        }
+                    }
+                }
+
                 Picker("分类", selection: $selectedKind) {
                     Text("全部").tag(LaundryKind?.none)
                     ForEach(LaundryKind.allCases, id: \.self) { kind in
@@ -45,6 +63,9 @@ struct UjingView: View {
             .padding(16)
         }
         .appScreen()
+        .refreshable {
+            await store.refreshUjing()
+        }
     }
 
     private var filteredRecords: [LaundryRecord] {
@@ -57,5 +78,14 @@ struct UjingView: View {
     private func money(_ value: Double?) -> String {
         guard let value else { return "金额未知" }
         return String(format: "¥%.2f", value)
+    }
+
+    private func countdown(_ date: Date) -> String {
+        let seconds = max(0, Int(date.timeIntervalSinceNow))
+        let hours = seconds / 3_600
+        let minutes = seconds % 3_600 / 60
+        return hours > 0
+            ? String(format: "%d:%02d:%02d", hours, minutes, seconds % 60)
+            : String(format: "%02d:%02d", minutes, seconds % 60)
     }
 }

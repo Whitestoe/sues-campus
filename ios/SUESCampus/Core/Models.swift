@@ -157,6 +157,32 @@ struct LaundryRecord: Identifiable, Codable, Hashable {
     var amount: Double?
 }
 
+struct LaundryOrder: Codable, Hashable {
+    var orderId: String
+    var status: Int
+    var remainSeconds: Int
+    var workMinutes: Int
+    var deviceNo: String
+    var storeName: String
+    var deviceTypeName: String
+    var fetchedAt: Date
+
+    var running: Bool {
+        status == 40
+    }
+
+    var kind: LaundryKind {
+        let value = deviceTypeName
+        if value.contains("烘干") || value.contains("干衣") { return .dry }
+        if value.contains("饮水") || value.contains("开水") { return .water }
+        return .wash
+    }
+
+    var estimatedEnd: Date {
+        fetchedAt.addingTimeInterval(TimeInterval(max(0, remainSeconds)))
+    }
+}
+
 struct CampusCardSnapshot: Codable, Hashable {
     var balance: Double
     var transactions: [CardTransaction]
@@ -180,6 +206,7 @@ struct AppSnapshot: Codable {
     var scores: [ScoreEntry]
     var learning: [LearningTask]
     var laundry: [LaundryRecord]
+    var runningLaundry: LaundryOrder?
     var card: CampusCardSnapshot
 
     var currentWeek: Int {
@@ -199,6 +226,7 @@ struct AppSnapshot: Codable {
         scores: [],
         learning: [],
         laundry: [],
+        runningLaundry: nil,
         card: CampusCardSnapshot(
             balance: 0,
             transactions: [],
@@ -329,6 +357,7 @@ struct AppSnapshot: Codable {
                     amount: 0.3
                 )
             ],
+            runningLaundry: nil,
             card: CampusCardSnapshot(
                 balance: 128.50,
                 transactions: [

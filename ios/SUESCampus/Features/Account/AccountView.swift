@@ -4,6 +4,8 @@ struct AccountView: View {
     @EnvironmentObject private var store: AppStore
     @State private var username = ""
     @State private var password = ""
+    @State private var ujingPhone = ""
+    @State private var ujingCode = ""
     @State private var activeWeb: WebDestination?
     @State private var confirmingClear = false
 
@@ -49,10 +51,57 @@ struct AccountView: View {
                     .tint(AppTheme.accent)
                 }
 
-                SectionCard(title: "完美校园与 U净", badge: "数据接口待接入") {
-                    Text("原生接口客户端将在下一阶段迁移，并继续使用本机加密会话。完美校园只允许一个有效会话，本 App 登录可能使官方 App 下线。")
+                SectionCard(title: "完美校园", badge: "下一阶段") {
+                    Text("校园卡原生接口将在下一阶段迁移。完美校园只允许一个有效会话，本 App 登录可能使官方 App 下线。")
                         .font(.caption)
                         .foregroundStyle(AppTheme.textSecondary)
+                }
+
+                SectionCard(
+                    title: "U净",
+                    badge: store.ujingLoggedIn ? "已登录" : "短信登录",
+                    badgeColor: store.ujingLoggedIn ? AppTheme.success : AppTheme.accent
+                ) {
+                    if store.ujingLoggedIn {
+                        Text("会话已保存在 Keychain，只读取订单和近 30 天记录。")
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
+                        HStack {
+                            Button("刷新 U净") {
+                                Task { await store.refreshUjing() }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(AppTheme.accent)
+                            Button("退出", role: .destructive) {
+                                store.logoutUjing()
+                            }
+                        }
+                    } else {
+                        TextField("U净绑定手机号", text: $ujingPhone)
+                            .keyboardType(.phonePad)
+                            .textFieldStyle(.roundedBorder)
+                        HStack {
+                            TextField("短信验证码", text: $ujingCode)
+                                .keyboardType(.numberPad)
+                                .textFieldStyle(.roundedBorder)
+                            Button("发送") {
+                                Task { await store.sendUjingCode(phone: ujingPhone) }
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(AppTheme.accent)
+                        }
+                        Button("登录 U净") {
+                            Task { await store.loginUjing(phone: ujingPhone, code: ujingCode) }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(AppTheme.accent)
+                        .disabled(ujingPhone.isEmpty || ujingCode.isEmpty || store.ujingBusy)
+                    }
+                    if !store.ujingStatus.isEmpty {
+                        Text(store.ujingStatus)
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
                 }
 
                 SectionCard(title: "本机数据", badge: store.isDemoData ? "演示" : "已缓存") {
@@ -84,6 +133,8 @@ struct AccountView: View {
                 store.clearAllData()
                 username = ""
                 password = ""
+                ujingPhone = ""
+                ujingCode = ""
             }
             Button("取消", role: .cancel) {}
         } message: {

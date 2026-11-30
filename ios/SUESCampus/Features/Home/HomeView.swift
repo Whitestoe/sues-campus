@@ -280,20 +280,44 @@ private struct WidgetContentView: View {
                 }
             }
         case .ujingCompact:
-            SectionCard(title: widget.title, badge: "本月") {
-                MetricText(value: money(store.thisMonthLaundrySpend), caption: "本月花费 · 元")
-                Text("\(store.snapshot.laundry.count) 条近 30 天记录")
-                    .font(.caption)
-                    .foregroundStyle(AppTheme.accent)
+            SectionCard(title: widget.title, badge: store.snapshot.runningLaundry == nil ? "本月" : "运行中") {
+                if let order = store.snapshot.runningLaundry {
+                    MetricText(
+                        value: countdown(order.estimatedEnd),
+                        caption: "\(order.kind.rawValue)剩余",
+                        color: AppTheme.success
+                    )
+                    Text("\(order.storeName) · \(order.deviceNo)")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.accent)
+                        .lineLimit(1)
+                } else {
+                    MetricText(value: money(store.thisMonthLaundrySpend), caption: "本月花费 · 元")
+                    Text("\(store.snapshot.laundry.count) 条近 30 天记录")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.accent)
+                }
             }
         case .ujingWide:
-            SectionCard(title: widget.title, badge: "近 30 天") {
+            SectionCard(title: widget.title, badge: store.snapshot.runningLaundry == nil ? "近 30 天" : "运行中") {
                 HStack {
-                    MetricText(value: money(store.thisMonthLaundrySpend), caption: "本月花费 · 元")
+                    if let order = store.snapshot.runningLaundry {
+                        MetricText(
+                            value: countdown(order.estimatedEnd),
+                            caption: "\(order.kind.rawValue)剩余",
+                            color: AppTheme.success
+                        )
+                    } else {
+                        MetricText(value: money(store.thisMonthLaundrySpend), caption: "本月花费 · 元")
+                    }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 5) {
-                        ForEach(LaundryKind.allCases, id: \.self) { kind in
-                            Text("\(kind.rawValue) \(store.snapshot.laundry.filter { $0.kind == kind }.count) 次")
+                        if let order = store.snapshot.runningLaundry {
+                            Text("\(order.storeName) · \(order.deviceNo)")
+                        } else {
+                            ForEach(LaundryKind.allCases, id: \.self) { kind in
+                                Text("\(kind.rawValue) \(store.snapshot.laundry.filter { $0.kind == kind }.count) 次")
+                            }
                         }
                     }
                     .font(.caption)
@@ -310,6 +334,13 @@ private struct WidgetContentView: View {
     private func signed(_ value: Double?) -> String {
         guard let value else { return "金额未识别" }
         return String(format: "%+.2f 元", value)
+    }
+
+    private func countdown(_ date: Date) -> String {
+        let seconds = max(0, Int(date.timeIntervalSinceNow))
+        let hours = seconds / 3_600
+        let minutes = seconds % 3_600 / 60
+        return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, seconds % 60) : String(format: "%02d:%02d", minutes, seconds % 60)
     }
 }
 
