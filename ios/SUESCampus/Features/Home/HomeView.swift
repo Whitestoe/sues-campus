@@ -6,6 +6,7 @@ struct HomeView: View {
     @State private var editing = false
     @State private var showingPicker = false
     @State private var draggingWidget: HomeWidgetKind?
+    @State private var now = Date()
 
     var body: some View {
         GeometryReader { proxy in
@@ -82,6 +83,16 @@ struct HomeView: View {
             }
         }
         .appScreen()
+        .task {
+            while !Task.isCancelled {
+                now = Date()
+                do {
+                    try await Task.sleep(nanoseconds: 1_000_000_000)
+                } catch {
+                    return
+                }
+            }
+        }
         .sheet(isPresented: $showingPicker) {
             WidgetPickerView()
                 .environmentObject(store)
@@ -120,7 +131,7 @@ struct HomeView: View {
     @ViewBuilder
     private func widgetCell(_ widget: HomeWidgetKind) -> some View {
         let cell = ZStack(alignment: .topTrailing) {
-            WidgetContentView(widget: widget)
+            WidgetContentView(widget: widget, now: now)
                 .frame(height: 176)
                 .contentShape(Rectangle())
                 .onTapGesture {
@@ -212,13 +223,14 @@ private struct HomeWidgetDropDelegate: DropDelegate {
 private struct WidgetContentView: View {
     @EnvironmentObject private var store: AppStore
     let widget: HomeWidgetKind
+    let now: Date
 
     var body: some View {
         switch widget {
         case .nextClassCompact:
             SectionCard(title: widget.title, badge: "下一件") {
-                if let (course, start) = store.nextCourse {
-                    MetricText(value: Formatters.relative(start), caption: course.name)
+                if let (course, start) = store.snapshot.nextCourse(after: now) {
+                    MetricText(value: Formatters.relative(start, pastLabel: "上课中"), caption: course.name)
                     Text("\(course.room) · \(course.startTime)–\(course.endTime)")
                         .font(.caption)
                         .foregroundStyle(AppTheme.accent)
@@ -229,9 +241,9 @@ private struct WidgetContentView: View {
             }
         case .nextClassWide:
             SectionCard(title: widget.title, badge: "15 分钟前提醒") {
-                if let (course, start) = store.nextCourse {
+                if let (course, start) = store.snapshot.nextCourse(after: now) {
                     HStack(spacing: 12) {
-                        MetricText(value: Formatters.relative(start), caption: course.name)
+                        MetricText(value: Formatters.relative(start, pastLabel: "上课中"), caption: course.name)
                             .frame(maxWidth: .infinity, alignment: .leading)
                         VStack(alignment: .leading, spacing: 5) {
                             Label(course.startTime, systemImage: "clock")
@@ -274,27 +286,23 @@ private struct WidgetContentView: View {
                 }
             }
         case .learningCompact:
-            SectionCard(title: widget.title, badge: "\(store.activeLearning.count) 待办") {
-                if let first = store.activeLearning.first {
-                    MetricText(value: Formatters.relative(first.dueAt), caption: first.title)
-                    Text("\(first.course) · \(first.status)")
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.textSecondary)
-                        .lineLimit(1)
-                } else {
-                    EmptyHint(text: "暂无待交作业或签到")
-                }
-            }
+            LearningCompactHomeWidget(now: now)
         case .learningWide:
-            SectionCard(title: widget.title, badge: "\(store.activeLearning.count) 项") {
-                if let first = store.activeLearning.first {
+            let candidates = store.learningCandidates(now: now)
+            let counts = store.learningCounts(now: now)
+            SectionCard(title: widget.title, badge: "\(counts.total) 项") {
+                if let first = candidates.first {
                     HStack(spacing: 12) {
-                        MetricText(value: Formatters.relative(first.dueAt), caption: first.title)
+                        MetricText(
+                            value: Formatters.relative(first.dueAt, pastLabel: learningPastLabel(first.kind)),
+                            caption: first.title
+                        )
                             .frame(maxWidth: .infinity, alignment: .leading)
                         VStack(alignment: .leading, spacing: 5) {
-                            Text("\(first.course) · \(first.kind.rawValue)")
-                            if let second = store.activeLearning.dropFirst().first {
-                                Text("随后：\(second.title)")
+                            Text("作业 \(counts.homework) · 签到 \(counts.signIns)")
+                            Text("考试 \(counts.exams)")
+                            if let second = candidates.dropFirst().first {
+                                Text("随后：\(second.title)").lineLimit(1)
                             }
                         }
                         .font(.caption)
@@ -305,9 +313,9 @@ private struct WidgetContentView: View {
                 }
             }
         case .examCompact:
-            SectionCard(title: widget.title, badge: "\(store.snapshot.exams.filter { $0.startAt > Date() }.count) 场") {
-                if let exam = store.nextExam {
-                    MetricText(value: Formatters.relative(exam.startAt), caption: exam.course)
+            SectionCard(title: widget.title, badge: "\(store.snapshot.exams.filter { $0.startAt > now }.count) 场") {
+                if let exam = store.nextExam(now: now) {
+                    MetricText(value: Formatters.relative(exam.startAt, pastLabel: "考试已开始"), caption: exam.course)
                     Text("\(exam.type) · \(exam.location)")
                         .font(.caption)
                         .foregroundStyle(AppTheme.accent)
@@ -317,10 +325,10 @@ private struct WidgetContentView: View {
                 }
             }
         case .examWide:
-            SectionCard(title: widget.title, badge: store.nextExam?.type) {
-                if let exam = store.nextExam {
+            SectionCard(title: widget.title, badge: store.nextExam(now: now)?.type) {
+                if let exam = store.nextExam(now: now) {
                     HStack {
-                        MetricText(value: Formatters.relative(exam.startAt), caption: exam.course)
+                        MetricText(value: Formatters.relative(exam.startAt, pastLabel: "考试已开始"), caption: exam.course)
                         Spacer()
                         VStack(alignment: .trailing, spacing: 5) {
                             Text(Formatters.dateTime.string(from: exam.startAt))
@@ -419,6 +427,62 @@ private struct WidgetContentView: View {
         let hours = seconds / 3_600
         let minutes = seconds % 3_600 / 60
         return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, seconds % 60) : String(format: "%02d:%02d", minutes, seconds % 60)
+    }
+}
+
+private struct LearningCompactHomeWidget: View {
+    @EnvironmentObject private var store: AppStore
+    let now: Date
+    @State private var rotation = 0
+
+    var body: some View {
+        let candidates = store.learningCandidates(now: now)
+        let counts = store.learningCounts(now: now)
+        let selected = candidates.isEmpty
+            ? nil
+            : candidates[rotation % candidates.count]
+
+        SectionCard(title: "学习通", badge: "\(counts.total) 项") {
+            if let selected {
+                MetricText(
+                    value: Formatters.relative(
+                        selected.dueAt,
+                        pastLabel: learningPastLabel(selected.kind)
+                    ),
+                    caption: selected.title
+                )
+                Text("作业 \(counts.homework) · 签到 \(counts.signIns) · 考试 \(counts.exams)")
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.accent)
+                    .lineLimit(1)
+                Text(selected.course)
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .lineLimit(1)
+            } else {
+                EmptyHint(text: "暂无即将到期事项")
+            }
+        }
+        .task(id: candidates.map(\.id)) {
+            rotation = 0
+            guard candidates.count > 1 else { return }
+            while !Task.isCancelled {
+                do {
+                    try await Task.sleep(nanoseconds: 4_000_000_000)
+                } catch {
+                    return
+                }
+                rotation = (rotation + 1) % candidates.count
+            }
+        }
+    }
+}
+
+private func learningPastLabel(_ kind: LearningKind) -> String {
+    switch kind {
+    case .homework: "已截止"
+    case .signIn: "签到已结束"
+    case .exam: "考试已开始"
     }
 }
 

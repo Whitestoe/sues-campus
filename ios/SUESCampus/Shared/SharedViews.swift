@@ -109,10 +109,10 @@ enum Formatters {
         return formatter
     }()
 
-    static func relative(_ date: Date?) -> String {
+    static func relative(_ date: Date?, pastLabel: String = "已结束") -> String {
         guard let date else { return "时间待确认" }
         let seconds = Int(date.timeIntervalSinceNow)
-        if seconds <= 0 { return "已到期" }
+        if seconds <= 0 { return pastLabel }
         let days = seconds / 86_400
         let hours = seconds % 86_400 / 3_600
         let minutes = seconds % 3_600 / 60

@@ -52,18 +52,56 @@ object HomeWidgetSelectors {
         ).joinToString(" · ")
     }
 
-    fun activeLearning(items: List<LearningItem>): List<LearningItem> =
+    fun activeLearning(
+        items: List<LearningItem>,
+        nowMillis: Long = 0L,
+    ): List<LearningItem> =
         items.filter {
             it.active && (
                 it.kind == LearningItemKind.HOMEWORK || it.kind == LearningItemKind.SIGN_IN
-                )
+                ) && (it.eventAt == null || it.eventAt > nowMillis)
         }.sortedBy { it.eventAt ?: Long.MAX_VALUE }
 
-    fun learningHomeworkCount(items: List<LearningItem>): Int =
-        items.count { it.kind == LearningItemKind.HOMEWORK && it.active }
+    /** 紧凑组件轮换的三类候选：最近作业、进行中签到、最近考试。 */
+    fun learningCandidates(
+        items: List<LearningItem>,
+        nowMillis: Long,
+    ): List<LearningItem> {
+        val upcoming = items.filter {
+            it.active && (it.eventAt == null || it.eventAt > nowMillis)
+        }
+        val homework = upcoming
+            .filter { it.kind == LearningItemKind.HOMEWORK }
+            .minByOrNull { it.eventAt ?: Long.MAX_VALUE }
+        val signIn = upcoming
+            .filter { it.kind == LearningItemKind.SIGN_IN }
+            .minByOrNull { it.eventAt ?: Long.MAX_VALUE }
+        val exam = upcoming
+            .filter { it.kind == LearningItemKind.EXAM }
+            .minByOrNull { it.eventAt ?: Long.MAX_VALUE }
+        return listOfNotNull(homework, signIn, exam)
+    }
 
-    fun learningSignInCount(items: List<LearningItem>): Int =
-        items.count { it.kind == LearningItemKind.SIGN_IN && it.active }
+    fun learningHomeworkCount(items: List<LearningItem>, nowMillis: Long = 0L): Int =
+        items.count {
+            it.kind == LearningItemKind.HOMEWORK &&
+                it.active &&
+                (it.eventAt == null || it.eventAt > nowMillis)
+        }
+
+    fun learningSignInCount(items: List<LearningItem>, nowMillis: Long = 0L): Int =
+        items.count {
+            it.kind == LearningItemKind.SIGN_IN &&
+                it.active &&
+                (it.eventAt == null || it.eventAt > nowMillis)
+        }
+
+    fun learningExamCount(items: List<LearningItem>, nowMillis: Long = 0L): Int =
+        items.count {
+            it.kind == LearningItemKind.EXAM &&
+                it.active &&
+                (it.eventAt == null || it.eventAt > nowMillis)
+        }
 
     fun upcomingExams(exams: List<ExamItem>, nowMillis: Long): List<ExamOccurrence> {
         val now = localDateTimeOf(nowMillis)

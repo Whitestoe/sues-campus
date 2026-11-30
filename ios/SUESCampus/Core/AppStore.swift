@@ -68,9 +68,40 @@ final class AppStore: ObservableObject {
     }
 
     var activeLearning: [LearningTask] {
-        snapshot.learning
-            .filter(\.active)
-            .sorted { ($0.dueAt ?? .distantFuture) < ($1.dueAt ?? .distantFuture) }
+        learningCandidates(now: Date())
+    }
+
+    func nextExam(now: Date) -> ExamEntry? {
+        snapshot.exams
+            .filter { $0.startAt >= now }
+            .min { $0.startAt < $1.startAt }
+    }
+
+    func learningCounts(now: Date) -> LearningCounts {
+        let upcoming = snapshot.learning.filter {
+            $0.active && ($0.dueAt == nil || $0.dueAt! > now)
+        }
+        return LearningCounts(
+            homework: upcoming.count { $0.kind == .homework },
+            signIns: upcoming.count { $0.kind == .signIn },
+            exams: upcoming.count { $0.kind == .exam }
+        )
+    }
+
+    func learningCandidates(now: Date) -> [LearningTask] {
+        let upcoming = snapshot.learning.filter {
+            $0.active && ($0.dueAt == nil || $0.dueAt! > now)
+        }
+        let homework = upcoming
+            .filter { $0.kind == .homework }
+            .min { ($0.dueAt ?? .distantFuture) < ($1.dueAt ?? .distantFuture) }
+        let signIn = upcoming
+            .filter { $0.kind == .signIn }
+            .min { ($0.dueAt ?? .distantFuture) < ($1.dueAt ?? .distantFuture) }
+        let exam = upcoming
+            .filter { $0.kind == .exam }
+            .min { ($0.dueAt ?? .distantFuture) < ($1.dueAt ?? .distantFuture) }
+        return [homework, signIn, exam].compactMap { $0 }
     }
 
     var thisMonthLaundrySpend: Double {
@@ -390,4 +421,12 @@ final class AppStore: ObservableObject {
         guard let data = try? JSONEncoder().encode(value) else { return }
         UserDefaults.standard.set(data, forKey: key)
     }
+}
+
+struct LearningCounts {
+    var homework: Int
+    var signIns: Int
+    var exams: Int
+
+    var total: Int { homework + signIns + exams }
 }

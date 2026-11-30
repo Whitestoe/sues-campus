@@ -16,7 +16,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
  * 首页正文与添加面板都使用它，组件内部不再各自创建计时协程。
  */
 @Composable
-fun rememberHomeNowMillis(intervalMillis: Long = 60_000): Long {
+fun rememberHomeNowMillis(intervalMillis: Long = 1_000): Long {
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {

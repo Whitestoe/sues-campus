@@ -3,6 +3,7 @@ package com.sues.campusassistant.ui.home.components
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.sues.campusassistant.model.LearningItem
+import com.sues.campusassistant.model.LearningItemKind
 import com.sues.campusassistant.ui.home.AtomicWidgetSurface
 import com.sues.campusassistant.ui.home.HomeWidgetSelectors
 import com.sues.campusassistant.ui.home.WidgetBadge
@@ -17,47 +18,74 @@ fun LearningWideWidget(
     nowMillis: Long,
     onClick: (() -> Unit)?,
 ) {
-    val upcoming = remember(items) { HomeWidgetSelectors.activeLearning(items) }
+    val upcoming = HomeWidgetSelectors.learningCandidates(items, nowMillis)
     val next = upcoming.firstOrNull()
-    val homework = remember(items) { HomeWidgetSelectors.learningHomeworkCount(items) }
-    val signIns = remember(items) { HomeWidgetSelectors.learningSignInCount(items) }
-    val (value, unit) = countdownParts(next?.eventAt, nowMillis)
+    val homework = HomeWidgetSelectors.learningHomeworkCount(items, nowMillis)
+    val signIns = HomeWidgetSelectors.learningSignInCount(items, nowMillis)
+    val exams = HomeWidgetSelectors.learningExamCount(items, nowMillis)
+    val pastLabel = when (next?.kind) {
+        LearningItemKind.HOMEWORK -> "已截止"
+        LearningItemKind.SIGN_IN -> "签到已结束"
+        LearningItemKind.EXAM -> "考试已开始"
+        null -> "已结束"
+    }
+    val (value, unit) = countdownParts(next?.eventAt, nowMillis, pastLabel)
     AtomicWidgetSurface(
         title = "学习通",
-        badge = WidgetBadge("待办 ${homework + signIns}"),
+        badge = WidgetBadge("待办 ${homework + signIns + exams}"),
         onClick = onClick,
     ) {
         if (next == null) {
-            WidgetEmptyHint("暂无待交作业或签到")
+            WidgetEmptyHint("暂无即将到期事项")
         } else {
             WidgetWideLayout(
                 primary = {
-                    WidgetPrimaryValue(value = value, caption = "${unit}后截止", wide = true)
+                    WidgetPrimaryValue(
+                        value = value,
+                        caption = when (next.kind) {
+                            LearningItemKind.HOMEWORK -> "作业截止"
+                            LearningItemKind.SIGN_IN -> "签到剩余"
+                            LearningItemKind.EXAM -> "考试开始"
+                        },
+                        wide = true,
+                    )
                     WidgetLine(
-                        "${next.course} · ${next.title}",
+                        next.title,
                         color = HomeWidgetTokens.PrimaryText,
-                        maxLines = 2,
+                        maxLines = 1,
                         semibold = true,
                     )
                 },
                 secondary = {
-                    WidgetLine("作业 $homework 项 · 签到 $signIns 项", color = HomeWidgetTokens.Accent)
+                    WidgetLine(
+                        "作业 $homework · 签到 $signIns",
+                        color = HomeWidgetTokens.Accent,
+                        maxLines = 1,
+                    )
+                    WidgetLine(
+                        "考试 $exams",
+                        color = HomeWidgetTokens.Accent,
+                        maxLines = 1,
+                    )
                     next.eventAt?.let {
                         WidgetLine(
-                            remainingTimeLabel(it, nowMillis),
+                            remainingTimeLabel(it, nowMillis, pastLabel),
                             color = HomeWidgetTokens.Warning,
+                            maxLines = 1,
                         )
                     }
                     upcoming.getOrNull(1)?.let { second ->
                         WidgetLine(
-                            "随后：${second.course} · ${second.title}",
+                            "随后：${second.title}",
                             color = HomeWidgetTokens.TertiaryText,
                             tertiary = true,
+                            maxLines = 1,
                         )
                         WidgetLine(
-                            remainingTimeLabel(second.eventAt, nowMillis),
+                            remainingTimeLabel(second.eventAt, nowMillis, "已到期"),
                             color = HomeWidgetTokens.TertiaryText,
                             tertiary = true,
+                            maxLines = 1,
                         )
                     }
                 },

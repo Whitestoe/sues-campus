@@ -218,6 +218,14 @@ class HomeWidgetSystemTest {
         assertEquals(listOf("2", "1"), HomeWidgetSelectors.activeLearning(items).map { it.id })
         assertEquals(1, HomeWidgetSelectors.learningHomeworkCount(items))
         assertEquals(1, HomeWidgetSelectors.learningSignInCount(items))
+        assertEquals(
+            listOf("1", "2", "4"),
+            HomeWidgetSelectors.learningCandidates(items, nowMillis = 0L).map { it.id },
+        )
+        assertEquals(
+            listOf("1"),
+            HomeWidgetSelectors.learningCandidates(items, nowMillis = 150L).map { it.id },
+        )
     }
 
     @Test
@@ -251,7 +259,7 @@ class HomeWidgetSystemTest {
         assertEquals("45" to "分钟", countdownParts(now + 45 * 60_000, now))
         assertEquals("2" to "小时15分", countdownParts(now + 135 * 60_000, now))
         assertEquals("1" to "天2小时", countdownParts(now + 26 * 60 * 60_000L, now))
-        assertEquals("已到期" to "", countdownParts(now - 60_000, now))
+        assertEquals("已结束" to "", countdownParts(now - 60_000, now))
         assertEquals("—" to "时间待确认", countdownParts(null, now))
     }
 }

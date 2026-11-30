@@ -25,13 +25,17 @@ internal fun relativeDateLabel(date: LocalDate, today: LocalDate): String = when
     }
 }
 
-internal fun remainingTimeLabel(eventAt: Long?, now: LocalDateTime): String {
+internal fun remainingTimeLabel(
+    eventAt: Long?,
+    now: LocalDateTime,
+    pastLabel: String = "已结束",
+): String {
     if (eventAt == null || eventAt <= 0L) return "时间待确认"
     val target = Instant.ofEpochMilli(eventAt)
         .atZone(ZoneId.systemDefault())
         .toLocalDateTime()
     val minutes = Duration.between(now, target).toMinutes()
-    if (minutes <= 0) return "已到期"
+    if (minutes <= 0) return pastLabel
     val days = minutes / (24 * 60)
     val hours = minutes % (24 * 60) / 60
     val remainingMinutes = minutes % 60
@@ -42,8 +46,11 @@ internal fun remainingTimeLabel(eventAt: Long?, now: LocalDateTime): String {
     }
 }
 
-internal fun remainingTimeLabel(eventAt: Long?, nowMillis: Long): String =
-    remainingTimeLabel(eventAt, localDateTimeOf(nowMillis))
+internal fun remainingTimeLabel(
+    eventAt: Long?,
+    nowMillis: Long,
+    pastLabel: String = "已结束",
+): String = remainingTimeLabel(eventAt, localDateTimeOf(nowMillis), pastLabel)
 
 internal fun formatGpa(value: Double): String =
     if (value > 0.0) String.format(Locale.CHINA, "%.3f", value) else "—"
@@ -66,10 +73,14 @@ internal fun formatLaundryCountdown(seconds: Int): String {
 }
 
 /** 主数据用大数字 + 单位展示倒计时，完整语义由 remainingTimeLabel 提供。 */
-internal fun countdownParts(eventAt: Long?, nowMillis: Long): Pair<String, String> {
+internal fun countdownParts(
+    eventAt: Long?,
+    nowMillis: Long,
+    pastLabel: String = "已结束",
+): Pair<String, String> {
     if (eventAt == null || eventAt <= 0L) return "—" to "时间待确认"
     val minutes = Duration.between(localDateTimeOf(nowMillis), localDateTimeOf(eventAt)).toMinutes()
-    if (minutes <= 0) return "已到期" to ""
+    if (minutes <= 0) return pastLabel to ""
     val days = minutes / (24 * 60)
     val hours = minutes % (24 * 60) / 60
     val rest = minutes % 60
