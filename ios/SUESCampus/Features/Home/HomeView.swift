@@ -1,9 +1,11 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct HomeView: View {
     @EnvironmentObject private var store: AppStore
     @State private var editing = false
     @State private var showingPicker = false
+    @State private var draggingWidget: HomeWidgetKind?
 
     var body: some View {
         ScrollView {
@@ -12,7 +14,7 @@ struct HomeView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("即时信息")
                             .font(.title2.weight(.bold))
-                        Text("第 \(store.snapshot.currentWeek) 周 · 下拉刷新可在后续数据接入后启用")
+                        Text("第 \(store.snapshot.currentWeek) 周 · 下拉刷新校园卡和 U净")
                             .font(.caption)
                             .foregroundStyle(AppTheme.textSecondary)
                     }
@@ -51,6 +53,10 @@ struct HomeView: View {
                 }
 
                 if editing {
+                    Text("长按组件拖动排序；点击右上角 X 删除")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.textTertiary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     Button {
                         showingPicker = true
                     } label: {
@@ -103,7 +109,7 @@ struct HomeView: View {
 
     @ViewBuilder
     private func widgetCell(_ widget: HomeWidgetKind) -> some View {
-        ZStack(alignment: .topTrailing) {
+        let cell = ZStack(alignment: .topTrailing) {
             WidgetContentView(widget: widget)
                 .frame(height: 176)
                 .contentShape(Rectangle())
@@ -125,6 +131,29 @@ struct HomeView: View {
                 .padding(8)
             }
         }
+
+        if editing {
+            cell
+                .onDrag {
+                    draggingWidget = widget
+                    return NSItemProvider(object: widget.rawValue as NSString)
+                }
+                .onDrop(
+                    of: [UTType.text],
+                    delegate: HomeWidgetDropDelegate(
+                        target: widget,
+                        source: { draggingWidget },
+                        move: { source, target in
+                            store.moveWidget(from: source, to: target)
+                        },
+                        finish: {
+                            draggingWidget = nil
+                        }
+                    )
+                )
+        } else {
+            cell
+        }
     }
 
     private func targetPage(for widget: HomeWidgetKind) -> AppPage {
@@ -135,6 +164,29 @@ struct HomeView: View {
         case .examCompact, .examWide: .exams
         case .gradesCompact, .gradesWide: .grades
         case .ujingCompact, .ujingWide: .ujing
+        }
+    }
+}
+
+private struct HomeWidgetDropDelegate: DropDelegate {
+    let target: HomeWidgetKind
+    let source: () -> HomeWidgetKind?
+    let move: (HomeWidgetKind, HomeWidgetKind) -> Void
+    let finish: () -> Void
+
+    func dropEntered(info: DropInfo) {
+        guard let source = source(), source != target else { return }
+        move(source, target)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        finish()
+        return true
+    }
+
+    func dropExited(info: DropInfo) {
+        if source() == nil {
+            finish()
         }
     }
 }
