@@ -31,3 +31,12 @@ secrets.properties
 *.hprof
 .DS_Store
 Thumbs.db
+
+# iOS / Xcode generated files
+ios/build/
+ios/DerivedData/
+ios/*.xcodeproj/
+ios/**/xcuserdata/
+ios/**/*.xcuserstate
+*.ipa
+*.dSYM/

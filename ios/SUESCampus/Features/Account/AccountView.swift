@@ -1,0 +1,116 @@
+import SwiftUI
+
+struct AccountView: View {
+    @EnvironmentObject private var store: AppStore
+    @State private var username = ""
+    @State private var password = ""
+    @State private var activeWeb: WebDestination?
+    @State private var confirmingClear = false
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                PageHeader(title: "账户与登录", subtitle: "账号资料只保存在本机")
+
+                SectionCard(title: "教务账号", badge: "Keychain") {
+                    TextField("学号或账号", text: $username)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .textFieldStyle(.roundedBorder)
+                    SecureField("密码", text: $password)
+                        .textFieldStyle(.roundedBorder)
+                    HStack {
+                        Button("保存到 Keychain") {
+                            store.saveAcademicCredentials(username: username, password: password)
+                            password = ""
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(AppTheme.accent)
+                        Spacer()
+                        Button("打开教务登录") {
+                            activeWeb = .academic
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(AppTheme.accent)
+                    }
+                }
+
+                SectionCard(title: "学习通", badge: "独立网页会话") {
+                    Text("在 App 内完成一次网页登录，Cookie 由系统 WebView 保存。本版本不读取密码，也不会自动签到或交卷。")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                    Button {
+                        activeWeb = .learning
+                    } label: {
+                        Label("打开学习通登录", systemImage: "graduationcap.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(AppTheme.accent)
+                }
+
+                SectionCard(title: "完美校园与 U净", badge: "数据接口待接入") {
+                    Text("原生接口客户端将在下一阶段迁移，并继续使用本机加密会话。完美校园只允许一个有效会话，本 App 登录可能使官方 App 下线。")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
+
+                SectionCard(title: "本机数据", badge: store.isDemoData ? "演示" : "已缓存") {
+                    Button(role: .destructive) {
+                        confirmingClear = true
+                    } label: {
+                        Label("清除全部本地数据", systemImage: "trash")
+                    }
+                }
+
+                if !store.statusMessage.isEmpty {
+                    Text(store.statusMessage)
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            .padding(16)
+        }
+        .appScreen()
+        .onAppear {
+            username = store.savedAcademicUsername
+        }
+        .sheet(item: $activeWeb) { destination in
+            WebLoginView(title: destination.title, url: destination.url)
+        }
+        .confirmationDialog("确认清除本地数据？", isPresented: $confirmingClear) {
+            Button("清除", role: .destructive) {
+                store.clearAllData()
+                username = ""
+                password = ""
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("课程、成绩、校园卡缓存、首页布局和 Keychain 账号都会被删除。")
+        }
+    }
+}
+
+private enum WebDestination: String, Identifiable {
+    case academic
+    case learning
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .academic: "教务登录"
+        case .learning: "学习通登录"
+        }
+    }
+
+    var url: URL {
+        switch self {
+        case .academic:
+            URL(string: "https://jxfw.sues.edu.cn/student/login")!
+        case .learning:
+            URL(string: "https://passport2.chaoxing.com/login?fid=&newversion=true&refer=https%3A%2F%2Fi.chaoxing.com")!
+        }
+    }
+}

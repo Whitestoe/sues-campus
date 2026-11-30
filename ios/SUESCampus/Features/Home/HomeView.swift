@@ -1,0 +1,352 @@
+import SwiftUI
+
+struct HomeView: View {
+    @EnvironmentObject private var store: AppStore
+    @State private var editing = false
+    @State private var showingPicker = false
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 12) {
+                HStack(alignment: .top) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text("即时信息")
+                            .font(.title2.weight(.bold))
+                        Text("第 \(store.snapshot.currentWeek) 周 · 下拉刷新可在后续数据接入后启用")
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+                    Spacer()
+                    Button(editing ? "完成" : "布局") {
+                        editing.toggle()
+                    }
+                    .font(.caption.weight(.semibold))
+                    .buttonStyle(.bordered)
+                    .tint(AppTheme.accent)
+                }
+
+                if store.isDemoData {
+                    HStack(spacing: 8) {
+                        Image(systemName: "sparkles")
+                        Text("当前为演示数据；接入账户后可替换为真实教务、校园卡和 U净数据。")
+                            .font(.caption)
+                    }
+                    .foregroundStyle(AppTheme.gold)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(AppTheme.gold.opacity(0.09), in: RoundedRectangle(cornerRadius: 14))
+                }
+
+                ForEach(Array(widgetRows.enumerated()), id: \.offset) { _, row in
+                    HStack(spacing: 12) {
+                        ForEach(row) { widget in
+                            widgetCell(widget)
+                                .frame(maxWidth: .infinity)
+                        }
+                    }
+                }
+
+                if store.homeWidgets.isEmpty {
+                    EmptyHint(text: "首页还没有组件")
+                }
+
+                if editing {
+                    Button {
+                        showingPicker = true
+                    } label: {
+                        Label("添加组件", systemImage: "plus")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .tint(AppTheme.accent)
+                }
+            }
+            .padding(16)
+            .padding(.bottom, 24)
+        }
+        .appScreen()
+        .sheet(isPresented: $showingPicker) {
+            WidgetPickerView()
+                .environmentObject(store)
+                .presentationDetents([.medium, .large])
+        }
+    }
+
+    private var widgetRows: [[HomeWidgetKind]] {
+        var rows: [[HomeWidgetKind]] = []
+        var pending: HomeWidgetKind?
+        for widget in store.homeWidgets {
+            if widget.span == .wide {
+                if let firstPending = pending {
+                    rows.append([firstPending])
+                    pending = nil
+                }
+                rows.append([widget])
+            } else if let first = pending {
+                rows.append([first, widget])
+                pending = nil
+            } else {
+                pending = widget
+            }
+        }
+        if let pending { rows.append([pending]) }
+        return rows
+    }
+
+    @ViewBuilder
+    private func widgetCell(_ widget: HomeWidgetKind) -> some View {
+        ZStack(alignment: .topTrailing) {
+            WidgetContentView(widget: widget)
+                .frame(height: 176)
+                .contentShape(Rectangle())
+                .onTapGesture {
+                    guard !editing else { return }
+                    store.navigate(targetPage(for: widget))
+                }
+
+            if editing {
+                Button {
+                    store.removeWidget(widget)
+                } label: {
+                    Image(systemName: "xmark")
+                        .font(.system(size: 11, weight: .bold))
+                        .foregroundStyle(.white)
+                        .frame(width: 25, height: 25)
+                        .background(AppTheme.danger, in: Circle())
+                }
+                .padding(8)
+            }
+        }
+    }
+
+    private func targetPage(for widget: HomeWidgetKind) -> AppPage {
+        switch widget {
+        case .nextClassCompact, .nextClassWide: .schedule
+        case .campusCardCompact, .campusCardWide: .account
+        case .learningCompact, .learningWide: .learning
+        case .examCompact, .examWide: .exams
+        case .gradesCompact, .gradesWide: .grades
+        case .ujingCompact, .ujingWide: .ujing
+        }
+    }
+}
+
+private struct WidgetContentView: View {
+    @EnvironmentObject private var store: AppStore
+    let widget: HomeWidgetKind
+
+    var body: some View {
+        switch widget {
+        case .nextClassCompact:
+            SectionCard(title: widget.title, badge: "下一件") {
+                if let (course, start) = store.nextCourse {
+                    MetricText(value: Formatters.relative(start), caption: course.name)
+                    Text("\(course.room) · \(course.startTime)–\(course.endTime)")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.accent)
+                        .lineLimit(1)
+                } else {
+                    EmptyHint(text: "近期没有课程安排")
+                }
+            }
+        case .nextClassWide:
+            SectionCard(title: widget.title, badge: "15 分钟前提醒") {
+                if let (course, start) = store.nextCourse {
+                    HStack(spacing: 12) {
+                        MetricText(value: Formatters.relative(start), caption: course.name)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Label(course.startTime, systemImage: "clock")
+                            Label(course.room, systemImage: "mappin.and.ellipse")
+                            Text(course.teacher)
+                        }
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                    }
+                } else {
+                    EmptyHint(text: "近期没有课程安排")
+                }
+            }
+        case .campusCardCompact:
+            SectionCard(title: widget.title, badge: store.snapshot.card.needsLogin ? "需登录" : "本月") {
+                MetricText(
+                    value: store.snapshot.card.needsLogin ? "—" : money(store.snapshot.card.balance),
+                    caption: "余额 · 元"
+                )
+                if let latest = store.snapshot.card.transactions.first {
+                    Text("\(latest.place)  \(signed(latest.amount))")
+                        .font(.caption)
+                        .foregroundStyle(latest.isExpense ? AppTheme.gold : AppTheme.success)
+                        .lineLimit(1)
+                }
+            }
+        case .campusCardWide:
+            SectionCard(title: widget.title, badge: "近期交易") {
+                HStack {
+                    MetricText(value: money(store.snapshot.card.balance), caption: "余额 · 元", color: AppTheme.textPrimary)
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 5) {
+                        ForEach(store.snapshot.card.transactions.prefix(2)) { item in
+                            Text("\(item.place)  \(signed(item.amount))")
+                                .font(.caption)
+                                .foregroundStyle(item.isExpense ? AppTheme.gold : AppTheme.success)
+                                .lineLimit(1)
+                        }
+                    }
+                }
+            }
+        case .learningCompact:
+            SectionCard(title: widget.title, badge: "\(store.activeLearning.count) 待办") {
+                if let first = store.activeLearning.first {
+                    MetricText(value: Formatters.relative(first.dueAt), caption: first.title)
+                    Text("\(first.course) · \(first.status)")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .lineLimit(1)
+                } else {
+                    EmptyHint(text: "暂无待交作业或签到")
+                }
+            }
+        case .learningWide:
+            SectionCard(title: widget.title, badge: "\(store.activeLearning.count) 项") {
+                if let first = store.activeLearning.first {
+                    HStack(spacing: 12) {
+                        MetricText(value: Formatters.relative(first.dueAt), caption: first.title)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 5) {
+                            Text("\(first.course) · \(first.kind.rawValue)")
+                            if let second = store.activeLearning.dropFirst().first {
+                                Text("随后：\(second.title)")
+                            }
+                        }
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                    }
+                } else {
+                    EmptyHint(text: "暂无待交作业或签到")
+                }
+            }
+        case .examCompact:
+            SectionCard(title: widget.title, badge: "\(store.snapshot.exams.filter { $0.startAt > Date() }.count) 场") {
+                if let exam = store.nextExam {
+                    MetricText(value: Formatters.relative(exam.startAt), caption: exam.course)
+                    Text("\(exam.type) · \(exam.location)")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.accent)
+                        .lineLimit(1)
+                } else {
+                    EmptyHint(text: "暂无待考考试")
+                }
+            }
+        case .examWide:
+            SectionCard(title: widget.title, badge: store.nextExam?.type) {
+                if let exam = store.nextExam {
+                    HStack {
+                        MetricText(value: Formatters.relative(exam.startAt), caption: exam.course)
+                        Spacer()
+                        VStack(alignment: .trailing, spacing: 5) {
+                            Text(Formatters.dateTime.string(from: exam.startAt))
+                            Text(exam.location)
+                        }
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                    }
+                } else {
+                    EmptyHint(text: "暂无待考考试")
+                }
+            }
+        case .gradesCompact:
+            SectionCard(title: widget.title, badge: "本学期") {
+                MetricText(value: String(format: "%.3f", store.snapshot.gpa), caption: "GPA")
+                Text("\(store.snapshot.evaluatedScores.count) 门 · \(String(format: "%.1f", store.snapshot.evaluatedCredits)) 学分")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.accent)
+            }
+        case .gradesWide:
+            SectionCard(title: widget.title, badge: "本学期") {
+                HStack {
+                    MetricText(value: String(format: "%.3f", store.snapshot.gpa), caption: "GPA")
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 5) {
+                        if let best = store.snapshot.evaluatedScores.max(by: { $0.gradePoint < $1.gradePoint }) {
+                            Text("最高 \(best.grade) · \(best.course)")
+                        }
+                        if let lowest = store.snapshot.evaluatedScores.min(by: { $0.gradePoint < $1.gradePoint }) {
+                            Text("最低 \(lowest.grade) · \(lowest.course)")
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
+                }
+            }
+        case .ujingCompact:
+            SectionCard(title: widget.title, badge: "本月") {
+                MetricText(value: money(store.thisMonthLaundrySpend), caption: "本月花费 · 元")
+                Text("\(store.snapshot.laundry.count) 条近 30 天记录")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.accent)
+            }
+        case .ujingWide:
+            SectionCard(title: widget.title, badge: "近 30 天") {
+                HStack {
+                    MetricText(value: money(store.thisMonthLaundrySpend), caption: "本月花费 · 元")
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 5) {
+                        ForEach(LaundryKind.allCases, id: \.self) { kind in
+                            Text("\(kind.rawValue) \(store.snapshot.laundry.filter { $0.kind == kind }.count) 次")
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
+                }
+            }
+        }
+    }
+
+    private func money(_ value: Double) -> String {
+        String(format: "¥%.2f", value)
+    }
+
+    private func signed(_ value: Double?) -> String {
+        guard let value else { return "金额未识别" }
+        return String(format: "%+.2f 元", value)
+    }
+}
+
+private struct WidgetPickerView: View {
+    @EnvironmentObject private var store: AppStore
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List(HomeWidgetKind.allCases) { widget in
+                Button {
+                    store.addWidget(widget)
+                } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(widget.title)
+                                .foregroundStyle(AppTheme.textPrimary)
+                            Text(widget.span == .compact ? "小组件 · 1×1" : "大组件 · 2×1")
+                                .font(.caption2)
+                                .foregroundStyle(AppTheme.textSecondary)
+                        }
+                        Spacer()
+                        Image(systemName: store.homeWidgets.contains(widget) ? "checkmark.circle.fill" : "plus.circle")
+                            .foregroundStyle(store.homeWidgets.contains(widget) ? AppTheme.success : AppTheme.accent)
+                    }
+                }
+                .disabled(store.homeWidgets.contains(widget))
+            }
+            .scrollContentBackground(.hidden)
+            .background(AppTheme.backgroundGradient)
+            .navigationTitle("添加首页组件")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+    }
+}

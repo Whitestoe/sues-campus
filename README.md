@@ -2,6 +2,9 @@
 
 [简体中文](README.md) | [English](README_EN.md)
 
+iOS 免费签名版正在开发中：源码位于 [`ios/`](ios/)，安装流程见
+[`docs/IOS_INSTALL_SIDESTORE.md`](docs/IOS_INSTALL_SIDESTORE.md)。
+
 > **非官方项目。**本项目由独立开发者按个人学习、研究和自用目的开发与维护，
 > 与上海工程技术大学及完美校园、新开普、学习通、U净、美的、奇安信等第三方
 > 产品或服务不存在隶属、委托、授权或合作关系。项目按“现状”提供，不保证
