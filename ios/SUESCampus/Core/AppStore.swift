@@ -112,6 +112,7 @@ final class AppStore: ObservableObject {
         snapshot.semesterStart = result.semesterStart
         snapshot.courses = result.courses
         snapshot.exams = result.exams
+        snapshot.scores = result.scores
         persistSnapshot()
         isDemoData = false
         statusMessage = "教务信息已更新"

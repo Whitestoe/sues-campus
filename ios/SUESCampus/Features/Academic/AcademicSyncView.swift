@@ -91,6 +91,7 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         case pollingCourses
         case waitingExamPage
         case pollingExams
+        case pollingScores
     }
 
     func attach(_ webView: WKWebView) {
@@ -167,6 +168,36 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
             return
         }
         result.exams = (try? AcademicParser.parseExams(html: html)) ?? []
+        parsedCourses = result
+        if !result.studentInternalId.isEmpty && !result.semesterIds.isEmpty {
+            status = "正在读取本学期成绩"
+            phase = .pollingScores
+            pollCount = 0
+            webView.evaluateJavaScript(
+                Self.profileScript(
+                    studentId: result.studentInternalId,
+                    semesterIds: result.semesterIds
+                )
+            )
+            pollVariable("__suesProfileScores") { [weak self] value in
+                self?.finishScores(value, fallback: result)
+            }
+        } else {
+            complete(result)
+        }
+    }
+
+    private func finishScores(_ encoded: String, fallback: AcademicSyncResult) {
+        var result = fallback
+        if encoded != "ERROR",
+           let scores = try? AcademicParser.parseScores(base64: encoded),
+           !scores.isEmpty {
+            result.scores = scores
+        }
+        complete(result)
+    }
+
+    private func complete(_ result: AcademicSyncResult) {
         syncing = false
         status = "教务信息已更新"
         self.result = result
@@ -199,10 +230,37 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
           if (!response.ok) { window.__suesCourseData = 'ERROR'; return; }
           const data = await response.json();
           if (!Array.isArray(data.lessons)) { window.__suesCourseData = 'ERROR'; return; }
+          let semesterId = data.lessons[0]?.semester?.id || '';
+          if (!semesterId) {
+            const select = document.getElementById('add-drop-take-semesters');
+            semesterId = select?.querySelector('option[value]:not([value="all"])')?.value || '';
+          }
+          const select = document.getElementById('add-drop-take-semesters');
+          const semesterIds = select
+            ? Array.from(select.querySelectorAll('option'))
+                .map(option => option.value)
+                .filter(value => value && value !== 'all')
+            : (semesterId ? [semesterId] : []);
+          let courseData = null;
+          if (semesterId) {
+            try {
+              const detail = await fetch(
+                '/student/for-std/course-table/semester/' +
+                encodeURIComponent(semesterId) + '/print-data?' +
+                'vpn-12-o2-jxfw.sues.edu.cn' +
+                '&semesterId=' + encodeURIComponent(semesterId) +
+                '&hasExperiment=true',
+                { credentials: 'include' }
+              );
+              if (detail.ok) courseData = await detail.json();
+            } catch (_) {}
+          }
           const compact = {
             currentWeek: data.currentWeek,
             semester: data.lessons[0]?.semester?.nameZh || '',
             startDate: data.lessons[0]?.semester?.startDate || '',
+            semesterIds: semesterIds,
+            studentInternalId: courseData?.studentTableVms?.[0]?.id || '',
             lessons: data.lessons.map(lesson => ({
               course: { nameZh: lesson.course?.nameZh || '' },
               teacherAssignmentString: lesson.teacherAssignmentString || '',
@@ -244,4 +302,46 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
       return 'WAITING';
     })();
     """#
+
+    private static func profileScript(studentId: String, semesterIds: [String]) -> String {
+        let idData = try? JSONSerialization.data(withJSONObject: [studentId])
+        let semestersData = try? JSONSerialization.data(withJSONObject: semesterIds)
+        let idJson = idData.flatMap { String(data: $0, encoding: .utf8) } ?? "[\"\"]"
+        let semestersJson = semestersData.flatMap { String(data: $0, encoding: .utf8) } ?? "[]"
+        return #"""
+        window.__suesProfileScores = '';
+        (async () => {
+          const suffix = 'vpn-12-o2-jxfw.sues.edu.cn';
+          const studentId = __STUDENT_ID__[0];
+          const semesterIds = __SEMESTER_IDS__;
+          const getText = async (url) => {
+            const response = await fetch(url, { credentials: 'include' });
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            return response.text();
+          };
+          let student = null;
+          const scores = {};
+          for (const id of semesterIds) {
+            try {
+              const text = await getText(
+                '/student/for-std/grade/sheet/info/' +
+                encodeURIComponent(studentId) + '?' + suffix +
+                '&semester=' + encodeURIComponent(id)
+              );
+              scores[id] = JSON.parse(text);
+            } catch (_) {
+              scores[id] = {};
+            }
+          }
+          window.__suesProfileScores = btoa(unescape(encodeURIComponent(
+            JSON.stringify({ student, scores })
+          )));
+        })().catch(error => {
+          window.__suesProfileScores = 'ERROR:' + error.message;
+        });
+        'STARTED';
+        """#
+        .replacingOccurrences(of: "__STUDENT_ID__", with: idJson)
+        .replacingOccurrences(of: "__SEMESTER_IDS__", with: semestersJson)
+    }
 }

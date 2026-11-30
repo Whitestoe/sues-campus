@@ -6,6 +6,9 @@ struct AcademicSyncResult {
     var currentWeek: Int
     var courses: [CourseEntry]
     var exams: [ExamEntry]
+    var scores: [ScoreEntry]
+    var semesterIds: [String] = []
+    var studentInternalId: String = ""
 }
 
 enum AcademicParserError: LocalizedError {
@@ -31,6 +34,8 @@ enum AcademicParser {
         let startText = string(root["startDate"])
         let date = parseStartDate(startText) ?? Calendar.current.date(byAdding: .weekOfYear, value: -1, to: Date()) ?? Date()
         let currentWeek = int(root["currentWeek"])
+        let semesterIds = (root["semesterIds"] as? [String]) ?? []
+        let studentInternalId = string(root["studentInternalId"])
         var courses: [CourseEntry] = []
 
         for lesson in lessons {
@@ -54,8 +59,48 @@ enum AcademicParser {
             semesterStart: date,
             currentWeek: currentWeek,
             courses: courses,
-            exams: []
+            exams: [],
+            scores: [],
+            semesterIds: semesterIds,
+            studentInternalId: studentInternalId
         )
+    }
+
+    static func parseScores(base64: String) throws -> [ScoreEntry] {
+        guard let data = Data(base64Encoded: base64),
+              let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw AcademicParserError.invalidData
+        }
+        var rows: [[String: Any]] = []
+        collectGradeRows(root, into: &rows)
+        var scores: [ScoreEntry] = []
+        for row in rows {
+            let course = string(row["courseName"]).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !course.isEmpty else { continue }
+            let grade = cleanHTML(string(row["gaGrade"]))
+            scores.append(ScoreEntry(
+                course: course,
+                credit: number(row["credits"]),
+                gradePoint: number(row["gp"]),
+                grade: grade,
+                semester: firstNonEmpty(
+                    string(row["semesterName"]),
+                    string(row["semester"]),
+                    "当前学期"
+                ),
+                evaluated: !grade.contains("评教")
+            ))
+        }
+        var seen = Set<String>()
+        return scores
+            .filter {
+                seen.insert("\($0.course)|\($0.semester)|\($0.grade)|\($0.credit)").inserted
+            }
+            .sorted {
+                $0.semester == $1.semester
+                    ? $0.course < $1.course
+                    : $0.semester > $1.semester
+            }
     }
 
     static func parseExams(html: String) throws -> [ExamEntry] {
@@ -267,5 +312,26 @@ enum AcademicParser {
     private static func int(_ value: Any?) -> Int {
         if let number = value as? NSNumber { return number.intValue }
         return Int(string(value)) ?? 0
+    }
+
+    private static func number(_ value: Any?) -> Double {
+        if let number = value as? NSNumber { return number.doubleValue }
+        return Double(string(value)) ?? 0
+    }
+
+    private static func firstNonEmpty(_ values: String...) -> String {
+        values.first { !$0.isEmpty } ?? ""
+    }
+
+    private static func collectGradeRows(_ value: Any, into result: inout [[String: Any]]) {
+        if let dictionary = value as? [String: Any] {
+            if dictionary["courseName"] != nil &&
+                (dictionary["gaGrade"] != nil || dictionary["gp"] != nil) {
+                result.append(dictionary)
+            }
+            dictionary.values.forEach { collectGradeRows($0, into: &result) }
+        } else if let array = value as? [Any] {
+            array.forEach { collectGradeRows($0, into: &result) }
+        }
     }
 }
