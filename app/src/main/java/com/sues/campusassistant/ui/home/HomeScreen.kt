@@ -88,7 +88,9 @@ fun HomeScreen(
     viewModel: CampusViewModel,
     modifier: Modifier,
     layoutMode: Boolean,
+    updateVersion: String?,
     onOpenWidget: (HomeWidgetId) -> Unit,
+    onOpenUpdate: () -> Unit,
     onConfigureRoom: () -> Unit,
     onAccessibilitySettings: () -> Unit,
     onFinishLayout: () -> Unit,
@@ -393,6 +395,47 @@ fun HomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(HomeWidgetTokens.GridGap),
                         verticalArrangement = Arrangement.spacedBy(HomeWidgetTokens.GridGap),
                     ) {
+                        if (updateVersion != null && !layoutMode) {
+                            item(
+                                key = "available-update",
+                                span = { GridItemSpan(maxLineSpan) },
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(58.dp)
+                                        .clip(RoundedCornerShape(18.dp))
+                                        .background(HomeWidgetTokens.CardBrush)
+                                        .border(
+                                            width = 1.dp,
+                                            color = HomeWidgetTokens.Accent.copy(alpha = 0.65f),
+                                            shape = RoundedCornerShape(18.dp),
+                                        )
+                                        .clickable(onClick = onOpenUpdate)
+                                        .padding(horizontal = 16.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Column(Modifier.weight(1f)) {
+                                        Text(
+                                            "发现新版本",
+                                            color = HomeWidgetTokens.SecondaryText,
+                                            fontSize = HomeWidgetTokens.TertiarySize,
+                                        )
+                                        Text(
+                                            updateVersion,
+                                            color = HomeWidgetTokens.PrimaryText,
+                                            fontSize = 18.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                    }
+                                    Text(
+                                        "前往账户页 ›",
+                                        color = HomeWidgetTokens.Accent,
+                                        fontSize = HomeWidgetTokens.SecondarySize,
+                                    )
+                                }
+                            }
+                        }
                         items(
                             items = renderedEntries,
                             key = HomeGridEntry::key,

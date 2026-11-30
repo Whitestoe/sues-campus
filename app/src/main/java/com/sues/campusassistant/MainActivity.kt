@@ -486,7 +486,9 @@ private fun CampusApp(viewModel: CampusViewModel) {
                         viewModel = viewModel,
                         modifier = Modifier.fillMaxSize(),
                         layoutMode = layoutMode,
+                        updateVersion = updateViewModel.state.release?.versionName,
                         onOpenWidget = { pageName = it.targetPage().name },
+                        onOpenUpdate = { pageName = Page.ACCOUNT.name },
                         onConfigureRoom = { roomConfigVisible = true },
                         onAccessibilitySettings = { openAccessibilitySettings(context) },
                         onFinishLayout = { layoutMode = false },
@@ -565,6 +567,7 @@ private fun CampusApp(viewModel: CampusViewModel) {
                         },
                         onLogoutLearning = viewModel::logoutLearning,
                         onClearLocalData = { clearDataConfirmVisible = true },
+                        onCheckUpdates = updateViewModel::checkManually,
                     )
                 }
             }
@@ -1033,6 +1036,7 @@ private fun AccountPage(
     onLearning: () -> Unit,
     onLogoutLearning: () -> Unit,
     onClearLocalData: () -> Unit,
+    onCheckUpdates: () -> Unit,
 ) {
     LazyColumn(
         modifier = modifier
@@ -1042,6 +1046,20 @@ private fun AccountPage(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item { Spacer(Modifier.height(4.dp)) }
+        item {
+            CardBlock {
+                Text("应用更新", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "从 GitHub Release 检查正式 Android 版本，并查看新版本号和简洁更新内容。",
+                    color = SuesColors.SecondaryText,
+                    fontSize = 10.sp,
+                )
+                OutlinedButton(
+                    onClick = onCheckUpdates,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("检查更新") }
+            }
+        }
         item {
             CardBlock {
                 Text("完美校园", fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
