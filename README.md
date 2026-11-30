@@ -16,7 +16,7 @@
 
 ## 当前状态
 
-- Android：`0.28.14`，`versionCode 162`
+- Android：`0.28.15`，`versionCode 163`
 - iOS：SwiftUI 基础版，版本 `0.1.0`
 - Android 使用 Kotlin、Jetpack Compose 和 Material 3
 - iOS 使用 SwiftUI 和 WebKit

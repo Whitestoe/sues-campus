@@ -13,6 +13,7 @@ import com.sues.campusassistant.data.AcademicCredentials
 import com.sues.campusassistant.data.AcademicStore
 import com.sues.campusassistant.data.AcademicSyncStatus
 import com.sues.campusassistant.data.AccessibilityStatus
+import com.sues.campusassistant.data.AndroidUpdateStorage
 import com.sues.campusassistant.data.CampusException
 import com.sues.campusassistant.data.CampusCardStore
 import com.sues.campusassistant.data.ElectricityAutomationStore
@@ -598,6 +599,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         LearningReminderScheduler.clear(context)
         LearningBackgroundScheduler.cancel(context)
         LaundryReminderScheduler.clear(context)
+        AndroidUpdateStorage.clear(context)
         WebSessionCleaner.clearAll(context)
 
         deviceId = store.deviceId()

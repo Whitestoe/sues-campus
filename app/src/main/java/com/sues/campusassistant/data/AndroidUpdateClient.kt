@@ -23,6 +23,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlin.coroutines.coroutineContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -367,7 +368,7 @@ internal class AndroidUpdateClient(context: Context) {
         .build()
 
     init {
-        cleanupOldDownloads()
+        AndroidUpdateStorage.cleanupExpired(appContext)
     }
 
     fun shouldCheckAutomatically(now: Long = System.currentTimeMillis()): Boolean =
@@ -417,22 +418,26 @@ internal class AndroidUpdateClient(context: Context) {
             .header("Accept", "application/octet-stream")
             .header("User-Agent", "SUES-Campus-Android-Updater")
             .build()
-        http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                error("更新包下载失败：HTTP ${response.code}")
-            }
-            val finalHost = response.request.url.host
-            if (finalHost != "github.com" && !finalHost.endsWith(".githubusercontent.com")) {
-                error("更新包被重定向到非 GitHub 地址")
-            }
-            val body = response.body ?: error("更新包返回空响应")
-            val total = body.contentLength().takeIf { it > 0 } ?: release.assetSize
-            val digest = MessageDigest.getInstance("SHA-256")
-            var received = 0L
-            var lastProgress = -1
-            onProgress(0)
+        val call = http.newCall(request)
+        val cancellationHandle = coroutineContext[Job]?.invokeOnCompletion { cause ->
+            if (cause is CancellationException) call.cancel()
+        }
+        try {
+            call.execute().use { response ->
+                if (!response.isSuccessful) {
+                    error("更新包下载失败：HTTP ${response.code}")
+                }
+                val finalHost = response.request.url.host
+                if (finalHost != "github.com" && !finalHost.endsWith(".githubusercontent.com")) {
+                    error("更新包被重定向到非 GitHub 地址")
+                }
+                val body = response.body ?: error("更新包返回空响应")
+                val total = body.contentLength().takeIf { it > 0 } ?: release.assetSize
+                val digest = MessageDigest.getInstance("SHA-256")
+                var received = 0L
+                var lastProgress = -1
+                onProgress(0)
 
-            try {
                 body.byteStream().use { input ->
                     temporary.outputStream().buffered().use { output ->
                         val buffer = ByteArray(64 * 1024)
@@ -464,12 +469,14 @@ internal class AndroidUpdateClient(context: Context) {
                     temporary.delete()
                 }
                 onProgress(100)
-                destination
-            } catch (error: Throwable) {
-                temporary.delete()
-                destination.delete()
-                throw error
             }
+            destination
+        } catch (error: Throwable) {
+            temporary.delete()
+            destination.delete()
+            throw error
+        } finally {
+            cancellationHandle?.dispose()
         }
     }
 
@@ -480,12 +487,4 @@ internal class AndroidUpdateClient(context: Context) {
             uri.path.startsWith(REPOSITORY_DOWNLOAD_PREFIX)
     }.getOrDefault(false)
 
-    private fun cleanupOldDownloads() {
-        val cutoff = System.currentTimeMillis() - UPDATE_CHECK_INTERVAL_MS
-        File(appContext.filesDir, "updates")
-            .listFiles()
-            .orEmpty()
-            .filter { it.isFile && it.lastModified() < cutoff }
-            .forEach(File::delete)
-    }
 }

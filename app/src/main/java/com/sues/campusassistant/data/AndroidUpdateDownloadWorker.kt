@@ -1,6 +1,7 @@
 package com.sues.campusassistant.data
 
 import android.app.NotificationChannel
+import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
@@ -41,11 +42,22 @@ class AndroidUpdateDownloadWorker(
         setForeground(foregroundInfo(release, null))
 
         return try {
+            var lastNotificationAt = 0L
+            var lastNotifiedProgress = -1
             val file = AndroidUpdateClient(applicationContext).download(release) { progress ->
                 val value = progress ?: 0
                 setProgress(release.toProgressData(value))
-                if (value == 0 || value % 5 == 0 || value == 100) {
-                    setForeground(foregroundInfo(release, value))
+                val now = System.currentTimeMillis()
+                if (
+                    value != lastNotifiedProgress &&
+                    (value == 0 || value == 100 || now - lastNotificationAt >= 250L)
+                ) {
+                    manager.notify(
+                        ANDROID_UPDATE_PROGRESS_NOTIFICATION_ID,
+                        progressNotification(release, value),
+                    )
+                    lastNotificationAt = now
+                    lastNotifiedProgress = value
                 }
             }
             val output = release.toData().toMutableWorkData().apply {
@@ -53,7 +65,7 @@ class AndroidUpdateDownloadWorker(
                 putInt(KEY_UPDATE_PROGRESS, 100)
             }.build()
             manager.notify(
-                COMPLETE_NOTIFICATION_ID,
+                ANDROID_UPDATE_COMPLETE_NOTIFICATION_ID,
                 completionNotification(release, success = true),
             )
             Result.success(output)
@@ -62,7 +74,7 @@ class AndroidUpdateDownloadWorker(
         } catch (error: Throwable) {
             val message = error.message ?: "更新包下载失败"
             manager.notify(
-                COMPLETE_NOTIFICATION_ID,
+                ANDROID_UPDATE_COMPLETE_NOTIFICATION_ID,
                 completionNotification(release, success = false, message = message),
             )
             Result.failure(workDataOf(KEY_UPDATE_ERROR to message))
@@ -74,7 +86,7 @@ class AndroidUpdateDownloadWorker(
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(
-                CHANNEL_ID,
+                ANDROID_UPDATE_CHANNEL_ID,
                 "应用更新下载",
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
@@ -85,31 +97,38 @@ class AndroidUpdateDownloadWorker(
     }
 
     private fun foregroundInfo(release: AndroidAppRelease, progress: Int?): ForegroundInfo {
-        val notification = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("正在下载校园通 ${release.versionName}")
-            .setContentText(progress?.let { "$it%" } ?: "正在连接 GitHub")
-            .setOnlyAlertOnce(true)
-            .setOngoing(true)
-            .setProgress(100, progress ?: 0, progress == null)
-            .setContentIntent(openAppPendingIntent())
-            .build()
+        val notification = progressNotification(release, progress)
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ForegroundInfo(
-                PROGRESS_NOTIFICATION_ID,
+                ANDROID_UPDATE_PROGRESS_NOTIFICATION_ID,
                 notification,
                 ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
             )
         } else {
-            ForegroundInfo(PROGRESS_NOTIFICATION_ID, notification)
+            ForegroundInfo(ANDROID_UPDATE_PROGRESS_NOTIFICATION_ID, notification)
         }
     }
+
+    private fun progressNotification(
+        release: AndroidAppRelease,
+        progress: Int?,
+    ): Notification =
+        NotificationCompat.Builder(applicationContext, ANDROID_UPDATE_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("正在下载校园通 ${release.versionName}")
+            .setContentText(progress?.let { "已下载 $it%" } ?: "正在连接 GitHub")
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .setSilent(true)
+            .setProgress(100, progress ?: 0, progress == null)
+            .setContentIntent(openAppPendingIntent())
+            .build()
 
     private fun completionNotification(
         release: AndroidAppRelease,
         success: Boolean,
         message: String = "",
-    ) = NotificationCompat.Builder(applicationContext, CHANNEL_ID)
+    ) = NotificationCompat.Builder(applicationContext, ANDROID_UPDATE_CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_notification)
         .setContentTitle(if (success) "校园通 ${release.versionName} 已下载" else "更新下载失败")
         .setContentText(if (success) "返回应用完成安装" else message)
@@ -151,10 +170,6 @@ class AndroidUpdateDownloadWorker(
             .putString(KEY_UPDATE_NOTES, getString(KEY_UPDATE_NOTES))
 
     companion object {
-        private const val CHANNEL_ID = "android-app-updates"
-        private const val PROGRESS_NOTIFICATION_ID = 9401
-        private const val COMPLETE_NOTIFICATION_ID = 9402
-
         internal fun releaseFrom(data: Data): AndroidAppRelease? {
             val version = data.getString(KEY_UPDATE_VERSION) ?: return null
             val apkUrl = data.getString(KEY_UPDATE_APK_URL) ?: return null
