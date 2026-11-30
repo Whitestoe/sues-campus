@@ -12,6 +12,16 @@
 > third-party terms of service. Rights granted by this project are governed by
 > the `GPL-3.0-only` license.
 
+> **AI-assisted development disclosure.** Generative AI tools were used for
+> requirements analysis, code generation, refactoring, test cases, and
+> documentation. The publisher is responsible for feature decisions, account
+> and data handling rules, build and release decisions, and real-device
+> verification. AI output may contain errors, omissions, or security risks.
+> Review the source code and verify it independently before use. This
+> disclosure does not alter the `GPL-3.0-only` license, third-party copyright
+> notices, or the user's responsibility to comply with university and
+> third-party terms of service.
+
 ## Status
 
 - Android: `0.28.5`, `versionCode 153`
