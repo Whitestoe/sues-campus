@@ -363,6 +363,7 @@ struct PerfectCampusClient {
 
     private func tripleDES(_ input: Data, key: Data, encrypt: Bool) throws -> Data {
         var output = Data(count: input.count + kCCBlockSize3DES)
+        let outputCapacity = output.count
         var outputLength = 0
         let status = output.withUnsafeMutableBytes { outputBytes in
             input.withUnsafeBytes { inputBytes in
@@ -378,7 +379,7 @@ struct PerfectCampusClient {
                             inputBytes.baseAddress,
                             input.count,
                             outputBytes.baseAddress,
-                            output.count,
+                            outputCapacity,
                             &outputLength
                         )
                     }
