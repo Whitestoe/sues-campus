@@ -48,6 +48,12 @@ struct AcademicSyncView: View {
                 Text(controller.status)
             }
         }
+        .onAppear {
+            controller.configure(
+                username: store.savedAcademicUsername,
+                password: store.savedAcademicPassword
+            )
+        }
         .onReceive(controller.$result.compactMap { $0 }) { result in
             store.applyAcademic(result)
             dismiss()
@@ -84,6 +90,8 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     private var phase: Phase = .login
     private var pollCount = 0
     private var parsedCourses: AcademicSyncResult?
+    private var username = ""
+    private var password = ""
 
     private enum Phase {
         case login
@@ -98,6 +106,11 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         self.webView = webView
     }
 
+    func configure(username: String, password: String) {
+        self.username = username
+        self.password = password
+    }
+
     func startSync() {
         guard let webView else { return }
         syncing = true
@@ -108,6 +121,10 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         switch phase {
+        case .login:
+            if !username.isEmpty && !password.isEmpty {
+                webView.evaluateJavaScript(Self.loginScript(username: username, password: password))
+            }
         case .waitingCoursePage:
             phase = .pollingCourses
             pollCount = 0
@@ -215,6 +232,43 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
             return text
         }
         return String(describing: value)
+    }
+
+    private static func loginScript(username: String, password: String) -> String {
+        let values = try? JSONSerialization.data(withJSONObject: [username, password])
+        let json = values.flatMap { String(data: $0, encoding: .utf8) } ?? "[\"\",\"\"]"
+        return #"""
+        (() => {
+          const credentials = __CREDENTIALS__;
+          const inputs = [...document.querySelectorAll('input')].filter(input =>
+            !input.disabled && input.type !== 'hidden' &&
+            (input.offsetWidth > 0 || input.offsetHeight > 0)
+          );
+          const passwordInput = inputs.find(input => input.type === 'password');
+          const usernameInput = inputs.find(input =>
+            input !== passwordInput &&
+            /user|account|login|student|name|no|id/i.test(
+              [input.name, input.id, input.placeholder, input.autocomplete].join(' ')
+            )
+          ) || inputs.find(input =>
+            input !== passwordInput && ['text','tel',''].includes(input.type)
+          );
+          if (!usernameInput || !passwordInput) return 'NO_FORM';
+          const setValue = (input, value) => {
+            const setter = Object.getOwnPropertyDescriptor(
+              HTMLInputElement.prototype, 'value'
+            ).set;
+            setter.call(input, value);
+            ['input','change','blur'].forEach(type =>
+              input.dispatchEvent(new Event(type, { bubbles: true }))
+            );
+          };
+          setValue(usernameInput, credentials[0]);
+          setValue(passwordInput, credentials[1]);
+          return 'FILLED';
+        })();
+        """#
+        .replacingOccurrences(of: "__CREDENTIALS__", with: json)
     }
 
     private static let courseScript = #"""

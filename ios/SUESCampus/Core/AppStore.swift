@@ -301,6 +301,10 @@ final class AppStore: ObservableObject {
         secureStore.string(for: "academic.username") ?? ""
     }
 
+    var savedAcademicPassword: String {
+        secureStore.string(for: "academic.password") ?? ""
+    }
+
     private func persistWidgets() {
         UserDefaults.standard.set(homeWidgets.map(\.rawValue), forKey: widgetsKey)
     }
