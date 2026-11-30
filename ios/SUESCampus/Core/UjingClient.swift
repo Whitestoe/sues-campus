@@ -124,6 +124,7 @@ struct UjingClient {
         let rows = array(root["data"])
             ?? array(dictionary(root["data"])?["items"])
             ?? array(root["items"])
+            ?? []
         return rows.compactMap { row in
             guard let id = nonEmpty(row["orderId"]),
                   let createdAt = parseDate(string(in: row, key: "createAt")) else { return nil }
@@ -152,6 +153,7 @@ struct UjingClient {
         let rows = array(root["data"])
             ?? array(dictionary(root["data"])?["items"])
             ?? array(root["items"])
+            ?? []
         return rows.compactMap { row in
             guard let id = nonEmpty(row["id"]) ?? nonEmpty(row["orderId"]),
                   let createdAt = parseDate(string(in: row, key: "createAt")) else { return nil }
