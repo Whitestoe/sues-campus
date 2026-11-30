@@ -5,81 +5,142 @@
 > **Unofficial project.** This app is independently developed and maintained for
 > personal learning, research, and private use. It is not affiliated with,
 > endorsed by, commissioned by, or operated in cooperation with Shanghai
-> University of Engineering Science or any third-party service mentioned in
-> this repository. It is provided “as is”, without guarantees of real-time
-> availability, completeness, accuracy, or continued operation.
->
-> The project includes official web-page interaction, unofficial interfaces,
-> and optional Android accessibility automation. These features may be subject
-> to university rules and third-party terms of service, and may cause an
-> official app session to be invalidated, an account or feature to become
-> unavailable, or a related integration to stop working. Users are responsible
-> for complying with applicable rules and accepting these risks. Open-source
-> license compliance does not guarantee compliance with third-party terms.
->
-> See [PRIVACY_EN.md](PRIVACY_EN.md) for data handling and
-> [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for upstream projects and
-> licenses.
+> University of Engineering Science or any third-party service mentioned in this
+> repository. The project is provided “as is”, without guarantees of real-time
+> availability, completeness, accuracy, or continued operation. Open-source
+> license compliance does not guarantee compliance with university or
+> third-party terms of service. Rights granted by this project are governed by
+> the `GPL-3.0-only` license.
 
-SUES Campus is a personal Android client for Shanghai University of Engineering
-Science. It provides a configurable home dashboard and a collapsible side
-navigation drawer. Current modules include schedules, grades, exams, parcel
-pickup notices, Chaoxing tasks, U净 usage records, campus card information,
-dormitory electricity queries, reminders, and a toolbox.
+## Status
 
-## Features
+- Android: `0.28.3`, `versionCode 150`
+- iOS: SwiftUI foundation, version `0.1.0`
+- Android uses Kotlin, Jetpack Compose, and Material 3
+- iOS uses SwiftUI and WebKit
+- Both platforms use GPL-3.0-only
 
-- Weekly schedule grid with current-week calculation, room-specific class times,
-  cached data, and a desktop widget for the next class.
-- Current-semester grades and exam information with configurable reminders.
-- Configurable atomic home widgets with compact and wide variants, reorderable
-  layouts, cached data, and next-event countdowns.
-- Campus card balance and transaction summary stored locally.
-- Optional dormitory electricity query through the official Perfect Campus app
-  and an Android accessibility service.
-- Optional parcel-notice parsing from school pickup SMS messages. Only parsed
-  pickup metadata is retained; full SMS bodies are not stored.
-- Read-only Chaoxing task, exam, and check-in information from an independent
-  WebView session.
-- Read-only U净 washing, drying, and water-usage history with optional completion
-  reminders.
-- Local notifications for classes, exams, assignments, and U净 orders.
+See [docs/IOS_INSTALL_SIDESTORE.md](docs/IOS_INSTALL_SIDESTORE.md) for free iOS
+signing and installation.
+
+## Shared features
+
+- Collapsible side navigation and configurable home widgets;
+- Current and upcoming schedule with building-specific class times;
+- Current-semester grades, GPA, credits, and exam arrangements;
+- Perfect Campus card balance and current-month transactions;
+- Chaoxing assignments, exams, and the most recent seven days of check-ins;
+- Read-only U净 washing, drying, and water-use records with monthly spending;
+- Local reminders for courses, exams, and tasks;
+- Local caching, manual refresh, and local data clearing;
+- Responsive widget columns and sidebar behavior based on available window
+  width. See [docs/ADAPTIVE_LAYOUT.md](docs/ADAPTIVE_LAYOUT.md).
+
+The compact Chaoxing home widget rotates through the nearest homework, active
+check-in, and nearest exam. It shows a numeric countdown and exact deadline,
+and removes expired items from the home dashboard immediately.
+
+## Android-only features
+
+- Experimental parcel pickup parsing from matching school SMS messages;
+- Dormitory electricity query through the official Perfect Campus app and an
+  Android accessibility service;
+- Qianxin VPN launch and accessibility-assisted connection;
+- Optional “Chaoxing event monitor · test” switch, disabled by default;
+- Android home-screen widget.
+
+When the monitor test is enabled, the app attempts to observe
+`com.chaoxing.mobile` system notifications and SMS messages containing
+Chaoxing-related keywords, then schedules one read-only background sync. It
+requires SMS permission and notification access, and does not store notification
+or SMS bodies. The feature may fail because notification formats, SMS sources,
+cookies, and page structures can change. It does not perform fixed-interval
+polling.
+
+Background refresh reuses course routes and assignment entry URLs saved by the
+foreground WebView sync. After installation or re-login, complete one foreground
+Chaoxing sync first. Expired cookies, CAPTCHAs, and anti-spider verification
+still require user interaction.
+
+## iOS scope
+
+- Core information queries, home widgets, and local reminders shared with
+  Android;
+- An unsigned IPA can be built by GitHub Actions and signed for free with
+  SideStore;
+- No parcel parsing, dormitory electricity, accessibility automation, or VPN
+  automation;
+- iOS does not allow third-party apps to read other apps’ notifications or SMS,
+  so there is no Android-equivalent notification monitor or instant background
+  trigger;
+- iOS background refresh is scheduled by the operating system and cannot
+  guarantee real-time updates.
+
+## Data and security
+
+- The app does not operate a developer-controlled business backend;
+- Academic credentials are encrypted using platform secure storage;
+- Campus card, U净, and Chaoxing sessions remain on the device;
+- Courses, grades, exams, and transaction records are cached locally and are not
+  uploaded to a developer server;
+- Parcel parsing stores only extracted pickup metadata, never original SMS
+  bodies;
+- The Chaoxing monitor test does not store notification or SMS bodies;
+- Perfect Campus usually allows only one active session, so third-party login may
+  sign out the official app;
+- Third-party interfaces may require updates when their fields change.
+
+See [PRIVACY.md](PRIVACY.md) and [PRIVACY_EN.md](PRIVACY_EN.md) for the complete
+disclosure.
 
 ## Build
 
-Requirements:
-
-- JDK 17 or newer
-- Android SDK Platform 36
-
-Run from the repository root:
+Android requirements: JDK 17+ and Android SDK Platform 36.
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
 ```
 
-The debug APK is written to:
+The APK is written to:
 
 ```text
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-## Data and privacy
+iOS requires macOS + Xcode, or the repository’s GitHub Actions workflow:
 
-The app does not operate a developer-controlled backend. Credentials, sessions,
-cached academic data, settings, room paths, and parsed parcel metadata are
-stored locally on the device. Academic credentials and selected session tokens
-are encrypted with Android Keystore. Optional SMS and accessibility permissions
-are used only for their documented features.
-
-The complete disclosure is available in [PRIVACY_EN.md](PRIVACY_EN.md).
+```bash
+cd ios
+brew install xcodegen
+xcodegen generate
+xcodebuild \
+  -project SUESCampus.xcodeproj \
+  -scheme SUESCampus \
+  -configuration Release \
+  -sdk iphoneos \
+  -destination "generic/platform=iOS" \
+  -derivedDataPath build \
+  CODE_SIGNING_ALLOWED=NO \
+  CODE_SIGNING_REQUIRED=NO \
+  build
+```
 
 ## License
 
-This project is licensed under `GPL-3.0-only`. The complete license text is in
-[LICENSE](LICENSE). If you distribute a modified version or APK, provide the
-corresponding complete source code, build instructions, license text, and
-existing copyright notices.
-
-Upstream projects, direct dependencies, and their licenses are listed in
+This project is licensed under GNU General Public License v3.0 only
+(`GPL-3.0-only`). The complete text is in [LICENSE](LICENSE). If you distribute
+a modified version or APK, provide the corresponding complete source code,
+build instructions, license text, and existing copyright notices. Third-party
+sources and dependencies are listed in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Credits
+
+- [HsxMark/MySUES](https://github.com/HsxMark/MySUES): GPL-3.0, academic
+  interfaces and business design;
+- [sweetcornna/university-helper](https://github.com/sweetcornna/university-helper):
+  MIT, Chaoxing read-only interfaces and field parsing design reference;
+- [baijuqi/ujing-mini](https://github.com/baijuqi/ujing-mini): MIT, U净 request
+  field reference;
+- [Calvin-LL/Reorderable](https://github.com/Calvin-LL/Reorderable):
+  Apache-2.0, Compose drag-and-drop component.
