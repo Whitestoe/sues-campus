@@ -12,14 +12,28 @@ final class AppStore: ObservableObject {
     @Published var ujingBusy = false
     @Published var ujingLoggedIn = false
     @Published var ujingStatus = ""
+    @Published var campusBusy = false
+    @Published var campusLoggedIn = false
+    @Published var campusStatus = ""
 
     private let secureStore = SecureStore()
     private let ujingClient = UjingClient()
+    private let perfectCampusClient = PerfectCampusClient()
     private let snapshotKey = "ios-app-snapshot-v1"
     private let widgetsKey = "ios-home-widgets-v1"
     private var ujingSession: UjingSession?
+    private var perfectSession: PerfectCampusSession?
+    private var pendingCampusLogin: PendingCampusLogin?
+    private let deviceId: String
 
     init() {
+        if let storedDeviceId = UserDefaults.standard.string(forKey: "ios-device-id") {
+            deviceId = storedDeviceId
+        } else {
+            let generated = UUID().uuidString
+            UserDefaults.standard.set(generated, forKey: "ios-device-id")
+            deviceId = generated
+        }
         let stored = Self.load(AppSnapshot.self, key: "ios-app-snapshot-v1")
         snapshot = stored ?? .demo
         isDemoData = stored == nil
@@ -35,6 +49,8 @@ final class AppStore: ObservableObject {
         ] : parsed
         ujingSession = Self.loadUjingSession(secureStore: secureStore)
         ujingLoggedIn = ujingSession != nil
+        perfectSession = Self.loadPerfectSession(secureStore: secureStore)
+        campusLoggedIn = perfectSession != nil
     }
 
     var nextCourse: (CourseEntry, Date)? {
@@ -158,6 +174,78 @@ final class AppStore: ObservableObject {
         persistSnapshot()
     }
 
+    func sendPerfectCampusCode(phone: String) async {
+        campusBusy = true
+        defer { campusBusy = false }
+        do {
+            let pending = try await perfectCampusClient.beginLogin(deviceId: deviceId)
+            pendingCampusLogin = pending
+            try await perfectCampusClient.sendCode(
+                pending: pending,
+                phone: phone.trimmingCharacters(in: .whitespacesAndNewlines)
+            )
+            campusStatus = "完美校园验证码已发送"
+        } catch {
+            pendingCampusLogin = nil
+            campusStatus = error.localizedDescription
+        }
+    }
+
+    func loginPerfectCampus(phone: String, code: String) async {
+        campusBusy = true
+        defer { campusBusy = false }
+        do {
+            let pending: PendingCampusLogin
+            if let current = pendingCampusLogin {
+                pending = current
+            } else {
+                pending = try await perfectCampusClient.beginLogin(deviceId: deviceId)
+                pendingCampusLogin = pending
+            }
+            let session = try await perfectCampusClient.loginWithSms(
+                pending: pending,
+                phone: phone.trimmingCharacters(in: .whitespacesAndNewlines),
+                code: code.trimmingCharacters(in: .whitespacesAndNewlines)
+            )
+            perfectSession = session
+            campusLoggedIn = true
+            pendingCampusLogin = nil
+            savePerfectSession(session)
+            campusStatus = "完美校园登录成功"
+            await refreshCampusCard()
+        } catch {
+            campusStatus = error.localizedDescription
+        }
+    }
+
+    func refreshCampusCard() async {
+        guard let session = perfectSession else {
+            campusLoggedIn = false
+            campusStatus = "请先登录完美校园"
+            return
+        }
+        campusBusy = true
+        defer { campusBusy = false }
+        do {
+            snapshot.card = try await perfectCampusClient.fetchCard(session: session)
+            persistSnapshot()
+            isDemoData = false
+            campusStatus = "校园卡已更新"
+        } catch {
+            campusStatus = error.localizedDescription
+        }
+    }
+
+    func logoutPerfectCampus() {
+        perfectSession = nil
+        pendingCampusLogin = nil
+        campusLoggedIn = false
+        campusStatus = "已退出完美校园"
+        secureStore.remove("perfect-campus.session")
+        snapshot.card.needsLogin = true
+        persistSnapshot()
+    }
+
     func clearAllData() {
         snapshot = .empty
         homeWidgets = [.nextClassWide]
@@ -165,9 +253,14 @@ final class AppStore: ObservableObject {
         secureStore.remove("academic.username")
         secureStore.remove("academic.password")
         secureStore.remove("ujing.session")
+        secureStore.remove("perfect-campus.session")
         ujingSession = nil
         ujingLoggedIn = false
         ujingStatus = ""
+        perfectSession = nil
+        pendingCampusLogin = nil
+        campusLoggedIn = false
+        campusStatus = ""
         persistWidgets()
         isDemoData = false
         statusMessage = "本地数据已清空"
@@ -212,6 +305,20 @@ final class AppStore: ObservableObject {
         guard let data = try? JSONEncoder().encode(session),
               let text = String(data: data, encoding: .utf8) else { return }
         try? secureStore.set(text, for: "ujing.session")
+    }
+
+    private static func loadPerfectSession(
+        secureStore: SecureStore
+    ) -> PerfectCampusSession? {
+        guard let text = secureStore.string(for: "perfect-campus.session"),
+              let data = text.data(using: .utf8) else { return nil }
+        return try? JSONDecoder().decode(PerfectCampusSession.self, from: data)
+    }
+
+    private func savePerfectSession(_ session: PerfectCampusSession) {
+        guard let data = try? JSONEncoder().encode(session),
+              let text = String(data: data, encoding: .utf8) else { return }
+        try? secureStore.set(text, for: "perfect-campus.session")
     }
 
     private static func load<T: Decodable>(_ type: T.Type, key: String) -> T? {

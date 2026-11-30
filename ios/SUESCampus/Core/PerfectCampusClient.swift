@@ -1,0 +1,440 @@
+import CommonCrypto
+import CryptoKit
+import Foundation
+import Security
+
+struct PerfectCampusSession: Codable {
+    var deviceId: String
+    var sessionId: String
+    var appKey: String
+    var phone: String
+    var studentNo: String?
+    var customerId: String?
+    var savedAt: Date
+}
+
+struct PendingCampusLogin {
+    var deviceId: String
+    var sessionId: String
+    var appKey: String
+    var privateKey: SecKey
+}
+
+enum PerfectCampusError: LocalizedError {
+    case invalidResponse
+    case crypto
+    case failed(String)
+
+    var errorDescription: String? {
+        switch self {
+        case .invalidResponse: "完美校园返回了无法识别的数据"
+        case .crypto: "完美校园加密会话建立失败"
+        case .failed(let message): message
+        }
+    }
+}
+
+struct PerfectCampusClient {
+    private let loginBase = URL(string: "https://app.17wanxiao.com/campus/cam_iface46/")!
+    private let cardURL = URL(string: "https://server.17wanxiao.com/YKT_Interface/xyk")!
+    static let tripleDesIV = Data("66666666".utf8)
+    private let session: URLSession
+
+    init() {
+        let configuration = URLSessionConfiguration.default
+        configuration.timeoutIntervalForRequest = 30
+        configuration.timeoutIntervalForResource = 45
+        session = URLSession(configuration: configuration)
+    }
+
+    func beginLogin(deviceId: String) async throws -> PendingCampusLogin {
+        let attributes: [String: Any] = [
+            kSecAttrKeyType as String: kSecAttrKeyTypeRSA,
+            kSecAttrKeySizeInBits as String: 1024,
+            kSecPrivateKeyAttrs as String: [
+                kSecAttrIsPermanent as String: false
+            ]
+        ]
+        var error: Unmanaged<CFError>?
+        guard let privateKey = SecKeyCreateRandomKey(attributes as CFDictionary, &error),
+              let publicKey = SecKeyCopyPublicKey(privateKey) else {
+            throw PerfectCampusError.crypto
+        }
+        guard let publicRepresentation = SecKeyCopyExternalRepresentation(publicKey, &error) else {
+            throw PerfectCampusError.crypto
+        }
+        let publicData = publicRepresentation as Data
+        let header = Data([
+            0x30, 0x81, 0x9f, 0x30, 0x0d, 0x06, 0x09,
+            0x2a, 0x86, 0x48, 0x86, 0xf7, 0x0d, 0x01,
+            0x01, 0x01, 0x05, 0x00, 0x03, 0x81, 0x8d,
+            0x00
+        ])
+        let publicBase64 = (header + publicData).base64EncodedString()
+        let first = try await postJSON(
+            url: loginBase.appendingPathComponent("exchangeSecretkey.action"),
+            payload: ["key": publicBase64]
+        )
+        guard let encrypted = first as? String,
+              let encryptedData = Data(base64Encoded: encrypted.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+            throw PerfectCampusError.invalidResponse
+        }
+        guard let decryptedRepresentation = SecKeyCreateDecryptedData(
+            privateKey,
+            .rsaEncryptionPKCS1,
+            encryptedData as CFData,
+            &error
+        ) else {
+            throw PerfectCampusError.crypto
+        }
+        let decrypted = decryptedRepresentation as Data
+        let info = try jsonObject(decrypted)
+        let sessionId = string(info, "session")
+        let appKey = String(prefix(string(info, "key"), 24))
+        guard !sessionId.isEmpty, appKey.utf8.count == 24 else {
+            throw PerfectCampusError.invalidResponse
+        }
+        return PendingCampusLogin(
+            deviceId: deviceId,
+            sessionId: sessionId,
+            appKey: appKey,
+            privateKey: privateKey
+        )
+    }
+
+    func sendCode(pending: PendingCampusLogin, phone: String) async throws {
+        let payload: [String: Any] = [
+            "action": "registAndLogin",
+            "deviceId": pending.deviceId,
+            "mobile": phone,
+            "requestMethod": "cam_iface46/gainMatrixCaptcha.action",
+            "type": "sms"
+        ]
+        let response = try await postEncrypted(
+            path: "gainMatrixCaptcha.action",
+            payload: payload,
+            pending: pending
+        )
+        try requireSuccess(response, fallback: "验证码发送失败")
+    }
+
+    func loginWithSms(
+        pending: PendingCampusLogin,
+        phone: String,
+        code: String
+    ) async throws -> PerfectCampusSession {
+        let payload: [String: Any] = [
+            "appCode": "M002",
+            "deviceId": pending.deviceId,
+            "netWork": "wifi",
+            "qudao": "guanwang",
+            "requestMethod": "cam_iface46/registerUsersByTelAndLoginNew.action",
+            "shebeixinghao": "sues-campus",
+            "sms": code,
+            "systemType": "android",
+            "telephoneInfo": "14",
+            "telephoneModel": "SUES Campus",
+            "mobile": phone,
+            "type": "2",
+            "wanxiaoVersion": 10558101
+        ]
+        let response = try await postEncrypted(
+            path: "registerUsersByTelAndLoginNew.action",
+            payload: payload,
+            pending: pending
+        )
+        try requireSuccess(response, fallback: "短信登录失败")
+        let user = try sessionUser(response, pending: pending)
+        return PerfectCampusSession(
+            deviceId: pending.deviceId,
+            sessionId: pending.sessionId,
+            appKey: pending.appKey,
+            phone: phone,
+            studentNo: firstNonEmpty(
+                string(user, "authStuNo"),
+                string(user, "studentNo")
+            ),
+            customerId: firstNonEmpty(
+                string(user, "customId"),
+                string(user, "customerId")
+            ),
+            savedAt: Date()
+        )
+    }
+
+    func fetchCard(session auth: PerfectCampusSession) async throws -> CampusCardSnapshot {
+        let root = try await cardRequest(session: auth, method: "XYK_BASE_INFO", param: [:])
+        try requireCampusSuccess(root, fallback: "校园卡查询失败")
+        guard let body = cardBody(root) else {
+            throw PerfectCampusError.invalidResponse
+        }
+        let main = decimal(body, "mainFare") ?? 0
+        let subsidy = decimal(body, "subsidyFare") ?? 0
+        let balance = decimal(body, "balance", "cardBalance", "money") ?? main + subsidy
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyy-MM-dd"
+        let today = Date()
+        let monthStart = Calendar.current.date(
+            from: Calendar.current.dateComponents([.year, .month], from: today)
+        ) ?? today
+        let param: [String: Any] = [
+            "beginDate": formatter.string(from: monthStart),
+            "endDate": formatter.string(from: today),
+            "beginIndex": 0,
+            "count": 100
+        ]
+        let transactionRoot = try await cardRequest(
+            session: auth,
+            method: "XYK_TRADE_DETAIL",
+            param: param
+        )
+        return CampusCardSnapshot(
+            balance: balance,
+            transactions: parseTransactions(transactionRoot),
+            fetchedAt: Date(),
+            needsLogin: false
+        )
+    }
+
+    private func postEncrypted(
+        path: String,
+        payload: [String: Any],
+        pending: PendingCampusLogin
+    ) async throws -> [String: Any] {
+        let payloadData = try JSONSerialization.data(withJSONObject: payload)
+        let protected = try tripleDES(payloadData, key: Data(pending.appKey.utf8), encrypt: true)
+        let upload: [String: Any] = [
+            "session": pending.sessionId,
+            "data": protected.base64EncodedString()
+        ]
+        let body = try JSONSerialization.data(withJSONObject: upload)
+        var request = URLRequest(url: loginBase.appendingPathComponent(path))
+        request.httpMethod = "POST"
+        request.httpBody = body
+        request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(sha256(body), forHTTPHeaderField: "campusSign")
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw PerfectCampusError.failed("完美校园服务暂不可用")
+        }
+        return try jsonObject(data)
+    }
+
+    private func postJSON(url: URL, payload: [String: Any]) async throws -> Any {
+        var request = URLRequest(url: url)
+        request.httpMethod = "POST"
+        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
+        request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
+        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw PerfectCampusError.failed("完美校园服务暂不可用")
+        }
+        return try JSONSerialization.jsonObject(with: data)
+    }
+
+    private func cardRequest(
+        session auth: PerfectCampusSession,
+        method: String,
+        param: [String: Any]
+    ) async throws -> [String: Any] {
+        let paramData = try JSONSerialization.data(withJSONObject: param)
+        let paramText = String(data: paramData, encoding: .utf8) ?? "{}"
+        let body = [
+            ("token", auth.sessionId),
+            ("method", method),
+            ("param", paramText)
+        ]
+        .map { "\($0.0)=\(formEncode($0.1))" }
+        .joined(separator: "&")
+        var request = URLRequest(url: cardURL)
+        request.httpMethod = "POST"
+        request.httpBody = Data(body.utf8)
+        request.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.setValue(Self.webUserAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(
+            "https://server.17wanxiao.com/YKT_Interface/v2/index.html?utm_source=app&utm_medium=card&UAinfo=wanxiao",
+            forHTTPHeaderField: "Referer"
+        )
+        let (data, response) = try await session.data(for: request)
+        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+            throw PerfectCampusError.failed("校园卡服务暂不可用")
+        }
+        return try jsonObject(data)
+    }
+
+    private func sessionUser(
+        _ response: [String: Any],
+        pending: PendingCampusLogin
+    ) throws -> [String: Any] {
+        guard let encrypted = response["data"] as? String,
+              let cipher = Data(
+                base64Encoded: encrypted
+                    .replacingOccurrences(of: "\r", with: "")
+                    .replacingOccurrences(of: "\n", with: "")
+              ) else {
+            return response
+        }
+        let plain = try tripleDES(cipher, key: Data(pending.appKey.utf8), encrypt: false)
+        let root = try jsonObject(plain)
+        return root["user"] as? [String: Any] ?? root
+    }
+
+    private func parseTransactions(_ root: [String: Any]) -> [CardTransaction] {
+        let body = root["body"] ?? root["data"]
+        let resolved: Any
+        if let text = body as? String {
+            resolved = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) ?? [:]
+        } else {
+            resolved = body ?? root
+        }
+        let rows: [[String: Any]]
+        if let list = resolved as? [[String: Any]] {
+            rows = list
+        } else if let object = resolved as? [String: Any] {
+            rows = ["items", "list", "rows", "data", "details"]
+                .compactMap { object[$0] as? [[String: Any]] }
+                .first ?? []
+        } else {
+            rows = []
+        }
+        return rows.compactMap { row in
+            let place = firstNonEmpty(
+                string(row, "accdscrp"),
+                string(row, "description"),
+                string(row, "termName"),
+                string(row, "dscrp"),
+                string(row, "merchant")
+            )
+            let description = place.isEmpty ? "校园卡交易" : place
+            let rawAmount = decimal(
+                row,
+                "tranamt", "tranAmt", "transAmount", "amount", "money",
+                "paymoney", "tradeMoney", "tradeAmount", "opfare"
+            )
+            let isExpense = rawAmount.map { $0 < 0 } ?? false
+            let time = firstNonEmpty(
+                string(row, "businessopdt"),
+                string(row, "opdt"),
+                string(row, "tradeTime"),
+                string(row, "time"),
+                string(row, "date")
+            )
+            return CardTransaction(
+                time: time,
+                place: description,
+                amount: rawAmount.map { isExpense ? -abs($0) : abs($0) },
+                category: classify(description, isExpense: isExpense),
+                isExpense: isExpense
+            )
+        }
+    }
+
+    private func cardBody(_ root: [String: Any]) -> [String: Any]? {
+        let raw = root["body"] ?? root["data"]
+        if let text = raw as? String,
+           let data = text.data(using: .utf8),
+           let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any] {
+            return object
+        }
+        return raw as? [String: Any] ?? root
+    }
+
+    private func requireSuccess(_ root: [String: Any], fallback: String) throws {
+        let result = root["result_"] as? Bool ?? string(root, "result_") == "true"
+        if !result {
+            throw PerfectCampusError.failed(
+                firstNonEmpty(string(root, "message_"), string(root, "message"), fallback)
+            )
+        }
+    }
+
+    private func requireCampusSuccess(_ root: [String: Any], fallback: String) throws {
+        if let result = root["result_"] as? Bool, !result {
+            throw PerfectCampusError.failed(firstNonEmpty(string(root, "message_"), fallback))
+        }
+    }
+
+    private func tripleDES(_ input: Data, key: Data, encrypt: Bool) throws -> Data {
+        var output = Data(count: input.count + kCCBlockSize3DES)
+        var outputLength = 0
+        let status = output.withUnsafeMutableBytes { outputBytes in
+            input.withUnsafeBytes { inputBytes in
+                key.withUnsafeBytes { keyBytes in
+                    Self.tripleDesIV.withUnsafeBytes { ivBytes in
+                        CCCrypt(
+                            CCOperation(encrypt ? kCCEncrypt : kCCDecrypt),
+                            CCAlgorithm(kCCAlgorithm3DES),
+                            CCOptions(kCCOptionPKCS7Padding),
+                            keyBytes.baseAddress,
+                            key.count,
+                            ivBytes.baseAddress,
+                            inputBytes.baseAddress,
+                            input.count,
+                            outputBytes.baseAddress,
+                            output.count,
+                            &outputLength
+                        )
+                    }
+                }
+            }
+        }
+        guard status == kCCSuccess else { throw PerfectCampusError.crypto }
+        return output.prefix(outputLength)
+    }
+
+    private func sha256(_ data: Data) -> String {
+        SHA256.hash(data: data).map { String(format: "%02x", $0) }.joined()
+    }
+
+    private func jsonObject(_ data: Data) throws -> [String: Any] {
+        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+            throw PerfectCampusError.invalidResponse
+        }
+        return object
+    }
+
+    private func formEncode(_ value: String) -> String {
+        var allowed = CharacterSet.alphanumerics
+        allowed.insert(charactersIn: "-._~")
+        return value.addingPercentEncoding(withAllowedCharacters: allowed) ?? value
+    }
+
+    private func decimal(_ row: [String: Any], _ keys: String...) -> Double? {
+        for key in keys {
+            if let value = row[key] as? NSNumber { return value.doubleValue }
+            if let value = row[key] as? String,
+               let match = value.replacingOccurrences(of: ",", with: "").range(
+                of: #"-?\d+(?:\.\d+)?"#,
+                options: .regularExpression
+               ) {
+                return Double(value[match])
+            }
+        }
+        return nil
+    }
+
+    private func classify(_ description: String, isExpense: Bool) -> String {
+        let text = description
+        if ["电费", "购电", "电控", "电表"].contains(where: text.contains) { return "电费" }
+        if ["水费", "热水", "开水", "饮水", "洗浴"].contains(where: text.contains) { return "水费" }
+        if ["食堂", "餐厅", "餐饮", "食品", "饭", "面", "粉", "奶茶", "咖啡", "水果"].contains(where: text.contains) {
+            return "饮食"
+        }
+        return isExpense ? "其他" : "充值"
+    }
+
+    private func string(_ dict: [String: Any], _ key: String) -> String {
+        guard let value = dict[key], !(value is NSNull) else { return "" }
+        return String(describing: value).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private func firstNonEmpty(_ values: String...) -> String {
+        values.first { !$0.isEmpty } ?? ""
+    }
+
+    private static let userAgent = "Dalvik/2.1.0 (Linux; U; Android 14; SUES Campus)"
+    private static let webUserAgent =
+        "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"
+}

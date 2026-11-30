@@ -195,6 +195,7 @@ struct CardTransaction: Identifiable, Codable, Hashable {
     var time: String
     var place: String
     var amount: Double?
+    var category: String
     var isExpense: Bool
 }
 
@@ -361,8 +362,20 @@ struct AppSnapshot: Codable {
             card: CampusCardSnapshot(
                 balance: 128.50,
                 transactions: [
-                    CardTransaction(time: "今天 11:32", place: "第二食堂", amount: -15.5, isExpense: true),
-                    CardTransaction(time: "昨天 18:20", place: "校园卡充值", amount: 50, isExpense: false)
+                    CardTransaction(
+                        time: "今天 11:32",
+                        place: "第二食堂",
+                        amount: -15.5,
+                        category: "饮食",
+                        isExpense: true
+                    ),
+                    CardTransaction(
+                        time: "昨天 18:20",
+                        place: "校园卡充值",
+                        amount: 50,
+                        category: "充值",
+                        isExpense: false
+                    )
                 ],
                 fetchedAt: Date(),
                 needsLogin: false

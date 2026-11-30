@@ -65,6 +65,14 @@ struct HomeView: View {
             .padding(.bottom, 24)
         }
         .appScreen()
+        .refreshable {
+            if store.campusLoggedIn {
+                await store.refreshCampusCard()
+            }
+            if store.ujingLoggedIn {
+                await store.refreshUjing()
+            }
+        }
         .sheet(isPresented: $showingPicker) {
             WidgetPickerView()
                 .environmentObject(store)

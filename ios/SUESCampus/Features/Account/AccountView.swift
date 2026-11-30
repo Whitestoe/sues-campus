@@ -4,6 +4,8 @@ struct AccountView: View {
     @EnvironmentObject private var store: AppStore
     @State private var username = ""
     @State private var password = ""
+    @State private var campusPhone = ""
+    @State private var campusCode = ""
     @State private var ujingPhone = ""
     @State private var ujingCode = ""
     @State private var activeWeb: WebDestination?
@@ -51,10 +53,61 @@ struct AccountView: View {
                     .tint(AppTheme.accent)
                 }
 
-                SectionCard(title: "完美校园", badge: "下一阶段") {
-                    Text("校园卡原生接口将在下一阶段迁移。完美校园只允许一个有效会话，本 App 登录可能使官方 App 下线。")
+                SectionCard(
+                    title: "完美校园",
+                    badge: store.campusLoggedIn ? "已登录" : "短信登录",
+                    badgeColor: store.campusLoggedIn ? AppTheme.success : AppTheme.accent
+                ) {
+                    Text("只读取校园卡余额和交易。完美校园只允许一个有效会话，本 App 登录可能使官方 App 下线。")
                         .font(.caption)
                         .foregroundStyle(AppTheme.textSecondary)
+                    if store.campusLoggedIn {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(String(format: "¥%.2f", store.snapshot.card.balance))
+                                    .font(.title3.weight(.semibold))
+                                Text("校园卡余额")
+                                    .font(.caption)
+                                    .foregroundStyle(AppTheme.textSecondary)
+                            }
+                            Spacer()
+                            Button("刷新") {
+                                Task { await store.refreshCampusCard() }
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(AppTheme.accent)
+                        }
+                        Button("退出完美校园", role: .destructive) {
+                            store.logoutPerfectCampus()
+                        }
+                    } else {
+                        TextField("完美校园手机号", text: $campusPhone)
+                            .keyboardType(.phonePad)
+                            .textFieldStyle(.roundedBorder)
+                        HStack {
+                            TextField("短信验证码", text: $campusCode)
+                                .keyboardType(.numberPad)
+                                .textFieldStyle(.roundedBorder)
+                            Button("发送") {
+                                Task { await store.sendPerfectCampusCode(phone: campusPhone) }
+                            }
+                            .buttonStyle(.bordered)
+                            .tint(AppTheme.accent)
+                        }
+                        Button("登录完美校园") {
+                            Task {
+                                await store.loginPerfectCampus(phone: campusPhone, code: campusCode)
+                            }
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .tint(AppTheme.accent)
+                        .disabled(campusPhone.isEmpty || campusCode.isEmpty || store.campusBusy)
+                    }
+                    if !store.campusStatus.isEmpty {
+                        Text(store.campusStatus)
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
                 }
 
                 SectionCard(
@@ -133,6 +186,8 @@ struct AccountView: View {
                 store.clearAllData()
                 username = ""
                 password = ""
+                campusPhone = ""
+                campusCode = ""
                 ujingPhone = ""
                 ujingCode = ""
             }
