@@ -8,6 +8,7 @@ import com.sues.campusassistant.ui.home.AtomicWidgetSurface
 import com.sues.campusassistant.ui.home.HomeWidgetSelectors
 import com.sues.campusassistant.ui.home.WidgetBadge
 import com.sues.campusassistant.ui.home.countdownParts
+import com.sues.campusassistant.ui.home.formatMonthDayTime
 import com.sues.campusassistant.ui.home.remainingTimeLabel
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
 
@@ -30,6 +31,12 @@ fun LearningWideWidget(
         null -> "已结束"
     }
     val (value, unit) = countdownParts(next?.eventAt, nowMillis, pastLabel)
+    val deadlinePrefix = when (next?.kind) {
+        LearningItemKind.HOMEWORK -> "截止"
+        LearningItemKind.SIGN_IN -> "结束"
+        LearningItemKind.EXAM -> "开始"
+        null -> "时间"
+    }
     AtomicWidgetSurface(
         title = "学习通",
         badge = WidgetBadge("待办 ${homework + signIns + exams}"),
@@ -43,9 +50,12 @@ fun LearningWideWidget(
                     WidgetPrimaryValue(
                         value = value,
                         caption = when (next.kind) {
-                            LearningItemKind.HOMEWORK -> "作业截止"
-                            LearningItemKind.SIGN_IN -> "签到剩余"
-                            LearningItemKind.EXAM -> "考试开始"
+                            LearningItemKind.HOMEWORK ->
+                                if (unit.isBlank()) "作业截止" else "${unit}后截止"
+                            LearningItemKind.SIGN_IN ->
+                                if (unit.isBlank()) "签到剩余" else "${unit}后结束"
+                            LearningItemKind.EXAM ->
+                                if (unit.isBlank()) "考试开始" else "${unit}后开考"
                         },
                         wide = true,
                     )
@@ -57,6 +67,13 @@ fun LearningWideWidget(
                     )
                 },
                 secondary = {
+                    next.eventAt?.let { eventAt ->
+                        WidgetLine(
+                            "$deadlinePrefix ${formatMonthDayTime(eventAt)}",
+                            color = HomeWidgetTokens.Warning,
+                            maxLines = 1,
+                        )
+                    }
                     next.eventAt?.let {
                         WidgetLine(
                             remainingTimeLabel(it, nowMillis, pastLabel),

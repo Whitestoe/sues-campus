@@ -290,15 +290,21 @@ private struct WidgetContentView: View {
         case .learningWide:
             let candidates = store.learningCandidates(now: now)
             let counts = store.learningCounts(now: now)
+            let countdown = Formatters.countdownParts(
+                candidates.first?.dueAt,
+                now: now,
+                pastLabel: candidates.first.map { learningPastLabel($0.kind) } ?? "已结束"
+            )
             SectionCard(title: widget.title, badge: "\(counts.total) 项") {
                 if let first = candidates.first {
                     HStack(spacing: 12) {
                         MetricText(
-                            value: Formatters.relative(first.dueAt, pastLabel: learningPastLabel(first.kind)),
-                            caption: first.title
+                            value: countdown.value,
+                            caption: countdown.unit
                         )
                             .frame(maxWidth: .infinity, alignment: .leading)
                         VStack(alignment: .leading, spacing: 5) {
+                            Text(first.title).lineLimit(1)
                             Text("作业 \(counts.homework) · 签到 \(counts.signIns)")
                             Text("考试 \(counts.exams)")
                             if let second = candidates.dropFirst().first {
@@ -447,19 +453,27 @@ private struct LearningCompactHomeWidget: View {
             pastLabel: selected.map { learningPastLabel($0.kind) } ?? "已结束"
         )
 
-        SectionCard(title: "学习通", badge: "\(counts.total) 项") {
+        SectionCard(title: "学习通", badge: selected?.kind.rawValue ?? "\(counts.total) 项") {
             if let selected {
-                MetricText(
-                    value: countdown.value,
-                    caption: countdown.unit
-                )
                 Text(selected.title)
-                    .font(.callout.weight(.medium))
+                    .font(.callout.weight(.semibold))
                     .foregroundStyle(AppTheme.textPrimary)
-                    .lineLimit(1)
+                    .lineLimit(2)
                 Text(selected.course)
                     .font(.caption2)
                     .foregroundStyle(AppTheme.textSecondary)
+                    .lineLimit(1)
+                HStack(alignment: .firstTextBaseline, spacing: 4) {
+                    Text(countdown.value)
+                        .font(.system(size: 25, weight: .semibold, design: .serif))
+                        .foregroundStyle(AppTheme.textPrimary)
+                    Text(countdown.unit)
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
+                Text(learningDeadlineLabel(selected))
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.textTertiary)
                     .lineLimit(1)
             } else {
                 EmptyHint(text: "暂无即将到期事项")
@@ -486,6 +500,17 @@ private func learningPastLabel(_ kind: LearningKind) -> String {
     case .signIn: "签到已结束"
     case .exam: "考试已开始"
     }
+}
+
+private func learningDeadlineLabel(_ task: LearningTask) -> String {
+    guard let dueAt = task.dueAt else { return "截止时间待确认" }
+    let prefix: String
+    switch task.kind {
+    case .homework: prefix = "截止"
+    case .signIn: prefix = "结束"
+    case .exam: prefix = "开始"
+    }
+    return "\(prefix) \(Formatters.dateTime.string(from: dueAt))"
 }
 
 private struct WidgetPickerView: View {

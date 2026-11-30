@@ -6,12 +6,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.compose.material3.Text
 import com.sues.campusassistant.model.LearningItem
 import com.sues.campusassistant.model.LearningItemKind
 import com.sues.campusassistant.ui.home.AtomicWidgetSurface
 import com.sues.campusassistant.ui.home.HomeWidgetSelectors
 import com.sues.campusassistant.ui.home.WidgetBadge
 import com.sues.campusassistant.ui.home.countdownParts
+import com.sues.campusassistant.ui.home.formatMonthDayTime
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
 import kotlinx.coroutines.delay
 
@@ -47,9 +51,15 @@ fun LearningCompactWidget(
         null -> "已结束"
     }
     val (value, unit) = countdownParts(selected?.eventAt, nowMillis, pastLabel)
+    val deadlinePrefix = when (selected?.kind) {
+        LearningItemKind.HOMEWORK -> "截止"
+        LearningItemKind.SIGN_IN -> "结束"
+        LearningItemKind.EXAM -> "开始"
+        null -> "时间"
+    }
     AtomicWidgetSurface(
         title = "学习通",
-        badge = WidgetBadge("待办 $pending"),
+        badge = WidgetBadge(selected?.kind?.label ?: "待办 $pending"),
         onClick = onClick,
     ) {
         if (selected == null) {
@@ -57,21 +67,12 @@ fun LearningCompactWidget(
         } else {
             WidgetCompactLayout(
                 primary = {
-                    WidgetPrimaryValue(
-                        value = value,
-                        caption = when (selected.kind) {
-                            LearningItemKind.HOMEWORK -> "作业截止"
-                            LearningItemKind.SIGN_IN -> "签到剩余"
-                            LearningItemKind.EXAM -> "考试开始"
-                        },
-                    )
-                },
-                secondary = {
-                    WidgetLine(
+                    Text(
                         selected.title,
                         color = HomeWidgetTokens.PrimaryText,
-                        maxLines = 1,
-                        semibold = true,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
                     )
                     WidgetLine(
                         selected.course,
@@ -79,6 +80,27 @@ fun LearningCompactWidget(
                         tertiary = true,
                         maxLines = 1,
                     )
+                },
+                secondary = {
+                    WidgetPrimaryValue(
+                        value = value,
+                        caption = when (selected.kind) {
+                            LearningItemKind.HOMEWORK ->
+                                if (unit.isBlank()) "作业截止" else "${unit}后截止"
+                            LearningItemKind.SIGN_IN ->
+                                if (unit.isBlank()) "签到剩余" else "${unit}后结束"
+                            LearningItemKind.EXAM ->
+                                if (unit.isBlank()) "考试开始" else "${unit}后开考"
+                        },
+                    )
+                    selected.eventAt?.let { eventAt ->
+                        WidgetLine(
+                            "$deadlinePrefix ${formatMonthDayTime(eventAt)}",
+                            color = HomeWidgetTokens.TertiaryText,
+                            tertiary = true,
+                            maxLines = 1,
+                        )
+                    }
                 },
             )
         }
