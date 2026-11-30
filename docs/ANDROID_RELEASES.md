@@ -11,6 +11,9 @@ Release 必须由 GitHub 为 APK 生成 `sha256` digest。App 下载后会在本
 SHA-256，校验成功后通过 `FileProvider` 打开 Android 系统安装器。安装过程始终需要
 用户确认，并且 Android 会拒绝与当前 App 签名不一致的更新包。
 
+下载任务由 WorkManager 执行并显示进度通知。关闭更新对话框或退到后台不会取消
+下载；需要停止时应在通知或更新对话框中使用“取消下载”。
+
 ## 发布步骤
 
 1. 在 `app/build.gradle.kts` 同时提高 `versionCode` 和 `versionName`。
@@ -18,8 +21,8 @@ SHA-256，校验成功后通过 `FileProvider` 打开 Android 系统安装器。
 3. 创建与 `versionName` 一致的标签：
 
    ```bash
-   git tag android-v0.28.12
-   git push origin android-v0.28.12
+   git tag android-v0.28.13
+   git push origin android-v0.28.13
    ```
 
 4. `android-release.yml` 会构建签名 APK、运行测试和 lint、验证签名，并在

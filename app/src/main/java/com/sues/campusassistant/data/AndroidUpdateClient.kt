@@ -7,6 +7,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.Constraints
+import androidx.work.ExistingWorkPolicy
+import androidx.work.NetworkType
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
+import androidx.work.WorkManager
+import androidx.work.workDataOf
 import java.io.File
 import java.net.URI
 import java.security.MessageDigest
@@ -105,8 +112,8 @@ internal object AndroidReleaseParser {
             .map { part -> part.toLongOrNull() ?: 0L }
             .let { parts -> parts + List(3 - parts.size) { 0L } }
 
-    internal fun conciseReleaseNotes(body: String): String =
-        body.lineSequence()
+    internal fun conciseReleaseNotes(body: String): String {
+        val normalized = body.lineSequence()
             .map(String::trim)
             .filter(String::isNotBlank)
             .map { line ->
@@ -120,10 +127,16 @@ internal object AndroidReleaseParser {
                 it.startsWith("**Full Changelog**", ignoreCase = true) ||
                     it.startsWith("Full Changelog", ignoreCase = true)
             }
+            .toList()
+            .dropWhile { heading ->
+                heading == "更新内容" || heading == "更新说明" || heading == "更新日志"
+            }
+        return normalized
             .take(6)
             .joinToString("\n")
             .take(600)
             .ifBlank { "暂无更新说明" }
+    }
 
     private fun isTrustedApkUrl(value: String): Boolean = runCatching {
         val uri = URI(value)
@@ -146,14 +159,88 @@ data class AndroidUpdateUiState(
 
 class AndroidUpdateViewModel(application: Application) : AndroidViewModel(application) {
     private val client = AndroidUpdateClient(application)
+    private val workManager = WorkManager.getInstance(application)
     private var checkedThisSession = false
     private var checkJob: Job? = null
-    private var downloadJob: Job? = null
     val currentVersionName: String =
         application.packageManager.getPackageInfo(application.packageName, 0).versionName.orEmpty()
 
     var state by mutableStateOf(AndroidUpdateUiState())
         private set
+
+    init {
+        viewModelScope.launch {
+            workManager.getWorkInfosForUniqueWorkFlow(ANDROID_UPDATE_WORK_NAME).collect { infos ->
+                val info = infos.firstOrNull() ?: return@collect
+                val release = state.release
+                    ?: AndroidUpdateDownloadWorker.releaseFrom(info.progress)
+                    ?: AndroidUpdateDownloadWorker.releaseFrom(info.outputData)
+                if (
+                    release != null &&
+                    AndroidReleaseParser.compareVersions(release.versionName, currentVersionName) <= 0
+                ) {
+                    return@collect
+                }
+                when (info.state) {
+                    WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED -> {
+                        if (release != null) {
+                            state = state.copy(
+                                release = release,
+                                downloading = true,
+                                progress = null,
+                                error = null,
+                            )
+                        }
+                    }
+                    WorkInfo.State.RUNNING -> {
+                        if (release != null) {
+                            state = state.copy(
+                                release = release,
+                                downloading = true,
+                                progress = info.progress.getInt(KEY_UPDATE_PROGRESS, 0),
+                                error = null,
+                            )
+                        }
+                    }
+                    WorkInfo.State.SUCCEEDED -> {
+                        val path = info.outputData.getString(KEY_UPDATE_FILE_PATH)
+                        val file = path?.let(::File)?.takeIf(File::isFile)
+                        if (release != null && file != null) {
+                            state = state.copy(
+                                release = release,
+                                visible = true,
+                                downloading = false,
+                                progress = 100,
+                                readyFile = file,
+                                error = null,
+                            )
+                        }
+                    }
+                    WorkInfo.State.FAILED -> {
+                        if (release != null) {
+                            state = state.copy(
+                                release = release,
+                                visible = true,
+                                downloading = false,
+                                progress = null,
+                                error = info.outputData.getString(KEY_UPDATE_ERROR)
+                                    ?: "更新包下载失败",
+                            )
+                        }
+                    }
+                    WorkInfo.State.CANCELLED -> {
+                        if (state.downloading) {
+                            state = state.copy(
+                                downloading = false,
+                                progress = null,
+                                statusMessage = "更新下载已取消",
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     fun checkAutomatically() {
         if (checkedThisSession) return
@@ -178,7 +265,10 @@ class AndroidUpdateViewModel(application: Application) : AndroidViewModel(applic
     }
 
     fun checkManually() {
-        if (downloadJob?.isActive == true) return
+        if (state.downloading) {
+            state = state.copy(visible = true)
+            return
+        }
         checkJob?.cancel()
         checkedThisSession = true
         state = AndroidUpdateUiState(visible = true, checking = true)
@@ -209,7 +299,6 @@ class AndroidUpdateViewModel(application: Application) : AndroidViewModel(applic
 
     fun download() {
         val release = state.release ?: return
-        if (downloadJob?.isActive == true) return
         state = state.copy(
             downloading = true,
             progress = null,
@@ -217,48 +306,49 @@ class AndroidUpdateViewModel(application: Application) : AndroidViewModel(applic
             error = null,
             visible = true,
         )
-        downloadJob = viewModelScope.launch {
-            try {
-                val file = client.download(release) { progress ->
-                    withContext(Dispatchers.Main.immediate) {
-                        state = state.copy(progress = progress)
-                    }
-                }
-                state = state.copy(
-                    downloading = false,
-                    progress = 100,
-                    readyFile = file,
+        val request = OneTimeWorkRequestBuilder<AndroidUpdateDownloadWorker>()
+            .setConstraints(
+                Constraints.Builder()
+                    .setRequiredNetworkType(NetworkType.CONNECTED)
+                    .build()
+            )
+            .setInputData(
+                workDataOf(
+                    KEY_UPDATE_VERSION to release.versionName,
+                    KEY_UPDATE_APK_NAME to release.apkName,
+                    KEY_UPDATE_APK_URL to release.apkUrl,
+                    KEY_UPDATE_ASSET_SIZE to release.assetSize,
+                    KEY_UPDATE_SHA256 to release.sha256,
+                    KEY_UPDATE_NOTES to release.releaseNotes,
                 )
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Throwable) {
-                state = state.copy(
-                    downloading = false,
-                    progress = null,
-                    error = error.message ?: "更新包下载失败",
-                )
-            }
-        }
-    }
-
-    fun cancelDownload() {
-        downloadJob?.cancel()
-        downloadJob = null
-        state = state.copy(
-            downloading = false,
-            progress = null,
+            )
+            .build()
+        workManager.enqueueUniqueWork(
+            ANDROID_UPDATE_WORK_NAME,
+            ExistingWorkPolicy.REPLACE,
+            request,
         )
     }
 
-    fun dismiss() {
+    fun cancelDownload() {
+        workManager.cancelUniqueWork(ANDROID_UPDATE_WORK_NAME)
+        state = state.copy(
+            downloading = false,
+            progress = null,
+            statusMessage = "更新下载已取消",
+        )
+    }
+
+    fun hideDialog() {
         checkJob?.cancel()
         checkJob = null
-        cancelDownload()
         state = state.copy(visible = false)
     }
+
+    fun dismiss() = hideDialog()
 }
 
-private class AndroidUpdateClient(context: Context) {
+internal class AndroidUpdateClient(context: Context) {
     private val appContext = context.applicationContext
     private val preferences = appContext.getSharedPreferences(
         "android-update-check",

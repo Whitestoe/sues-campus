@@ -34,8 +34,9 @@ components:
   and feature switches: stored locally.
 - GitHub Release update packages: downloaded from this project's official
   releases into the app's private directory, verified with SHA-256, and handed
-  to the Android system installer. Expired update packages are cleaned up on a
-  later launch.
+  to the Android system installer. WorkManager continues the download in the
+  background and displays progress notifications. Expired update packages are
+  cleaned up on a later launch.
 - Parcel-pickup information: only the courier, pickup location, shelf code, and
   timestamp parsed from a matching school pickup SMS are retained. Original SMS
   bodies are not stored.

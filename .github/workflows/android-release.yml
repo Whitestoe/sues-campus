@@ -87,7 +87,7 @@ jobs:
               NOTES="- 首个 Android 正式版本"
             fi
           fi
-          printf '## 更新内容\n%s\n' "$NOTES" > release-notes.md
+          printf '%s\n' "$NOTES" > release-notes.md
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" \
               "release-assets/SUES-Campus-$VERSION_NAME.apk" \

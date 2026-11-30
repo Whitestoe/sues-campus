@@ -16,7 +16,7 @@
 
 ## 当前状态
 
-- Android：`0.28.12`，`versionCode 160`
+- Android：`0.28.13`，`versionCode 161`
 - iOS：SwiftUI 基础版，版本 `0.1.0`
 - Android 使用 Kotlin、Jetpack Compose 和 Material 3
 - iOS 使用 SwiftUI 和 WebKit
@@ -46,8 +46,8 @@ iOS 免费签名和安装流程见
 - 宿舍余电查询：通过无障碍服务操作官方完美校园缴费页；
 - 奇安信 VPN 启动和无障碍辅助连接；
 - 可选的“学习通新事项监听 · 测试”开关，默认关闭；
-- 每日检查 GitHub Release，工具箱支持手动检查版本和更新摘要，并在 SHA-256
-  校验后交给系统安装器更新；
+- 每日检查 GitHub Release，工具箱支持手动检查版本和更新摘要；APK 使用
+  WorkManager 后台下载和通知栏进度，并在 SHA-256 校验后交给系统安装器；
 - Android 桌面小组件。
 
 学习通监听测试开启时，App 会尝试监听 `com.chaoxing.mobile` 的系统通知，以及包含

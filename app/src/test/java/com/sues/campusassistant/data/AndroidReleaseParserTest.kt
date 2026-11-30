@@ -45,7 +45,7 @@ class AndroidReleaseParserTest {
         assertEquals("0.28.10", release?.versionName)
         assertEquals("SUES-Campus-0.28.10.apk", release?.apkName)
         assertEquals(digest, release?.sha256)
-        assertEquals("更新内容\n修复横屏侧栏\n优化 U净登录", release?.releaseNotes)
+        assertEquals("修复横屏侧栏\n优化 U净登录", release?.releaseNotes)
     }
 
     @Test
@@ -117,5 +117,15 @@ class AndroidReleaseParserTest {
         assertEquals(6, notes.lines().size)
         assertEquals("第 1 项", notes.lines().first())
         assertEquals("内容 3", notes.lines().last())
+    }
+
+    @Test
+    fun `更新说明只保留一次标题内容`() {
+        val notes = AndroidReleaseParser.conciseReleaseNotes(
+            "## 更新内容\n### 修复\n- 修复重复标题"
+        )
+
+        assertEquals("修复\n修复重复标题", notes)
+        assertEquals(0, notes.lines().count { it == "更新内容" })
     }
 }

@@ -81,6 +81,7 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
                             state.progress?.let { "正在下载：$it%" }
                                 ?: "正在连接 GitHub…"
                         )
+                        Text("可点击“后台下载”关闭本窗口，通知栏会继续显示下载进度。")
                         state.progress?.let { progress ->
                             LinearProgressIndicator(
                                 progress = { progress / 100f },
@@ -147,11 +148,11 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
         dismissButton = {
             DialogDismissButton(
                 text = when {
-                    state.downloading -> "取消下载"
+                    state.downloading -> "后台下载"
                     release == null -> "关闭"
                     else -> "稍后"
                 },
-                onClick = viewModel::dismiss,
+                onClick = viewModel::hideDialog,
             )
         },
     )
