@@ -22,6 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import com.sues.campusassistant.data.AndroidUpdateViewModel
+import com.sues.campusassistant.ui.theme.DialogDismissButton
 import java.io.File
 
 @Composable
@@ -108,7 +109,7 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
                     TextButton(onClick = {}, enabled = false) { Text("检查中…") }
                 }
                 state.downloading -> {
-                    TextButton(onClick = viewModel::cancelDownload) { Text("取消下载") }
+                    DialogDismissButton("取消下载", onClick = viewModel::cancelDownload)
                 }
                 state.readyFile != null -> {
                     Button(
@@ -136,7 +137,7 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
                     ) { Text("重试") }
                 }
                 state.statusMessage != null -> {
-                    Button(onClick = viewModel::dismiss) { Text("关闭") }
+                    Unit
                 }
                 else -> {
                     Button(onClick = viewModel::download) { Text("下载更新") }
@@ -144,15 +145,14 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
             }
         },
         dismissButton = {
-            TextButton(onClick = viewModel::dismiss) {
-                Text(
-                    when {
-                        state.downloading -> "取消下载"
-                        release == null -> "关闭"
-                        else -> "稍后"
-                    }
-                )
-            }
+            DialogDismissButton(
+                text = when {
+                    state.downloading -> "取消下载"
+                    release == null -> "关闭"
+                    else -> "稍后"
+                },
+                onClick = viewModel::dismiss,
+            )
         },
     )
 }

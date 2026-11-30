@@ -25,7 +25,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -43,6 +42,7 @@ import com.sues.campusassistant.ui.home.model.HomeWidgetRenderState
 import com.sues.campusassistant.ui.home.model.HomeWidgetSpan
 import com.sues.campusassistant.ui.home.model.isAvailable
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
+import com.sues.campusassistant.ui.theme.DialogDismissButton
 
 /**
  * 添加组件面板：同一业务的紧凑版与宽版合并成一张卡片，左右滑动切换预览，
@@ -205,7 +205,7 @@ fun HomeWidgetPicker(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("完成") }
+            DialogDismissButton("完成", onClick = onDismiss)
         },
     )
 }

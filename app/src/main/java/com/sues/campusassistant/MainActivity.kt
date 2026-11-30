@@ -142,6 +142,7 @@ import com.sues.campusassistant.ui.home.formatSigned
 import com.sues.campusassistant.ui.home.model.HomeWidgetId
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
 import com.sues.campusassistant.ui.theme.SuesColors
+import com.sues.campusassistant.ui.theme.DialogDismissButton
 import com.sues.campusassistant.ui.theme.suesScreenBackground
 import com.sues.campusassistant.ui.update.AndroidUpdateHost
 import com.sues.campusassistant.data.VpnStatus
@@ -648,9 +649,7 @@ private fun CampusApp(viewModel: CampusViewModel) {
                 ) { Text("确认清空") }
             },
             dismissButton = {
-                TextButton(onClick = { clearDataConfirmVisible = false }) {
-                    Text("取消")
-                }
+                DialogDismissButton("取消", onClick = { clearDataConfirmVisible = false })
             },
         )
     }
@@ -714,12 +713,13 @@ private fun CampusApp(viewModel: CampusViewModel) {
                 ) { Text("打开应用信息") }
             },
             dismissButton = {
-                TextButton(
+                DialogDismissButton(
+                    text = "稍后",
                     onClick = {
                         restrictedSettingsGuideVisible = false
                         ElectricityAutomationStore.markRestrictedSettingsGuideShown(context)
                     }
-                ) { Text("稍后") }
+                )
             },
         )
     }
@@ -740,7 +740,7 @@ private fun CampusApp(viewModel: CampusViewModel) {
                 ) { Text("重新登录") }
             },
             dismissButton = {
-                TextButton(onClick = viewModel::dismissReloginPrompt) { Text("稍后") }
+                DialogDismissButton("稍后", onClick = viewModel::dismissReloginPrompt)
             },
         )
     }
@@ -2733,7 +2733,7 @@ private fun CourseDetailDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = onDismiss) { Text("关闭") }
+            DialogDismissButton("关闭", onClick = onDismiss)
         },
     )
 }
@@ -2962,7 +2962,7 @@ private fun AcademicCredentialDialog(
             ) { Text("加密保存") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            DialogDismissButton("取消", onClick = onDismiss)
         },
     )
 }
@@ -3184,7 +3184,7 @@ private fun RoomConfigDialog(
             ) { Text("保存") }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
+            DialogDismissButton("取消", onClick = onDismiss)
         },
     )
 }
@@ -3247,7 +3247,7 @@ private fun LoginDialog(viewModel: CampusViewModel, onDismiss: () -> Unit) {
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("关闭") } },
+        confirmButton = { DialogDismissButton("关闭", onClick = onDismiss) },
     )
 }
 
@@ -3312,7 +3312,7 @@ private fun LaundryLoginDialog(viewModel: CampusViewModel, onDismiss: () -> Unit
                 }
             }
         },
-        confirmButton = { TextButton(onClick = onDismiss) { Text("关闭") } },
+        confirmButton = { DialogDismissButton("关闭", onClick = onDismiss) },
     )
 }
 
