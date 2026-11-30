@@ -1,5 +1,6 @@
 package com.sues.campusassistant
 
+import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 
@@ -9,8 +10,19 @@ import android.service.notification.StatusBarNotification
  */
 class LearningNotificationListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
-        if (sbn?.packageName == "com.chaoxing.mobile") {
-            LearningBackgroundScheduler.runNow(applicationContext)
-        }
+        if (sbn?.packageName != "com.chaoxing.mobile") return
+        val extras = sbn.notification.extras
+        val text = listOf(
+            extras.getCharSequence(Notification.EXTRA_TITLE),
+            extras.getCharSequence(Notification.EXTRA_TEXT),
+            extras.getCharSequence(Notification.EXTRA_BIG_TEXT),
+            extras.getCharSequence(Notification.EXTRA_SUB_TEXT),
+            extras.getCharSequence(Notification.EXTRA_INFO_TEXT),
+            extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString(" "),
+        ).filterNotNull().joinToString(" ")
+        val relevant = text.isBlank() || listOf(
+            "作业", "任务", "签到", "考试", "测验", "学习通", "讨论",
+        ).any(text::contains)
+        if (relevant) LearningBackgroundScheduler.runNow(applicationContext)
     }
 }

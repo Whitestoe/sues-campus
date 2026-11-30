@@ -281,21 +281,21 @@ struct ChaoxingClient {
             if seconds > 0 { return Date().addingTimeInterval(TimeInterval(seconds)) }
         }
         guard let range = value.range(
-            of: #"(?:截止|结束)[^0-9]*(20\d{2}[-/]\d{1,2}[-/]\d{1,2}\s+\d{1,2}:\d{2})"#,
+            of: #"20\d{2}[-/年]\d{1,2}[-/月]\d{1,2}(?:日)?\s+\d{1,2}:\d{2}"#,
             options: .regularExpression
         ) else { return nil }
-        let matched = String(value[range])
-        guard let dateRange = matched.range(
-            of: #"20\d{2}[-/]\d{1,2}[-/]\d{1,2}\s+\d{1,2}:\d{2}"#,
-            options: .regularExpression
-        ) else { return nil }
-        let normalized = String(matched[dateRange])
+        let normalized = String(value[range])
+            .replacingOccurrences(of: "年", with: "-")
+            .replacingOccurrences(of: "月", with: "-")
+            .replacingOccurrences(of: "日", with: "")
             .replacingOccurrences(of: "/", with: "-")
-            .replacingOccurrences(of: " ", with: " ")
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.dateFormat = "yyyy-M-d H:mm"
-        return formatter.date(from: normalized)
+        for pattern in ["yyyy-M-d H:mm", "yyyy-M-d HH:mm"] {
+            formatter.dateFormat = pattern
+            if let date = formatter.date(from: normalized) { return date }
+        }
+        return nil
     }
 
     private func regexNumbers(_ value: String) -> [Int] {

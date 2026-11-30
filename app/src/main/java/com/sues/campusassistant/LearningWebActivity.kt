@@ -295,7 +295,6 @@ class LearningWebActivity : ComponentActivity() {
         withContext(Dispatchers.IO) {
             LearningStore(this@LearningWebActivity).write(snapshot)
         }
-        LearningBackgroundScheduler.schedule(this)
         CookieManager.getInstance().flush()
         Toast.makeText(this@LearningWebActivity, "学习通信息已更新", Toast.LENGTH_SHORT).show()
         setResult(RESULT_OK)

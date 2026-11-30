@@ -158,4 +158,10 @@ class ChaoxingParserTest {
             ChaoxingParser.parseEventTime("剩余 47小时43分钟", base),
         )
     }
+
+    @Test
+    fun parsesGenericAbsoluteDeadlineWithoutPrefix() {
+        val eventAt = ChaoxingParser.parseEventTime("提交时间 2026-12-01 23:59")
+        assertTrue(eventAt != null && eventAt > 0L)
+    }
 }

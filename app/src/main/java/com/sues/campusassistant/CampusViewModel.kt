@@ -212,7 +212,6 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         roomPath = ElectricityAutomationStore.readRoomPath(context)
         academicSnapshot = academicStore.read()
         learningSnapshot = learningStore.read()
-        if (learningSnapshot != null) LearningBackgroundScheduler.schedule(context)
         expressFeatureEnabled = ExpressFeatureStore.isEnabled(context)
         expressSmsPermissionGranted = hasExpressSmsPermission(context)
         if (expressFeatureEnabled && !expressSmsPermissionGranted) {

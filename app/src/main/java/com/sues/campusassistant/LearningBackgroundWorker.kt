@@ -9,13 +9,10 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
-import androidx.work.BackoffPolicy
 import androidx.work.Constraints
-import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.Worker
 import androidx.work.WorkerParameters
@@ -24,7 +21,6 @@ import com.sues.campusassistant.data.ChaoxingSessionExpiredException
 import com.sues.campusassistant.data.LearningStore
 import com.sues.campusassistant.model.LearningItem
 import com.sues.campusassistant.model.LearningSnapshot
-import java.util.concurrent.TimeUnit
 
 class LearningBackgroundWorker(
     appContext: Context,
@@ -118,35 +114,9 @@ class LearningBackgroundWorker(
 }
 
 object LearningBackgroundScheduler {
-    private const val UNIQUE_WORK = "learning-background-refresh"
     private const val UNIQUE_NOW = "learning-background-refresh-now"
 
-    fun schedule(context: Context) {
-        val request = PeriodicWorkRequestBuilder<LearningBackgroundWorker>(
-            15,
-            TimeUnit.MINUTES,
-        )
-            .setConstraints(
-                Constraints.Builder()
-                    .setRequiredNetworkType(NetworkType.CONNECTED)
-                    .build()
-            )
-            .setBackoffCriteria(
-                BackoffPolicy.EXPONENTIAL,
-                10,
-                TimeUnit.MINUTES,
-            )
-            .build()
-        WorkManager.getInstance(context)
-            .enqueueUniquePeriodicWork(
-                UNIQUE_WORK,
-                ExistingPeriodicWorkPolicy.KEEP,
-                request,
-            )
-    }
-
     fun cancel(context: Context) {
-        WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_WORK)
         WorkManager.getInstance(context).cancelUniqueWork(UNIQUE_NOW)
     }
 

@@ -543,15 +543,24 @@ object ChaoxingParser {
             if (duration > 0) return now + duration
         }
         val absolute = Regex(
-            """(?:截止|结束)[^0-9]*(20\d{2}[-/]\d{1,2}[-/]\d{1,2}\s+\d{1,2}:\d{2})"""
-        ).find(value)?.groupValues?.getOrNull(1) ?: return null
-        val normalized = absolute.replace('/', '-').replace(' ', 'T')
-        return runCatching {
-            java.time.LocalDateTime.parse(
-                normalized,
-                DateTimeFormatter.ofPattern("yyyy-M-d'T'H:mm"),
-            ).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
-        }.getOrNull()
+            """20\d{2}[-/年]\d{1,2}[-/月]\d{1,2}(?:日)?\s+\d{1,2}:\d{2}"""
+        ).find(value)?.value ?: return null
+        val normalized = absolute
+            .replace("年", "-")
+            .replace("月", "-")
+            .replace("日", "")
+            .replace('/', '-')
+        return listOf(
+            "yyyy-M-d H:mm",
+            "yyyy-M-d HH:mm",
+        ).firstNotNullOfOrNull { pattern ->
+            runCatching {
+                java.time.LocalDateTime.parse(
+                    normalized,
+                    DateTimeFormatter.ofPattern(pattern),
+                ).atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
+            }.getOrNull()
+        }
     }
 
     private fun signType(otherId: Int, photo: Int): String = when (otherId) {
