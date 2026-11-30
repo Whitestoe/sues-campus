@@ -119,6 +119,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -1206,6 +1207,37 @@ private fun ToolboxPage(
             ).show()
         }
     }
+    val learningMonitorPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        val granted = result[Manifest.permission.READ_SMS] == true &&
+            result[Manifest.permission.RECEIVE_SMS] == true
+        if (granted) {
+            viewModel.updateLearningMonitor(true)
+            if (
+                !NotificationManagerCompat
+                    .getEnabledListenerPackages(context)
+                    .contains(context.packageName)
+            ) {
+                Toast.makeText(
+                    context,
+                    "学习通测试监听需要通知使用权，正在打开设置",
+                    Toast.LENGTH_SHORT,
+                ).show()
+                runCatching {
+                    context.startActivity(
+                        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                    )
+                }
+            }
+        } else {
+            Toast.makeText(
+                context,
+                "学习通监听测试需要短信权限；未授权时无法接收短信触发",
+                Toast.LENGTH_LONG,
+            ).show()
+        }
+    }
     val needsNotificationPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
         ContextCompat.checkSelfPermission(
             context,
@@ -1289,29 +1321,6 @@ private fun ToolboxPage(
                         .fillMaxWidth()
                         .height(42.dp),
                 ) { Text("U净") }
-                OutlinedButton(
-                    onClick = onAccessibilitySettings,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(42.dp),
-                ) { Text("无障碍服务设置") }
-                OutlinedButton(
-                    onClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                            )
-                        }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(42.dp),
-                ) { Text("学习通通知使用权") }
-                Text(
-                    "授予通知使用权后，学习通 App 发布新通知会触发一次后台只读同步；不会读取或保存通知正文。",
-                    color = SuesColors.TertiaryText,
-                    fontSize = 9.sp,
-                )
                 Text(
                     "桌面小组件：长按桌面 → 小组件 → SUES 下一节课。",
                     color = SuesColors.TertiaryText,
@@ -1343,7 +1352,17 @@ private fun ToolboxPage(
                     }
                     Switch(
                         checked = viewModel.electricityFeatureEnabled,
-                        onCheckedChange = viewModel::updateElectricityFeature,
+                        onCheckedChange = { enabled ->
+                            viewModel.updateElectricityFeature(enabled)
+                            if (enabled && !viewModel.accessibilityEnabled) {
+                                Toast.makeText(
+                                    context,
+                                    "宿舍余电需要无障碍服务，正在打开设置",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                                onAccessibilitySettings()
+                            }
+                        },
                     )
                 }
                 Text(
@@ -1369,14 +1388,6 @@ private fun ToolboxPage(
                         fontSize = 10.sp,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        if (!viewModel.accessibilityEnabled) {
-                            OutlinedButton(
-                                onClick = onAccessibilitySettings,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .height(40.dp),
-                            ) { Text("开启无障碍") }
-                        }
                         OutlinedButton(
                             onClick = onConfigureRoom,
                             modifier = Modifier
@@ -1385,6 +1396,89 @@ private fun ToolboxPage(
                         ) { Text("设置寝室") }
                     }
                 }
+            }
+        }
+        item {
+            CardBlock {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "学习通新事项监听 · 测试",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            if (viewModel.learningMonitorEnabled) {
+                                "已开启，可能失败"
+                            } else {
+                                "默认关闭"
+                            },
+                            color = if (viewModel.learningMonitorEnabled) {
+                                SuesColors.Notice
+                            } else {
+                                SuesColors.TertiaryText
+                            },
+                            fontSize = 10.sp,
+                        )
+                    }
+                    Switch(
+                        checked = viewModel.learningMonitorEnabled,
+                        onCheckedChange = { enabled ->
+                            if (!enabled) {
+                                viewModel.updateLearningMonitor(false)
+                            } else {
+                                val smsGranted =
+                                    ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.READ_SMS,
+                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                                        ContextCompat.checkSelfPermission(
+                                            context,
+                                            Manifest.permission.RECEIVE_SMS,
+                                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                                if (smsGranted) {
+                                    viewModel.updateLearningMonitor(true)
+                                    if (
+                                        !NotificationManagerCompat
+                                            .getEnabledListenerPackages(context)
+                                            .contains(context.packageName)
+                                    ) {
+                                        Toast.makeText(
+                                            context,
+                                            "学习通测试监听需要通知使用权，正在打开设置",
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                        runCatching {
+                                            context.startActivity(
+                                                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+                                            )
+                                        }
+                                    }
+                                } else {
+                                    learningMonitorPermissionLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.READ_SMS,
+                                            Manifest.permission.RECEIVE_SMS,
+                                        )
+                                    )
+                                }
+                            }
+                        },
+                    )
+                }
+                Text(
+                    "测试功能：尝试监听学习通 App 系统通知和包含学习通关键词的短信，命中后触发一次后台只读同步。不会保存通知或短信正文。由于学习通通知格式、短信来源和登录状态不稳定，功能可能失败；默认不开启。",
+                    color = SuesColors.Notice,
+                    fontSize = 9.sp,
+                )
+                Text(
+                    "开启时会检测短信权限和通知使用权；缺少时自动请求或跳转设置，授权后再返回本页。",
+                    color = SuesColors.TertiaryText,
+                    fontSize = 9.sp,
+                )
             }
         }
         item {

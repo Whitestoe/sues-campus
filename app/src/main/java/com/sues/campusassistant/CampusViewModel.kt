@@ -23,6 +23,7 @@ import com.sues.campusassistant.data.HomeLayoutStore
 import com.sues.campusassistant.ui.home.model.HomeWidgetPlacement
 import com.sues.campusassistant.data.LearningStore
 import com.sues.campusassistant.data.LearningSessionStore
+import com.sues.campusassistant.data.LearningMonitorStore
 import com.sues.campusassistant.data.NavigationOrderStore
 import com.sues.campusassistant.data.PendingLogin
 import com.sues.campusassistant.data.PerfectCampusClient
@@ -117,6 +118,10 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         private set
     var learningHomeworkRemindersEnabled by mutableStateOf(
         LearningReminderScheduler.isHomeworkEnabled(application)
+    )
+        private set
+    var learningMonitorEnabled by mutableStateOf(
+        LearningMonitorStore.isEnabled(application)
     )
         private set
     var laundryReminderEnabled by mutableStateOf(
@@ -226,6 +231,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         courseRemindersEnabled = AcademicReminderScheduler.isCourseEnabled(context)
         examRemindersEnabled = AcademicReminderScheduler.isExamEnabled(context)
         learningHomeworkRemindersEnabled = LearningReminderScheduler.isHomeworkEnabled(context)
+        learningMonitorEnabled = LearningMonitorStore.isEnabled(context)
         laundryReminderEnabled = LaundryReminderScheduler.isEnabled(context)
         AcademicReminderScheduler.refresh(context, academicSnapshot)
         LearningReminderScheduler.refresh(context, learningSnapshot)
@@ -312,11 +318,13 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         val context = getApplication<Application>()
         learningStore.clear()
         learningSessionStore.clear()
+        LearningMonitorStore.clear(context)
         learningSnapshot = null
         WebSessionCleaner.clearLearning()
         LearningReminderScheduler.clear(context)
         LearningBackgroundScheduler.cancel(context)
         learningHomeworkRemindersEnabled = false
+        learningMonitorEnabled = false
         message = "已退出学习通并清除本机缓存"
     }
 
@@ -360,6 +368,18 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
             enabled && learningSnapshot == null -> "学习通作业提醒已开启，更新学习通信息后生效"
             enabled -> "学习通作业提醒已开启"
             else -> "学习通作业提醒已关闭"
+        }
+    }
+
+    fun updateLearningMonitor(enabled: Boolean) {
+        val context = getApplication<Application>()
+        LearningMonitorStore.setEnabled(context, enabled)
+        learningMonitorEnabled = enabled
+        if (!enabled) LearningBackgroundScheduler.cancel(context)
+        message = if (enabled) {
+            "学习通新事项监听测试已开启，可能失败"
+        } else {
+            "学习通新事项监听测试已关闭"
         }
     }
 
@@ -568,6 +588,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         academicStore.clear()
         learningStore.clear()
         learningSessionStore.clear()
+        LearningMonitorStore.clear(context)
         homeLayoutStore.clear()
         navigationOrderStore.clear()
         expressStore.clear()
@@ -606,6 +627,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         courseRemindersEnabled = false
         examRemindersEnabled = false
         learningHomeworkRemindersEnabled = false
+        learningMonitorEnabled = false
         laundryReminderEnabled = LaundryReminderScheduler.isEnabled(context)
         laundryLoggedIn = false
         laundryPhoneMasked = ""

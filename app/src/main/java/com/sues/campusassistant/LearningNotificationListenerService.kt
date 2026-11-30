@@ -3,6 +3,7 @@ package com.sues.campusassistant
 import android.app.Notification
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
+import com.sues.campusassistant.data.LearningMonitorStore
 
 /**
  * 只在用户授予通知使用权后运行。这里只识别学习通 App 是否发出通知，
@@ -11,6 +12,7 @@ import android.service.notification.StatusBarNotification
 class LearningNotificationListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn?.packageName != "com.chaoxing.mobile") return
+        if (!LearningMonitorStore.isEnabled(applicationContext)) return
         val extras = sbn.notification.extras
         val text = listOf(
             extras.getCharSequence(Notification.EXTRA_TITLE),
