@@ -16,8 +16,8 @@
 
 ## 平台支持
 
-- Android：完整功能版本；
-- iOS：提供信息查询、首页组件和本地提醒功能。
+- Android：`1.0.0` 正式版，提供完整功能；
+- iOS：`0.1.0`，已完成功能迁移与重构，尚未进行真机验证。
 
 iOS 免费签名和安装流程见
 [docs/IOS_INSTALL_SIDESTORE.md](docs/IOS_INSTALL_SIDESTORE.md)。

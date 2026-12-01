@@ -139,6 +139,7 @@ import com.sues.campusassistant.ui.home.formatCredit
 import com.sues.campusassistant.ui.home.formatGpa
 import com.sues.campusassistant.ui.home.formatLaundryCountdown
 import com.sues.campusassistant.ui.home.formatSigned
+import com.sues.campusassistant.ui.home.formatMonthDayTime
 import com.sues.campusassistant.ui.home.remainingTimeLabel
 import com.sues.campusassistant.ui.home.model.HomeWidgetId
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
@@ -2779,6 +2780,17 @@ private fun LearningSection(
                                 LearningItemKind.SIGN_IN -> "签到已结束"
                                 LearningItemKind.EXAM -> "考试已开始"
                             }
+                            val deadlinePrefix = when (item.kind) {
+                                LearningItemKind.HOMEWORK -> "截止"
+                                LearningItemKind.SIGN_IN -> "结束"
+                                LearningItemKind.EXAM -> "开始"
+                            }
+                            Text(
+                                "$deadlinePrefix ${formatMonthDayTime(eventAt)}",
+                                color = SuesColors.PrimaryText,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
                             Text(
                                 remainingTimeLabel(
                                     eventAt = eventAt,

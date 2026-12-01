@@ -24,8 +24,9 @@
 
 ## Platform support
 
-- Android: full-featured build;
-- iOS: information queries, home widgets, and local reminders.
+- Android: `1.0.0` stable release with the full feature set;
+- iOS: `0.1.0`; feature migration and refactoring are complete, but real-device
+  verification has not yet been performed.
 
 See [IOS_INSTALL_SIDESTORE.md](IOS_INSTALL_SIDESTORE.md) for free iOS
 signing and installation.
