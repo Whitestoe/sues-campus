@@ -10,10 +10,12 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -21,7 +23,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -31,6 +37,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,13 +49,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import com.sues.campusassistant.data.WebShortcut
 import com.sues.campusassistant.data.WebShortcutStore
 import com.sues.campusassistant.ui.theme.DialogDismissButton
@@ -58,18 +69,38 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import sh.calvin.reorderable.ReorderableItem
+import sh.calvin.reorderable.rememberReorderableLazyGridState
 
 @Composable
 fun WebShortcutsPage(
     modifier: Modifier,
     vpnConnected: Boolean,
     onConnectVpn: () -> Unit,
+    onOpenPerfectCampus: () -> Unit,
+    onOpenVpn: () -> Unit,
+    onOpenUjing: () -> Unit,
 ) {
     val context = LocalContext.current
     val store = remember(context) { WebShortcutStore(context) }
     var shortcuts by remember { mutableStateOf(store.read()) }
     var showAddDialog by remember { mutableStateOf(false) }
+    var managementMode by remember { mutableStateOf(false) }
+    var orderDirty by remember { mutableStateOf(false) }
     var pendingVpnShortcut by remember { mutableStateOf<WebShortcut?>(null) }
+    val haptic = LocalHapticFeedback.current
+    val gridState = rememberLazyGridState()
+    val reorderState = rememberReorderableLazyGridState(gridState) { from, to ->
+        val fromIndex = shortcuts.indexOfFirst { it.id == from.key }
+        val toIndex = shortcuts.indexOfFirst { it.id == to.key }
+        if (fromIndex >= 0 && toIndex >= 0 && fromIndex != toIndex) {
+            shortcuts = shortcuts.toMutableList().also {
+                it.add(toIndex, it.removeAt(fromIndex))
+            }
+            orderDirty = true
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
 
     LaunchedEffect(vpnConnected, pendingVpnShortcut?.id) {
         val pending = pendingVpnShortcut ?: return@LaunchedEffect
@@ -86,80 +117,166 @@ fun WebShortcutsPage(
             Toast.makeText(context, "VPN 连接超时，未打开网站", Toast.LENGTH_LONG).show()
         }
     }
+    LaunchedEffect(reorderState.isAnyItemDragging, orderDirty) {
+        if (orderDirty && !reorderState.isAnyItemDragging) {
+            store.replace(shortcuts)
+            orderDirty = false
+        }
+    }
 
-    LazyColumn(
+    LazyVerticalGrid(
+        columns = GridCells.Fixed(3),
+        state = gridState,
+        userScrollEnabled = !reorderState.isAnyItemDragging,
         modifier = modifier
             .fillMaxSize()
-            .suesScreenBackground()
-            .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+            .suesScreenBackground(),
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        item { Spacer(Modifier.size(4.dp)) }
-        item {
+        item(key = "shortcut-header", span = { GridItemSpan(maxLineSpan) }) {
             ShortcutCard {
-                Text("网站快捷", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "保存常用网站。每行三个入口，可上传自定义图标，并单独选择打开前是否需要连接 VPN。",
-                    color = SuesColors.SecondaryText,
-                    fontSize = 10.sp,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("便捷入口", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (managementMode) {
+                                "长按图标拖动排序，点击右上角 × 删除。"
+                            } else {
+                                "常用校园应用与自定义网站；自定义网站可单独配置 VPN。"
+                            },
+                            color = SuesColors.SecondaryText,
+                            fontSize = 10.sp,
+                        )
+                        Text(
+                            "桌面小组件：长按桌面 → 小组件 → SUES 下一节课。",
+                            color = SuesColors.TertiaryText,
+                            fontSize = 9.sp,
+                        )
+                    }
+                    TextButton(
+                        onClick = {
+                            managementMode = !managementMode
+                            if (!managementMode && orderDirty) {
+                                store.replace(shortcuts)
+                                orderDirty = false
+                            }
+                        },
+                        enabled = shortcuts.isNotEmpty() || managementMode,
+                    ) {
+                        Text(if (managementMode) "完成" else "管理")
+                    }
+                }
+            }
+        }
+        item(key = "builtin-perfect-campus") {
+            QuickLaunchTile(
+                name = "完美校园",
+                symbol = "完",
+                modifier = Modifier,
+                onClick = onOpenPerfectCampus,
+            )
+        }
+        item(key = "builtin-vpn") {
+            QuickLaunchTile(
+                name = "奇安信 VPN",
+                symbol = "V",
+                modifier = Modifier,
+                onClick = onOpenVpn,
+            )
+        }
+        item(key = "builtin-ujing") {
+            QuickLaunchTile(
+                name = "U净",
+                symbol = "U",
+                modifier = Modifier,
+                onClick = onOpenUjing,
+            )
+        }
+        item(key = "custom-shortcuts-title", span = { GridItemSpan(maxLineSpan) }) {
+            Text(
+                "自定义网站",
+                color = SuesColors.SecondaryText,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        items(
+            items = shortcuts,
+            key = WebShortcut::id,
+        ) { shortcut ->
+            ReorderableItem(reorderState, shortcut.id) { isDragging ->
+                val interactionSource = remember { MutableInteractionSource() }
+                ShortcutTile(
+                    shortcut = shortcut,
+                    modifier = Modifier
+                        .longPressDraggableHandle(
+                            enabled = managementMode,
+                            interactionSource = interactionSource,
+                            onDragStarted = {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            },
+                            onDragStopped = {
+                                store.replace(shortcuts)
+                                orderDirty = false
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            },
+                        )
+                        .zIndex(if (isDragging) 2f else 0f)
+                        .graphicsLayer {
+                            scaleX = if (isDragging) 1.04f else 1f
+                            scaleY = if (isDragging) 1.04f else 1f
+                            alpha = if (isDragging) 0.92f else 1f
+                        },
+                    managementMode = managementMode,
+                    onClick = {
+                        if (!managementMode) {
+                            if (shortcut.requiresVpn && !vpnConnected) {
+                                pendingVpnShortcut = shortcut
+                                Toast.makeText(
+                                    context,
+                                    "正在连接 VPN，成功后自动打开",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                                onConnectVpn()
+                            } else {
+                                openWebsite(context, shortcut.url)
+                            }
+                        }
+                    },
+                    onDelete = {
+                        pendingVpnShortcut = pendingVpnShortcut
+                            ?.takeUnless { it.id == shortcut.id }
+                        store.remove(shortcut.id)
+                        shortcuts = store.read()
+                    },
                 )
             }
         }
-        item {
-            ShortcutCard {
-                val tiles = shortcuts.map { it as WebShortcut? } + listOf(null)
-                tiles.chunked(3).forEach { rowItems ->
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        rowItems.forEach { shortcut ->
-                            if (shortcut == null) {
-                                AddShortcutTile(
-                                    modifier = Modifier.weight(1f),
-                                    onClick = { showAddDialog = true },
-                                )
-                            } else {
-                                ShortcutTile(
-                                    shortcut = shortcut,
-                                    modifier = Modifier.weight(1f),
-                                    onClick = {
-                                        if (shortcut.requiresVpn && !vpnConnected) {
-                                            pendingVpnShortcut = shortcut
-                                            Toast.makeText(
-                                                context,
-                                                "正在连接 VPN，成功后自动打开",
-                                                Toast.LENGTH_SHORT,
-                                            ).show()
-                                            onConnectVpn()
-                                        } else {
-                                            openWebsite(context, shortcut.url)
-                                        }
-                                    },
-                                    onDelete = {
-                                        pendingVpnShortcut = pendingVpnShortcut
-                                            ?.takeUnless { it.id == shortcut.id }
-                                        store.remove(shortcut.id)
-                                        shortcuts = store.read()
-                                    },
-                                )
-                            }
-                        }
-                        repeat(3 - rowItems.size) {
-                            Spacer(Modifier.weight(1f))
-                        }
-                    }
-                }
-                if (shortcuts.isEmpty()) {
-                    Text(
-                        "还没有网站，点击加号添加。",
-                        color = SuesColors.TertiaryText,
-                        fontSize = 11.sp,
-                    )
-                }
+        if (!managementMode) {
+            item(key = "add-shortcut") {
+                AddShortcutTile(
+                    modifier = Modifier,
+                    onClick = { showAddDialog = true },
+                )
             }
         }
-        item { Spacer(Modifier.size(16.dp)) }
+        if (shortcuts.isEmpty()) {
+            item(key = "shortcut-empty", span = { GridItemSpan(maxLineSpan) }) {
+                Text(
+                    "还没有网站，点击加号添加。",
+                    color = SuesColors.TertiaryText,
+                    fontSize = 11.sp,
+                )
+            }
+        }
+        item(key = "shortcut-bottom-space", span = { GridItemSpan(maxLineSpan) }) {
+            Spacer(Modifier.size(16.dp))
+        }
     }
 
     if (showAddDialog) {
@@ -208,6 +325,7 @@ private fun ShortcutCard(content: @Composable ColumnScope.() -> Unit) {
 private fun ShortcutTile(
     shortcut: WebShortcut,
     modifier: Modifier,
+    managementMode: Boolean,
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
@@ -236,17 +354,19 @@ private fun ShortcutTile(
                 Text("VPN", color = SuesColors.Secondary, fontSize = 8.sp)
             }
         }
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(5.dp)
-                .size(24.dp)
-                .clip(RoundedCornerShape(50))
-                .background(SuesColors.Error.copy(alpha = 0.18f))
-                .clickable(onClick = onDelete),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text("×", color = SuesColors.Error, fontSize = 15.sp)
+        if (managementMode) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(5.dp)
+                    .size(26.dp)
+                    .clip(RoundedCornerShape(50))
+                    .background(SuesColors.Error.copy(alpha = 0.2f))
+                    .clickable(onClick = onDelete),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text("×", color = SuesColors.Error, fontSize = 16.sp)
+            }
         }
     }
 }
@@ -264,6 +384,49 @@ private fun AddShortcutTile(modifier: Modifier, onClick: () -> Unit) {
     ) {
         Text("＋", color = SuesColors.Primary, fontSize = 34.sp)
         Text("添加网站", color = SuesColors.Primary, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun QuickLaunchTile(
+    name: String,
+    symbol: String,
+    modifier: Modifier,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .aspectRatio(0.82f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(SuesColors.CardAlt)
+            .border(1.dp, SuesColors.CardOutline, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(54.dp)
+                .clip(RoundedCornerShape(14.dp))
+                .background(SuesColors.PrimaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                symbol,
+                color = SuesColors.Primary,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Spacer(Modifier.size(7.dp))
+        Text(
+            name,
+            fontSize = 11.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
     }
 }
 

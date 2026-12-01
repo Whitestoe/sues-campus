@@ -57,11 +57,11 @@ components:
 - SMS read and receive: used only after the user enables the experimental parcel
   feature and grants permission. Matching and parsing happen locally; messages
   that do not match the parser are not stored.
-- Accessibility service: used only when the user enables the dormitory
-  electricity query. It reads and operates the Perfect Campus interface to open
-  the payment page, select the user's saved room, and read the remaining
-  electricity value. It is not used to collect passwords or messages from other
-  apps.
+- Accessibility service "SUES Campus Automation": used only when the user
+  initiates an electricity query, recharge flow, or accessibility-assisted
+  Qianxin VPN connection. It reads and operates the Perfect Campus or VPN
+  interface to complete that user-initiated action. It is not used to collect
+  passwords or messages from other apps.
 - Install unknown apps: requested only when the user chooses to download and
   install an APK update for this project. Android always requires confirmation
   and checks whether the old and new APKs have the same signing identity.

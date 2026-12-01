@@ -38,8 +38,10 @@ signing and installation.
 - Perfect Campus card balance and current-month transactions;
 - Chaoxing assignments, exams, and the most recent seven days of check-ins,
   with continuously updating remaining-time labels;
-- A standalone website-shortcut page with three icons per row, custom names,
-  uploaded images, first-character fallback icons, and per-item VPN requirements;
+- A convenient-entry page with three icons per row for Perfect Campus, VPN,
+  U净, and custom websites. Custom entries support names, uploaded images,
+  first-character fallback icons, per-item VPN requirements, managed drag
+  sorting, and deletion;
 - Read-only U净 washing, drying, and water-use records with monthly spending;
 - Local reminders for courses, exams, and tasks;
 - Local caching, manual refresh, and local data clearing;

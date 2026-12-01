@@ -183,7 +183,7 @@ private enum class Page(val label: String) {
     EXAMS("考试"),
     DELIVERY("快递"),
     LEARNING("学习通"),
-    WEBSITES("网站快捷"),
+    WEBSITES("便捷入口"),
     LAUNDRY("U净"),
     TOOLBOX("工具箱"),
     ACCOUNT("账户"),
@@ -571,6 +571,9 @@ private fun CampusApp(viewModel: CampusViewModel) {
                         modifier = Modifier.fillMaxSize(),
                         vpnConnected = vpnConnected,
                         onConnectVpn = { requestVpnAutomation() },
+                        onOpenPerfectCampus = { openPerfectCampus(context) },
+                        onOpenVpn = { openQiAnXinVpn(context) },
+                        onOpenUjing = { openUjing(context) },
                     )
                     Page.LAUNDRY -> LaundryPage(
                         viewModel = viewModel,
@@ -702,7 +705,7 @@ private fun CampusApp(viewModel: CampusViewModel) {
             text = {
                 Text(
                     "VPN 自动跳转、勾选协议和点击连接依赖无障碍服务。\n\n" +
-                        "如果“SUES 校园通”的无障碍开关不可用或显示为灰色，请先打开应用信息，" +
+                        "如果“SUES 校园通自动操作”的无障碍开关不可用或显示为灰色，请先打开应用信息，" +
                         "点击右上角菜单中的“允许受限设置”，再开启无障碍服务。"
                 )
             },
@@ -744,7 +747,7 @@ private fun CampusApp(viewModel: CampusViewModel) {
                     "Android 13 及以上会限制侧载应用启用无障碍服务。\n\n" +
                         "1. 点击下方“打开应用信息”\n" +
                         "2. 点击右上角菜单，选择“允许受限设置”\n" +
-                        "3. 返回后进入“无障碍设置”，开启“SUES 校园通”\n\n" +
+                        "3. 返回后进入“无障碍设置”，开启“SUES 校园通自动操作”\n\n" +
                         "该引导只显示一次，之后可在工具箱中重新查看。"
                 )
             },
@@ -1491,39 +1494,6 @@ private fun ToolboxPage(
         }
         item {
             CardBlock {
-                Text("便捷入口", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
-                        onClick = { openPerfectCampus(context) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp),
-                    ) { Text("完美校园") }
-                    OutlinedButton(
-                        onClick = { openQiAnXinVpn(context) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp),
-                    ) { Text("奇安信 VPN") }
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    OutlinedButton(
-                        onClick = { openUjing(context) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp),
-                    ) { Text("U净") }
-                    Spacer(Modifier.weight(1f))
-                }
-                Text(
-                    "桌面小组件：长按桌面 → 小组件 → SUES 下一节课。",
-                    color = SuesColors.TertiaryText,
-                    fontSize = 9.sp,
-                )
-            }
-        }
-        item {
-            CardBlock {
                 Text("版本更新", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     "从 GitHub Release 检查正式 Android 版本，并显示新版本号和简洁更新内容。",
@@ -1543,7 +1513,7 @@ private fun ToolboxPage(
                 Text("首次安装与无障碍", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     "Android 13 及以上若无法启用无障碍服务：先打开应用信息，点击右上角菜单" +
-                        "选择“允许受限设置”，再进入无障碍设置开启“SUES 校园通”。",
+                        "选择“允许受限设置”，再进入无障碍设置开启“SUES 校园通自动操作”。",
                     color = SuesColors.Notice,
                     fontSize = 10.sp,
                 )

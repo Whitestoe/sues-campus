@@ -70,6 +70,10 @@ class WebShortcutStore(context: Context) {
         write(read() + item)
     }
 
+    fun replace(items: List<WebShortcut>) {
+        write(items)
+    }
+
     fun remove(id: String) {
         val current = read()
         current.firstOrNull { it.id == id }?.iconPath?.let { runCatching { File(it).delete() } }
