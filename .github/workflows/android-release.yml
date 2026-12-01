@@ -94,17 +94,18 @@ jobs:
             fi
           fi
           LICENSE_ASSET="SUES-Campus-$VERSION_NAME-licenses.zip"
-          NOTES="$NOTES
-
----
-
-对应完整源码 / Corresponding source:
-https://github.com/${GITHUB_REPOSITORY}/tree/${GITHUB_REF_NAME}
-
-许可证与第三方声明 / License bundle:
-https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${LICENSE_ASSET}
-
-构建提交 / Build commit: \`${GITHUB_SHA}\`"
+          NOTES=$(printf '%s\n' \
+            "$NOTES" \
+            "" \
+            "---" \
+            "" \
+            "对应完整源码 / Corresponding source:" \
+            "https://github.com/${GITHUB_REPOSITORY}/tree/${GITHUB_REF_NAME}" \
+            "" \
+            "许可证与第三方声明 / License bundle:" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${LICENSE_ASSET}" \
+            "" \
+            "构建提交 / Build commit: \`${GITHUB_SHA}\`")
           printf '%s\n' "$NOTES" > release-notes.md
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" \

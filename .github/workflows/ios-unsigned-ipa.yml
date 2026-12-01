@@ -85,19 +85,20 @@ jobs:
           IPA="SUESCampus-$VERSION_NAME-unsigned.ipa"
           CHECKSUM="$IPA.sha256"
           LICENSES="SUESCampus-$VERSION_NAME-licenses.zip"
-          NOTES="SUES Campus iOS $VERSION_NAME 未签名 IPA。
-
-通过 SideStore 使用免费 Apple ID 签名安装。免费证书通常约 7 天到期，请按期续签。
-
----
-
-对应完整源码 / Corresponding source:
-https://github.com/${GITHUB_REPOSITORY}/tree/${GITHUB_REF_NAME}
-
-许可证与第三方声明 / License bundle:
-https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${LICENSES}
-
-构建提交 / Build commit: \`${GITHUB_SHA}\`"
+          NOTES=$(printf '%s\n' \
+            "SUES Campus iOS $VERSION_NAME 未签名 IPA。" \
+            "" \
+            "通过 SideStore 使用免费 Apple ID 签名安装。免费证书通常约 7 天到期，请按期续签。" \
+            "" \
+            "---" \
+            "" \
+            "对应完整源码 / Corresponding source:" \
+            "https://github.com/${GITHUB_REPOSITORY}/tree/${GITHUB_REF_NAME}" \
+            "" \
+            "许可证与第三方声明 / License bundle:" \
+            "https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/${LICENSES}" \
+            "" \
+            "构建提交 / Build commit: \`${GITHUB_SHA}\`")
           printf '%s\n' "$NOTES" > release-notes.md
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" \
