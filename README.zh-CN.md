@@ -25,7 +25,7 @@ iOS 免费签名和安装流程见
 ## 下载
 
 - [Android 最新正式版](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.0.2)
-- [iOS 最新未签名 IPA](https://github.com/Whitestoe/sues-campus/releases/download/ios-latest/SUESCampus-unsigned.ipa)
+- [iOS 最新版本化未签名 IPA](https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0)
 
 iOS 安装包未签名，需要使用 SideStore 或 Xcode 自行签名。安装前请阅读
 [iOS 安装说明](docs/IOS_INSTALL_SIDESTORE.md)。

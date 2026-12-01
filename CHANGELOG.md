@@ -9,6 +9,8 @@
 - 明确 Android Kotlin 与 iOS Swift 的开源来源及对应上游提交
 - 隐私说明扩展到 Android 和 iOS
 - 新增 Android/iOS 发布规范、贡献指南、行为准则及 Issue/PR 模板
+- Android 和 iOS Release 附带完整许可证归档及构建提交信息
+- iOS 改为仅通过不可变 `ios-v*` 标签发布正式构建
 
 ## [1.0.2] - 2026-12-01
 

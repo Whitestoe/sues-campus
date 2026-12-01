@@ -22,16 +22,15 @@ Program，也不需要 Mac。
 1. 按 SideStore 官方文档在电脑上生成配对文件。
 2. 将配对文件导入 iPhone 上的 SideStore。
 3. 在 SideStore 中使用自己的 Apple ID 完成首次登录和签名。
-4. 打开本仓库的 GitHub Actions，进入最新成功的
-   `Build unsigned iOS IPA` 运行记录，并记录该次构建的提交 SHA。
-5. 从 [iOS 最新未签名 IPA](https://github.com/Whitestoe/sues-campus/releases/download/ios-latest/SUESCampus-unsigned.ipa)
-   下载安装文件；也可以在 Actions Artifact 中下载 `SUESCampus-unsigned-ipa`。
+4. 打开 [iOS `ios-v0.1.0` Release](https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0)。
+5. 下载 `SUESCampus-0.1.0-unsigned.ipa` 和
+   `SUESCampus-0.1.0-licenses.zip`；也可以在对应 GitHub Actions 运行记录中下载
+   `SUESCampus-unsigned-ipa` 构建产物。
 6. 在 iPhone 上通过 SideStore 导入 `SUESCampus-unsigned.ipa`。
 7. 选择该 IPA，使用免费 Apple ID 签名并安装。
 
-`ios-latest` 是当前便利下载入口，可能随 `main` 更新。需要可复核的长期版本时，
-应优先使用 [iOS 发布规范](IOS_RELEASES.md) 中定义的 `ios-vX.Y.Z` Release 和
-对应源码归档。
+`ios-vX.Y.Z` 是不可变版本标签。Release 附带的 `SOURCE_COMMIT.txt` 记录构建提交，
+GitHub 自动生成的源码归档和许可证 ZIP 对应同一标签。
 
 ## 后续续签
 

@@ -59,5 +59,5 @@ Asset: SUESCampus-<MARKETING_VERSION>-unsigned.ipa
 5. 验证 IPA、源码提交和许可证文件属于同一版本；
 6. 发布后不得用另一提交构建的 IPA 覆盖该 Release 资产。
 
-`ios-latest` 只能作为指向已发布版本化 Release 的便利别名，不应持续用不同源码
-构建结果覆盖同一资产。
+主分支和工作流手动运行只生成 Actions 构建产物，不发布 Release。只有推送
+`ios-v*` 标签时才创建版本化 Release；禁止用另一提交的 IPA 覆盖既有版本资产。

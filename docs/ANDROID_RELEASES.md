@@ -26,7 +26,8 @@ SHA-256，校验成功后通过 `FileProvider` 打开 Android 系统安装器。
    ```
 
 4. `android-release.yml` 会构建签名 APK、运行测试和 lint、验证签名，并在
-   GitHub Releases 创建正式版本。
+   GitHub Releases 创建正式版本。工作流同时上传 APK 校验文件、许可证归档和构建
+   提交信息，并在 Release 正文中链接对应源码。
 
 ## 发布前检查
 

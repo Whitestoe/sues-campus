@@ -34,7 +34,7 @@ signing and installation.
 ## Downloads
 
 - [Latest Android release](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.0.2)
-- [Latest unsigned iOS IPA](https://github.com/Whitestoe/sues-campus/releases/download/ios-latest/SUESCampus-unsigned.ipa)
+- [Latest versioned unsigned iOS IPA](https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0)
 
 The iOS build is unsigned and requires SideStore or Xcode signing. See the
 [iOS installation guide](docs/IOS_INSTALL_SIDESTORE.md) before installing.
