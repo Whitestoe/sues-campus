@@ -112,6 +112,8 @@ struct RootView: View {
             ExamsView()
         case .learning:
             LearningView()
+        case .quickLinks:
+            QuickLinksView()
         case .ujing:
             UjingView()
         case .toolbox:

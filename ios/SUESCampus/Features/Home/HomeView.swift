@@ -76,14 +76,6 @@ struct HomeView: View {
                 .padding(16)
                 .padding(.bottom, 24)
             }
-            .refreshable {
-                if store.campusLoggedIn {
-                    await store.refreshCampusCard()
-                }
-                if store.ujingLoggedIn {
-                    await store.refreshUjing()
-                }
-            }
         }
         .appScreen()
         .task {

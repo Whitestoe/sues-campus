@@ -51,6 +51,14 @@ enum NotificationScheduler {
                 ))
             }
         }
+        if let order = snapshot.runningLaundry, order.estimatedEnd > Date() {
+            requests.append(request(
+                id: "laundry-\(order.orderId)",
+                title: "\(order.kind.rawValue)即将结束",
+                body: "\(order.storeName) · \(order.deviceNo)\n已到预计结束时间，请及时取出衣物。",
+                fireDate: order.estimatedEnd
+            ))
+        }
 
         for request in requests {
             try? await center.add(request)

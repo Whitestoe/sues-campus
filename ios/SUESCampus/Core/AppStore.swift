@@ -240,6 +240,7 @@ final class AppStore: ObservableObject {
             )
             persistSnapshot()
             ujingStatus = "U净已更新"
+            await NotificationScheduler.schedule(snapshot: snapshot)
         } catch {
             if error.localizedDescription.contains("登录") ||
                 error.localizedDescription.contains("401") {
@@ -256,6 +257,9 @@ final class AppStore: ObservableObject {
         secureStore.remove("ujing.session")
         snapshot.runningLaundry = nil
         persistSnapshot()
+        Task {
+            await NotificationScheduler.schedule(snapshot: snapshot)
+        }
     }
 
     func sendPerfectCampusCode(phone: String) async {
@@ -348,6 +352,7 @@ final class AppStore: ObservableObject {
         learningBusy = false
         learningLoggedIn = false
         learningStatus = ""
+        QuickLinkStore.shared.clear()
         persistWidgets()
         isDemoData = false
         statusMessage = "本地数据已清空"

@@ -6,6 +6,7 @@ enum AppPage: String, CaseIterable, Identifiable {
     case grades
     case exams
     case learning
+    case quickLinks
     case ujing
     case toolbox
     case account
@@ -19,6 +20,7 @@ enum AppPage: String, CaseIterable, Identifiable {
         case .grades: "成绩"
         case .exams: "考试"
         case .learning: "学习通"
+        case .quickLinks: "便捷入口"
         case .ujing: "U净"
         case .toolbox: "工具箱"
         case .account: "账户"
@@ -32,6 +34,7 @@ enum AppPage: String, CaseIterable, Identifiable {
         case .grades: "chart.bar.fill"
         case .exams: "doc.text.fill"
         case .learning: "graduationcap.fill"
+        case .quickLinks: "square.grid.2x2.fill"
         case .ujing: "washer.fill"
         case .toolbox: "wrench.and.screwdriver.fill"
         case .account: "person.crop.circle.fill"

@@ -39,10 +39,9 @@ signing and installation.
 - Perfect Campus card balance and current-month transactions;
 - Chaoxing assignments, exams, and the most recent seven days of check-ins,
   with continuously updating remaining-time labels;
-- A convenient-entry page with three icons per row for Perfect Campus, VPN,
-  U净, and custom websites. Custom entries support names, uploaded images,
-  first-character fallback icons, per-item VPN requirements, managed drag
-  sorting, and deletion;
+- Both platforms provide a three-column custom website shortcut page with
+  names, uploaded images, first-character fallback icons, per-item VPN
+  requirements, managed drag sorting, and deletion;
 - Read-only U净 washing, drying, and water-use records with monthly spending;
 - Local reminders for courses, exams, and tasks;
 - Local caching, manual refresh, and local data clearing;
@@ -59,6 +58,8 @@ and removes expired items from the home dashboard immediately.
 - Dormitory electricity query through the official Perfect Campus app and an
   Android accessibility service;
 - Qianxin VPN launch and accessibility-assisted connection;
+- Built-in Perfect Campus, VPN, and U净 app shortcuts, with automatic VPN
+  connection for website entries;
 - Optional “Chaoxing event monitor · test” switch, disabled by default;
 - In-app GitHub Release checks with accumulated notes across skipped versions;
   APK updates support background downloads, notification progress, SHA-256
@@ -84,6 +85,9 @@ still require user interaction.
   Android;
 - An unsigned IPA can be built by GitHub Actions and signed for free with
   SideStore;
+- Website shortcuts are available, but entries requiring VPN prompt the user to
+  connect manually because iOS cannot automatically detect or operate Qianxin
+  VPN;
 - No parcel parsing, dormitory electricity, accessibility automation, or VPN
   automation;
 - iOS does not allow third-party apps to read other apps’ notifications or SMS,
