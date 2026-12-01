@@ -353,6 +353,14 @@ class AndroidUpdateViewModel(application: Application) : AndroidViewModel(applic
     }
 
     fun dismiss() = hideDialog()
+
+    fun openFromNotification() {
+        if (state.release != null) {
+            state = state.copy(visible = true)
+        } else {
+            checkManually()
+        }
+    }
 }
 
 internal class AndroidUpdateClient(context: Context) {

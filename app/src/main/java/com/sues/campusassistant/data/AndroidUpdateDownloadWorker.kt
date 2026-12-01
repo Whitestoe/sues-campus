@@ -28,6 +28,8 @@ internal const val KEY_UPDATE_NOTES = "update_notes"
 internal const val KEY_UPDATE_PROGRESS = "update_progress"
 internal const val KEY_UPDATE_FILE_PATH = "update_file_path"
 internal const val KEY_UPDATE_ERROR = "update_error"
+internal const val ACTION_OPEN_UPDATE_DIALOG =
+    "com.sues.campusassistant.action.OPEN_UPDATE_DIALOG"
 
 class AndroidUpdateDownloadWorker(
     appContext: Context,
@@ -141,6 +143,7 @@ class AndroidUpdateDownloadWorker(
             applicationContext,
             0,
             Intent(applicationContext, MainActivity::class.java).apply {
+                action = ACTION_OPEN_UPDATE_DIALOG
                 addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,

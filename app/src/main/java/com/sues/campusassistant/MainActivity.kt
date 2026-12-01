@@ -85,6 +85,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -130,6 +131,7 @@ import com.sues.campusassistant.data.AcademicSyncStatus
 import com.sues.campusassistant.data.AcademicMetrics
 import com.sues.campusassistant.data.AccessibilityStatus
 import com.sues.campusassistant.data.AndroidUpdateViewModel
+import com.sues.campusassistant.data.ACTION_OPEN_UPDATE_DIALOG
 import com.sues.campusassistant.data.ClassTimeTable
 import com.sues.campusassistant.data.ElectricityAutomationStore
 import com.sues.campusassistant.data.expressParcelSections
@@ -206,14 +208,26 @@ class MainActivity : ComponentActivity() {
     private val viewModel: CampusViewModel by viewModels()
     private val vpnResumeHandler = Handler(Looper.getMainLooper())
     private var vpnResumeAttempts = 0
+    private var updateDialogRequest by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        if (savedInstanceState == null && intent?.action == ACTION_OPEN_UPDATE_DIALOG) {
+            updateDialogRequest++
+        }
         setContent {
             SuesTheme {
-                CampusApp(viewModel)
+                CampusApp(viewModel, updateDialogRequest)
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        if (intent.action == ACTION_OPEN_UPDATE_DIALOG) {
+            updateDialogRequest++
         }
     }
 
@@ -284,7 +298,7 @@ private fun SuesTheme(content: @Composable () -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CampusApp(viewModel: CampusViewModel) {
+private fun CampusApp(viewModel: CampusViewModel, updateDialogRequest: Int) {
     val updateViewModel: AndroidUpdateViewModel = viewModel()
     var pageName by rememberSaveable { mutableStateOf(Page.HOME.name) }
     var navigationVisible by rememberSaveable { mutableStateOf(false) }
@@ -310,6 +324,12 @@ private fun CampusApp(viewModel: CampusViewModel) {
     val scope = rememberCoroutineScope()
     var vpnConnected by remember { mutableStateOf(VpnStatus.isConnected(context)) }
     val lifecycleOwner = LocalLifecycleOwner.current
+
+    LaunchedEffect(updateDialogRequest) {
+        if (updateDialogRequest > 0) {
+            updateViewModel.openFromNotification()
+        }
+    }
 
     LaunchedEffect(Unit) {
         if (
@@ -2804,15 +2824,6 @@ private fun LearningSection(
                                 },
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Medium,
-                            )
-                        }
-                        if (item.detail.isNotBlank()) {
-                            Text(
-                                item.detail,
-                                color = SuesColors.TertiaryText,
-                                fontSize = 9.sp,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
                             )
                         }
                     }
