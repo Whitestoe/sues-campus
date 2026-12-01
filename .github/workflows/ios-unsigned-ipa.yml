@@ -3,13 +3,8 @@ name: Build unsigned iOS IPA
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
     tags:
       - "ios-v*"
-    paths:
-      - "ios/**"
-      - ".github/workflows/ios-unsigned-ipa.yml"
 
 permissions:
   contents: write
