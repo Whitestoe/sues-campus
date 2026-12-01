@@ -1,5 +1,15 @@
 # 更新日志
 
+## [Unreleased]
+
+### 文档与许可证
+
+- 根 README 调整为英文，并新增独立中文 `README.zh-CN.md`
+- 补齐 GPL、MIT 和 Apache-2.0 完整许可证文本
+- 明确 Android Kotlin 与 iOS Swift 的开源来源及对应上游提交
+- 隐私说明扩展到 Android 和 iOS
+- 新增 Android/iOS 发布规范、贡献指南、行为准则及 Issue/PR 模板
+
 ## [1.0.2] - 2026-12-01
 
 ### 修复

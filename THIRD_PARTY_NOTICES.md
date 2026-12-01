@@ -1,35 +1,65 @@
-# 第三方来源、依赖与许可证
+# Third-party sources, dependencies, and licenses
 
-本项目按 GNU General Public License v3.0（GPL-3.0，SPDX：`GPL-3.0-only`）
-发布，完整文本见 [LICENSE](LICENSE)。本文件汇总主要参考项目、直接依赖和已知
-许可证，不构成法律意见。
+This project is distributed under GNU General Public License v3.0 using the
+SPDX identifier `GPL-3.0-only`. The complete license texts are available in
+[LICENSES/](LICENSES/). This document records the upstream projects and
+dependencies used by the Android and iOS implementations. It is not legal
+advice.
 
-## 参考或改编项目
+## Referenced or adapted projects
 
-| 项目 | 用途 | 已知许可证 |
+| Project | Reviewed revision | SPDX license | Use in this project |
+| --- | --- | --- | --- |
+| [HsxMark/MySUES](https://github.com/HsxMark/MySUES) | [`69d66f3`](https://github.com/HsxMark/MySUES/commit/69d66f3beb8075f2b6cbca3dbfad99a9cdc47ffd) | `GPL-3.0` | Academic interface discovery, data structures, course, grade, and exam logic. Parts were reimplemented in Kotlin and then translated into Swift for iOS. |
+| [sweetcornna/university-helper](https://github.com/sweetcornna/university-helper) | [`78be73b`](https://github.com/sweetcornna/university-helper/commit/78be73bd93f606b089447463868b320c9d9dde8b) | `MIT` | Chaoxing login isolation, read-only endpoint behavior, and task field parsing references used by the Kotlin and Swift clients. |
+| [baijuqi/ujing-mini](https://github.com/baijuqi/ujing-mini) | [`80c940e`](https://github.com/baijuqi/ujing-mini/commit/80c940eeeb5aec4b2434a43b17e715a1ac996791) | `MIT` | U净 request headers, order fields, and read-only response parsing references used by the Kotlin and Swift clients. |
+| [Calvin-LL/Reorderable](https://github.com/Calvin-LL/Reorderable) | [`66de575`](https://github.com/Calvin-LL/Reorderable/commit/66de5751227c440bcdbd63acc94999231ed67487) | `Apache-2.0` | Android drag-and-drop dependency, version `3.1.0`. It is not linked into the iOS target. |
+
+The iOS application is a platform-specific Swift implementation of the same
+product behavior as the Android application. It does not embed the Flutter UI
+or runtime from MySUES and does not link the Android-only Reorderable library.
+
+## MIT copyright notices
+
+- `Copyright (c) 2024 Unified Sign-In Platform Contributors`
+- `Copyright (c) 2026 baijuqi`
+
+The complete MIT permission notice is in [LICENSES/MIT.txt](LICENSES/MIT.txt)
+and must remain with copies or substantial portions of the MIT-licensed work.
+
+## Android runtime dependencies
+
+| Component | Version | SPDX license |
 | --- | --- | --- |
-| [HsxMark/MySUES](https://github.com/HsxMark/MySUES) | 教务接口、数据结构、成绩、课程和考试业务设计参考；部分逻辑移植或改编为 Kotlin | GPL-3.0 |
-| [sweetcornna/university-helper](https://github.com/sweetcornna/university-helper) | 学习通登录隔离、只读接口和字段解析设计参考 | MIT |
-| [baijuqi/ujing-mini](https://github.com/baijuqi/ujing-mini) | U净请求头和订单字段行为参考 | MIT |
+| AndroidX Core KTX | `1.15.0` | `Apache-2.0` |
+| AndroidX Activity Compose | `1.9.3` | `Apache-2.0` |
+| AndroidX Lifecycle ViewModel Compose | `2.8.7` | `Apache-2.0` |
+| AndroidX WorkManager | `2.9.1` | `Apache-2.0` |
+| Jetpack Compose BOM | `2024.12.01` | `Apache-2.0` |
+| Material 3 | Managed by the Compose BOM | `Apache-2.0` |
+| OkHttp | `4.12.0` | `Apache-2.0` |
+| Calvin-LL/Reorderable | `3.1.0` | `Apache-2.0` |
 
-本项目未直接嵌入上述项目的 Flutter 页面、桌面运行时、蓝牙控制、支付或设备控制
-代码。从 GPL-3.0 项目移植或改编的内容继续受 GPL-3.0 约束，并保留原项目及贡献者
-的版权归属。
+The complete Apache License 2.0 text is in
+[LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt).
 
-## 直接运行时依赖
+## iOS platform dependencies
 
-| 组件 | 用途 | 已知许可证 |
-| --- | --- | --- |
-| [AndroidX Core](https://developer.android.com/jetpack/androidx) | Android 基础兼容组件 | Apache-2.0 |
-| [AndroidX Activity Compose](https://developer.android.com/jetpack/androidx/releases/activity) | Compose Activity 集成 | Apache-2.0 |
-| [AndroidX Lifecycle ViewModel Compose](https://developer.android.com/jetpack/androidx/releases/lifecycle) | 状态与 ViewModel 集成 | Apache-2.0 |
-| [Jetpack Compose](https://developer.android.com/compose) | Android 界面 | Apache-2.0 |
-| [Material 3](https://m3.material.io/) | Material Design 组件 | Apache-2.0 |
-| [OkHttp](https://square.github.io/okhttp/) | HTTP 客户端 | Apache-2.0 |
-| [Calvin-LL/Reorderable](https://github.com/Calvin-LL/Reorderable) | Compose 拖动排序 | Apache-2.0 |
+The iOS target is built with Apple-provided SwiftUI, WebKit, Security,
+CommonCrypto, CryptoKit, Foundation, and UserNotifications frameworks. The
+repository does not currently declare external Swift Package Manager,
+CocoaPods, or Carthage dependencies. Apple SDK terms remain separate from the
+open-source licenses listed in this document.
 
-## 使用说明
+## Distribution requirements
 
-各依赖的具体版本定义在 `app/build.gradle.kts`。如果分发该项目的修改版本或 APK，
-应同时遵守本项目及这些依赖的许可证、版权声明和 NOTICE 文件要求。第三方服务、
-接口和商标仍归其各自权利人所有。
+When distributing an APK, IPA, or modified source archive:
+
+- provide the corresponding complete source for the exact binary revision;
+- retain [LICENSE](LICENSE), [LICENSES/](LICENSES/), and this document;
+- preserve the upstream copyright and attribution notices listed above;
+- identify any modified files and the commit or tag used to build the binary.
+
+Original project code is Copyright (C) 2026 Whitestoe and is licensed under
+`GPL-3.0-only`. Third-party product names and services remain the property of
+their respective owners.

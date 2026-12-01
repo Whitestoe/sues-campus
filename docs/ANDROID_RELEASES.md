@@ -21,12 +21,25 @@ SHA-256，校验成功后通过 `FileProvider` 打开 Android 系统安装器。
 3. 创建与 `versionName` 一致的标签：
 
    ```bash
-   git tag android-v1.0.1
-   git push origin android-v1.0.1
+   git tag android-v1.0.2
+   git push origin android-v1.0.2
    ```
 
 4. `android-release.yml` 会构建签名 APK、运行测试和 lint、验证签名，并在
    GitHub Releases 创建正式版本。
+
+## 发布前检查
+
+- `versionCode`、`versionName`、README 和 CHANGELOG 保持一致；
+- 标签创建后不得删除并重新指向另一提交；
+- Release 必须可从同一标签获取完整源码；
+- Release 或附带归档必须包含 `LICENSE`、`LICENSES/` 和
+  `THIRD_PARTY_NOTICES.md`；
+- APK、SHA-256 文件和许可证归档均使用正式文件名；
+- 不使用个人账号、Cookie、token、真实寝室或短信内容作测试数据。
+
+GitHub 会为 Release 标签自动生成源码归档。发布者仍应在 Release 说明中提供源码、
+许可证和隐私说明入口。
 
 ## GitHub Actions Secrets
 

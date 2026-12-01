@@ -1,105 +1,144 @@
-# SUES 校园通
+# SUES Campus
 
-**简体中文** | [English](docs/README_EN.md)
+[简体中文](README.zh-CN.md) | **English**
 
-> **非官方项目。**本项目由独立开发者按个人学习、研究和自用目的开发与维护，
-> 与上海工程技术大学及完美校园、新开普、学习通、U净、美的、奇安信等第三方
-> 产品或服务不存在隶属、委托、授权或合作关系。项目按“现状”提供，不保证数据
-> 实时性、完整性、准确性或持续可用性。开源许可证合规不等于学校或第三方服务
-> 条款合规。本项目授予的权利以 GNU General Public License v3.0（GPL-3.0）为准。
+> **Unofficial project.** This app is independently developed and maintained for
+> personal learning, research, and private use. It is not affiliated with,
+> endorsed by, commissioned by, or operated in cooperation with Shanghai
+> University of Engineering Science or any third-party service mentioned in this
+> repository. The project is provided “as is”, without guarantees of real-time
+> availability, completeness, accuracy, or continued operation. Open-source
+> license compliance does not guarantee compliance with university or
+> third-party terms of service. Rights granted by this project are governed by
+> GNU General Public License v3.0 (GPL-3.0).
 
-> **AI 辅助开发声明。**本项目在需求分析、代码生成、重构、测试用例和文档编写
-> 过程中使用了生成式 AI 工具。项目的功能取舍、账号与数据处理规则、构建发布
-> 决定和实际设备验证由发布者负责。AI 输出可能存在错误、遗漏或安全风险，使用
-> 前应审阅源码并自行验证。本声明不改变本项目采用的 GPL-3.0 许可证、第三方版权声明，
-> 也不免除使用者遵守学校及第三方服务条款的责任。
+> **AI-assisted development disclosure.** Generative AI tools were used for
+> requirements analysis, code generation, refactoring, test cases, and
+> documentation. The publisher is responsible for feature decisions, account
+> and data handling rules, build and release decisions, and real-device
+> verification. AI output may contain errors, omissions, or security risks.
+> Review the source code and verify it independently before use. This
+> disclosure does not alter the project's GPL-3.0 license, third-party copyright
+> notices, or the user's responsibility to comply with university and
+> third-party terms of service.
 
-## 平台支持
+## Platform support
 
-- Android：`1.0.2` 正式版，提供完整功能；
-- iOS：`0.1.0`，已完成功能迁移与重构，尚未进行真机验证。
+- Android: `1.0.2` stable release with the full feature set;
+- iOS: `0.1.0`; feature migration and refactoring are complete, but real-device
+  verification has not yet been performed.
 
-iOS 免费签名和安装流程见
-[docs/IOS_INSTALL_SIDESTORE.md](docs/IOS_INSTALL_SIDESTORE.md)。
+See [docs/IOS_INSTALL_SIDESTORE.md](docs/IOS_INSTALL_SIDESTORE.md) for free iOS
+signing and installation.
 
-## 共同功能
+## Downloads
 
-- 左侧可收起导航和可配置首页组件；
-- 当前及未来课程表，支持按教学楼校准节次时间；
-- 本学期成绩、GPA、学分和考试安排；
-- 完美校园校园卡余额与本月交易；
-- 学习通作业、考试和最近 7 天签到，任务列表显示持续更新的剩余时间；
-- 双端提供每行三个图标的自定义网站快捷入口，支持名称、图片、名称首字占位、
-  按条目选择 VPN，以及管理模式拖动排序和删除；
-- U净洗衣、烘干、饮水只读记录与本月花费；
-- 课程、考试和事项本地提醒；
-- 本地缓存、手动刷新和数据清理；
-- 按窗口宽度切换组件列数、首页组件高度和侧边栏形态。
+- [Latest Android release](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.0.2)
+- [Latest unsigned iOS IPA](https://github.com/Whitestoe/sues-campus/releases/download/ios-latest/SUESCampus-unsigned.ipa)
 
-首页学习通紧凑组件在“最近作业、进行中签到、最近考试”之间轮换，显示数字倒计时、
-实际截止时间，并在事项到期后立即移出首页即时信息。
+The iOS build is unsigned and requires SideStore or Xcode signing. See the
+[iOS installation guide](docs/IOS_INSTALL_SIDESTORE.md) before installing.
 
-## Android 特有功能
+## Shared features
 
-- 校园快递测试功能：从符合规则的学校取件短信中提取货架号、地点和时间；
-- 宿舍余电查询：通过无障碍服务操作官方完美校园缴费页；
-- 奇安信 VPN 启动和无障碍辅助连接；
-- 便捷入口内置完美校园、VPN、U净应用跳转，并可按网站条目自动连接 VPN；
-- 可选的“学习通新事项监听 · 测试”开关，默认关闭；
-- 应用内检查 GitHub Release，汇总跨版本更新说明；APK 支持后台下载、通知栏进度、
-  SHA-256 校验和系统安装器更新；
-- Android 桌面小组件。
+- Collapsible side navigation and configurable home widgets;
+- Current and upcoming schedule with building-specific class times;
+- Current-semester grades, GPA, credits, and exam arrangements;
+- Perfect Campus card balance and current-month transactions;
+- Chaoxing assignments, exams, and the most recent seven days of check-ins,
+  with continuously updating remaining-time labels;
+- Both platforms provide a three-column custom website shortcut page with
+  names, uploaded images, first-character fallback icons, per-item VPN
+  requirements, managed drag sorting, and deletion;
+- Read-only U净 washing, drying, and water-use records with monthly spending;
+- Local reminders for courses, exams, and tasks;
+- Local caching, manual refresh, and local data clearing;
+- Responsive widget columns, widget heights, and sidebar behavior based on
+  available window width.
 
-学习通监听测试开启时，App 会尝试监听 `com.chaoxing.mobile` 的系统通知，以及包含
-学习通关键词的短信，命中后触发一次后台只读同步。该功能需要短信权限和学习通通知
-使用权，不保存通知或短信正文。学习通通知格式、短信来源、Cookie 和页面结构都可能
-变化，因此该功能可能失败，且不会进行固定间隔轮询。
+The compact Chaoxing home widget rotates through the nearest homework, active
+check-in, and nearest exam. It shows a numeric countdown and exact deadline,
+and removes expired items from the home dashboard immediately.
 
-后台刷新会复用前台同步保存的课程路由和作业入口。首次升级或重新登录后，应先打开
-学习通并完成一次前台同步；Cookie 失效、验证码或 anti-spider 验证仍需要用户介入。
+## Android-only features
 
-## iOS 功能范围
+- Experimental parcel pickup parsing from matching school SMS messages;
+- Dormitory electricity query through the official Perfect Campus app and an
+  Android accessibility service;
+- Qianxin VPN launch and accessibility-assisted connection;
+- Built-in Perfect Campus, VPN, and U净 app shortcuts, with automatic VPN
+  connection for website entries;
+- Optional “Chaoxing event monitor · test” switch, disabled by default;
+- In-app GitHub Release checks with accumulated notes across skipped versions;
+  APK updates support background downloads, notification progress, SHA-256
+  verification, and the Android system installer;
+- Android home-screen widget.
 
-- 与原 Android 版主体一致的信息查询、首页组件和本地提醒；
-- 可通过 GitHub Actions 生成未签名 IPA，并使用 SideStore 免费签名安装；
-- 自定义网站只提供访问入口；要求 VPN 的网站会提示先手动连接，iOS 不自动检测或
-  操作奇安信 VPN；
-- 不包含校园快递、宿舍余电、无障碍自动化或 VPN 自动操作；
-- iOS 不允许第三方 App 读取其他 App 的通知或短信，因此没有学习通通知监听和
-  Android 等价的即时后台触发；
-- iOS 后台刷新受系统调度限制，不能保证实时更新。
+When the monitor test is enabled, the app attempts to observe
+`com.chaoxing.mobile` system notifications and SMS messages containing
+Chaoxing-related keywords, then schedules one read-only background sync. It
+requires SMS permission and notification access, and does not store notification
+or SMS bodies. The feature may fail because notification formats, SMS sources,
+cookies, and page structures can change. It does not perform fixed-interval
+polling.
 
-## 数据与安全
+Background refresh reuses course routes and assignment entry URLs saved by the
+foreground WebView sync. After installation or re-login, complete one foreground
+Chaoxing sync first. Expired cookies, CAPTCHAs, and anti-spider verification
+still require user interaction.
 
-- App 不运营开发者控制的业务后端；
-- 教务账号和密码使用平台安全存储加密保存在本机；
-- 校园卡、U净和学习通会话仅保存在本机；
-- 课程、成绩、考试和交易记录缓存在本机，不上传到开发者服务器；
-- 校园快递只保存解析后的取件元数据，不保存原始短信正文；
-- 学习通监听测试不保存通知或短信正文；
-- 完美校园通常只允许一个有效会话，第三方登录可能使官方 App 下线；
-- 第三方接口变化时需要重新适配。
+## iOS scope
 
-完整说明见 [PRIVACY.md](docs/PRIVACY.md) 和
-[PRIVACY_EN.md](docs/PRIVACY_EN.md)。安全问题请按照
-[SECURITY.md](SECURITY.md) 使用私密漏洞报告，不要公开提交账号、Cookie、token
-或可复现的敏感数据。
+- Core information queries, home widgets, and local reminders shared with
+  Android;
+- An unsigned IPA can be built by GitHub Actions and signed for free with
+  SideStore;
+- Website shortcuts are available, but entries requiring VPN prompt the user to
+  connect manually because iOS cannot automatically detect or operate Qianxin
+  VPN;
+- No parcel parsing, dormitory electricity, accessibility automation, or VPN
+  automation;
+- iOS does not allow third-party apps to read other apps’ notifications or SMS,
+  so there is no Android-equivalent notification monitor or instant background
+  trigger;
+- iOS background refresh is scheduled by the operating system and cannot
+  guarantee real-time updates.
 
-## 构建
+## Data and security
 
-Android 需要 JDK 17+ 和 Android SDK Platform 36：
+- The app does not operate a developer-controlled business backend;
+- Academic credentials are encrypted using platform secure storage;
+- Campus card, U净, and Chaoxing sessions remain on the device;
+- Courses, grades, exams, and transaction records are cached locally and are not
+  uploaded to a developer server;
+- Parcel parsing stores only extracted pickup metadata, never original SMS
+  bodies;
+- The Chaoxing monitor test does not store notification or SMS bodies;
+- Perfect Campus usually allows only one active session, so third-party login may
+  sign out the official app;
+- Third-party interfaces may require updates when their fields change.
+
+See [docs/PRIVACY.md](docs/PRIVACY.md) and
+[docs/PRIVACY_EN.md](docs/PRIVACY_EN.md) for the complete disclosure. For
+security issues, follow [SECURITY.md](SECURITY.md) and use
+private vulnerability reporting. Never post credentials, cookies, tokens, or
+sensitive reproduction data publicly.
+
+## Build
+
+Android requirements: JDK 17+ and Android SDK Platform 36.
 
 ```powershell
 .\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
 ```
 
-APK 输出：
+The APK is written to:
 
 ```text
 app/build/outputs/apk/debug/app-debug.apk
 ```
 
-iOS 需要 macOS + Xcode，或使用仓库中的 GitHub Actions：
+iOS requires macOS + Xcode, or the repository’s GitHub Actions workflow:
 
 ```bash
 cd ios
@@ -117,18 +156,32 @@ xcodebuild \
   build
 ```
 
-## 开源许可
+## License
 
-本项目采用 GNU General Public License v3.0（GPL-3.0）。SPDX 许可证标识为
-`GPL-3.0-only`。完整文本见 [LICENSE](LICENSE)。分发修改版本或 APK 时，应同时提供
-对应完整源代码、构建方式、许可证文本和原有版权声明。第三方来源和依赖见
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+This project is licensed under GNU General Public License v3.0 (GPL-3.0). The
+SPDX license identifier is `GPL-3.0-only`. The complete text is in
+[LICENSE](LICENSE) and [LICENSES/](LICENSES/). If you distribute a modified
+version or binary, provide the
+corresponding complete source code, build instructions, license text, and
+existing copyright notices. Third-party sources and dependencies are listed in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-## 参考项目
+## Project documents
 
-- [HsxMark/MySUES](https://github.com/HsxMark/MySUES)：GPL-3.0，教务接口和业务设计；
-- [sweetcornna/university-helper](https://github.com/sweetcornna/university-helper)：
-  MIT，学习通只读接口和字段解析设计参考；
-- [baijuqi/ujing-mini](https://github.com/baijuqi/ujing-mini)：MIT，U净请求字段参考；
-- [Calvin-LL/Reorderable](https://github.com/Calvin-LL/Reorderable)：Apache-2.0，
-  Compose 拖动排序组件。
+- [Changelog](CHANGELOG.md)
+- [Android release process](docs/ANDROID_RELEASES.md)
+- [iOS release process](docs/IOS_RELEASES.md)
+- [Privacy and data handling](docs/PRIVACY_EN.md)
+- [Security policy](SECURITY.md)
+- [Contributing](CONTRIBUTING.md)
+
+## Credits
+
+- [HsxMark/MySUES](https://github.com/HsxMark/MySUES): GPL-3.0, academic
+  interfaces and business design;
+- [sweetcornna/university-helper](https://github.com/sweetcornna/university-helper):
+  MIT, Chaoxing read-only interfaces and field parsing design reference;
+- [baijuqi/ujing-mini](https://github.com/baijuqi/ujing-mini): MIT, U净 request
+  field reference;
+- [Calvin-LL/Reorderable](https://github.com/Calvin-LL/Reorderable):
+  Apache-2.0, Compose drag-and-drop component.
