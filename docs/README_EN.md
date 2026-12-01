@@ -24,7 +24,7 @@
 
 ## Platform support
 
-- Android: `1.0.1` stable release with the full feature set;
+- Android: `1.0.2` stable release with the full feature set;
 - iOS: `0.1.0`; feature migration and refactoring are complete, but real-device
   verification has not yet been performed.
 
