@@ -6,6 +6,7 @@ struct QuickLinksView: View {
     @StateObject private var links = QuickLinkStore.shared
     @State private var editing = false
     @State private var showingAdd = false
+    @State private var editingLink: QuickLink?
     @State private var dragging: QuickLink?
     @State private var pendingVpnLink: QuickLink?
 
@@ -24,7 +25,7 @@ struct QuickLinksView: View {
                                 .font(.title3.weight(.bold))
                             Text(
                                 editing
-                                    ? "长按图标拖动排序，点击 × 删除自定义网站。"
+                                    ? "点击图标编辑，长按图标拖动排序，点击 × 删除。"
                                     : "每行三个入口；自定义网站可设置图片和 VPN 要求。"
                             )
                                 .font(.caption)
@@ -47,6 +48,7 @@ struct QuickLinksView: View {
                             image: links.icon(for: item),
                             editing: editing,
                             onOpen: { open(item) },
+                            onEdit: { editingLink = item },
                             onDelete: { links.remove(item) }
                         )
                         .if(editing) { view in
@@ -104,12 +106,31 @@ struct QuickLinksView: View {
         }
         .appScreen()
         .sheet(isPresented: $showingAdd) {
-            AddQuickLinkView { name, url, requiresVpn, image in
+            QuickLinkEditorView(
+                existing: nil,
+                existingImage: nil
+            ) { name, url, requiresVpn, image, _ in
                 links.add(
                     name: name,
                     url: url,
                     requiresVpn: requiresVpn,
                     image: image
+                )
+            }
+            .presentationDetents([.medium, .large])
+        }
+        .sheet(item: $editingLink) { item in
+            QuickLinkEditorView(
+                existing: item,
+                existingImage: links.icon(for: item)
+            ) { name, url, requiresVpn, image, removeIcon in
+                links.update(
+                    item,
+                    name: name,
+                    url: url,
+                    requiresVpn: requiresVpn,
+                    image: image,
+                    removeIcon: removeIcon
                 )
             }
             .presentationDetents([.medium, .large])
@@ -157,41 +178,56 @@ private struct QuickLinkTile: View {
     let image: UIImage?
     let editing: Bool
     let onOpen: () -> Void
+    let onEdit: () -> Void
     let onDelete: () -> Void
 
     var body: some View {
         ZStack(alignment: .topTrailing) {
-            Button(action: onOpen) {
-                VStack(spacing: 7) {
-                    Group {
-                        if let image {
-                            Image(uiImage: image)
-                                .resizable()
-                                .scaledToFill()
-                        } else {
-                            ZStack {
-                                AppTheme.accent.opacity(0.16)
-                                Text(String(item.name.prefix(1)).uppercased())
-                                    .font(.system(size: 22, weight: .semibold))
-                                    .foregroundStyle(AppTheme.accent)
+            Button(action: editing ? onEdit : onOpen) {
+                GeometryReader { proxy in
+                    let iconSize = min(max(proxy.size.width * 0.52, 46), 72)
+                    let compact = proxy.size.width < 96
+                    VStack(spacing: compact ? 5 : 7) {
+                        ZStack(alignment: .topLeading) {
+                            Group {
+                                if let image {
+                                    Image(uiImage: image)
+                                        .resizable()
+                                        .scaledToFill()
+                                } else {
+                                    ZStack {
+                                        AppTheme.accent.opacity(0.16)
+                                        Text(String(item.name.prefix(1)).uppercased())
+                                            .font(.system(size: iconSize * 0.4, weight: .semibold))
+                                            .foregroundStyle(AppTheme.accent)
+                                    }
+                                }
+                            }
+                            .frame(width: iconSize, height: iconSize)
+                            .clipShape(RoundedRectangle(cornerRadius: 14))
+
+                            if item.requiresVpn {
+                                Text("VPN")
+                                    .font(.system(size: 8, weight: .semibold))
+                                    .foregroundStyle(AppTheme.gold)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 2)
+                                    .background(.black.opacity(0.6), in: Capsule())
+                                    .padding(3)
                             }
                         }
-                    }
-                    .frame(width: 54, height: 54)
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
 
-                    Text(item.name)
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.textPrimary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
-                    if item.requiresVpn {
-                        Text("VPN")
-                            .font(.system(size: 8, weight: .semibold))
-                            .foregroundStyle(AppTheme.gold)
+                        Text(item.name)
+                            .font(compact ? .caption2 : .caption)
+                            .foregroundStyle(AppTheme.textPrimary)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.78)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
                     }
+                    .padding(8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                .frame(maxWidth: .infinity)
                 .aspectRatio(0.82, contentMode: .fit)
                 .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 16))
                 .overlay {
@@ -200,7 +236,6 @@ private struct QuickLinkTile: View {
                 }
             }
             .buttonStyle(.plain)
-            .disabled(editing)
 
             if editing {
                 Button(action: onDelete) {
@@ -234,15 +269,30 @@ private struct QuickLinkDropDelegate: DropDelegate {
     }
 }
 
-private struct AddQuickLinkView: View {
+private struct QuickLinkEditorView: View {
     @Environment(\.dismiss) private var dismiss
-    let onSave: (String, String, Bool, UIImage?) -> Void
+    let existing: QuickLink?
+    let onSave: (String, String, Bool, UIImage?, Bool) -> Void
 
-    @State private var name = ""
-    @State private var url = ""
-    @State private var requiresVpn = false
+    @State private var name: String
+    @State private var url: String
+    @State private var requiresVpn: Bool
     @State private var photoItem: PhotosPickerItem?
     @State private var image: UIImage?
+    @State private var removeIcon = false
+
+    init(
+        existing: QuickLink?,
+        existingImage: UIImage?,
+        onSave: @escaping (String, String, Bool, UIImage?, Bool) -> Void
+    ) {
+        self.existing = existing
+        self.onSave = onSave
+        _name = State(initialValue: existing?.name ?? "")
+        _url = State(initialValue: existing?.url ?? "")
+        _requiresVpn = State(initialValue: existing?.requiresVpn ?? false)
+        _image = State(initialValue: existingImage)
+    }
 
     var body: some View {
         NavigationStack {
@@ -265,6 +315,13 @@ private struct AddQuickLinkView: View {
                     Text("未上传图片时显示网站名称第一个字。")
                         .font(.caption)
                         .foregroundStyle(AppTheme.textSecondary)
+                    if image != nil || (existing?.iconFileName != nil && !removeIcon) {
+                        Button("移除图标", role: .destructive) {
+                            image = nil
+                            removeIcon = true
+                            photoItem = nil
+                        }
+                    }
                 }
 
                 if requiresVpn {
@@ -275,7 +332,7 @@ private struct AddQuickLinkView: View {
                     }
                 }
             }
-            .navigationTitle("添加便捷入口")
+            .navigationTitle(existing == nil ? "添加便捷入口" : "编辑便捷入口")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -288,7 +345,8 @@ private struct AddQuickLinkView: View {
                             name.trimmingCharacters(in: .whitespacesAndNewlines),
                             normalized.absoluteString,
                             requiresVpn,
-                            image
+                            image,
+                            removeIcon
                         )
                         dismiss()
                     }
@@ -304,6 +362,7 @@ private struct AddQuickLinkView: View {
                     if let data = try? await item.loadTransferable(type: Data.self),
                        let value = UIImage(data: data) {
                         image = value
+                        removeIcon = false
                     }
                 }
             }

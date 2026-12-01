@@ -74,6 +74,14 @@ class WebShortcutStore(context: Context) {
         write(items)
     }
 
+    fun update(item: WebShortcut) {
+        write(read().map { if (it.id == item.id) item else it })
+    }
+
+    fun deleteIcon(path: String?) {
+        path?.let { runCatching { File(it).delete() } }
+    }
+
     fun remove(id: String) {
         val current = read()
         current.firstOrNull { it.id == id }?.iconPath?.let { runCatching { File(it).delete() } }

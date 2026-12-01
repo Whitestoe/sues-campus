@@ -43,6 +43,35 @@ final class QuickLinkStore: ObservableObject {
         persist()
     }
 
+    func update(
+        _ item: QuickLink,
+        name: String,
+        url: String,
+        requiresVpn: Bool,
+        image: UIImage?,
+        removeIcon: Bool = false
+    ) {
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        var updated = items[index]
+        updated.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        updated.url = url
+        updated.requiresVpn = requiresVpn
+
+        if let image {
+            if let old = updated.iconFileName {
+                try? FileManager.default.removeItem(at: iconURL(old))
+            }
+            updated.iconFileName = saveIcon(image, id: updated.id)
+        } else if removeIcon {
+            if let old = updated.iconFileName {
+                try? FileManager.default.removeItem(at: iconURL(old))
+            }
+            updated.iconFileName = nil
+        }
+        items[index] = updated
+        persist()
+    }
+
     func move(from source: QuickLink, to target: QuickLink) {
         guard source != target,
               let from = items.firstIndex(of: source),
