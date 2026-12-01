@@ -22,13 +22,10 @@
 > notices, or the user's responsibility to comply with university and
 > third-party terms of service.
 
-## Status
+## Platform support
 
-- Android: `0.28.16`, `versionCode 164`
-- iOS: SwiftUI foundation, version `0.1.0`
-- Android uses Kotlin, Jetpack Compose, and Material 3
-- iOS uses SwiftUI and WebKit
-- Both platforms use GPL-3.0
+- Android: full-featured build;
+- iOS: information queries, home widgets, and local reminders.
 
 See [IOS_INSTALL_SIDESTORE.md](IOS_INSTALL_SIDESTORE.md) for free iOS
 signing and installation.
@@ -39,9 +36,10 @@ signing and installation.
 - Current and upcoming schedule with building-specific class times;
 - Current-semester grades, GPA, credits, and exam arrangements;
 - Perfect Campus card balance and current-month transactions;
-- Chaoxing assignments, exams, and the most recent seven days of check-ins;
-- A standalone website-shortcut page with custom names, icons, and per-item VPN
-  requirements;
+- Chaoxing assignments, exams, and the most recent seven days of check-ins,
+  with continuously updating remaining-time labels;
+- A standalone website-shortcut page with three icons per row, custom names,
+  uploaded images, first-character fallback icons, and per-item VPN requirements;
 - Read-only U净 washing, drying, and water-use records with monthly spending;
 - Local reminders for courses, exams, and tasks;
 - Local caching, manual refresh, and local data clearing;
@@ -59,10 +57,9 @@ and removes expired items from the home dashboard immediately.
   Android accessibility service;
 - Qianxin VPN launch and accessibility-assisted connection;
 - Optional “Chaoxing event monitor · test” switch, disabled by default;
-- Daily GitHub Release checks, with the manual update entry located in the
-  toolbox. Notes accumulate across skipped versions. APK downloads run through
-  WorkManager with notification progress, and SHA-256 is verified before
-  handing the file to the Android installer;
+- In-app GitHub Release checks with accumulated notes across skipped versions;
+  APK updates support background downloads, notification progress, SHA-256
+  verification, and the Android system installer;
 - Android home-screen widget.
 
 When the monitor test is enabled, the app attempts to observe
@@ -110,8 +107,6 @@ See [PRIVACY.md](PRIVACY.md) and [PRIVACY_EN.md](PRIVACY_EN.md) for the complete
 disclosure. For security issues, follow [SECURITY.md](../SECURITY.md) and use
 private vulnerability reporting. Never post credentials, cookies, tokens, or
 sensitive reproduction data publicly.
-
-See [CHANGELOG.md](../CHANGELOG.md) for user-facing version changes.
 
 ## Build
 
