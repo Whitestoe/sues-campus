@@ -353,6 +353,26 @@ private fun CampusApp(viewModel: CampusViewModel) {
         }
     }
 
+    LaunchedEffect(
+        viewModel.laundryOrder?.orderId,
+        viewModel.laundryOrder?.fetchedAt,
+        viewModel.laundryOrder?.remainSeconds,
+        viewModel.laundryLoggedIn,
+    ) {
+        val order = viewModel.laundryOrder
+        if (!viewModel.laundryLoggedIn || order?.running != true) return@LaunchedEffect
+        val finishAt = LaundryReminderScheduler.finishAtMillis(order) ?: return@LaunchedEffect
+        val waitMs = (finishAt - System.currentTimeMillis() + 2_000L).coerceAtLeast(2_000L)
+        delay(waitMs)
+        if (
+            viewModel.laundryLoggedIn &&
+            viewModel.laundryOrder?.orderId == order.orderId &&
+            viewModel.laundryOrder?.running == true
+        ) {
+            viewModel.refreshLaundry(silent = true)
+        }
+    }
+
     fun requestVpnAutomation(mode: AcademicSyncMode? = null) {
         if (!AccessibilityStatus.isEnabled(context)) {
             pendingVpnMode = mode

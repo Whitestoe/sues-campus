@@ -32,12 +32,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,7 +63,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import com.sues.campusassistant.CampusViewModel
-import com.sues.campusassistant.data.AcademicSyncStatus
 import com.sues.campusassistant.ui.home.model.HomeWidgetActions
 import com.sues.campusassistant.ui.home.model.HomeWidgetId
 import com.sues.campusassistant.ui.home.model.HomeWidgetPlacement
@@ -82,7 +79,6 @@ import kotlinx.coroutines.delay
  * 首页：按窗口宽度自适应的原子组件网格 + 布局编辑。
  * 组件只接收 HomeWidgetRenderState；拖拽期间只更新预览顺序，松手后才保存。
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun HomeScreen(
     viewModel: CampusViewModel,
@@ -298,17 +294,7 @@ fun HomeScreen(
             compactCellWidth,
             density.fontScale,
         )
-        PullToRefreshBox(
-            isRefreshing = !layoutMode &&
-                (viewModel.busy || AcademicSyncStatus.running || viewModel.laundryBusy),
-            onRefresh = {
-                if (!layoutMode && !AcademicSyncStatus.running) {
-                    if (viewModel.loggedIn) viewModel.refresh()
-                    viewModel.refreshLaundry(silent = true)
-                }
-            },
-            modifier = Modifier.fillMaxSize(),
-        ) {
+        Box(Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -600,14 +586,6 @@ fun HomeScreen(
                 Button(onClick = { pickerVisible = true }) {
                     Text("＋ 添加模块")
                 }
-            }
-        }
-    }
-    LaunchedEffect(viewModel.laundryOrder?.orderId, viewModel.laundryLoggedIn) {
-        if (viewModel.laundryLoggedIn && viewModel.laundryOrder?.running == true) {
-            while (true) {
-                delay(30_000)
-                viewModel.refreshLaundry(silent = true)
             }
         }
     }
