@@ -24,7 +24,7 @@
 
 ## Status
 
-- Android: `0.28.15`, `versionCode 163`
+- Android: `0.28.16`, `versionCode 164`
 - iOS: SwiftUI foundation, version `0.1.0`
 - Android uses Kotlin, Jetpack Compose, and Material 3
 - iOS uses SwiftUI and WebKit
@@ -40,6 +40,8 @@ signing and installation.
 - Current-semester grades, GPA, credits, and exam arrangements;
 - Perfect Campus card balance and current-month transactions;
 - Chaoxing assignments, exams, and the most recent seven days of check-ins;
+- A standalone website-shortcut page with custom names, icons, and per-item VPN
+  requirements;
 - Read-only U净 washing, drying, and water-use records with monthly spending;
 - Local reminders for courses, exams, and tasks;
 - Local caching, manual refresh, and local data clearing;

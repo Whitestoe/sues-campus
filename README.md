@@ -16,7 +16,7 @@
 
 ## 当前状态
 
-- Android：`0.28.15`，`versionCode 163`
+- Android：`0.28.16`，`versionCode 164`
 - iOS：SwiftUI 基础版，版本 `0.1.0`
 - Android 使用 Kotlin、Jetpack Compose 和 Material 3
 - iOS 使用 SwiftUI 和 WebKit
@@ -32,6 +32,7 @@ iOS 免费签名和安装流程见
 - 本学期成绩、GPA、学分和考试安排；
 - 完美校园校园卡余额与本月交易；
 - 学习通作业、考试和最近 7 天签到；
+- 独立网站快捷入口，支持自定义名称、图标和按条目选择 VPN；
 - U净洗衣、烘干、饮水只读记录与本月花费；
 - 课程、考试和事项本地提醒；
 - 本地缓存、手动刷新和数据清理；

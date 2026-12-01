@@ -139,12 +139,14 @@ import com.sues.campusassistant.ui.home.formatCredit
 import com.sues.campusassistant.ui.home.formatGpa
 import com.sues.campusassistant.ui.home.formatLaundryCountdown
 import com.sues.campusassistant.ui.home.formatSigned
+import com.sues.campusassistant.ui.home.remainingTimeLabel
 import com.sues.campusassistant.ui.home.model.HomeWidgetId
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
 import com.sues.campusassistant.ui.theme.SuesColors
 import com.sues.campusassistant.ui.theme.DialogDismissButton
 import com.sues.campusassistant.ui.theme.suesScreenBackground
 import com.sues.campusassistant.ui.update.AndroidUpdateHost
+import com.sues.campusassistant.ui.webshortcuts.WebShortcutsPage
 import com.sues.campusassistant.data.VpnStatus
 import com.sues.campusassistant.model.AcademicSnapshot
 import com.sues.campusassistant.model.CampusCard
@@ -181,6 +183,7 @@ private enum class Page(val label: String) {
     EXAMS("考试"),
     DELIVERY("快递"),
     LEARNING("学习通"),
+    WEBSITES("网站快捷"),
     LAUNDRY("U净"),
     TOOLBOX("工具箱"),
     ACCOUNT("账户"),
@@ -563,6 +566,11 @@ private fun CampusApp(viewModel: CampusViewModel) {
                         modifier = Modifier.fillMaxSize(),
                         onOpen = { context.startActivity(LearningWebActivity.intent(context)) },
                         onAccounts = { pageName = Page.ACCOUNT.name },
+                    )
+                    Page.WEBSITES -> WebShortcutsPage(
+                        modifier = Modifier.fillMaxSize(),
+                        vpnConnected = vpnConnected,
+                        onConnectVpn = { requestVpnAutomation() },
                     )
                     Page.LAUNDRY -> LaundryPage(
                         viewModel = viewModel,
@@ -1498,12 +1506,15 @@ private fun ToolboxPage(
                             .height(42.dp),
                     ) { Text("奇安信 VPN") }
                 }
-                OutlinedButton(
-                    onClick = { openUjing(context) },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(42.dp),
-                ) { Text("U净") }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedButton(
+                        onClick = { openUjing(context) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(42.dp),
+                    ) { Text("U净") }
+                    Spacer(Modifier.weight(1f))
+                }
                 Text(
                     "桌面小组件：长按桌面 → 小组件 → SUES 下一节课。",
                     color = SuesColors.TertiaryText,
@@ -2448,6 +2459,13 @@ private fun LearningPage(
     onAccounts: () -> Unit,
 ) {
     val snapshot = viewModel.learningSnapshot
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(1_000)
+            nowMillis = System.currentTimeMillis()
+        }
+    }
     val lifecycleOwner = LocalLifecycleOwner.current
     var refreshing by remember { mutableStateOf(false) }
     DisposableEffect(lifecycleOwner) {
@@ -2527,6 +2545,7 @@ private fun LearningPage(
                     title = "待交作业",
                     items = homeworks,
                     emptyText = "暂无需要处理的作业",
+                    nowMillis = nowMillis,
                 )
             }
             item {
@@ -2534,6 +2553,7 @@ private fun LearningPage(
                     title = "考试",
                     items = exams,
                     emptyText = "暂无待考或待查看考试",
+                    nowMillis = nowMillis,
                 )
             }
             item {
@@ -2541,6 +2561,7 @@ private fun LearningPage(
                     title = "签到",
                     items = signIns,
                     emptyText = "暂无进行中或近期签到",
+                    nowMillis = nowMillis,
                 )
             }
             item { Spacer(Modifier.height(16.dp)) }
@@ -2717,6 +2738,7 @@ private fun LearningSection(
     title: String,
     items: List<LearningItem>,
     emptyText: String,
+    nowMillis: Long,
 ) {
     CardBlock {
         Row(
@@ -2761,6 +2783,27 @@ private fun LearningSection(
                             color = if (item.active) SuesColors.Success else SuesColors.SecondaryText,
                             fontSize = 10.sp,
                         )
+                        item.eventAt?.let { eventAt ->
+                            val pastLabel = when (item.kind) {
+                                LearningItemKind.HOMEWORK -> "已截止"
+                                LearningItemKind.SIGN_IN -> "签到已结束"
+                                LearningItemKind.EXAM -> "考试已开始"
+                            }
+                            Text(
+                                remainingTimeLabel(
+                                    eventAt = eventAt,
+                                    nowMillis = nowMillis,
+                                    pastLabel = pastLabel,
+                                ),
+                                color = if (eventAt > nowMillis) {
+                                    SuesColors.Primary
+                                } else {
+                                    SuesColors.TertiaryText
+                                },
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Medium,
+                            )
+                        }
                         if (item.detail.isNotBlank()) {
                             Text(
                                 item.detail,

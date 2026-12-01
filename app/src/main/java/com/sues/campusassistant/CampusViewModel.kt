@@ -34,6 +34,7 @@ import com.sues.campusassistant.data.UjingException
 import com.sues.campusassistant.data.UjingState
 import com.sues.campusassistant.data.UjingStore
 import com.sues.campusassistant.data.WebSessionCleaner
+import com.sues.campusassistant.data.WebShortcutStore
 import com.sues.campusassistant.model.CampusCard
 import com.sues.campusassistant.model.ElectricityReading
 import com.sues.campusassistant.model.ExpressParcel
@@ -56,6 +57,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     private val navigationOrderStore = NavigationOrderStore(application)
     private val expressStore = ExpressSmsStore(application)
     private val ujingStore = UjingStore(application)
+    private val webShortcutStore = WebShortcutStore(application)
     private val ujingClient = UjingClient()
     private var session: PerfectCampusSession? = store.read()
     private var ujingState: UjingState? = ujingStore.read()
@@ -599,6 +601,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         LearningReminderScheduler.clear(context)
         LearningBackgroundScheduler.cancel(context)
         LaundryReminderScheduler.clear(context)
+        webShortcutStore.clear()
         AndroidUpdateStorage.clear(context)
         WebSessionCleaner.clearAll(context)
 

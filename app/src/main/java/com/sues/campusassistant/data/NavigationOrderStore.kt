@@ -50,6 +50,7 @@ class NavigationOrderStore(context: Context) {
             "EXAMS",
             "DELIVERY",
             "LEARNING",
+            "WEBSITES",
             "LAUNDRY",
             "TOOLBOX",
             "ACCOUNT",

@@ -1,0 +1,468 @@
+package com.sues.campusassistant.ui.webshortcuts
+
+import android.content.Intent
+import android.graphics.BitmapFactory
+import android.net.Uri
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.sues.campusassistant.data.WebShortcut
+import com.sues.campusassistant.data.WebShortcutStore
+import com.sues.campusassistant.ui.theme.DialogDismissButton
+import com.sues.campusassistant.ui.theme.SuesColors
+import com.sues.campusassistant.ui.theme.suesScreenBackground
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+@Composable
+fun WebShortcutsPage(
+    modifier: Modifier,
+    vpnConnected: Boolean,
+    onConnectVpn: () -> Unit,
+) {
+    val context = LocalContext.current
+    val store = remember(context) { WebShortcutStore(context) }
+    var shortcuts by remember { mutableStateOf(store.read()) }
+    var showAddDialog by remember { mutableStateOf(false) }
+    var pendingVpnShortcut by remember { mutableStateOf<WebShortcut?>(null) }
+
+    LaunchedEffect(vpnConnected, pendingVpnShortcut?.id) {
+        val pending = pendingVpnShortcut ?: return@LaunchedEffect
+        if (vpnConnected) {
+            openWebsite(context, pending.url)
+            pendingVpnShortcut = null
+        }
+    }
+    LaunchedEffect(pendingVpnShortcut?.id) {
+        if (pendingVpnShortcut == null) return@LaunchedEffect
+        delay(30_000)
+        if (!com.sues.campusassistant.data.VpnStatus.isConnected(context)) {
+            pendingVpnShortcut = null
+            Toast.makeText(context, "VPN 连接超时，未打开网站", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    LazyColumn(
+        modifier = modifier
+            .fillMaxSize()
+            .suesScreenBackground()
+            .padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item { Spacer(Modifier.size(4.dp)) }
+        item {
+            ShortcutCard {
+                Text("网站快捷", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "保存常用网站。每行三个入口，可上传自定义图标，并单独选择打开前是否需要连接 VPN。",
+                    color = SuesColors.SecondaryText,
+                    fontSize = 10.sp,
+                )
+            }
+        }
+        item {
+            ShortcutCard {
+                val tiles = shortcuts.map { it as WebShortcut? } + listOf(null)
+                tiles.chunked(3).forEach { rowItems ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        rowItems.forEach { shortcut ->
+                            if (shortcut == null) {
+                                AddShortcutTile(
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { showAddDialog = true },
+                                )
+                            } else {
+                                ShortcutTile(
+                                    shortcut = shortcut,
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        if (shortcut.requiresVpn && !vpnConnected) {
+                                            pendingVpnShortcut = shortcut
+                                            Toast.makeText(
+                                                context,
+                                                "正在连接 VPN，成功后自动打开",
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                            onConnectVpn()
+                                        } else {
+                                            openWebsite(context, shortcut.url)
+                                        }
+                                    },
+                                    onDelete = {
+                                        pendingVpnShortcut = pendingVpnShortcut
+                                            ?.takeUnless { it.id == shortcut.id }
+                                        store.remove(shortcut.id)
+                                        shortcuts = store.read()
+                                    },
+                                )
+                            }
+                        }
+                        repeat(3 - rowItems.size) {
+                            Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+                if (shortcuts.isEmpty()) {
+                    Text(
+                        "还没有网站，点击加号添加。",
+                        color = SuesColors.TertiaryText,
+                        fontSize = 11.sp,
+                    )
+                }
+            }
+        }
+        item { Spacer(Modifier.size(16.dp)) }
+    }
+
+    if (showAddDialog) {
+        AddWebShortcutDialog(
+            onDismiss = { showAddDialog = false },
+            onSave = { name, url, requiresVpn, iconUri ->
+                val shortcutId = WebShortcutStore.newId()
+                val iconPath = iconUri?.let { uri ->
+                    withContext(Dispatchers.IO) { store.saveIcon(uri, shortcutId) }
+                }
+                if (iconUri != null && iconPath == null) {
+                    Toast.makeText(context, "图标读取失败，将使用文字图标", Toast.LENGTH_SHORT).show()
+                }
+                store.add(
+                    WebShortcut(
+                        id = shortcutId,
+                        name = name,
+                        url = url,
+                        requiresVpn = requiresVpn,
+                        iconPath = iconPath,
+                    )
+                )
+                shortcuts = store.read()
+                showAddDialog = false
+            },
+        )
+    }
+}
+
+@Composable
+private fun ShortcutCard(content: @Composable ColumnScope.() -> Unit) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = SuesColors.Surface),
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun ShortcutTile(
+    shortcut: WebShortcut,
+    modifier: Modifier,
+    onClick: () -> Unit,
+    onDelete: () -> Unit,
+) {
+    Box(modifier = modifier.aspectRatio(0.82f)) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .clip(RoundedCornerShape(16.dp))
+                .background(SuesColors.CardAlt)
+                .border(1.dp, SuesColors.CardOutline, RoundedCornerShape(16.dp))
+                .clickable(onClick = onClick)
+                .padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            ShortcutIcon(shortcut, Modifier.size(54.dp))
+            Spacer(Modifier.size(7.dp))
+            Text(
+                shortcut.name,
+                fontSize = 11.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+            if (shortcut.requiresVpn) {
+                Text("VPN", color = SuesColors.Secondary, fontSize = 8.sp)
+            }
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(5.dp)
+                .size(24.dp)
+                .clip(RoundedCornerShape(50))
+                .background(SuesColors.Error.copy(alpha = 0.18f))
+                .clickable(onClick = onDelete),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text("×", color = SuesColors.Error, fontSize = 15.sp)
+        }
+    }
+}
+
+@Composable
+private fun AddShortcutTile(modifier: Modifier, onClick: () -> Unit) {
+    Column(
+        modifier = modifier
+            .aspectRatio(0.82f)
+            .clip(RoundedCornerShape(16.dp))
+            .border(1.dp, SuesColors.CardOutline, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text("＋", color = SuesColors.Primary, fontSize = 34.sp)
+        Text("添加网站", color = SuesColors.Primary, fontSize = 10.sp)
+    }
+}
+
+@Composable
+private fun ShortcutIcon(shortcut: WebShortcut, modifier: Modifier) {
+    val bitmap = remember(shortcut.iconPath) {
+        shortcut.iconPath?.let { path ->
+            runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
+        }
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = shortcut.name,
+            contentScale = ContentScale.Crop,
+            modifier = modifier.clip(RoundedCornerShape(14.dp)),
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(SuesColors.PrimaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                shortcut.name.trim().firstOrNull()?.toString()?.uppercase() ?: "?",
+                color = SuesColors.Primary,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AddWebShortcutDialog(
+    onDismiss: () -> Unit,
+    onSave: suspend (String, String, Boolean, Uri?) -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var name by remember { mutableStateOf("") }
+    var url by remember { mutableStateOf("") }
+    var requiresVpn by remember { mutableStateOf(false) }
+    var iconUri by remember { mutableStateOf<Uri?>(null) }
+    var saving by remember { mutableStateOf(false) }
+    val iconPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.GetContent()
+    ) { uri -> iconUri = uri }
+    val normalizedUrl = normalizeWebsiteUrl(url)
+
+    AlertDialog(
+        onDismissRequest = { if (!saving) onDismiss() },
+        title = { Text("添加网站快捷") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SelectedIconPreview(name = name, uri = iconUri, modifier = Modifier.size(58.dp))
+                    Column(Modifier.weight(1f)) {
+                        OutlinedButton(
+                            onClick = { iconPicker.launch("image/*") },
+                            enabled = !saving,
+                        ) { Text("选择图标图片") }
+                        Text(
+                            "不上传时显示网站名称第一个字。",
+                            color = SuesColors.TertiaryText,
+                            fontSize = 9.sp,
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it.take(30) },
+                    label = { Text("网站名称") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = url,
+                    onValueChange = { url = it.take(500) },
+                    label = { Text("网站地址") },
+                    placeholder = { Text("https://example.com") },
+                    isError = url.isNotBlank() && normalizedUrl == null,
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("打开前连接 VPN", fontSize = 13.sp)
+                        Text(
+                            "未连接时会跳转奇安信 VPN，连接成功后自动打开网站。",
+                            color = SuesColors.SecondaryText,
+                            fontSize = 9.sp,
+                        )
+                    }
+                    Switch(
+                        checked = requiresVpn,
+                        onCheckedChange = { requiresVpn = it },
+                        enabled = !saving,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val validUrl = normalizedUrl ?: return@Button
+                    saving = true
+                    scope.launch {
+                        onSave(name.trim(), validUrl, requiresVpn, iconUri)
+                    }
+                },
+                enabled = !saving && name.isNotBlank() && normalizedUrl != null,
+            ) { Text(if (saving) "保存中…" else "保存") }
+        },
+        dismissButton = {
+            DialogDismissButton(
+                text = "取消",
+                enabled = !saving,
+                onClick = {
+                    if (!saving) {
+                        iconUri = null
+                        onDismiss()
+                    }
+                },
+            )
+        },
+    )
+}
+
+@Composable
+private fun SelectedIconPreview(name: String, uri: Uri?, modifier: Modifier) {
+    val context = LocalContext.current
+    val bitmap = remember(uri) {
+        uri?.let {
+            runCatching {
+                context.contentResolver.openInputStream(it)?.use { stream ->
+                    BitmapFactory.decodeStream(stream)
+                }
+            }.getOrNull()
+        }
+    }
+    if (bitmap != null) {
+        Image(
+            bitmap = bitmap.asImageBitmap(),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier.clip(RoundedCornerShape(14.dp)),
+        )
+    } else {
+        Box(
+            modifier = modifier
+                .clip(RoundedCornerShape(14.dp))
+                .background(SuesColors.PrimaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                name.trim().firstOrNull()?.toString()?.uppercase() ?: "?",
+                color = SuesColors.Primary,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+    }
+}
+
+private fun normalizeWebsiteUrl(value: String): String? {
+    val trimmed = value.trim()
+    if (trimmed.isBlank()) return null
+    val withScheme = if (trimmed.startsWith("http://") || trimmed.startsWith("https://")) {
+        trimmed
+    } else {
+        "https://$trimmed"
+    }
+    val uri = runCatching { Uri.parse(withScheme) }.getOrNull() ?: return null
+    return withScheme.takeIf {
+        uri.scheme in setOf("http", "https") && !uri.host.isNullOrBlank()
+    }
+}
+
+private fun openWebsite(context: android.content.Context, url: String) {
+    val normalized = normalizeWebsiteUrl(url)
+    if (normalized == null) {
+        Toast.makeText(context, "网站地址无效", Toast.LENGTH_SHORT).show()
+        return
+    }
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(normalized))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }.onFailure {
+        Toast.makeText(context, "没有可用于打开网站的浏览器", Toast.LENGTH_SHORT).show()
+    }
+}

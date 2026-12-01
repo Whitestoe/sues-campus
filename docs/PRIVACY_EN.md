@@ -32,6 +32,9 @@ components:
   summaries, and U净 orders: cached locally for display and offline use.
 - Dormitory query path, home-widget layout, navigation order, reminder settings,
   and feature switches: stored locally.
+- Website shortcuts: names, URLs, per-item VPN requirements, and user-selected
+  icons are stored in the app's private directory. Clearing local data removes
+  both the configuration and icon files.
 - GitHub Release update packages: downloaded from this project's official
   releases into the app's private directory, verified with SHA-256, and handed
   to the Android system installer. WorkManager continues the download in the
