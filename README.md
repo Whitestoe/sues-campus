@@ -24,7 +24,7 @@
 
 ## Platform support
 
-- Android: `1.0.4` stable release with the full feature set;
+- Android: `1.0.5` stable release with the full feature set;
 - iOS: `0.1.0`; feature migration and refactoring are complete, but real-device
   verification has not yet been performed.
 
@@ -33,7 +33,7 @@ signing and installation.
 
 ## Downloads
 
-- [Latest Android release](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.0.4)
+- [Latest Android release](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.0.5)
 - [Latest versioned unsigned iOS IPA](https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0)
 
 The iOS build is unsigned and requires SideStore or Xcode signing. See the

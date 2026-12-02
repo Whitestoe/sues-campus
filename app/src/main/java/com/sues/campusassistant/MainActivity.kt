@@ -1136,13 +1136,13 @@ private fun PermissionTile(
 ) {
     Column(
         modifier = modifier
-            .height(78.dp)
+            .heightIn(min = 84.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(SuesColors.CardAlt)
             .border(1.dp, SuesColors.CardOutline, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 9.dp),
-        verticalArrangement = Arrangement.Center,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         Text(
@@ -1150,7 +1150,13 @@ private fun PermissionTile(
             color = if (enabled) SuesColors.Success else SuesColors.Notice,
             fontSize = 10.sp,
         )
-        Text(detail, color = SuesColors.TertiaryText, fontSize = 9.sp, maxLines = 1)
+        Text(
+            detail,
+            color = SuesColors.TertiaryText,
+            fontSize = 9.sp,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -1987,6 +1993,75 @@ private fun ToolboxPage(
         }
         item {
             CardBlock {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "学习通新事项监听 · 测试",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        val monitorStatus = when {
+                            viewModel.learningMonitorPendingEnable ->
+                                "等待通知使用权，监听尚未开启"
+                            !viewModel.learningMonitorSmsGranted ->
+                                "短信权限未开启，监听未生效"
+                            !viewModel.learningNotificationAccessGranted ->
+                                "通知使用权未开启，监听未生效"
+                            !viewModel.learningMonitorEnabled ->
+                                "默认关闭"
+                            !viewModel.appNotificationsAllowed ->
+                                "监听已开启；校园通通知已关闭，提醒不可见"
+                            else -> "已开启，可能失败"
+                        }
+                        Text(
+                            monitorStatus,
+                            color = when {
+                                viewModel.learningMonitorEffective &&
+                                    viewModel.appNotificationsAllowed -> SuesColors.Success
+                                viewModel.learningMonitorEnabled ||
+                                    viewModel.learningMonitorPendingEnable ||
+                                    !viewModel.learningMonitorSmsGranted ||
+                                    !viewModel.learningNotificationAccessGranted ->
+                                    SuesColors.Notice
+                                else -> SuesColors.TertiaryText
+                            },
+                            fontSize = 10.sp,
+                        )
+                    }
+                    Switch(
+                        checked = viewModel.learningMonitorEnabled,
+                        onCheckedChange = { enabled ->
+                            if (!enabled) {
+                                viewModel.updateLearningMonitor(false)
+                            } else {
+                                when (viewModel.requestLearningMonitorEnable()) {
+                                    LearningMonitorEnableResult.NEEDS_SMS_PERMISSION ->
+                                        learningMonitorPermissionLauncher.launch(
+                                            arrayOf(
+                                                Manifest.permission.READ_SMS,
+                                                Manifest.permission.RECEIVE_SMS,
+                                            )
+                                        )
+                                    LearningMonitorEnableResult.NEEDS_NOTIFICATION_ACCESS ->
+                                        openLearningMonitorNotificationSettings()
+                                    LearningMonitorEnableResult.ENABLED -> Unit
+                                }
+                            }
+                        },
+                    )
+                }
+                Text(
+                    "测试功能：监听学习通通知或关键词短信并触发刷新，可能失败。",
+                    color = SuesColors.Notice,
+                    fontSize = 10.sp,
+                )
+            }
+        }
+        item {
+            CardBlock {
                 Text("导航栏与排序", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     "首页固定在最前，长按整行排序，开关控制显隐；工具箱、账户固定保留。",
@@ -2114,75 +2189,6 @@ private fun ToolboxPage(
                         fontSize = 9.sp,
                     )
                 }
-            }
-        }
-        item {
-            CardBlock {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "学习通新事项监听 · 测试",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        val monitorStatus = when {
-                            viewModel.learningMonitorPendingEnable ->
-                                "等待通知使用权，监听尚未开启"
-                            !viewModel.learningMonitorSmsGranted ->
-                                "短信权限未开启，监听未生效"
-                            !viewModel.learningNotificationAccessGranted ->
-                                "通知使用权未开启，监听未生效"
-                            !viewModel.learningMonitorEnabled ->
-                                "默认关闭"
-                            !viewModel.appNotificationsAllowed ->
-                                "监听已开启；校园通通知已关闭，提醒不可见"
-                            else -> "已开启，可能失败"
-                        }
-                        Text(
-                            monitorStatus,
-                            color = when {
-                                viewModel.learningMonitorEffective &&
-                                    viewModel.appNotificationsAllowed -> SuesColors.Success
-                                viewModel.learningMonitorEnabled ||
-                                    viewModel.learningMonitorPendingEnable ||
-                                    !viewModel.learningMonitorSmsGranted ||
-                                    !viewModel.learningNotificationAccessGranted ->
-                                    SuesColors.Notice
-                                else -> SuesColors.TertiaryText
-                            },
-                            fontSize = 10.sp,
-                        )
-                    }
-                    Switch(
-                        checked = viewModel.learningMonitorEnabled,
-                        onCheckedChange = { enabled ->
-                            if (!enabled) {
-                                viewModel.updateLearningMonitor(false)
-                            } else {
-                                when (viewModel.requestLearningMonitorEnable()) {
-                                    LearningMonitorEnableResult.NEEDS_SMS_PERMISSION ->
-                                        learningMonitorPermissionLauncher.launch(
-                                            arrayOf(
-                                                Manifest.permission.READ_SMS,
-                                                Manifest.permission.RECEIVE_SMS,
-                                            )
-                                        )
-                                    LearningMonitorEnableResult.NEEDS_NOTIFICATION_ACCESS ->
-                                        openLearningMonitorNotificationSettings()
-                                    LearningMonitorEnableResult.ENABLED -> Unit
-                                }
-                            }
-                        },
-                    )
-                }
-                Text(
-                    "测试功能：监听学习通通知或关键词短信并触发刷新，可能失败。",
-                    color = SuesColors.Notice,
-                    fontSize = 10.sp,
-                )
             }
         }
         item {

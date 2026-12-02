@@ -80,18 +80,16 @@ jobs:
           NOTES=""
           if [ -f CHANGELOG.md ]; then
             NOTES=$(awk -v heading="## [$VERSION_NAME]" '
-              index($0, heading) == 1 { found=1; next }
-              found && /^## \[/ { exit }
-              found { print }
+              index($0, heading) == 1 { version=1; next }
+              version && /^## \[/ { exit }
+              version && /<!-- android-release-notes:start -->/ { android=1; next }
+              version && /<!-- android-release-notes:end -->/ { exit }
+              version && android { print }
             ' CHANGELOG.md)
           fi
           if [ -z "$NOTES" ]; then
-            PREVIOUS_TAG=$(git describe --tags --abbrev=0 "$GITHUB_REF_NAME^" 2>/dev/null || true)
-            if [ -n "$PREVIOUS_TAG" ]; then
-              NOTES=$(git log --pretty=format:'- %s' "$PREVIOUS_TAG..$GITHUB_REF_NAME")
-            else
-              NOTES="- 首个 Android 正式版本"
-            fi
+            echo "::error::CHANGELOG.md 缺少 $VERSION_NAME 的 Android 专用更新说明区段" >&2
+            exit 1
           fi
           LICENSE_ASSET="SUES-Campus-$VERSION_NAME-licenses.zip"
           NOTES=$(printf '%s\n' \

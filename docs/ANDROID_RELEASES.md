@@ -21,13 +21,24 @@ SHA-256，校验成功后通过 `FileProvider` 打开 Android 系统安装器。
 3. 创建与 `versionName` 一致的标签：
 
    ```bash
-   git tag android-v1.0.4
-   git push origin android-v1.0.4
+   git tag android-v1.0.5
+   git push origin android-v1.0.5
    ```
 
 4. `android-release.yml` 会构建签名 APK、运行测试和 lint、验证签名，并在
    GitHub Releases 创建正式版本。工作流同时上传 APK 校验文件、许可证归档和构建
    提交信息，并在 Release 正文中链接对应源码。
+
+版本日志必须使用以下 Android 专用标记包围 App 内更新说明。工作流只提取这段内容，
+缺少标记时会拒绝发布，避免 Android 更新详情混入 iOS 事项。
+
+```markdown
+<!-- android-release-notes:start -->
+### 修复
+
+- Android 用户可见的更新内容
+<!-- android-release-notes:end -->
+```
 
 ## 发布前检查
 

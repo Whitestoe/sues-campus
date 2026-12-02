@@ -154,4 +154,19 @@ class AndroidReleaseParserTest {
 
         assertEquals("修复\n修复页面卡住", notes)
     }
+
+    @Test
+    fun `更新说明排除 Apple 平台内容`() {
+        val notes = AndroidReleaseParser.conciseReleaseNotes(
+            """
+            ### 修复
+            - 修复权限卡片文字裁切
+            - iOS 工具箱新增反馈入口
+            - 修复 Android 更新检查
+            - TestFlight 版本说明不应出现
+            """.trimIndent()
+        )
+
+        assertEquals("修复\n修复权限卡片文字裁切\n修复 Android 更新检查", notes)
+    }
 }

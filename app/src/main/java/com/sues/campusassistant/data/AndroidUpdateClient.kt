@@ -48,6 +48,10 @@ internal object AndroidReleaseParser {
     private val tagPattern = Regex("""^android-v(\d+\.\d+\.\d+)$""")
     private val apkPattern = Regex("""^SUES-Campus-(\d+\.\d+\.\d+)\.apk$""")
     private val sha256Pattern = Regex("""^[0-9a-fA-F]{64}$""")
+    private val nonAndroidPlatformPattern = Regex(
+        """\b(iOS|iPhone|iPad|Apple|Xcode|TestFlight|IPA|Swift|Keychain|WebKit)\b""",
+        RegexOption.IGNORE_CASE,
+    )
 
     fun latest(json: String, currentVersion: String): AndroidAppRelease? {
         val releases = JSONArray(json)
@@ -147,7 +151,8 @@ internal object AndroidReleaseParser {
                     it.startsWith(
                         "https://github.com/Whitestoe/sues-campus/tree/",
                         ignoreCase = true,
-                    )
+                    ) ||
+                    nonAndroidPlatformPattern.containsMatchIn(it)
             }
             .toList()
             .dropWhile { heading ->
