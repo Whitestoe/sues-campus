@@ -2,10 +2,13 @@ package com.sues.campusassistant
 
 import android.app.Application
 import android.Manifest
+import android.app.AlarmManager
 import android.content.pm.PackageManager
+import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -44,6 +47,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
+
+enum class LearningMonitorEnableResult {
+    ENABLED,
+    NEEDS_SMS_PERMISSION,
+    NEEDS_NOTIFICATION_ACCESS,
+}
 
 class CampusViewModel(application: Application) : AndroidViewModel(application) {
     private val store = SessionStore(application)
@@ -127,6 +136,35 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         LearningMonitorStore.isEnabled(application)
     )
         private set
+    var learningMonitorSmsGranted by mutableStateOf(hasExpressSmsPermission(application))
+        private set
+    var learningNotificationAccessGranted by mutableStateOf(
+        hasNotificationListenerAccess(application)
+    )
+        private set
+    var appNotificationsAllowed by mutableStateOf(
+        NotificationManagerCompat.from(application).areNotificationsEnabled()
+    )
+        private set
+    var installUnknownAppsAllowed by mutableStateOf(
+        application.packageManager.canRequestPackageInstalls()
+    )
+        private set
+    var exactAlarmAllowed by mutableStateOf(
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            application.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+    )
+        private set
+    var learningMonitorPendingEnable by mutableStateOf(
+        LearningMonitorStore.hasPendingEnable(application)
+    )
+        private set
+    var permissionNotice by mutableStateOf("")
+        private set
+    val learningMonitorEffective: Boolean
+        get() = learningMonitorEnabled &&
+            learningMonitorSmsGranted &&
+            learningNotificationAccessGranted
     var laundryReminderEnabled by mutableStateOf(
         LaundryReminderScheduler.isEnabled(application)
     )
@@ -216,15 +254,27 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
 
     fun onResume() {
         val context = getApplication<Application>()
-        accessibilityEnabled = AccessibilityStatus.isEnabled(context)
+        val previousAccessibility = accessibilityEnabled
+        val previousSms = learningMonitorSmsGranted
+        val previousNotificationAccess = learningNotificationAccessGranted
+        val previousAppNotifications = appNotificationsAllowed
+        val previousInstallUnknownApps = installUnknownAppsAllowed
+        val previousExactAlarm = exactAlarmAllowed
+        val previousExpressEnabled = expressFeatureEnabled
+        val previousLearningMonitorEnabled = learningMonitorEnabled
+        refreshPermissionState(context)
         electricityFeatureEnabled = ElectricityAutomationStore.readFeatureEnabled(context)
+        val electricityWasEnabled = electricityFeatureEnabled
+        if (electricityFeatureEnabled && !accessibilityEnabled) {
+            ElectricityAutomationStore.writeFeatureEnabled(context, false)
+            electricityFeatureEnabled = false
+        }
         electricityReading = ElectricityAutomationStore.readResult(context)
         roomPath = ElectricityAutomationStore.readRoomPath(context)
         academicSnapshot = academicStore.read()
         learningSnapshot = learningStore.read()
         expressFeatureEnabled = ExpressFeatureStore.isEnabled(context)
-        expressSmsPermissionGranted = hasExpressSmsPermission(context)
-        if (expressFeatureEnabled && !expressSmsPermissionGranted) {
+        if (expressFeatureEnabled && !learningMonitorSmsGranted) {
             ExpressFeatureStore.writeEnabled(context, false)
             expressFeatureEnabled = false
         }
@@ -234,8 +284,98 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         courseRemindersEnabled = AcademicReminderScheduler.isCourseEnabled(context)
         examRemindersEnabled = AcademicReminderScheduler.isExamEnabled(context)
         learningHomeworkRemindersEnabled = LearningReminderScheduler.isHomeworkEnabled(context)
-        learningMonitorEnabled = LearningMonitorStore.isEnabled(context)
         laundryReminderEnabled = LaundryReminderScheduler.isEnabled(context)
+        val remindersWereEnabled = courseRemindersEnabled ||
+            examRemindersEnabled ||
+            learningHomeworkRemindersEnabled ||
+            laundryReminderEnabled
+        if (
+            !appNotificationsAllowed &&
+            remindersWereEnabled
+        ) {
+            AcademicReminderScheduler.setCourseEnabled(context, academicSnapshot, false)
+            AcademicReminderScheduler.setExamEnabled(context, academicSnapshot, false)
+            LearningReminderScheduler.setHomeworkEnabled(context, learningSnapshot, false)
+            LaundryReminderScheduler.clear(context)
+            courseRemindersEnabled = false
+            examRemindersEnabled = false
+            learningHomeworkRemindersEnabled = false
+            laundryReminderEnabled = false
+        }
+        if (learningMonitorPendingEnable) {
+            if (learningMonitorSmsGranted && learningNotificationAccessGranted) {
+                LearningMonitorStore.setPendingEnable(context, false)
+                LearningMonitorStore.setEnabled(context, true)
+                learningMonitorPendingEnable = false
+                learningMonitorEnabled = true
+                message = "学习通新事项监听测试已开启，可能失败"
+            } else {
+                LearningMonitorStore.setEnabled(context, false)
+                learningMonitorPendingEnable = false
+                learningMonitorEnabled = false
+                message = "学习通监听未开启：需要短信权限和通知使用权"
+            }
+        } else {
+            val persistedEnabled = LearningMonitorStore.isEnabled(context)
+            if (
+                persistedEnabled &&
+                (!learningMonitorSmsGranted || !learningNotificationAccessGranted)
+            ) {
+                LearningMonitorStore.setEnabled(context, false)
+                LearningBackgroundScheduler.cancel(context)
+                learningMonitorEnabled = false
+                message = "学习通监听已关闭：短信权限或通知使用权已失效"
+            } else {
+                learningMonitorEnabled = persistedEnabled
+            }
+        }
+        val permissionChanges = buildList {
+            if (
+                (previousAccessibility && !accessibilityEnabled) ||
+                (electricityWasEnabled && !accessibilityEnabled)
+            ) {
+                add("无障碍服务已关闭，宿舍余电功能已停用")
+            } else if (!previousAccessibility && accessibilityEnabled) {
+                add("无障碍服务已恢复，请按需重新开启宿舍余电")
+            }
+            if (
+                (previousSms && !learningMonitorSmsGranted) ||
+                (
+                    (previousExpressEnabled || previousLearningMonitorEnabled) &&
+                        !learningMonitorSmsGranted
+                    )
+            ) {
+                add("短信权限已关闭，校园快递和学习通短信监听已停用")
+            } else if (!previousSms && learningMonitorSmsGranted) {
+                add("短信权限已恢复，请按需重新开启相关监听")
+            }
+            if (
+                (previousNotificationAccess && !learningNotificationAccessGranted) ||
+                (previousLearningMonitorEnabled && !learningNotificationAccessGranted)
+            ) {
+                add("通知使用权已关闭，学习通通知监听已停用")
+            } else if (!previousNotificationAccess && learningNotificationAccessGranted) {
+                add("通知使用权已恢复，请按需重新开启学习通监听")
+            }
+            if (!appNotificationsAllowed && remindersWereEnabled) {
+                add("校园通通知权限已关闭，所有事项提醒已停用")
+            } else if (!previousAppNotifications && appNotificationsAllowed) {
+                add("校园通通知权限已恢复，请按需重新开启事项提醒")
+            }
+            if (previousInstallUnknownApps && !installUnknownAppsAllowed) {
+                add("安装未知应用权限已关闭，自动更新暂时无法安装")
+            } else if (!previousInstallUnknownApps && installUnknownAppsAllowed) {
+                add("安装未知应用权限已恢复")
+            }
+            if (previousExactAlarm && !exactAlarmAllowed) {
+                add("精确提醒权限已关闭，提醒可能延迟")
+            } else if (!previousExactAlarm && exactAlarmAllowed) {
+                add("精确提醒权限已恢复")
+            }
+        }
+        if (permissionChanges.isNotEmpty()) {
+            permissionNotice = permissionChanges.joinToString("；")
+        }
         AcademicReminderScheduler.refresh(context, academicSnapshot)
         LearningReminderScheduler.refresh(context, learningSnapshot)
         NextClassWidgetProvider.updateAll(context)
@@ -374,16 +514,54 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun updateLearningMonitor(enabled: Boolean) {
+    fun requestLearningMonitorEnable(): LearningMonitorEnableResult {
         val context = getApplication<Application>()
-        LearningMonitorStore.setEnabled(context, enabled)
-        learningMonitorEnabled = enabled
-        if (!enabled) LearningBackgroundScheduler.cancel(context)
-        message = if (enabled) {
-            "学习通新事项监听测试已开启，可能失败"
-        } else {
-            "学习通新事项监听测试已关闭"
+        refreshPermissionState(context)
+        if (!learningMonitorSmsGranted) {
+            LearningMonitorStore.setPendingEnable(context, false)
+            LearningMonitorStore.setEnabled(context, false)
+            learningMonitorPendingEnable = false
+            learningMonitorEnabled = false
+            LearningBackgroundScheduler.cancel(context)
+            return LearningMonitorEnableResult.NEEDS_SMS_PERMISSION
         }
+        if (!learningNotificationAccessGranted) {
+            LearningMonitorStore.setEnabled(context, false)
+            LearningMonitorStore.setPendingEnable(context, true)
+            learningMonitorPendingEnable = true
+            learningMonitorEnabled = false
+            LearningBackgroundScheduler.cancel(context)
+            message = "通知使用权未开启，学习通监听尚未生效"
+            return LearningMonitorEnableResult.NEEDS_NOTIFICATION_ACCESS
+        }
+        LearningMonitorStore.setPendingEnable(context, false)
+        LearningMonitorStore.setEnabled(context, true)
+        learningMonitorPendingEnable = false
+        learningMonitorEnabled = true
+        message = "学习通新事项监听测试已开启，可能失败"
+        return LearningMonitorEnableResult.ENABLED
+    }
+
+    fun updateLearningMonitor(enabled: Boolean) {
+        if (enabled) {
+            requestLearningMonitorEnable()
+            return
+        }
+        val context = getApplication<Application>()
+        LearningMonitorStore.setPendingEnable(context, false)
+        LearningMonitorStore.setEnabled(context, false)
+        learningMonitorPendingEnable = false
+        learningMonitorEnabled = false
+        LearningBackgroundScheduler.cancel(context)
+        message = "学习通新事项监听测试已关闭"
+    }
+
+    fun refreshPermissions() {
+        refreshPermissionState(getApplication())
+    }
+
+    fun clearPermissionNotice() {
+        permissionNotice = ""
     }
 
     fun updateLaundryReminder(enabled: Boolean) {
@@ -633,6 +811,8 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         examRemindersEnabled = false
         learningHomeworkRemindersEnabled = false
         learningMonitorEnabled = false
+        learningMonitorPendingEnable = false
+        permissionNotice = ""
         laundryReminderEnabled = LaundryReminderScheduler.isEnabled(context)
         laundryLoggedIn = false
         laundryPhoneMasked = ""
@@ -651,6 +831,22 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
             PackageManager.PERMISSION_GRANTED &&
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECEIVE_SMS) ==
             PackageManager.PERMISSION_GRANTED
+
+    private fun hasNotificationListenerAccess(context: Application): Boolean =
+        NotificationManagerCompat.getEnabledListenerPackages(context)
+            .contains(context.packageName)
+
+    private fun refreshPermissionState(context: Application) {
+        accessibilityEnabled = AccessibilityStatus.isEnabled(context)
+        learningMonitorSmsGranted = hasExpressSmsPermission(context)
+        expressSmsPermissionGranted = learningMonitorSmsGranted
+        learningNotificationAccessGranted = hasNotificationListenerAccess(context)
+        appNotificationsAllowed =
+            NotificationManagerCompat.from(context).areNotificationsEnabled()
+        installUnknownAppsAllowed = context.packageManager.canRequestPackageInstalls()
+        exactAlarmAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+            context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+    }
 
     private fun authenticate(block: () -> PerfectCampusSession) {
         if (busy) return

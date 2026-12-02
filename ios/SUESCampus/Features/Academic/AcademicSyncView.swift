@@ -111,6 +111,22 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         self.password = password
     }
 
+    func webView(
+        _ webView: WKWebView,
+        decidePolicyFor navigationAction: WKNavigationAction,
+        decisionHandler: @escaping (WKNavigationActionPolicy) -> Void
+    ) {
+        if navigationAction.targetFrame?.isMainFrame == false {
+            decisionHandler(.allow)
+            return
+        }
+        let url = navigationAction.request.url
+        let host = url?.host?.lowercased() ?? ""
+        let allowed = url?.scheme == "https" &&
+            (host == "sues.edu.cn" || host.hasSuffix(".sues.edu.cn"))
+        decisionHandler(allowed ? .allow : .cancel)
+    }
+
     func startSync() {
         guard let webView else { return }
         syncing = true

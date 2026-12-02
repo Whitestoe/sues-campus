@@ -1,16 +1,40 @@
 import SwiftUI
+import UIKit
 
 struct ToolboxView: View {
     @EnvironmentObject private var store: AppStore
+    @Environment(\.scenePhase) private var scenePhase
     @State private var message = ""
+    @State private var notificationsAllowed = false
+    @State private var knownNotificationPermission: Bool?
 
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
                 PageHeader(title: "工具箱", subtitle: "通知、演示数据和受限功能说明")
 
+                SectionCard(title: "权限管理", badge: "系统设置") {
+                    LazyVGrid(
+                        columns: [
+                            GridItem(.flexible(), spacing: 10),
+                            GridItem(.flexible(), spacing: 10)
+                        ],
+                        spacing: 10
+                    ) {
+                        PermissionTile(
+                            title: "通知权限",
+                            detail: "事项与洗衣提醒",
+                            enabled: notificationsAllowed
+                        ) {
+                            if let url = URL(string: UIApplication.openSettingsURLString) {
+                                UIApplication.shared.open(url)
+                            }
+                        }
+                    }
+                }
+
                 SectionCard(title: "事项提醒", badge: "本地通知") {
-                    Text("课程提前 15 分钟，考试和学习通事项提前 2 小时。iOS 后台刷新不保证准时，提醒以本地通知为准。")
+                    Text("课程提前 15 分钟，考试和作业提前 2 小时。")
                         .font(.caption)
                         .foregroundStyle(AppTheme.textSecondary)
                     Button {
@@ -61,6 +85,22 @@ struct ToolboxView: View {
                     .foregroundStyle(AppTheme.textSecondary)
                 }
 
+                SectionCard(title: "意见反馈", badge: "GitHub Issue") {
+                    Text("请勿填写账号、Cookie、寝室或其他隐私信息。")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                    Menu {
+                        feedbackButton("问题反馈")
+                        feedbackButton("功能建议")
+                        feedbackButton("数据错误")
+                    } label: {
+                        Label("填写反馈", systemImage: "exclamationmark.bubble.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(AppTheme.accent)
+                }
+
                 if !message.isEmpty {
                     Text(message)
                         .font(.caption.weight(.medium))
@@ -74,5 +114,96 @@ struct ToolboxView: View {
         .onChange(of: store.statusMessage) { _, value in
             if !value.isEmpty { message = value }
         }
+        .task {
+            await refreshNotificationPermission()
+        }
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await refreshNotificationPermission() }
+        }
+    }
+
+    @MainActor
+    private func refreshNotificationPermission() async {
+        let granted = await NotificationScheduler.authorizationGranted()
+        if let previous = knownNotificationPermission, previous != granted {
+            if granted {
+                message = "通知权限已恢复，请重新安排提醒"
+            } else {
+                NotificationScheduler.cancelAll()
+                message = "通知权限已关闭，事项提醒已停止"
+            }
+        }
+        knownNotificationPermission = granted
+        notificationsAllowed = granted
+    }
+
+    private func feedbackButton(_ category: String) -> some View {
+        Button(category) {
+            openFeedback(category: category)
+        }
+    }
+
+    private func openFeedback(category: String) {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String
+            ?? "未知"
+        let system = UIDevice.current.systemVersion
+        var components = URLComponents(
+            string: "https://github.com/Whitestoe/sues-campus/issues/new"
+        )
+        components?.queryItems = [
+            URLQueryItem(name: "title", value: "[\(category)] iOS \(version)"),
+            URLQueryItem(
+                name: "body",
+                value: """
+                ### 反馈类型
+                \(category)
+
+                ### 问题描述
+                请在这里补充反馈内容。
+
+                ### 环境
+                - 平台：iOS \(system)
+                - App 版本：\(version)
+                """,
+            ),
+        ]
+        guard let url = components?.url else {
+            message = "无法生成反馈链接"
+            return
+        }
+        UIApplication.shared.open(url)
+    }
+}
+
+private struct PermissionTile: View {
+    let title: String
+    let detail: String
+    let enabled: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
+                Text(enabled ? "已开启" : "未开启")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(enabled ? AppTheme.success : AppTheme.gold)
+                Text(detail)
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, minHeight: 74, alignment: .leading)
+            .padding(10)
+            .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 14))
+            .overlay {
+                RoundedRectangle(cornerRadius: 14)
+                    .stroke(AppTheme.divider, lineWidth: 1)
+            }
+        }
+        .buttonStyle(.plain)
     }
 }

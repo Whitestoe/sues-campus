@@ -2,6 +2,22 @@ import Foundation
 import UserNotifications
 
 enum NotificationScheduler {
+    static func authorizationGranted() async -> Bool {
+        let settings = await withCheckedContinuation {
+            (continuation: CheckedContinuation<UNNotificationSettings, Never>) in
+            UNUserNotificationCenter.current().getNotificationSettings {
+                continuation.resume(returning: $0)
+            }
+        }
+        return [.authorized, .provisional, .ephemeral].contains(settings.authorizationStatus)
+    }
+
+    static func cancelAll() {
+        let center = UNUserNotificationCenter.current()
+        center.removeAllPendingNotificationRequests()
+        center.removeAllDeliveredNotifications()
+    }
+
     static func requestPermission() async -> Bool {
         await withCheckedContinuation { (continuation: CheckedContinuation<Bool, Never>) in
             UNUserNotificationCenter.current().requestAuthorization(

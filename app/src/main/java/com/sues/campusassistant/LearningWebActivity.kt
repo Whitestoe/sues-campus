@@ -3,6 +3,7 @@ package com.sues.campusassistant
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -58,6 +59,9 @@ class LearningWebActivity : ComponentActivity() {
             settings.domStorageEnabled = true
             settings.setSaveFormData(false)
             settings.loadsImagesAutomatically = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = false
+            settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             settings.userAgentString =
                 "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
                 "(KHTML, like Gecko) Chrome/125.0 Mobile Safari/537.36"
@@ -93,6 +97,11 @@ class LearningWebActivity : ComponentActivity() {
         setContentView(root)
 
         loginWebViewClient = object : WebViewClient() {
+            override fun shouldOverrideUrlLoading(
+                view: WebView,
+                request: WebResourceRequest,
+            ): Boolean = blockForeignNavigation(request.url.toString())
+
             override fun onPageFinished(view: WebView, url: String?) {
                 CookieManager.getInstance().flush()
                 val verificationPage = url.orEmpty().contains("antispider", ignoreCase = true)
@@ -134,6 +143,17 @@ class LearningWebActivity : ComponentActivity() {
             "https://sso.chaoxing.com",
         ).joinToString(";") { CookieManager.getInstance().getCookie(it).orEmpty() }
         return cookie.contains("_uid=") || cookie.contains("UID=")
+    }
+
+    private fun blockForeignNavigation(value: String): Boolean {
+        val uri = Uri.parse(value)
+        val host = uri.host.orEmpty()
+        val allowed = uri.scheme == "https" &&
+            (host == "chaoxing.com" || host.endsWith(".chaoxing.com"))
+        if (!allowed) {
+            Toast.makeText(this, "已阻止非学习通页面", Toast.LENGTH_SHORT).show()
+        }
+        return !allowed
     }
 
     private fun validateAndSync() {
@@ -199,6 +219,11 @@ class LearningWebActivity : ComponentActivity() {
 
             webView.webViewClient = object : WebViewClient() {
                 private var pageHandled = false
+
+                override fun shouldOverrideUrlLoading(
+                    view: WebView,
+                    request: WebResourceRequest,
+                ): Boolean = blockForeignNavigation(request.url.toString())
 
                 override fun shouldInterceptRequest(
                     view: WebView,

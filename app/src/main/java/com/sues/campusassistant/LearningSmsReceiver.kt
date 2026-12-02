@@ -21,7 +21,8 @@ class LearningSmsReceiver : BroadcastReceiver() {
             .joinToString("")
         if (
             body.isNotBlank() &&
-            listOf("学习通", "作业", "签到", "考试", "测验", "任务").any(body::contains)
+            listOf("学习通", "超星").any(body::contains) &&
+            listOf("作业", "签到", "考试", "测验", "任务").any(body::contains)
         ) {
             LearningBackgroundScheduler.runNow(context.applicationContext)
         }

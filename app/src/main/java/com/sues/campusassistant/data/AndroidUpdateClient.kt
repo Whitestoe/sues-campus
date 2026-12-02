@@ -132,7 +132,22 @@ internal object AndroidReleaseParser {
             }
             .filterNot {
                 it.startsWith("**Full Changelog**", ignoreCase = true) ||
-                    it.startsWith("Full Changelog", ignoreCase = true)
+                    it.startsWith("Full Changelog", ignoreCase = true) ||
+                    it == "---" ||
+                    it.startsWith("对应完整源码", ignoreCase = true) ||
+                    it.startsWith("Corresponding source", ignoreCase = true) ||
+                    it.startsWith("许可证与第三方声明", ignoreCase = true) ||
+                    it.startsWith("License bundle", ignoreCase = true) ||
+                    it.startsWith("构建提交", ignoreCase = true) ||
+                    it.startsWith("Build commit", ignoreCase = true) ||
+                    it.startsWith(
+                        "https://github.com/Whitestoe/sues-campus/releases/",
+                        ignoreCase = true,
+                    ) ||
+                    it.startsWith(
+                        "https://github.com/Whitestoe/sues-campus/tree/",
+                        ignoreCase = true,
+                    )
             }
             .toList()
             .dropWhile { heading ->

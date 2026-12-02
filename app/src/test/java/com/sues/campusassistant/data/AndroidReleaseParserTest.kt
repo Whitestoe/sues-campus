@@ -132,4 +132,26 @@ class AndroidReleaseParserTest {
         assertEquals("修复\n修复重复标题", notes)
         assertEquals(0, notes.lines().count { it == "更新内容" })
     }
+
+    @Test
+    fun `更新说明忽略源码和许可证技术信息`() {
+        val notes = AndroidReleaseParser.conciseReleaseNotes(
+            """
+            ### 修复
+            - 修复页面卡住
+
+            ---
+
+            对应完整源码 / Corresponding source:
+            https://github.com/Whitestoe/sues-campus/tree/android-v1.0.4
+
+            许可证与第三方声明 / License bundle:
+            https://github.com/Whitestoe/sues-campus/releases/download/android-v1.0.4/licenses.zip
+
+            构建提交 / Build commit: abc123
+            """.trimIndent()
+        )
+
+        assertEquals("修复\n修复页面卡住", notes)
+    }
 }

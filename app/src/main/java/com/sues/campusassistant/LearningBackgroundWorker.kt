@@ -22,6 +22,7 @@ import com.sues.campusassistant.data.LearningStore
 import com.sues.campusassistant.data.LearningSessionStore
 import com.sues.campusassistant.model.LearningItem
 import com.sues.campusassistant.model.LearningSnapshot
+import java.io.IOException
 
 class LearningBackgroundWorker(
     appContext: Context,
@@ -47,8 +48,10 @@ class LearningBackgroundWorker(
         } catch (error: ChaoxingSessionExpiredException) {
             notifyLoginExpired(context)
             Result.failure()
-        } catch (_: Throwable) {
+        } catch (_: IOException) {
             Result.retry()
+        } catch (_: Throwable) {
+            Result.failure()
         }
     }
 

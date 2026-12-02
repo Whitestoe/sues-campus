@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import WebKit
 
 @MainActor
 final class AppStore: ObservableObject {
@@ -28,14 +29,15 @@ final class AppStore: ObservableObject {
     private var ujingSession: UjingSession?
     private var perfectSession: PerfectCampusSession?
     private var pendingCampusLogin: PendingCampusLogin?
-    private let deviceId: String
+    private var deviceId: String
+    private static let deviceIdKey = "ios-device-id"
 
     init() {
-        if let storedDeviceId = UserDefaults.standard.string(forKey: "ios-device-id") {
+        if let storedDeviceId = UserDefaults.standard.string(forKey: Self.deviceIdKey) {
             deviceId = storedDeviceId
         } else {
             let generated = UUID().uuidString
-            UserDefaults.standard.set(generated, forKey: "ios-device-id")
+            UserDefaults.standard.set(generated, forKey: Self.deviceIdKey)
             deviceId = generated
         }
         let stored = Self.load(AppSnapshot.self, key: "ios-app-snapshot-v1")
@@ -353,6 +355,14 @@ final class AppStore: ObservableObject {
         learningLoggedIn = false
         learningStatus = ""
         QuickLinkStore.shared.clear()
+        NotificationScheduler.cancelAll()
+        WKWebsiteDataStore.default().removeData(
+            ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
+            modifiedSince: .distantPast
+        ) {}
+        UserDefaults.standard.removeObject(forKey: Self.deviceIdKey)
+        deviceId = UUID().uuidString
+        UserDefaults.standard.set(deviceId, forKey: Self.deviceIdKey)
         persistWidgets()
         isDemoData = false
         statusMessage = "本地数据已清空"

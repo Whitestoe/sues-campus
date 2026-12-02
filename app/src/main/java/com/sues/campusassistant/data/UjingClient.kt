@@ -148,6 +148,7 @@ class UjingClient {
         }
         return records.distinctBy(UjingUsageRecord::id)
             .sortedByDescending(UjingUsageRecord::createdAt)
+            .take(MAX_DETAIL_RECORDS)
             .map { record ->
                 val orderId = record.id.removePrefix("W")
                 val amount = try {
@@ -278,6 +279,7 @@ class UjingClient {
         const val HISTORY_PAGE_SIZE = 30
         const val MAX_HISTORY_PAGES = 10
         const val HISTORY_DAYS = 30L
+        const val MAX_DETAIL_RECORDS = 60
     }
 }
 

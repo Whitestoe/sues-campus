@@ -120,7 +120,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
-import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -468,6 +467,12 @@ private fun CampusApp(viewModel: CampusViewModel, updateDialogRequest: Int) {
             viewModel.clearAutomationStatus()
         }
     }
+    LaunchedEffect(viewModel.permissionNotice) {
+        if (viewModel.permissionNotice.isNotBlank()) {
+            Toast.makeText(context, viewModel.permissionNotice, Toast.LENGTH_LONG).show()
+            viewModel.clearPermissionNotice()
+        }
+    }
 
     Row(Modifier.fillMaxSize()) {
         if (persistentNavigation) {
@@ -726,7 +731,7 @@ private fun CampusApp(viewModel: CampusViewModel, updateDialogRequest: Int) {
             title = { Text("清空全部本地数据？") },
             text = {
                 Text(
-                    "将删除完美校园、教务、学习通、U净、VPN 自动化配置、寝室路径、首页布局、导航顺序、课程、成绩、考试、缓存及网页登录状态。不会卸载 App，也不会主动断开当前 VPN。"
+                    "将退出所有账号，并删除本机缓存、配置和网页登录状态；不会卸载 App 或断开 VPN。"
                 )
             },
             confirmButton = {
@@ -797,11 +802,8 @@ private fun CampusApp(viewModel: CampusViewModel, updateDialogRequest: Int) {
             title = { Text("首次使用：解除应用限制") },
             text = {
                 Text(
-                    "Android 13 及以上会限制侧载应用启用无障碍服务。\n\n" +
-                        "1. 点击下方“打开应用信息”\n" +
-                        "2. 点击右上角菜单，选择“允许受限设置”\n" +
-                        "3. 返回后进入“无障碍设置”，开启“SUES 校园通自动操作”\n\n" +
-                        "该引导只显示一次，之后可在工具箱中重新查看。"
+                    "Android 13+：应用信息 → 右上角菜单 → 允许受限设置，" +
+                        "再开启“SUES 校园通自动操作”。"
                 )
             },
             confirmButton = {
@@ -1125,6 +1127,127 @@ private fun LaundryHistoryCard(order: UjingUsageRecord) {
 }
 
 @Composable
+private fun PermissionTile(
+    title: String,
+    detail: String,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Column(
+        modifier = modifier
+            .height(78.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(SuesColors.CardAlt)
+            .border(1.dp, SuesColors.CardOutline, RoundedCornerShape(14.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(
+            if (enabled) "已开启" else "未开启",
+            color = if (enabled) SuesColors.Success else SuesColors.Notice,
+            fontSize = 10.sp,
+        )
+        Text(detail, color = SuesColors.TertiaryText, fontSize = 9.sp, maxLines = 1)
+    }
+}
+
+@Composable
+private fun FeedbackDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val versionName = remember(context) {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull().orEmpty()
+    }
+    var category by remember { mutableStateOf("问题反馈") }
+    var details by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("意见反馈") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("问题反馈", "功能建议", "数据错误").forEach { value ->
+                        OutlinedButton(
+                            onClick = { category = value },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                        ) {
+                            Text(
+                                value,
+                                fontSize = 10.sp,
+                                color = if (category == value) SuesColors.Primary
+                                else SuesColors.SecondaryText,
+                            )
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = details,
+                    onValueChange = { details = it.take(2_000) },
+                    label = { Text("问题描述") },
+                    minLines = 4,
+                    maxLines = 8,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Text(
+                    "请勿填写账号、Cookie、寝室或其他隐私信息。",
+                    color = SuesColors.Notice,
+                    fontSize = 9.sp,
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val title = "[$category] Android $versionName"
+                    val body = buildString {
+                        appendLine("### 反馈类型")
+                        appendLine(category)
+                        appendLine()
+                        appendLine("### 问题描述")
+                        appendLine(details.trim())
+                        appendLine()
+                        appendLine("### 环境")
+                        appendLine("- 平台：Android ${Build.VERSION.RELEASE}")
+                        appendLine("- App 版本：$versionName")
+                    }
+                    val issueUrl = Uri.Builder()
+                        .scheme("https")
+                        .authority("github.com")
+                        .appendPath("Whitestoe")
+                        .appendPath("sues-campus")
+                        .appendPath("issues")
+                        .appendPath("new")
+                        .appendQueryParameter("title", title)
+                        .appendQueryParameter("body", body)
+                        .build()
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, issueUrl)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }.onFailure {
+                        Toast.makeText(context, "无法打开 GitHub", Toast.LENGTH_SHORT).show()
+                    }
+                    onDismiss()
+                },
+                enabled = details.isNotBlank(),
+            ) {
+                Text("打开 GitHub")
+            }
+        },
+        dismissButton = {
+            DialogDismissButton(text = "取消", onClick = onDismiss)
+        },
+    )
+}
+
+@Composable
 private fun AccountPage(
     viewModel: CampusViewModel,
     modifier: Modifier,
@@ -1146,6 +1269,62 @@ private fun AccountPage(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item { Spacer(Modifier.height(4.dp)) }
+        item {
+            CardBlock {
+                AccountSectionTitle("教务账号")
+                AccountStatusText(
+                    text = if (viewModel.hasAcademicCredentials) {
+                        "已在本机加密保存：${viewModel.academicUsername}"
+                    } else {
+                        "尚未保存教务账号"
+                    },
+                    active = viewModel.hasAcademicCredentials,
+                )
+                AccountDescription(
+                    "账号仅用于自动填写，密码加密保存在本机。无法直连时再使用 VPN。",
+                )
+                AccountSecondaryButton(
+                    text = "设置账号",
+                    onClick = onConfigureAcademic,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+        item {
+            CardBlock {
+                val snapshot = viewModel.learningSnapshot
+                AccountSectionTitle("学习通")
+                AccountStatusText(
+                    text = if (snapshot == null) "尚未登录" else {
+                        snapshot.displayName.takeIf(String::isNotBlank) ?: "已登录"
+                    },
+                    active = snapshot != null,
+                )
+                AccountDescription(
+                    "独立网页会话，不保存密码。",
+                )
+                if (snapshot == null) {
+                    AccountPrimaryButton(
+                        text = "登录学习通",
+                        onClick = onLearning,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                } else {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        AccountSecondaryButton(
+                            text = "切换账号",
+                            onClick = onLearning,
+                            modifier = Modifier.weight(1f),
+                        )
+                        AccountDangerButton(
+                            text = "退出学习通",
+                            onClick = onLogoutLearning,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
         item {
             CardBlock {
                 AccountSectionTitle("完美校园")
@@ -1178,7 +1357,7 @@ private fun AccountPage(
                         modifier = Modifier.fillMaxWidth(),
                     )
                 }
-                AccountDescription("登录后官方完美校园 App 可能下线。")
+                AccountDescription("单会话登录，可能使官方完美校园下线。")
             }
         }
         item {
@@ -1193,7 +1372,7 @@ private fun AccountPage(
                     active = viewModel.laundryLoggedIn,
                 )
                 AccountDescription(
-                    "读取洗衣、烘干、饮水记录，不会下单、付款或控制设备；登录可能使官方 U净 App 下线。",
+                    "只读洗衣、烘干和饮水记录；可能使官方 U净下线。",
                 )
                 if (viewModel.laundryLoggedIn) {
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -1221,70 +1400,13 @@ private fun AccountPage(
         }
         item {
             CardBlock {
-                val snapshot = viewModel.learningSnapshot
-                AccountSectionTitle("学习通")
-                AccountStatusText(
-                    text = if (snapshot == null) "尚未登录" else {
-                        snapshot.displayName.takeIf(String::isNotBlank) ?: "已登录"
-                    },
-                    active = snapshot != null,
-                )
-                AccountDescription(
-                    "独立网页会话，不保存密码，不影响官方 App 登录。",
-                )
-                if (snapshot == null) {
-                    AccountPrimaryButton(
-                        text = "登录学习通",
-                        onClick = onLearning,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        AccountSecondaryButton(
-                            text = "切换账号",
-                            onClick = onLearning,
-                            modifier = Modifier.weight(1f),
-                        )
-                        AccountDangerButton(
-                            text = "退出学习通",
-                            onClick = onLogoutLearning,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            }
-        }
-        item {
-            CardBlock {
-                AccountSectionTitle("教务账号")
-                AccountStatusText(
-                    text = if (viewModel.hasAcademicCredentials) {
-                        "已在本机加密保存：${viewModel.academicUsername}"
-                    } else {
-                        "尚未保存教务账号"
-                    },
-                    active = viewModel.hasAcademicCredentials,
-                )
-                AccountDescription(
-                    "教务入口可直接访问；若学校网络策略调整，可手动连接 VPN 后重试。" +
-                        "账号仅用于自动填写登录页，密码不写入日志。",
-                )
-                AccountSecondaryButton(
-                    text = "设置账号",
-                    onClick = onConfigureAcademic,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-        }
-        item {
-            CardBlock {
                 AccountSectionTitle("奇安信 VPN")
                 AccountStatusText(
                     text = if (vpnConnected) "已连接" else "未连接",
                     active = vpnConnected,
                 )
                 AccountDescription(
-                    "自动勾选协议并登录；断开需关闭奇安信 VPN 应用。",
+                    "自动连接依赖无障碍；断开需关闭官方 VPN。",
                 )
                 if (!viewModel.accessibilityEnabled) {
                     Text(
@@ -1312,7 +1434,7 @@ private fun AccountPage(
             CardBlock {
                 AccountSectionTitle("本地数据")
                 AccountDescription(
-                    "清空后会退出所有已保存账户，并删除课程、成绩、考试、校园卡、学习通、U净和自动化配置。",
+                    "退出全部账号，并删除本机缓存、配置和网页会话。",
                 )
                 AccountDangerButton(
                     text = "清空本地数据",
@@ -1422,13 +1544,31 @@ private fun ToolboxPage(
 ) {
     val context = LocalContext.current
     var pendingReminderType by remember { mutableStateOf("") }
+    var feedbackVisible by remember { mutableStateOf(false) }
+    val openAppNotificationSettings = {
+        val opened = runCatching {
+            context.startActivity(
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                    .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.isSuccess
+        if (!opened) onOpenAppDetails()
+        Unit
+    }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
         val type = pendingReminderType
         pendingReminderType = ""
+        viewModel.refreshPermissions()
         if (!granted) {
             Toast.makeText(context, "需要通知权限才能启用提醒", Toast.LENGTH_SHORT).show()
+            return@rememberLauncherForActivityResult
+        }
+        if (!viewModel.appNotificationsAllowed) {
+            Toast.makeText(context, "校园通通知仍处于关闭状态", Toast.LENGTH_SHORT).show()
+            openAppNotificationSettings()
             return@rememberLauncherForActivityResult
         }
         when (type) {
@@ -1436,6 +1576,25 @@ private fun ToolboxPage(
             "exam" -> viewModel.updateExamReminders(true)
             "learning" -> viewModel.updateLearningHomeworkReminders(true)
             "laundry" -> viewModel.updateLaundryReminder(true)
+        }
+    }
+    val requestReminderNotificationPermission: (String) -> Unit = { type ->
+        val runtimePermissionMissing =
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                ContextCompat.checkSelfPermission(
+                    context,
+                    Manifest.permission.POST_NOTIFICATIONS,
+                ) != android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (runtimePermissionMissing) {
+            pendingReminderType = type
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            Toast.makeText(
+                context,
+                "校园通通知已关闭，正在打开通知设置",
+                Toast.LENGTH_SHORT,
+            ).show()
+            openAppNotificationSettings()
         }
     }
     val smsPermissionLauncher = rememberLauncherForActivityResult(
@@ -1454,30 +1613,56 @@ private fun ToolboxPage(
             ).show()
         }
     }
+    val permissionManagerSmsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        viewModel.refreshPermissions()
+        val granted = result[Manifest.permission.READ_SMS] == true &&
+            result[Manifest.permission.RECEIVE_SMS] == true
+        Toast.makeText(
+            context,
+            if (granted) "短信权限已开启" else "短信权限未开启，相关功能不会运行",
+            Toast.LENGTH_SHORT,
+        ).show()
+    }
+    val openLearningMonitorNotificationSettings = {
+        Toast.makeText(
+            context,
+            "学习通测试监听需要通知使用权，正在打开设置",
+            Toast.LENGTH_SHORT,
+        ).show()
+        runCatching {
+            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+        }
+        Unit
+    }
+    val openUnknownAppSettings = {
+        val opened = runCatching {
+            context.startActivity(
+                Intent(
+                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:${context.packageName}"),
+                ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
+        }.isSuccess
+        if (!opened) onOpenAppDetails()
+        Unit
+    }
     val learningMonitorPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
         val granted = result[Manifest.permission.READ_SMS] == true &&
             result[Manifest.permission.RECEIVE_SMS] == true
         if (granted) {
-            viewModel.updateLearningMonitor(true)
-            if (
-                !NotificationManagerCompat
-                    .getEnabledListenerPackages(context)
-                    .contains(context.packageName)
-            ) {
-                Toast.makeText(
-                    context,
-                    "学习通测试监听需要通知使用权，正在打开设置",
-                    Toast.LENGTH_SHORT,
-                ).show()
-                runCatching {
-                    context.startActivity(
-                        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                    )
-                }
+            when (viewModel.requestLearningMonitorEnable()) {
+                LearningMonitorEnableResult.NEEDS_NOTIFICATION_ACCESS ->
+                    openLearningMonitorNotificationSettings()
+                LearningMonitorEnableResult.ENABLED -> Unit
+                LearningMonitorEnableResult.NEEDS_SMS_PERMISSION ->
+                    Toast.makeText(context, "短信权限未生效，请重试", Toast.LENGTH_SHORT).show()
             }
         } else {
+            viewModel.updateLearningMonitor(false)
             Toast.makeText(
                 context,
                 "学习通监听测试需要短信权限；未授权时无法接收短信触发",
@@ -1485,13 +1670,8 @@ private fun ToolboxPage(
             ).show()
         }
     }
-    val needsNotificationPermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-        ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.POST_NOTIFICATIONS,
-        ) != android.content.pm.PackageManager.PERMISSION_GRANTED
-    val exactAlarmAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-        context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+    val needsNotificationPermission = !viewModel.appNotificationsAllowed
+    val exactAlarmAllowed = viewModel.exactAlarmAllowed
     val fixedNavigationPages = setOf(Page.HOME, Page.TOOLBOX, Page.ACCOUNT)
     val initialNavigationPages = viewModel.navigationOrder
         .mapNotNull { name -> Page.entries.firstOrNull { it.name == name } }
@@ -1547,48 +1727,191 @@ private fun ToolboxPage(
         }
         item {
             CardBlock {
-                Text("版本更新", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text("权限管理", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "从 GitHub Release 检查正式 Android 版本，并显示新版本号和简洁更新内容。",
+                    "点击模块进入系统设置；关闭权限后，依赖功能会自动停用。",
                     color = SuesColors.SecondaryText,
                     fontSize = 10.sp,
                 )
-                OutlinedButton(
-                    onClick = onCheckUpdates,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(42.dp),
-                ) { Text("检查更新") }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PermissionTile(
+                        title = "通知显示",
+                        detail = "提醒与下载通知",
+                        enabled = viewModel.appNotificationsAllowed,
+                        modifier = Modifier.weight(1f),
+                        onClick = openAppNotificationSettings,
+                    )
+                    PermissionTile(
+                        title = "短信权限",
+                        detail = "快递与学习通短信",
+                        enabled = viewModel.learningMonitorSmsGranted,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            if (!viewModel.learningMonitorSmsGranted) {
+                                permissionManagerSmsLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.READ_SMS,
+                                        Manifest.permission.RECEIVE_SMS,
+                                    )
+                                )
+                            } else {
+                                onOpenAppDetails()
+                            }
+                        },
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PermissionTile(
+                        title = "无障碍服务",
+                        detail = "余电与 VPN 辅助",
+                        enabled = viewModel.accessibilityEnabled,
+                        modifier = Modifier.weight(1f),
+                        onClick = onAccessibilitySettings,
+                    )
+                    PermissionTile(
+                        title = "通知使用权",
+                        detail = "学习通通知监听",
+                        enabled = viewModel.learningNotificationAccessGranted,
+                        modifier = Modifier.weight(1f),
+                        onClick = openLearningMonitorNotificationSettings,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PermissionTile(
+                        title = "安装更新",
+                        detail = "未知来源应用安装",
+                        enabled = viewModel.installUnknownAppsAllowed,
+                        modifier = Modifier.weight(1f),
+                        onClick = openUnknownAppSettings,
+                    )
+                    PermissionTile(
+                        title = "精确提醒",
+                        detail = "准时触发事项提醒",
+                        enabled = viewModel.exactAlarmAllowed,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                openExactAlarmSettings(context)
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    "当前 Android 版本无需单独授权",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        },
+                    )
+                }
+                Text(
+                    "无障碍开关灰显时：应用信息 → 右上角菜单 → 允许受限设置，再返回开启。",
+                    color = SuesColors.Notice,
+                    fontSize = 9.sp,
+                )
             }
         }
         item {
             CardBlock {
-                Text("首次安装与无障碍", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "Android 13 及以上若无法启用无障碍服务：先打开应用信息，点击右上角菜单" +
-                        "选择“允许受限设置”，再进入无障碍设置开启“SUES 校园通自动操作”。",
-                    color = SuesColors.Notice,
-                    fontSize = 10.sp,
-                )
-                Text(
-                    if (viewModel.accessibilityEnabled) "无障碍服务已启用" else "无障碍服务未启用",
-                    color = if (viewModel.accessibilityEnabled) SuesColors.Success
-                    else SuesColors.TertiaryText,
-                    fontSize = 10.sp,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("事项提醒", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("课程提醒", fontSize = 13.sp)
+                        Text("上课前 15 分钟提醒", color = SuesColors.SecondaryText, fontSize = 10.sp)
+                    }
+                    Switch(
+                        checked = viewModel.courseRemindersEnabled,
+                        onCheckedChange = { enabled ->
+                            if (enabled && needsNotificationPermission) {
+                                requestReminderNotificationPermission("course")
+                            } else {
+                                viewModel.updateCourseReminders(enabled)
+                            }
+                        },
+                    )
+                }
+                HorizontalDivider(color = SuesColors.Divider)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("考试提醒", fontSize = 13.sp)
+                        Text(
+                            "教务与学习通考试开始前 2 小时提醒",
+                            color = SuesColors.SecondaryText,
+                            fontSize = 10.sp,
+                        )
+                    }
+                    Switch(
+                        checked = viewModel.examRemindersEnabled,
+                        onCheckedChange = { enabled ->
+                            if (enabled && needsNotificationPermission) {
+                                requestReminderNotificationPermission("exam")
+                            } else {
+                                viewModel.updateExamReminders(enabled)
+                            }
+                        },
+                    )
+                }
+                HorizontalDivider(color = SuesColors.Divider)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("学习通作业提醒", fontSize = 13.sp)
+                        Text("作业截止前 2 小时提醒", color = SuesColors.SecondaryText, fontSize = 10.sp)
+                    }
+                    Switch(
+                        checked = viewModel.learningHomeworkRemindersEnabled,
+                        onCheckedChange = { enabled ->
+                            if (enabled && needsNotificationPermission) {
+                                requestReminderNotificationPermission("learning")
+                            } else {
+                                viewModel.updateLearningHomeworkReminders(enabled)
+                            }
+                        },
+                    )
+                }
+                HorizontalDivider(color = SuesColors.Divider)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("U净洗衣完成提醒", fontSize = 13.sp)
+                        Text(
+                            "订单到达预计结束时间时提醒",
+                            color = SuesColors.SecondaryText,
+                            fontSize = 10.sp,
+                        )
+                    }
+                    Switch(
+                        checked = viewModel.laundryReminderEnabled,
+                        onCheckedChange = { enabled ->
+                            if (enabled && needsNotificationPermission) {
+                                requestReminderNotificationPermission("laundry")
+                            } else {
+                                viewModel.updateLaundryReminder(enabled)
+                            }
+                        },
+                    )
+                }
+                if (!exactAlarmAllowed) {
+                    HorizontalDivider(color = SuesColors.Divider)
+                    Text(
+                        "当前使用省电兼容提醒，系统可能延后触发；允许精确提醒后会更准时。",
+                        color = SuesColors.Notice,
+                        fontSize = 10.sp,
+                    )
                     OutlinedButton(
-                        onClick = onOpenAppDetails,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp),
-                    ) { Text("应用信息") }
-                    Button(
-                        onClick = onAccessibilitySettings,
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(42.dp),
-                    ) { Text("无障碍设置") }
+                        onClick = { openExactAlarmSettings(context) },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text("允许精确提醒")
+                    }
                 }
             }
         }
@@ -1630,7 +1953,7 @@ private fun ToolboxPage(
                     )
                 }
                 Text(
-                    "通过无障碍操作完美校园缴费页查询，需保持完美校园登录；查询可能使校园卡会话失效。",
+                    "通过无障碍查询完美校园缴费页；可能使校园卡会话失效。",
                     color = SuesColors.Notice,
                     fontSize = 10.sp,
                 )
@@ -1658,203 +1981,6 @@ private fun ToolboxPage(
                                 .weight(1f)
                                 .height(40.dp),
                         ) { Text("设置寝室") }
-                    }
-                }
-            }
-        }
-        item {
-            CardBlock {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "学习通新事项监听 · 测试",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Text(
-                            if (viewModel.learningMonitorEnabled) {
-                                "已开启，可能失败"
-                            } else {
-                                "默认关闭"
-                            },
-                            color = if (viewModel.learningMonitorEnabled) {
-                                SuesColors.Notice
-                            } else {
-                                SuesColors.TertiaryText
-                            },
-                            fontSize = 10.sp,
-                        )
-                    }
-                    Switch(
-                        checked = viewModel.learningMonitorEnabled,
-                        onCheckedChange = { enabled ->
-                            if (!enabled) {
-                                viewModel.updateLearningMonitor(false)
-                            } else {
-                                val smsGranted =
-                                    ContextCompat.checkSelfPermission(
-                                        context,
-                                        Manifest.permission.READ_SMS,
-                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
-                                        ContextCompat.checkSelfPermission(
-                                            context,
-                                            Manifest.permission.RECEIVE_SMS,
-                                        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                                if (smsGranted) {
-                                    viewModel.updateLearningMonitor(true)
-                                    if (
-                                        !NotificationManagerCompat
-                                            .getEnabledListenerPackages(context)
-                                            .contains(context.packageName)
-                                    ) {
-                                        Toast.makeText(
-                                            context,
-                                            "学习通测试监听需要通知使用权，正在打开设置",
-                                            Toast.LENGTH_SHORT,
-                                        ).show()
-                                        runCatching {
-                                            context.startActivity(
-                                                Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
-                                            )
-                                        }
-                                    }
-                                } else {
-                                    learningMonitorPermissionLauncher.launch(
-                                        arrayOf(
-                                            Manifest.permission.READ_SMS,
-                                            Manifest.permission.RECEIVE_SMS,
-                                        )
-                                    )
-                                }
-                            }
-                        },
-                    )
-                }
-                Text(
-                    "测试功能：尝试监听学习通 App 系统通知和包含学习通关键词的短信，命中后触发一次后台只读同步。不会保存通知或短信正文。由于学习通通知格式、短信来源和登录状态不稳定，功能可能失败；默认不开启。",
-                    color = SuesColors.Notice,
-                    fontSize = 9.sp,
-                )
-                Text(
-                    "开启时会检测短信权限和通知使用权；缺少时自动请求或跳转设置，授权后再返回本页。",
-                    color = SuesColors.TertiaryText,
-                    fontSize = 9.sp,
-                )
-            }
-        }
-        item {
-            CardBlock {
-                Text("事项提醒", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("课程提醒", fontSize = 13.sp)
-                        Text("上课前 15 分钟提醒", color = SuesColors.SecondaryText, fontSize = 10.sp)
-                    }
-                    Switch(
-                        checked = viewModel.courseRemindersEnabled,
-                        onCheckedChange = { enabled ->
-                            if (enabled && needsNotificationPermission) {
-                                pendingReminderType = "course"
-                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                viewModel.updateCourseReminders(enabled)
-                            }
-                        },
-                    )
-                }
-                HorizontalDivider(color = SuesColors.Divider)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("考试提醒", fontSize = 13.sp)
-                        Text(
-                            "教务与学习通考试开始前 2 小时提醒",
-                            color = SuesColors.SecondaryText,
-                            fontSize = 10.sp,
-                        )
-                    }
-                    Switch(
-                        checked = viewModel.examRemindersEnabled,
-                        onCheckedChange = { enabled ->
-                            if (enabled && needsNotificationPermission) {
-                                pendingReminderType = "exam"
-                                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            } else {
-                                viewModel.updateExamReminders(enabled)
-                            }
-                        },
-                    )
-                }
-                HorizontalDivider(color = SuesColors.Divider)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("学习通作业提醒", fontSize = 13.sp)
-                        Text("作业截止前 2 小时提醒", color = SuesColors.SecondaryText, fontSize = 10.sp)
-                    }
-                    Switch(
-                        checked = viewModel.learningHomeworkRemindersEnabled,
-                        onCheckedChange = { enabled ->
-                            if (enabled && needsNotificationPermission) {
-                                pendingReminderType = "learning"
-                                notificationPermissionLauncher.launch(
-                                    Manifest.permission.POST_NOTIFICATIONS
-                                )
-                            } else {
-                                viewModel.updateLearningHomeworkReminders(enabled)
-                            }
-                        },
-                    )
-                }
-                HorizontalDivider(color = SuesColors.Divider)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("U净洗衣完成提醒", fontSize = 13.sp)
-                        Text(
-                            "订单到达预计结束时间时提醒",
-                            color = SuesColors.SecondaryText,
-                            fontSize = 10.sp,
-                        )
-                    }
-                    Switch(
-                        checked = viewModel.laundryReminderEnabled,
-                        onCheckedChange = { enabled ->
-                            if (enabled && needsNotificationPermission) {
-                                pendingReminderType = "laundry"
-                                notificationPermissionLauncher.launch(
-                                    Manifest.permission.POST_NOTIFICATIONS
-                                )
-                            } else {
-                                viewModel.updateLaundryReminder(enabled)
-                            }
-                        },
-                    )
-                }
-                if (!exactAlarmAllowed) {
-                    HorizontalDivider(color = SuesColors.Divider)
-                    Text(
-                        "当前使用省电兼容提醒，系统可能延后触发；允许精确提醒后会更准时。",
-                        color = SuesColors.Notice,
-                        fontSize = 10.sp,
-                    )
-                    OutlinedButton(
-                        onClick = { openExactAlarmSettings(context) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text("允许精确提醒")
                     }
                 }
             }
@@ -1990,7 +2116,112 @@ private fun ToolboxPage(
                 }
             }
         }
+        item {
+            CardBlock {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            "学习通新事项监听 · 测试",
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        val monitorStatus = when {
+                            viewModel.learningMonitorPendingEnable ->
+                                "等待通知使用权，监听尚未开启"
+                            !viewModel.learningMonitorSmsGranted ->
+                                "短信权限未开启，监听未生效"
+                            !viewModel.learningNotificationAccessGranted ->
+                                "通知使用权未开启，监听未生效"
+                            !viewModel.learningMonitorEnabled ->
+                                "默认关闭"
+                            !viewModel.appNotificationsAllowed ->
+                                "监听已开启；校园通通知已关闭，提醒不可见"
+                            else -> "已开启，可能失败"
+                        }
+                        Text(
+                            monitorStatus,
+                            color = when {
+                                viewModel.learningMonitorEffective &&
+                                    viewModel.appNotificationsAllowed -> SuesColors.Success
+                                viewModel.learningMonitorEnabled ||
+                                    viewModel.learningMonitorPendingEnable ||
+                                    !viewModel.learningMonitorSmsGranted ||
+                                    !viewModel.learningNotificationAccessGranted ->
+                                    SuesColors.Notice
+                                else -> SuesColors.TertiaryText
+                            },
+                            fontSize = 10.sp,
+                        )
+                    }
+                    Switch(
+                        checked = viewModel.learningMonitorEnabled,
+                        onCheckedChange = { enabled ->
+                            if (!enabled) {
+                                viewModel.updateLearningMonitor(false)
+                            } else {
+                                when (viewModel.requestLearningMonitorEnable()) {
+                                    LearningMonitorEnableResult.NEEDS_SMS_PERMISSION ->
+                                        learningMonitorPermissionLauncher.launch(
+                                            arrayOf(
+                                                Manifest.permission.READ_SMS,
+                                                Manifest.permission.RECEIVE_SMS,
+                                            )
+                                        )
+                                    LearningMonitorEnableResult.NEEDS_NOTIFICATION_ACCESS ->
+                                        openLearningMonitorNotificationSettings()
+                                    LearningMonitorEnableResult.ENABLED -> Unit
+                                }
+                            }
+                        },
+                    )
+                }
+                Text(
+                    "测试功能：监听学习通通知或关键词短信并触发刷新，可能失败。",
+                    color = SuesColors.Notice,
+                    fontSize = 10.sp,
+                )
+            }
+        }
+        item {
+            CardBlock {
+                Text("版本更新", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "从 GitHub 检查正式 Android 版本。",
+                    color = SuesColors.SecondaryText,
+                    fontSize = 10.sp,
+                )
+                OutlinedButton(
+                    onClick = onCheckUpdates,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(42.dp),
+                ) { Text("检查更新") }
+            }
+        }
+        item {
+            CardBlock {
+                Text("意见反馈", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "提交到 GitHub Issue，需要登录 GitHub。",
+                    color = SuesColors.SecondaryText,
+                    fontSize = 10.sp,
+                )
+                OutlinedButton(
+                    onClick = { feedbackVisible = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("填写反馈")
+                }
+            }
+        }
         item { Spacer(Modifier.height(16.dp)) }
+    }
+
+    if (feedbackVisible) {
+        FeedbackDialog(onDismiss = { feedbackVisible = false })
     }
 }
 
@@ -2542,7 +2773,7 @@ private fun LearningPage(
                         fontSize = 11.sp,
                     )
                     Text(
-                        "不保存学习通密码，也不在后台自动提交登录。登录后可下拉页面更新课程、作业、考试和签到信息。",
+                        "独立会话，不保存密码；下拉刷新。",
                         color = SuesColors.SecondaryText,
                         fontSize = 10.sp,
                     )
@@ -3458,7 +3689,7 @@ private fun LaundryLoginDialog(viewModel: CampusViewModel, onDismiss: () -> Unit
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "使用 U净账号短信登录。JWT 仅加密保存在本机，不保存密码。登录可能使官方 U净 App 下线。",
+                    "短信登录；凭证仅存本机，可能使官方 App 下线。",
                     color = SuesColors.Notice,
                     fontSize = 11.sp,
                 )

@@ -158,6 +158,12 @@ struct AccountView: View {
                     }
                 }
 
+                SectionCard(title: "VPN 与校园网", badge: "手动连接") {
+                    Text("校园网可直连时无需 VPN；校外无法直连时，请先在奇安信 VPN 官方 App 中连接，再返回更新教务信息。")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
+
                 SectionCard(title: "本机数据", badge: store.isDemoData ? "演示" : "已缓存") {
                     Button(role: .destructive) {
                         confirmingClear = true

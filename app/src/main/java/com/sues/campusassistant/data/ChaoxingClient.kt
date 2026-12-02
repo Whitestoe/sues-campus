@@ -46,7 +46,9 @@ class ChaoxingClient {
         onProgress("验证学习通登录状态")
         val displayName = fetchDisplayName()
         onProgress("读取学习通课程")
-        val activeCourses = courses ?: fetchCourses().filterNot(ChaoxingCourse::retired)
+        val activeCourses = (courses ?: fetchCourses())
+            .filterNot(ChaoxingCourse::retired)
+            .take(20)
         val items = mutableListOf<LearningItem>()
         activeCourses.forEachIndexed { index, course ->
             val prefix = "[${index + 1}/${activeCourses.size}] ${course.name}"
