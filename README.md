@@ -24,7 +24,7 @@
 
 ## Platform support
 
-- Android: `1.0.2` stable release with the full feature set;
+- Android: `1.0.3` stable release with the full feature set;
 - iOS: `0.1.0`; feature migration and refactoring are complete, but real-device
   verification has not yet been performed.
 
@@ -33,7 +33,7 @@ signing and installation.
 
 ## Downloads
 
-- [Latest Android release](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.0.2)
+- [Latest Android release](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.0.3)
 - [Latest versioned unsigned iOS IPA](https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0)
 
 The iOS build is unsigned and requires SideStore or Xcode signing. See the
@@ -66,8 +66,9 @@ and removes expired items from the home dashboard immediately.
 - Dormitory electricity query through the official Perfect Campus app and an
   Android accessibility service;
 - Qianxin VPN launch and accessibility-assisted connection;
-- Built-in Perfect Campus, VPN, and U净 app shortcuts, with automatic VPN
-  connection for website entries;
+- Built-in Perfect Campus, VPN, and U净 app shortcuts; website entries that need
+  campus access first test direct campus-network availability, then fall back
+  to automatic VPN connection;
 - Optional “Chaoxing event monitor · test” switch, disabled by default;
 - In-app GitHub Release checks with accumulated notes across skipped versions;
   APK updates support background downloads, notification progress, SHA-256
@@ -93,9 +94,9 @@ still require user interaction.
   Android;
 - An unsigned IPA can be built by GitHub Actions and signed for free with
   SideStore;
-- Website shortcuts are available, but entries requiring VPN prompt the user to
-  connect manually because iOS cannot automatically detect or operate Qianxin
-  VPN;
+- Website shortcuts first test whether the campus academic endpoint is directly
+  reachable. Entries requiring VPN prompt the user to connect manually because
+  iOS cannot automatically operate Qianxin VPN;
 - No parcel parsing, dormitory electricity, accessibility automation, or VPN
   automation;
 - iOS does not allow third-party apps to read other apps’ notifications or SMS,

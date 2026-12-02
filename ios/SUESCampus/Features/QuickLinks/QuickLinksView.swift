@@ -9,6 +9,7 @@ struct QuickLinksView: View {
     @State private var editingLink: QuickLink?
     @State private var dragging: QuickLink?
     @State private var pendingVpnLink: QuickLink?
+    @State private var checkingLinkId: UUID?
 
     private let columns = Array(
         repeating: GridItem(.flexible(), spacing: 10),
@@ -152,14 +153,26 @@ struct QuickLinksView: View {
                 pendingVpnLink = nil
             }
         } message: {
-            Text("iOS 不允许本 App 自动连接或检测奇安信 VPN。请先在奇安信 VPN 官方 App 中完成连接，再返回打开网站。")
+            Text("当前未检测到校园网直连。iOS 不允许本 App 自动连接或检测奇安信 VPN，请先在奇安信 VPN 官方 App 中完成连接，再返回打开网站。")
         }
     }
 
     private func open(_ item: QuickLink) {
         guard !editing else { return }
         if item.requiresVpn {
-            pendingVpnLink = item
+            guard checkingLinkId == nil else { return }
+            checkingLinkId = item.id
+            Task {
+                let campusAvailable = await CampusNetworkProbe.isAvailable()
+                await MainActor.run {
+                    checkingLinkId = nil
+                    if campusAvailable {
+                        openWebsite(item)
+                    } else {
+                        pendingVpnLink = item
+                    }
+                }
+            }
         } else {
             openWebsite(item)
         }
@@ -302,7 +315,7 @@ private struct QuickLinkEditorView: View {
                     TextField("https://example.com", text: $url)
                         .textInputAutocapitalization(.never)
                         .keyboardType(.URL)
-                    Toggle("打开前连接 VPN", isOn: $requiresVpn)
+                    Toggle("需要校园网或 VPN", isOn: $requiresVpn)
                 }
 
                 Section("图标") {
@@ -326,7 +339,7 @@ private struct QuickLinkEditorView: View {
 
                 if requiresVpn {
                     Section {
-                        Text("iOS 不允许 App 自动连接或检测 VPN。打开时会提示先手动连接奇安信 VPN。")
+                        Text("校园网环境直接打开；无法直连时提示先手动连接奇安信 VPN。")
                             .font(.caption)
                             .foregroundStyle(AppTheme.gold)
                     }

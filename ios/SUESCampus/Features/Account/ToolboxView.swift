@@ -32,7 +32,7 @@ struct ToolboxView: View {
                 }
 
                 SectionCard(title: "VPN 与校园网", badge: "手动连接") {
-                    Text("iOS 不允许当前 App 自动操作奇安信 VPN。离开校园网时，请先在奇安信 VPN 官方 App 中完成连接，再返回同步教务信息。")
+                    Text("App 会先检测校园网是否可直连；iOS 不允许自动操作奇安信 VPN，无法直连时请先在官方 App 中连接，再返回同步。")
                         .font(.caption)
                         .foregroundStyle(AppTheme.textSecondary)
                 }

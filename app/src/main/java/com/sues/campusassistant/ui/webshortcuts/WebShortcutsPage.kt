@@ -61,6 +61,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
+import com.sues.campusassistant.data.CampusNetworkProbe
 import com.sues.campusassistant.data.WebShortcut
 import com.sues.campusassistant.data.WebShortcutStore
 import com.sues.campusassistant.ui.theme.DialogDismissButton
@@ -83,6 +84,7 @@ fun WebShortcutsPage(
     onOpenUjing: () -> Unit,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val store = remember(context) { WebShortcutStore(context) }
     var shortcuts by remember { mutableStateOf(store.read()) }
     var showAddDialog by remember { mutableStateOf(false) }
@@ -90,6 +92,7 @@ fun WebShortcutsPage(
     var managementMode by remember { mutableStateOf(false) }
     var orderDirty by remember { mutableStateOf(false) }
     var pendingVpnShortcut by remember { mutableStateOf<WebShortcut?>(null) }
+    var checkingShortcutId by remember { mutableStateOf<String?>(null) }
     val haptic = LocalHapticFeedback.current
     val gridState = rememberLazyGridState()
     val reorderState = rememberReorderableLazyGridState(gridState) { from, to ->
@@ -240,13 +243,30 @@ fun WebShortcutsPage(
                             editingShortcut = shortcut
                         } else {
                             if (shortcut.requiresVpn && !vpnConnected) {
-                                pendingVpnShortcut = shortcut
-                                Toast.makeText(
-                                    context,
-                                    "正在连接 VPN，成功后自动打开",
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                                onConnectVpn()
+                                if (checkingShortcutId == null) {
+                                    checkingShortcutId = shortcut.id
+                                    Toast.makeText(
+                                        context,
+                                        "正在检测校园网",
+                                        Toast.LENGTH_SHORT,
+                                    ).show()
+                                    scope.launch {
+                                        val campusAvailable = CampusNetworkProbe.isAvailable()
+                                        checkingShortcutId = null
+                                        if (campusAvailable) {
+                                            pendingVpnShortcut = null
+                                            openWebsite(context, shortcut.url)
+                                        } else {
+                                            pendingVpnShortcut = shortcut
+                                            Toast.makeText(
+                                                context,
+                                                "当前无法直连，正在连接 VPN",
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                            onConnectVpn()
+                                        }
+                                    }
+                                }
                             } else {
                                 openWebsite(context, shortcut.url)
                             }
@@ -598,9 +618,9 @@ private fun WebShortcutDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("打开前连接 VPN", fontSize = 13.sp)
+                        Text("需要校园网或 VPN", fontSize = 13.sp)
                         Text(
-                            "未连接时会跳转奇安信 VPN，连接成功后自动打开网站。",
+                            "校园网环境直接打开；无法直连时再跳转奇安信 VPN。",
                             color = SuesColors.SecondaryText,
                             fontSize = 9.sp,
                         )

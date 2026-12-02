@@ -132,6 +132,7 @@ import com.sues.campusassistant.data.AcademicMetrics
 import com.sues.campusassistant.data.AccessibilityStatus
 import com.sues.campusassistant.data.AndroidUpdateViewModel
 import com.sues.campusassistant.data.ACTION_OPEN_UPDATE_DIALOG
+import com.sues.campusassistant.data.CampusNetworkProbe
 import com.sues.campusassistant.data.ClassTimeTable
 import com.sues.campusassistant.data.ElectricityAutomationStore
 import com.sues.campusassistant.data.expressParcelSections
@@ -310,6 +311,7 @@ private fun CampusApp(viewModel: CampusViewModel, updateDialogRequest: Int) {
     var clearDataConfirmVisible by remember { mutableStateOf(false) }
     var vpnAccessibilityPromptVisible by remember { mutableStateOf(false) }
     var pendingVpnMode by remember { mutableStateOf<AcademicSyncMode?>(null) }
+    var academicAccessChecking by remember { mutableStateOf(false) }
     var restrictedSettingsGuideVisible by remember { mutableStateOf(false) }
     val page = Page.entries.firstOrNull { it.name == pageName } ?: Page.HOME
     val visiblePages = viewModel.navigationOrder
@@ -433,11 +435,21 @@ private fun CampusApp(viewModel: CampusViewModel, updateDialogRequest: Int) {
     }
 
     fun startAcademicSync(mode: AcademicSyncMode) {
-        if (AcademicSyncStatus.running) return
+        if (AcademicSyncStatus.running || academicAccessChecking) return
         if (VpnStatus.isConnected(context)) {
             context.startActivity(AcademicWebActivity.intent(context, mode))
         } else {
-            requestVpnAutomation(mode)
+            academicAccessChecking = true
+            Toast.makeText(context, "正在检测校园网", Toast.LENGTH_SHORT).show()
+            scope.launch {
+                val campusAvailable = CampusNetworkProbe.isAvailable()
+                academicAccessChecking = false
+                if (campusAvailable || VpnStatus.isConnected(context)) {
+                    context.startActivity(AcademicWebActivity.intent(context, mode))
+                } else {
+                    requestVpnAutomation(mode)
+                }
+            }
         }
     }
 

@@ -73,6 +73,12 @@ user-configured room paths, and query parameters. Those services process the
 information under their own privacy policies, terms, and security practices.
 The developer does not control their server-side processing.
 
+Before deciding whether a VPN-backed shortcut or an Android academic refresh can
+use the current network directly, the app sends an unauthenticated `HEAD` or
+`GET` request to `https://jxfw.sues.edu.cn/student/login`. This reachability
+probe does not include cookies, credentials, room data, or other campus business
+data.
+
 The app does not intentionally write real accounts, passwords, cookies, tokens,
 SMS bodies, or dormitory paths into the source repository. Android update
 checks read public GitHub Releases metadata only and do not upload campus data

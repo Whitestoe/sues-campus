@@ -63,6 +63,8 @@ class ElectricityAutomationService : AccessibilityService() {
     private var homeReadyAt = 0L
     private var nextReturnAt = 0L
     private var returnDeadline = 0L
+    private var lastForegroundPackage = ""
+    private var lastForegroundPackageAt = 0L
     private var action = ElectricityAutomationAction.QUERY
     private var vpnStage = VpnStage.IDLE
     private var vpnDeadline = 0L
@@ -86,6 +88,12 @@ class ElectricityAutomationService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED) {
+            event.packageName?.toString()?.takeIf(String::isNotBlank)?.let {
+                lastForegroundPackage = it
+                lastForegroundPackageAt = System.currentTimeMillis()
+            }
+        }
         if (stage != Stage.IDLE) evaluate()
         if (vpnStage != VpnStage.IDLE) evaluateVpn()
     }
@@ -686,40 +694,52 @@ class ElectricityAutomationService : AccessibilityService() {
     }
 
     private fun handleReturnToApp() {
-        if (System.currentTimeMillis() < nextReturnAt) {
-            schedule()
-            return
-        }
-        val activePackage = windows.firstOrNull { it.isActive }?.root?.packageName?.toString()
-            ?: rootInActiveWindow?.packageName?.toString()
+        val now = System.currentTimeMillis()
+        val activePackage = activePackageName()
         if (activePackage == packageName) {
             stage = Stage.IDLE
             handler.removeCallbacksAndMessages(null)
             ElectricityAutomationStore.writeStatus(this, "已返回校园通")
             return
         }
-        if (System.currentTimeMillis() >= returnDeadline) {
+        if (now < nextReturnAt) {
+            schedule()
+            return
+        }
+        if (now >= returnDeadline) {
             stage = Stage.IDLE
             handler.removeCallbacksAndMessages(null)
-            runCatching { startActivity(returnIntent()) }
             ElectricityAutomationStore.writeStatus(
                 this,
-                "余电已更新；若未自动切回，请点开校园通",
+                "余电已更新；未自动切回，请手动打开校园通",
             )
             return
         }
         runCatching { startActivity(returnIntent()) }
-        nextReturnAt = System.currentTimeMillis() + 800
+        nextReturnAt = now + 650
         schedule()
+    }
+
+    private fun activePackageName(): String? {
+        val windowPackage = runCatching {
+            windows.firstOrNull { it.isActive }?.root?.packageName?.toString()
+                ?: rootInActiveWindow?.packageName?.toString()
+        }.getOrNull()
+        return windowPackage?.takeIf(String::isNotBlank)
+            ?: lastForegroundPackage.takeIf {
+                System.currentTimeMillis() - lastForegroundPackageAt <= 2_000
+            }
     }
 
     private fun returnIntent(): Intent =
         Intent(this, MainActivity::class.java)
+            .setAction(Intent.ACTION_MAIN)
+            .addCategory(Intent.CATEGORY_LAUNCHER)
             .addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
                     Intent.FLAG_ACTIVITY_SINGLE_TOP or
-                    Intent.FLAG_ACTIVITY_REORDER_TO_FRONT
+                    Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
             )
 
     private fun startFlow(requestedAction: ElectricityAutomationAction) {
