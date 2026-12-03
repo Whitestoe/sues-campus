@@ -19,6 +19,13 @@ SUES 校园通是一个面向上海工程技术大学的非官方个人项目，
 
 iOS 安装包需要 SideStore 或 Xcode 签名，详见 [iOS 安装说明](docs/IOS_INSTALL_SIDESTORE.md)。
 
+## 快速开始
+
+1. 安装 Android APK 或已签名的 iOS IPA；
+2. 在“账户”页面登录需要的服务，账号和会话只保存在本机；
+3. 首次登录或缓存过期后，在对应页面单独下拉刷新；
+4. 在“工具箱”配置首页布局、主题、权限、提醒和测试功能。
+
 ## 功能
 
 | 模块 | 已实现内容 |
@@ -73,7 +80,19 @@ iOS 需要 macOS + Xcode，或使用仓库中的 GitHub Actions。具体步骤�
 
 ## 参考项目
 
-- [HsxMark/MySUES](https://github.com/HsxMark/MySUES)：GPL-3.0
-- [sweetcornna/university-helper](https://github.com/sweetcornna/university-helper)：MIT
-- [baijuqi/ujing-mini](https://github.com/baijuqi/ujing-mini)：MIT
-- [Calvin-LL/Reorderable](https://github.com/Calvin-LL/Reorderable)：Apache-2.0
+项目在接口调研和开源实现基础上完成，感谢以下项目：
+
+- [HsxMark/MySUES](https://github.com/HsxMark/MySUES)，GPL-3.0：
+  教务接口调研，以及课程、成绩和考试业务逻辑；
+- [sweetcornna/university-helper](https://github.com/sweetcornna/university-helper)，
+  MIT：学习通登录隔离和只读任务解析参考；
+- [baijuqi/ujing-mini](https://github.com/baijuqi/ujing-mini)，MIT：
+  U净请求字段、订单数据和只读解析参考；
+- [Calvin-LL/Reorderable](https://github.com/Calvin-LL/Reorderable)，
+  Apache-2.0：Android 拖动排序依赖；
+- [CanHub/Android-Image-Cropper](https://github.com/CanHub/Android-Image-Cropper)，
+  Apache-2.0：Android 背景图片裁切流程。
+
+iOS 端为原生 Swift 实现，不嵌入 MySUES Flutter 运行时，也不链接 Android
+专用拖动排序库。上游精确提交、版权声明和依赖版本见
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。

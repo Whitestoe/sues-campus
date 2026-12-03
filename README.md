@@ -26,6 +26,16 @@ campus card data, Chaoxing tasks, and U净 records.
 
 The iOS package requires SideStore or Xcode signing. See the [iOS installation guide](docs/IOS_INSTALL_SIDESTORE_EN.md).
 
+## Quick start
+
+1. Install the Android APK or the signed iOS IPA.
+2. Sign in to required services from **Account**; credentials and sessions stay
+   on the device.
+3. Refresh each data page independently after login or when cached data becomes
+   stale.
+4. Configure the home layout, themes, permissions, reminders, and test
+   features from **Toolbox**.
+
 ## Features
 
 | Area | Available features |
@@ -83,7 +93,20 @@ sources are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Credits
 
-- [HsxMark/MySUES](https://github.com/HsxMark/MySUES): GPL-3.0
-- [sweetcornna/university-helper](https://github.com/sweetcornna/university-helper): MIT
-- [baijuqi/ujing-mini](https://github.com/baijuqi/ujing-mini): MIT
-- [Calvin-LL/Reorderable](https://github.com/Calvin-LL/Reorderable): Apache-2.0
+This project builds on interface research and open-source work from:
+
+- [HsxMark/MySUES](https://github.com/HsxMark/MySUES), GPL-3.0:
+  academic interface discovery and course, grade, and exam logic;
+- [sweetcornna/university-helper](https://github.com/sweetcornna/university-helper),
+  MIT: Chaoxing login isolation and read-only task parsing references;
+- [baijuqi/ujing-mini](https://github.com/baijuqi/ujing-mini), MIT:
+  U净 request fields, order data, and read-only parsing references;
+- [Calvin-LL/Reorderable](https://github.com/Calvin-LL/Reorderable),
+  Apache-2.0: Android drag-and-drop dependency;
+- [CanHub/Android-Image-Cropper](https://github.com/CanHub/Android-Image-Cropper),
+  Apache-2.0: Android background crop workflow.
+
+The iOS implementation is native Swift and does not embed the MySUES Flutter
+runtime or the Android-only drag-and-drop library. Exact upstream revisions,
+copyright notices, and dependency versions are recorded in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
