@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-03
+
+<!-- android-release-notes:start -->
+### 优化
+
+- 更新包下载支持断点续传，网络中断后可从已下载位置继续
+- GitHub 直连失败时会依次尝试固定公共 Release 镜像，并按指数退避自动重试
+- 安装前同时校验文件大小、SHA-256、包名和 APK 签名证书
+
+### 安全
+
+- 正式签名密钥迁移到受保护的 `android-release` 环境，仓库级签名 Secrets 已移除
+- 发布工作流拆分只读构建与写权限发布，固定 Actions 版本并校验签名证书指纹
+<!-- android-release-notes:end -->
+
 ## [1.0.9] - 2026-12-03
 
 <!-- android-release-notes:start -->
