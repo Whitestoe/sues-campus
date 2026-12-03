@@ -2,7 +2,9 @@ package com.sues.campusassistant.ui.update
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -33,6 +35,7 @@ import com.sues.campusassistant.data.AndroidUpdateViewModel
 import com.sues.campusassistant.ui.theme.DialogDismissButton
 import com.sues.campusassistant.ui.theme.SuesColors
 import java.io.File
+import java.security.MessageDigest
 
 @Composable
 fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
@@ -91,7 +94,8 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
                         )
                     }
                     Text(
-                        "更新包只会从本项目的 GitHub Release 下载，并在安装前校验 SHA-256。"
+                        "更新包从本项目 GitHub Release 下载，必要时使用固定镜像；" +
+                            "安装前校验 SHA-256 和 APK 签名。"
                     )
                 }
                 when {
@@ -102,7 +106,7 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
                     state.downloading -> {
                         Text(
                             state.progress?.let { "正在下载：$it%" }
-                                ?: "正在连接 GitHub…"
+                                ?: "正在连接更新源…"
                         )
                         Text("可点击“后台下载”关闭本窗口，通知栏会继续显示下载进度。")
                         state.progress?.let { progress ->
@@ -182,6 +186,15 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
 }
 
 private fun launchInstaller(context: Context, file: File) {
+    if (!hasExpectedSigner(context, file)) {
+        file.delete()
+        Toast.makeText(
+            context,
+            "更新包签名校验失败，已删除下载文件",
+            Toast.LENGTH_LONG,
+        ).show()
+        return
+    }
     runCatching {
         val uri = FileProvider.getUriForFile(
             context,
@@ -196,5 +209,45 @@ private fun launchInstaller(context: Context, file: File) {
         )
     }.onFailure {
         Toast.makeText(context, "无法启动系统安装器", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private fun hasExpectedSigner(context: Context, file: File): Boolean = runCatching {
+    val archive = context.packageManager.getPackageArchiveInfo(
+        file.absolutePath,
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        },
+    ) ?: return@runCatching false
+    if (archive.packageName != context.packageName) return@runCatching false
+
+    val installed = context.packageManager.getPackageInfo(
+        context.packageName,
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            PackageManager.GET_SIGNING_CERTIFICATES
+        } else {
+            @Suppress("DEPRECATION")
+            PackageManager.GET_SIGNATURES
+        },
+    )
+    val archiveHashes = signerHashes(archive)
+    val installedHashes = signerHashes(installed)
+    archiveHashes.isNotEmpty() && archiveHashes.all(installedHashes::contains)
+}.getOrDefault(false)
+
+private fun signerHashes(info: android.content.pm.PackageInfo): Set<String> {
+    val signatures = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+        info.signingInfo?.apkContentsSigners.orEmpty()
+    } else {
+        @Suppress("DEPRECATION")
+        info.signatures.orEmpty()
+    }
+    return signatures.mapTo(mutableSetOf()) { signature ->
+        MessageDigest.getInstance("SHA-256")
+            .digest(signature.toByteArray())
+            .joinToString("") { "%02x".format(it) }
     }
 }

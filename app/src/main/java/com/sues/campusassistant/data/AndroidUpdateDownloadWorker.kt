@@ -16,6 +16,7 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import com.sues.campusassistant.MainActivity
 import com.sues.campusassistant.R
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 
 internal const val ANDROID_UPDATE_WORK_NAME = "android-app-update-download"
@@ -75,6 +76,13 @@ class AndroidUpdateDownloadWorker(
             throw error
         } catch (error: Throwable) {
             val message = error.message ?: "更新包下载失败"
+            if (error is IOException && runAttemptCount + 1 < MAX_WORK_ATTEMPTS) {
+                manager.notify(
+                    ANDROID_UPDATE_PROGRESS_NOTIFICATION_ID,
+                    retryNotification(release),
+                )
+                return Result.retry()
+            }
             manager.notify(
                 ANDROID_UPDATE_COMPLETE_NOTIFICATION_ID,
                 completionNotification(release, success = false, message = message),
@@ -118,11 +126,23 @@ class AndroidUpdateDownloadWorker(
         NotificationCompat.Builder(applicationContext, ANDROID_UPDATE_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("正在下载校园通 ${release.versionName}")
-            .setContentText(progress?.let { "已下载 $it%" } ?: "正在连接 GitHub")
+            .setContentText(progress?.let { "已下载 $it%" } ?: "正在连接更新源")
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setSilent(true)
             .setProgress(100, progress ?: 0, progress == null)
+            .setContentIntent(openAppPendingIntent())
+            .build()
+
+    private fun retryNotification(release: AndroidAppRelease): Notification =
+        NotificationCompat.Builder(applicationContext, ANDROID_UPDATE_CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle("校园通 ${release.versionName} 等待重试")
+            .setContentText("网络中断，将在后台从断点继续下载")
+            .setOnlyAlertOnce(true)
+            .setOngoing(true)
+            .setSilent(true)
+            .setProgress(0, 0, true)
             .setContentIntent(openAppPendingIntent())
             .build()
 
@@ -173,6 +193,8 @@ class AndroidUpdateDownloadWorker(
             .putString(KEY_UPDATE_NOTES, getString(KEY_UPDATE_NOTES))
 
     companion object {
+        private const val MAX_WORK_ATTEMPTS = 5
+
         internal fun releaseFrom(data: Data): AndroidAppRelease? {
             val version = data.getString(KEY_UPDATE_VERSION) ?: return null
             val apkUrl = data.getString(KEY_UPDATE_APK_URL) ?: return null

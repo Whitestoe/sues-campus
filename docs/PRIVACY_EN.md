@@ -2,7 +2,7 @@
 
 [简体中文](PRIVACY.md) | **English**
 
-Last updated: 2026-12-01
+Last updated: 2026-12-03
 
 This document describes the Android and iOS applications in this repository.
 It is not a privacy policy published by the university or a third-party service
@@ -81,8 +81,15 @@ data.
 
 The app does not intentionally write real accounts, passwords, cookies, tokens,
 SMS bodies, or dormitory paths into the source repository. Android update
-checks read public GitHub Releases metadata only and do not upload campus data
-to GitHub.
+checks read public GitHub Releases metadata and SHA-256 values only and do not
+upload campus data to GitHub. If a direct GitHub APK download fails, the app may
+fall back to the fixed public Release proxies `gh-proxy.com` and `ghfast.top`.
+Those fallback requests contain only the public APK URL, a Range header, and a
+generic User-Agent; they do not contain cookies, Authorization headers, account
+data, or campus business data. The proxy operators may log request IP addresses
+and times. An APK from any source must still pass the expected size and the
+SHA-256 value supplied by the GitHub Release, and the package name and signing
+certificate checks before installation can begin.
 
 ## 5. Deletion
 

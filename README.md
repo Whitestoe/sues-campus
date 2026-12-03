@@ -24,7 +24,7 @@
 
 ## Platform support
 
-- Android: `1.0.5` stable release with the full feature set;
+- Android: `1.0.6` stable release with the full feature set;
 - iOS: `0.1.0`; feature migration and refactoring are complete, but real-device
   verification has not yet been performed.
 
@@ -33,7 +33,7 @@ signing and installation.
 
 ## Downloads
 
-- [Latest Android release](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.0.5)
+- [Latest Android release](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.0.6)
 - [Latest versioned unsigned iOS IPA](https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0)
 
 The iOS build is unsigned and requires SideStore or Xcode signing. See the
@@ -71,8 +71,8 @@ and removes expired items from the home dashboard immediately.
   to automatic VPN connection;
 - Optional “Chaoxing event monitor · test” switch, disabled by default;
 - In-app GitHub Release checks with accumulated notes across skipped versions;
-  APK updates support background downloads, notification progress, SHA-256
-  verification, and the Android system installer;
+  APK updates support resumable background downloads, fixed mirror fallback,
+  notification progress, SHA-256 verification, and the Android system installer;
 - Android home-screen widget.
 
 When the monitor test is enabled, the app attempts to observe

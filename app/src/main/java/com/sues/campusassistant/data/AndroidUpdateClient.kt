@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.BackoffPolicy
 import androidx.work.Constraints
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
@@ -15,12 +16,16 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import java.io.File
+import java.io.FileInputStream
+import java.io.IOException
+import java.io.RandomAccessFile
 import java.net.URI
 import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.coroutines.coroutineContext
@@ -32,8 +37,16 @@ private const val RELEASES_URL =
     "https://api.github.com/repos/Whitestoe/sues-campus/releases?per_page=100"
 private const val REPOSITORY_DOWNLOAD_PREFIX =
     "/Whitestoe/sues-campus/releases/download/"
+private const val MIRROR_GITHUB_PREFIX =
+    "/https://github.com$REPOSITORY_DOWNLOAD_PREFIX"
+private val APK_MIRROR_PREFIXES = listOf(
+    "https://gh-proxy.com/",
+    "https://ghfast.top/",
+)
 private const val UPDATE_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1_000L
 private const val MAX_APK_BYTES = 100L * 1024L * 1024L
+private const val RELEASE_CHECK_ATTEMPTS = 3
+private const val BUFFER_BYTES = 64 * 1024
 
 data class AndroidAppRelease(
     val versionName: String,
@@ -68,7 +81,7 @@ internal object AndroidReleaseParser {
                 val assets = release.optJSONArray("assets") ?: continue
                 val apkAsset = findApkAsset(assets, versionName) ?: continue
                 val apkUrl = apkAsset.optString("browser_download_url")
-                if (!isTrustedApkUrl(apkUrl)) continue
+                if (!isTrustedGitHubApkUrl(apkUrl)) continue
 
                 val digest = apkAsset.optString("digest")
                 val sha256 = digest.removePrefix("sha256:").takeIf(sha256Pattern::matches)
@@ -165,13 +178,32 @@ internal object AndroidReleaseParser {
             .ifBlank { "暂无更新说明" }
     }
 
-    private fun isTrustedApkUrl(value: String): Boolean = runCatching {
-        val uri = URI(value)
-        uri.scheme == "https" &&
-            uri.host == "github.com" &&
-            uri.path.startsWith(REPOSITORY_DOWNLOAD_PREFIX)
-    }.getOrDefault(false)
 }
+
+internal fun buildDownloadSources(apkUrl: String): List<String> {
+    if (!isTrustedGitHubApkUrl(apkUrl)) return emptyList()
+    return buildList {
+        add(apkUrl)
+        APK_MIRROR_PREFIXES.forEach { prefix -> add(prefix + apkUrl) }
+    }
+}
+
+private fun isTrustedGitHubApkUrl(value: String): Boolean = runCatching {
+    val uri = URI(value)
+    uri.scheme == "https" &&
+        uri.host.equals("github.com", ignoreCase = true) &&
+        uri.path.startsWith(REPOSITORY_DOWNLOAD_PREFIX)
+}.getOrDefault(false)
+
+internal fun isTrustedDownloadSource(value: String): Boolean = runCatching {
+    val uri = URI(value)
+    if (uri.scheme != "https") return@runCatching false
+    when (uri.host.lowercase()) {
+        "github.com" -> uri.path.startsWith(REPOSITORY_DOWNLOAD_PREFIX)
+        "gh-proxy.com", "ghfast.top" -> uri.path.startsWith(MIRROR_GITHUB_PREFIX)
+        else -> false
+    }
+}.getOrDefault(false)
 
 data class AndroidUpdateUiState(
     val release: AndroidAppRelease? = null,
@@ -334,6 +366,11 @@ class AndroidUpdateViewModel(application: Application) : AndroidViewModel(applic
             visible = true,
         )
         val request = OneTimeWorkRequestBuilder<AndroidUpdateDownloadWorker>()
+            .setBackoffCriteria(
+                BackoffPolicy.EXPONENTIAL,
+                20,
+                TimeUnit.SECONDS,
+            )
             .setConstraints(
                 Constraints.Builder()
                     .setRequiredNetworkType(NetworkType.CONNECTED)
@@ -409,26 +446,57 @@ internal class AndroidUpdateClient(context: Context) {
     suspend fun checkForUpdate(): AndroidAppRelease? = withContext(Dispatchers.IO) {
         val packageInfo = appContext.packageManager.getPackageInfo(appContext.packageName, 0)
         val currentVersion = packageInfo.versionName ?: return@withContext null
+        val freshBody = try {
+            fetchReleaseJson()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (_: IOException) {
+            null
+        }
+        if (freshBody != null) {
+            preferences.edit().putString("last_release_json", freshBody).apply()
+        }
+        val body = freshBody
+            ?: preferences.getString("last_release_json", null)
+            ?: throw IOException("GitHub Release 检查失败，且没有可用缓存")
+        AndroidReleaseParser.latest(body, currentVersion)
+    }
+
+    private suspend fun fetchReleaseJson(): String {
         val request = Request.Builder()
             .url(RELEASES_URL)
             .header("Accept", "application/vnd.github+json")
             .header("X-GitHub-Api-Version", "2022-11-28")
             .header("User-Agent", "SUES-Campus-Android-Updater")
             .build()
-        http.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) {
-                error("GitHub Release 检查失败：HTTP ${response.code}")
+        var lastError: IOException? = null
+        repeat(RELEASE_CHECK_ATTEMPTS) { attempt ->
+            try {
+                http.newCall(request).execute().use { response ->
+                    if (!response.isSuccessful) {
+                        throw IOException("GitHub Release 检查失败：HTTP ${response.code}")
+                    }
+                    return response.body?.string()
+                        ?: throw IOException("GitHub Release 返回空响应")
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: IOException) {
+                lastError = error
+                if (attempt < RELEASE_CHECK_ATTEMPTS - 1) {
+                    delay(400L * (attempt + 1))
+                }
             }
-            val body = response.body?.string() ?: error("GitHub Release 返回空响应")
-            AndroidReleaseParser.latest(body, currentVersion)
         }
+        throw lastError ?: IOException("GitHub Release 检查失败")
     }
 
     suspend fun download(
         release: AndroidAppRelease,
         onProgress: suspend (Int?) -> Unit,
     ): File = withContext(Dispatchers.IO) {
-        if (!isTrustedApkUrl(release.apkUrl)) error("更新地址不是受信任的 GitHub Release")
+        val sources = buildDownloadSources(release.apkUrl)
+        if (sources.isEmpty()) error("更新地址不是受信任的 GitHub Release")
 
         val updateDir = File(appContext.filesDir, "updates").apply { mkdirs() }
         if (!updateDir.isDirectory) error("无法创建更新缓存目录")
@@ -438,13 +506,72 @@ internal class AndroidUpdateClient(context: Context) {
 
         val destination = File(updateDir, release.apkName)
         val temporary = File(updateDir, "${release.apkName}.part")
-        temporary.delete()
+        if (destination.isFile && verifyDownloadedAsset(destination, release)) {
+            onProgress(100)
+            return@withContext destination
+        }
         destination.delete()
+        if (temporary.length() > release.assetSize) temporary.delete()
+        if (temporary.length() == release.assetSize) {
+            if (verifyDownloadedAsset(temporary, release)) {
+                moveIntoPlace(temporary, destination)
+                onProgress(100)
+                return@withContext destination
+            }
+            temporary.delete()
+        }
 
+        onProgress(
+            ((temporary.length() * 100L) / release.assetSize)
+                .coerceIn(0L, 99L)
+                .toInt()
+        )
+        var lastError: Throwable? = null
+        for (source in sources) {
+            try {
+                downloadFromSource(source, release, temporary, onProgress)
+                if (temporary.length() != release.assetSize) {
+                    throw IOException("更新包下载不完整")
+                }
+                if (!verifyDownloadedAsset(temporary, release)) {
+                    temporary.delete()
+                    destination.delete()
+                    throw SecurityException("更新包 SHA-256 校验失败")
+                }
+                moveIntoPlace(temporary, destination)
+                onProgress(100)
+                return@withContext destination
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: SecurityException) {
+                temporary.delete()
+                destination.delete()
+                throw error
+            } catch (error: Throwable) {
+                lastError = error
+            }
+        }
+        throw (lastError as? IOException)
+            ?: IOException("所有更新下载地址均不可用", lastError)
+    }
+
+    private suspend fun downloadFromSource(
+        source: String,
+        release: AndroidAppRelease,
+        temporary: File,
+        onProgress: suspend (Int?) -> Unit,
+    ) {
+        if (!isTrustedDownloadSource(source)) throw IOException("更新下载地址不受信任")
+        val resumeAt = temporary.length()
+            .takeIf { it in 1 until release.assetSize }
+            ?: 0L
         val request = Request.Builder()
-            .url(release.apkUrl)
+            .url(source)
             .header("Accept", "application/octet-stream")
             .header("User-Agent", "SUES-Campus-Android-Updater")
+            .apply {
+                if (resumeAt > 0L) header("Range", "bytes=$resumeAt-")
+            }
             .build()
         val call = http.newCall(request)
         val cancellationHandle = coroutineContext[Job]?.invokeOnCompletion { cause ->
@@ -452,31 +579,55 @@ internal class AndroidUpdateClient(context: Context) {
         }
         try {
             call.execute().use { response ->
+                val finalHost = response.request.url.host.lowercase()
+                if (!isTrustedFinalHost(source, finalHost)) {
+                    throw IOException("更新包被重定向到不受信任的地址")
+                }
+                if (response.code == 416 && resumeAt > 0L) {
+                    throw IOException("服务器拒绝断点续传请求")
+                }
                 if (!response.isSuccessful) {
-                    error("更新包下载失败：HTTP ${response.code}")
+                    throw IOException("更新包下载失败：HTTP ${response.code}")
                 }
-                val finalHost = response.request.url.host
-                if (finalHost != "github.com" && !finalHost.endsWith(".githubusercontent.com")) {
-                    error("更新包被重定向到非 GitHub 地址")
+                val contentType = response.header("Content-Type")
+                    ?.substringBefore(';')
+                    ?.trim()
+                    ?.lowercase()
+                if (contentType == "text/html" || contentType == "text/plain") {
+                    throw IOException("下载地址返回了网页而不是 APK")
                 }
-                val body = response.body ?: error("更新包返回空响应")
-                val total = body.contentLength().takeIf { it > 0 } ?: release.assetSize
-                val digest = MessageDigest.getInstance("SHA-256")
-                var received = 0L
-                var lastProgress = -1
-                onProgress(0)
-
-                body.byteStream().use { input ->
-                    temporary.outputStream().buffered().use { output ->
-                        val buffer = ByteArray(64 * 1024)
+                val body = response.body ?: throw IOException("更新包返回空响应")
+                val actualStart = when (response.code) {
+                    206 -> parseContentRangeStart(
+                        response.header("Content-Range"),
+                        resumeAt,
+                        release.assetSize,
+                    )
+                    200 -> 0L
+                    else -> throw IOException("更新包下载返回异常状态：HTTP ${response.code}")
+                }
+                if (actualStart > release.assetSize) {
+                    throw IOException("更新包断点位置无效")
+                }
+                onProgress(((actualStart * 100L) / release.assetSize).toInt())
+                RandomAccessFile(temporary, "rw").use { file ->
+                    if (actualStart == 0L) file.setLength(0L)
+                    file.seek(actualStart)
+                    var received = actualStart
+                    var lastProgress = -1
+                    body.byteStream().use { input ->
+                        val buffer = ByteArray(BUFFER_BYTES)
                         while (true) {
                             val count = input.read(buffer)
                             if (count < 0) break
                             received += count
-                            if (received > MAX_APK_BYTES) error("更新包超过允许大小")
-                            digest.update(buffer, 0, count)
-                            output.write(buffer, 0, count)
-                            val progress = ((received * 100L) / total)
+                            if (received > MAX_APK_BYTES ||
+                                received > release.assetSize
+                            ) {
+                                throw IOException("更新包超过允许大小")
+                            }
+                            file.write(buffer, 0, count)
+                            val progress = ((received * 100L) / release.assetSize)
                                 .coerceIn(0L, 100L)
                                 .toInt()
                             if (progress != lastProgress) {
@@ -485,34 +636,69 @@ internal class AndroidUpdateClient(context: Context) {
                             }
                         }
                     }
+                    if (received != release.assetSize) {
+                        throw IOException("更新包下载中断，已保留断点")
+                    }
                 }
-
-                if (received != release.assetSize) error("更新包大小不一致")
-                val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
-                if (!actualSha256.equals(release.sha256, ignoreCase = true)) {
-                    error("更新包 SHA-256 校验失败")
-                }
-                if (!temporary.renameTo(destination)) {
-                    temporary.copyTo(destination, overwrite = true)
-                    temporary.delete()
-                }
-                onProgress(100)
             }
-            destination
-        } catch (error: Throwable) {
-            temporary.delete()
-            destination.delete()
-            throw error
         } finally {
             cancellationHandle?.dispose()
         }
     }
 
-    private fun isTrustedApkUrl(value: String): Boolean = runCatching {
-        val uri = URI(value)
-        uri.scheme == "https" &&
-            uri.host == "github.com" &&
-            uri.path.startsWith(REPOSITORY_DOWNLOAD_PREFIX)
-    }.getOrDefault(false)
+    private fun parseContentRangeStart(
+        value: String?,
+        requestedStart: Long,
+        expectedSize: Long,
+    ): Long {
+        val match = Regex("""bytes\s+(\d+)-(\d+)/(\d+)""").matchEntire(value.orEmpty())
+            ?: throw IOException("断点续传响应缺少有效 Content-Range")
+        val start = match.groupValues[1].toLongOrNull()
+            ?: throw IOException("断点续传响应格式错误")
+        val end = match.groupValues[2].toLongOrNull()
+            ?: throw IOException("断点续传响应格式错误")
+        val total = match.groupValues[3].toLongOrNull()
+            ?: throw IOException("断点续传响应格式错误")
+        if (
+            start != requestedStart ||
+            end < start ||
+            total != expectedSize
+        ) {
+            throw IOException("断点续传响应与当前更新包不匹配")
+        }
+        return start
+    }
+
+    private fun isTrustedFinalHost(source: String, finalHost: String): Boolean {
+        val sourceHost = URI(source).host.lowercase()
+        return if (sourceHost == "github.com") {
+            finalHost == "github.com" || finalHost.endsWith(".githubusercontent.com")
+        } else {
+            finalHost == sourceHost
+        }
+    }
+
+    private fun verifyDownloadedAsset(file: File, release: AndroidAppRelease): Boolean =
+        runCatching {
+            if (file.length() != release.assetSize) return@runCatching false
+            val digest = MessageDigest.getInstance("SHA-256")
+            FileInputStream(file).buffered().use { input ->
+                val buffer = ByteArray(BUFFER_BYTES)
+                while (true) {
+                    val count = input.read(buffer)
+                    if (count < 0) break
+                    digest.update(buffer, 0, count)
+                }
+            }
+            val actual = digest.digest().joinToString("") { "%02x".format(it) }
+            actual.equals(release.sha256, ignoreCase = true)
+        }.getOrDefault(false)
+
+    private fun moveIntoPlace(temporary: File, destination: File) {
+        if (!temporary.renameTo(destination)) {
+            temporary.copyTo(destination, overwrite = true)
+            temporary.delete()
+        }
+    }
 
 }

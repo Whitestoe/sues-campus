@@ -1,7 +1,9 @@
 package com.sues.campusassistant.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AndroidReleaseParserTest {
@@ -168,5 +170,65 @@ class AndroidReleaseParserTest {
         )
 
         assertEquals("修复\n修复权限卡片文字裁切\n修复 Android 更新检查", notes)
+    }
+
+    @Test
+    fun `仅为受信任的本仓库 APK 生成固定镜像回退`() {
+        val canonical =
+            "https://github.com/Whitestoe/sues-campus/releases/download/" +
+                "android-v1.0.5/SUES-Campus-1.0.5.apk"
+
+        assertEquals(
+            listOf(
+                canonical,
+                "https://gh-proxy.com/$canonical",
+                "https://ghfast.top/$canonical",
+            ),
+            buildDownloadSources(canonical),
+        )
+    }
+
+    @Test
+    fun `拒绝其他仓库或非 HTTPS 地址的下载回退`() {
+        assertEquals(
+            emptyList<String>(),
+            buildDownloadSources(
+                "https://github.com/example/other/releases/download/v1/app.apk"
+            ),
+        )
+        assertEquals(
+            emptyList<String>(),
+            buildDownloadSources(
+                "http://github.com/Whitestoe/sues-campus/releases/download/v1/app.apk"
+            ),
+        )
+    }
+
+    @Test
+    fun `下载来源只接受固定镜像和本仓库路径`() {
+        assertTrue(
+            isTrustedDownloadSource(
+                "https://gh-proxy.com/https://github.com/Whitestoe/sues-campus/" +
+                    "releases/download/android-v1.0.5/SUES-Campus-1.0.5.apk"
+            )
+        )
+        assertTrue(
+            isTrustedDownloadSource(
+                "https://ghfast.top/https://github.com/Whitestoe/sues-campus/" +
+                    "releases/download/android-v1.0.5/SUES-Campus-1.0.5.apk"
+            )
+        )
+        assertFalse(
+            isTrustedDownloadSource(
+                "https://gh-proxy.com/https://github.com/example/other/" +
+                    "releases/download/v1/app.apk"
+            )
+        )
+        assertFalse(
+            isTrustedDownloadSource(
+                "https://evil.example/https://github.com/Whitestoe/sues-campus/" +
+                    "releases/download/v1/app.apk"
+            )
+        )
     }
 }

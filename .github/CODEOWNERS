@@ -1,0 +1,6 @@
+# 发布工作流与签名配置变更必须由仓库所有者审查。
+/.github/workflows/ @Whitestoe
+/.github/CODEOWNERS @Whitestoe
+/app/build.gradle.kts @Whitestoe
+/app/src/main/AndroidManifest.xml @Whitestoe
+/app/src/main/res/xml/file_paths.xml @Whitestoe

@@ -16,7 +16,7 @@
 
 ## 平台支持
 
-- Android：`1.0.5` 正式版，提供完整功能；
+- Android：`1.0.6` 正式版，提供完整功能；
 - iOS：`0.1.0`，已完成功能迁移与重构，尚未进行真机验证。
 
 iOS 免费签名和安装流程见
@@ -24,7 +24,7 @@ iOS 免费签名和安装流程见
 
 ## 下载
 
-- [Android 最新正式版](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.0.5)
+- [Android 最新正式版](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.0.6)
 - [iOS 最新版本化未签名 IPA](https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0)
 
 iOS 安装包未签名，需要使用 SideStore 或 Xcode 自行签名。安装前请阅读
@@ -56,7 +56,7 @@ iOS 安装包未签名，需要使用 SideStore 或 Xcode 自行签名。安装�
   直连，无法直连时再自动连接 VPN；
 - 可选的“学习通新事项监听 · 测试”开关，默认关闭；
 - 应用内检查 GitHub Release，汇总跨版本更新说明；APK 支持后台下载、通知栏进度、
-  SHA-256 校验和系统安装器更新；
+  断点续传、固定镜像回退、SHA-256 校验和系统安装器更新；
 - Android 桌面小组件。
 
 学习通监听测试开启时，App 会尝试监听 `com.chaoxing.mobile` 的系统通知，以及包含

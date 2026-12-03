@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+## [1.0.6] - 2026-12-03
+
+<!-- android-release-notes:start -->
+### 优化
+
+- 更新包下载支持断点续传，网络中断后可从已下载位置继续
+- GitHub 直连失败时会依次尝试固定公共 Release 镜像
+- 网络临时失败会按指数退避自动重试，最多尝试 5 次
+
+### 安全
+
+- Release 信息和 SHA-256 仅从 GitHub 获取，公共镜像只代理 APK 文件
+- 安装前同时校验文件大小、SHA-256、包名和 APK 签名证书
+- 正式签名密钥迁移到受保护的 `android-release` 环境，发布工作流固定 Actions 版本并校验签名证书指纹
+<!-- android-release-notes:end -->
+
 ## [1.0.5] - 2026-12-02
 
 <!-- android-release-notes:start -->

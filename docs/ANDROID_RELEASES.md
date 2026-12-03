@@ -21,8 +21,8 @@ SHA-256，校验成功后通过 `FileProvider` 打开 Android 系统安装器。
 3. 创建与 `versionName` 一致的标签：
 
    ```bash
-   git tag android-v1.0.5
-   git push origin android-v1.0.5
+   git tag android-v1.0.6
+   git push origin android-v1.0.6
    ```
 
 4. `android-release.yml` 会构建签名 APK、运行测试和 lint、验证签名，并在
@@ -55,11 +55,29 @@ GitHub 会为 Release 标签自动生成源码归档。发布者仍应在 Releas
 
 ## GitHub Actions Secrets
 
-以下值只存放在 GitHub Actions Secrets，不得提交到仓库：
+签名相关值应存放在名为 `android-release` 的受保护 Environment Secrets 中，
+不建议继续使用 Repository Secrets：
 
-- `ANDROID_KEYSTORE_BASE64`
-- `ANDROID_KEYSTORE_PASSWORD`
-- `ANDROID_KEY_ALIAS`
-- `ANDROID_KEY_PASSWORD`
+- `ANDROID_RELEASE_KEYSTORE_BASE64`
+- `ANDROID_RELEASE_KEYSTORE_PASSWORD`
+- `ANDROID_RELEASE_KEY_ALIAS`
+- `ANDROID_RELEASE_KEY_PASSWORD`
+
+发布工作流只允许 `android-v*` 标签使用该 Environment。仓库管理员还应在
+GitHub 设置中配置：
+
+- `main` 分支规则集：禁止删除和强制推送；
+- `android-v*` 标签规则集：禁止删除和移动已有标签；
+- 默认 `GITHUB_TOKEN` 只读，仅发布 Job 临时拥有 `contents: write`；
+- 所有 Actions 固定到完整提交 SHA；
+- 对工作流和签名配置启用 CODEOWNERS 审查；
+- GitHub 账号启用 Passkey 或硬件安全密钥。
+
+工作流会校验正式 APK 的签名证书 SHA-256 指纹：
+
+```text
+f3ae73d8068d20a80c48875d5c11775fdc79953241605705ec5c1e2d1e26f788
+```
 
 长期更新必须持续使用同一个签名密钥。丢失密钥后，已安装版本只能卸载后重新安装。
+至少保留两份离线加密备份，且不要把备份与密码存放在同一位置。

@@ -2,7 +2,7 @@
 
 **简体中文** | [English](PRIVACY_EN.md)
 
-更新日期：2026-12-01
+更新日期：2026-12-03
 
 本说明适用于本仓库对应的 SUES 校园通 Android 和 iOS 应用。它不是学校或任何
 第三方平台发布的隐私政策，也不构成法律意见。
@@ -66,7 +66,12 @@ iOS 不读取短信、其他应用通知或其他应用的无障碍树，也不�
 其他校园业务数据。
 
 应用不会把真实账号、密码、Cookie、token、短信正文或寝室路径写入源码仓库。
-Android 自动更新只读取公开的 GitHub Releases 元数据，不向 GitHub 上传校园数据。
+Android 自动更新仅从 GitHub 读取公开的 Release 元数据和 SHA-256，不向 GitHub
+上传校园数据。GitHub 直连下载失败时，APK 文件可能依次改用固定白名单中的
+`gh-proxy.com` 或 `ghfast.top` 公共 Release 代理。该回退请求只包含公开 APK
+地址、Range 和通用 User-Agent，不包含 Cookie、Authorization、账号或校园业务
+数据；代理服务方可能记录访问 IP 和时间。无论来自哪个地址，APK 都必须通过文件
+大小、GitHub Release SHA-256、包名和签名证书校验后才能进入安装流程。
 
 ## 5. 数据清理
 
