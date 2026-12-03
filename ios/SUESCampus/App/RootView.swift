@@ -2,13 +2,13 @@ import SwiftUI
 
 struct RootView: View {
     @EnvironmentObject private var store: AppStore
+    @EnvironmentObject private var appearance: AppearanceStore
 
     var body: some View {
         GeometryReader { proxy in
             let expanded = proxy.size.width >= 700
             ZStack(alignment: .leading) {
-                AppTheme.background
-                    .ignoresSafeArea()
+                AppearanceBackgroundView()
 
                 if expanded {
                     HStack(spacing: 0) {
@@ -42,6 +42,8 @@ struct RootView: View {
             }
             .animation(.snappy, value: store.sidebarOpen)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .foregroundStyle(AppTheme.textPrimary)
+            .tint(AppTheme.accent)
         }
     }
 

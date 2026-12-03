@@ -174,15 +174,12 @@ class HomeWidgetSystemTest {
     }
 
     @Test
-    fun `添加面板按业务合并展示且紧凑在前宽版在后`() {
-        val groups = HomeWidgetRegistry.variantsByBusiness(HomeWidgetCategory.STUDY)
-        assertEquals(3, groups.size)
-        groups.forEach { group ->
-            assertEquals(2, group.size)
-            assertEquals(HomeWidgetSpan.COMPACT, group[0].span)
-            assertEquals(HomeWidgetSpan.WIDE, group[1].span)
-            assertEquals(group[0].id.business, group[1].id.business)
-        }
+    fun `添加面板展示独立组件并由实际宽度区分紧凑版和宽版`() {
+        val definitions = HomeWidgetRegistry.ofCategory(HomeWidgetCategory.STUDY)
+        assertEquals(6, definitions.size)
+        assertEquals(6, definitions.map { it.id }.toSet().size)
+        assertEquals(3, definitions.count { it.span == HomeWidgetSpan.COMPACT })
+        assertEquals(3, definitions.count { it.span == HomeWidgetSpan.WIDE })
     }
 
     @Test

@@ -1,6 +1,11 @@
 package com.sues.campusassistant.ui.home
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import com.sues.campusassistant.ui.appearance.LocalAppearancePalette
+import com.sues.campusassistant.ui.appearance.LocalAppearanceSettings
+import com.sues.campusassistant.ui.home.theme.LocalWidgetTheme
+import com.sues.campusassistant.ui.home.theme.widgetTheme
 import com.sues.campusassistant.ui.home.components.CampusCardCompactWidget
 import com.sues.campusassistant.ui.home.components.CampusCardWideWidget
 import com.sues.campusassistant.ui.home.components.DeliveryCompactWidget
@@ -41,6 +46,11 @@ fun HomeWidgetRenderer(
     }
     val onQuery = if (interactive) actions.onQueryElectricity else null
     val onRecharge = if (interactive) actions.onRechargeElectricity else null
+    val widgetTheme = widgetTheme(
+        palette = LocalAppearancePalette.current,
+        settings = LocalAppearanceSettings.current,
+    )
+    CompositionLocalProvider(LocalWidgetTheme provides widgetTheme) {
     when (widgetId) {
         HomeWidgetId.NEXT_CLASS_COMPACT -> NextClassCompactWidget(
             snapshot = state.academic,
@@ -131,5 +141,6 @@ fun HomeWidgetRenderer(
             nowMillis = state.nowMillis,
             onClick = onOpen,
         )
+    }
     }
 }

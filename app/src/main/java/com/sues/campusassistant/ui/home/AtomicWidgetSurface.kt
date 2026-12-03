@@ -23,11 +23,12 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.graphics.Color
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
 
 data class WidgetBadge(
     val text: String,
-    val color: androidx.compose.ui.graphics.Color = HomeWidgetTokens.Accent,
+    val color: Color = Color.Unspecified,
 )
 
 /**
@@ -87,7 +88,7 @@ fun AtomicWidgetSurface(
                 if (badge != null) {
                     Text(
                         badge.text,
-                        color = badge.color,
+                        color = badge.color.takeIf { it != Color.Unspecified } ?: HomeWidgetTokens.Accent,
                         fontSize = HomeWidgetTokens.BadgeSize,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

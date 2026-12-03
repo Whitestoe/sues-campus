@@ -3,4 +3,7 @@
     <files-path
         name="android_updates"
         path="updates/" />
+    <cache-path
+        name="appearance_crop"
+        path="appearance-crop/" />
 </paths>

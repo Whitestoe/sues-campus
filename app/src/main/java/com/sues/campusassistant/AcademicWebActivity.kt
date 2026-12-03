@@ -502,6 +502,7 @@ class AcademicWebActivity : ComponentActivity() {
             }
             completed = true
             val message = "课程表已更新"
+            NextClassWidgetProvider.updateAll(this)
             onStatus(message)
             Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
             view.postDelayed({ finish() }, 700)
@@ -610,6 +611,7 @@ class AcademicWebActivity : ComponentActivity() {
         onStatus: (String) -> Unit,
         message: String,
     ) {
+        NextClassWidgetProvider.updateAll(this)
         onStatus(message)
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
         view.postDelayed({ finish() }, 250)

@@ -69,7 +69,7 @@ struct HomeView: View {
                         Label("添加组件", systemImage: "plus")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .appProminentButton()
                     .tint(AppTheme.accent)
                 }
             }
@@ -91,6 +91,7 @@ struct HomeView: View {
         .sheet(isPresented: $showingPicker) {
             WidgetPickerView()
                 .environmentObject(store)
+                .environmentObject(AppearanceStore.shared)
                 .presentationDetents([.medium, .large])
         }
     }
@@ -168,6 +169,7 @@ struct HomeView: View {
     private func widgetCell(_ widget: HomeWidgetKind, height: CGFloat) -> some View {
         let cell = ZStack(alignment: .topTrailing) {
             WidgetContentView(widget: widget, now: now)
+                .homeWidgetCategory(widget.category)
                 .frame(height: height)
                 .contentShape(Rectangle())
                 .onTapGesture {
@@ -256,10 +258,15 @@ private struct HomeWidgetDropDelegate: DropDelegate {
     }
 }
 
-private struct WidgetContentView: View {
+struct WidgetContentView: View {
     @EnvironmentObject private var store: AppStore
+    @EnvironmentObject private var appearance: AppearanceStore
     let widget: HomeWidgetKind
     let now: Date
+
+    private var accent: Color {
+        AppTheme.accent(for: widget.category)
+    }
 
     var body: some View {
         switch widget {
@@ -269,7 +276,7 @@ private struct WidgetContentView: View {
                     MetricText(value: Formatters.relative(start, pastLabel: "上课中"), caption: course.name)
                     Text("\(course.room) · \(course.startTime)–\(course.endTime)")
                         .font(.caption)
-                        .foregroundStyle(AppTheme.accent)
+                        .foregroundStyle(accent)
                         .lineLimit(1)
                 } else {
                     EmptyHint(text: "近期没有课程安排")
@@ -360,7 +367,7 @@ private struct WidgetContentView: View {
                     MetricText(value: Formatters.relative(exam.startAt, pastLabel: "考试已开始"), caption: exam.course)
                     Text("\(exam.type) · \(exam.location)")
                         .font(.caption)
-                        .foregroundStyle(AppTheme.accent)
+                        .foregroundStyle(accent)
                         .lineLimit(1)
                 } else {
                     EmptyHint(text: "暂无待考考试")
@@ -388,7 +395,7 @@ private struct WidgetContentView: View {
                 MetricText(value: String(format: "%.3f", store.snapshot.gpa), caption: "GPA")
                 Text("\(store.snapshot.evaluatedScores.count) 门 · \(String(format: "%.1f", store.snapshot.evaluatedCredits)) 学分")
                     .font(.caption)
-                    .foregroundStyle(AppTheme.accent)
+                    .foregroundStyle(accent)
             }
         case .gradesWide:
             SectionCard(title: widget.title, badge: "本学期") {
@@ -417,13 +424,13 @@ private struct WidgetContentView: View {
                     )
                     Text("\(order.storeName) · \(order.deviceNo)")
                         .font(.caption)
-                        .foregroundStyle(AppTheme.accent)
+                        .foregroundStyle(accent)
                         .lineLimit(1)
                 } else {
                     MetricText(value: money(store.thisMonthLaundrySpend), caption: "本月花费 · 元")
                     Text("\(store.snapshot.laundry.count) 条近 30 天记录")
                         .font(.caption)
-                        .foregroundStyle(AppTheme.accent)
+                        .foregroundStyle(accent)
                 }
             }
         case .ujingWide:
@@ -551,6 +558,7 @@ private func learningDeadlineLabel(_ task: LearningTask) -> String {
 
 private struct WidgetPickerView: View {
     @EnvironmentObject private var store: AppStore
+    @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -569,13 +577,14 @@ private struct WidgetPickerView: View {
                         }
                         Spacer()
                         Image(systemName: store.homeWidgets.contains(widget) ? "checkmark.circle.fill" : "plus.circle")
-                            .foregroundStyle(store.homeWidgets.contains(widget) ? AppTheme.success : AppTheme.accent)
+                            .foregroundStyle(store.homeWidgets.contains(widget) ? AppTheme.success : AppTheme.accent(for: widget.category))
                     }
                 }
                 .disabled(store.homeWidgets.contains(widget))
+                .listRowBackground(AppTheme.widgetSurface.opacity(appearance.effectiveWidgetOpacity))
+                .listRowSeparatorTint(AppTheme.divider)
             }
-            .scrollContentBackground(.hidden)
-            .background(AppTheme.backgroundGradient)
+            .appScreen(standalone: true)
             .navigationTitle("添加首页组件")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

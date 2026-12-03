@@ -3,15 +3,31 @@ import UIKit
 
 struct ToolboxView: View {
     @EnvironmentObject private var store: AppStore
+    @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.scenePhase) private var scenePhase
     @State private var message = ""
+    @State private var showingAppearance = false
     @State private var notificationsAllowed = false
     @State private var knownNotificationPermission: Bool?
 
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                PageHeader(title: "工具箱", subtitle: "通知、演示数据和受限功能说明")
+                PageHeader(title: "工具箱", subtitle: "外观、通知、演示数据和受限功能说明")
+
+                SectionCard(title: "外观设置", badge: appearance.settings.themePreset.label) {
+                    Text("设置主题配色、本地图片背景、首页组件透明度和分类强调色。")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                    Button {
+                        showingAppearance = true
+                    } label: {
+                        Label("打开外观设置", systemImage: "paintpalette.fill")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .appProminentButton()
+                    .tint(AppTheme.accent)
+                }
 
                 SectionCard(title: "权限管理", badge: "系统设置") {
                     LazyVGrid(
@@ -51,7 +67,7 @@ struct ToolboxView: View {
                         Label("重新安排提醒", systemImage: "bell.badge.fill")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .appProminentButton()
                     .tint(AppTheme.accent)
                 }
 
@@ -111,6 +127,12 @@ struct ToolboxView: View {
             .padding(16)
         }
         .appScreen()
+        .sheet(isPresented: $showingAppearance) {
+            AppearanceSettingsView()
+                .environmentObject(store)
+                .environmentObject(appearance)
+                .presentationDetents([.medium, .large])
+        }
         .onChange(of: store.statusMessage) { _, value in
             if !value.isEmpty { message = value }
         }

@@ -1,15 +1,17 @@
 import SwiftUI
 
 struct SectionCard<Content: View>: View {
+    @EnvironmentObject private var appearance: AppearanceStore
+    @Environment(\.homeWidgetCategory) private var category
     let title: String?
     let badge: String?
-    let badgeColor: Color
+    let badgeColor: Color?
     let content: Content
 
     init(
         title: String? = nil,
         badge: String? = nil,
-        badgeColor: Color = AppTheme.accent,
+        badgeColor: Color? = nil,
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
@@ -19,6 +21,13 @@ struct SectionCard<Content: View>: View {
     }
 
     var body: some View {
+        let opacity = category == nil ? 1 : appearance.effectiveWidgetOpacity
+        let gradient = category == nil ? AppTheme.cardGradient : LinearGradient(
+            colors: [AppTheme.surfaceTop, AppTheme.widgetSurface],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+        let stroke = category == nil ? AppTheme.divider : AppTheme.widgetOverlay
         VStack(alignment: .leading, spacing: 12) {
             if title != nil || badge != nil {
                 HStack {
@@ -31,17 +40,21 @@ struct SectionCard<Content: View>: View {
                     if let badge {
                         Text(badge)
                             .font(.caption2.weight(.semibold))
-                            .foregroundStyle(badgeColor)
+                            .foregroundStyle(badgeColor ?? AppTheme.accent(for: category))
                     }
                 }
             }
             content
         }
         .padding(15)
-        .background(AppTheme.cardGradient, in: RoundedRectangle(cornerRadius: 22))
+        .background {
+            RoundedRectangle(cornerRadius: 22)
+                .fill(gradient)
+                .opacity(opacity)
+        }
         .overlay {
             RoundedRectangle(cornerRadius: 22)
-                .stroke(Color.white.opacity(0.08), lineWidth: 1)
+                .stroke(stroke.opacity(opacity), lineWidth: 1)
         }
         .shadow(color: .black.opacity(0.28), radius: 14, y: 7)
     }
@@ -50,13 +63,13 @@ struct SectionCard<Content: View>: View {
 struct MetricText: View {
     let value: String
     let caption: String
-    var color: Color = AppTheme.textPrimary
+    var color: Color? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value)
                 .font(.system(size: 30, weight: .semibold, design: .serif))
-                .foregroundStyle(color)
+                .foregroundStyle(color ?? AppTheme.textPrimary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
             Text(caption)

@@ -11,6 +11,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.sues.campusassistant.data.LearningStore
+import com.sues.campusassistant.widget.CampusAppWidgets
 
 class AcademicReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -61,6 +62,6 @@ class AcademicReminderBootReceiver : BroadcastReceiver() {
         }
         AcademicReminderScheduler.refresh(context, AcademicStoreProvider.read(context))
         LearningReminderScheduler.refresh(context, LearningStore(context).read())
-        NextClassWidgetProvider.updateAll(context)
+        CampusAppWidgets.updateAll(context)
     }
 }

@@ -5,4 +5,25 @@
     <string name="electricity_accessibility_description">在用户主动触发时，辅助连接奇安信 VPN，或操作完美校园缴费页面查询余电和进入充值流程。不读取聊天内容或账号密码。</string>
     <string name="widget_name">SUES 下一节课</string>
     <string name="widget_description">在桌面查看下一节课程、教室和最近考试。</string>
+    <string name="widget_exam_name">SUES 考试安排</string>
+    <string name="widget_exam_description">在桌面查看最近考试、时间、地点和待考数量。</string>
+    <string name="widget_learning_name">SUES 学习通</string>
+    <string name="widget_learning_description">在桌面查看学习通最近待办和到期时间。</string>
+    <string name="widget_campus_card_name">SUES 校园卡</string>
+    <string name="widget_campus_card_description">在桌面查看校园卡余额和最近交易。</string>
+    <string name="widget_config_title">桌面组件设置</string>
+    <string name="widget_config_cancel">取消</string>
+    <string name="widget_config_save">保存</string>
+    <string name="widget_preview_next_title">下一节课</string>
+    <string name="widget_preview_next_course">高等数学A</string>
+    <string name="widget_preview_next_time">10:15 · 教学楼 F102</string>
+    <string name="widget_preview_exam_title">考试安排 · 2 场待考</string>
+    <string name="widget_preview_exam_course">高等数学A</string>
+    <string name="widget_preview_exam_time">12-18 09:00 · C202</string>
+    <string name="widget_preview_learning_title">学习通 · 3 项待办</string>
+    <string name="widget_preview_learning_task">第三章习题</string>
+    <string name="widget_preview_learning_time">截止 21:30 · 高等数学A</string>
+    <string name="widget_preview_card_title">校园卡 · 余额</string>
+    <string name="widget_preview_card_balance">¥ 128.50</string>
+    <string name="widget_preview_card_transaction">第二食堂 · -15.50 元</string>
 </resources>

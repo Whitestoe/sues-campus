@@ -15,8 +15,7 @@ enum class HomeWidgetCategory(val label: String) {
 }
 
 /**
- * 业务分组。同一业务的紧凑版与宽版属于同一组，在「添加模块」面板中
- * 合成为一张可左右滑动预览的卡片；添加到首页后两者各自独立占位，不合并。
+ * 业务分组。同一业务的紧凑版与宽版是两个独立组件，在所有位置都不合并。
  */
 enum class HomeWidgetBusiness {
     NEXT_CLASS,
@@ -90,15 +89,6 @@ object HomeWidgetRegistry {
     fun ofCategory(category: HomeWidgetCategory): List<HomeWidgetDefinition> =
         definitions.filter { it.category == category }
 
-    /**
-     * 添加面板按业务分组：同一业务的紧凑版与宽版合为一组，
-     * 组内紧凑版在前、宽版在后，供一张卡片左右滑动预览。
-     */
-    fun variantsByBusiness(category: HomeWidgetCategory): List<List<HomeWidgetDefinition>> =
-        ofCategory(category)
-            .groupBy { it.id.business }
-            .values
-            .map { group -> group.sortedBy { it.span } }
 }
 
 /** 余电和快递属于工具箱开关功能，未开启时不提供添加。 */

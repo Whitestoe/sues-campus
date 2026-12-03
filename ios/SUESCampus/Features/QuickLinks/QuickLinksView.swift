@@ -119,6 +119,7 @@ struct QuickLinksView: View {
                 )
             }
             .presentationDetents([.medium, .large])
+            .environmentObject(AppearanceStore.shared)
         }
         .sheet(item: $editingLink) { item in
             QuickLinkEditorView(
@@ -135,6 +136,7 @@ struct QuickLinksView: View {
                 )
             }
             .presentationDetents([.medium, .large])
+            .environmentObject(AppearanceStore.shared)
         }
         .alert(
             "需要手动连接 VPN",
@@ -283,6 +285,7 @@ private struct QuickLinkDropDelegate: DropDelegate {
 }
 
 private struct QuickLinkEditorView: View {
+    @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.dismiss) private var dismiss
     let existing: QuickLink?
     let onSave: (String, String, Bool, UIImage?, Bool) -> Void
@@ -345,6 +348,7 @@ private struct QuickLinkEditorView: View {
                     }
                 }
             }
+            .appScreen(standalone: true)
             .navigationTitle(existing == nil ? "添加便捷入口" : "编辑便捷入口")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

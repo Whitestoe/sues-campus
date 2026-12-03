@@ -1,0 +1,87 @@
+package com.sues.campusassistant.widget
+
+import android.appwidget.AppWidgetManager
+import android.appwidget.AppWidgetProvider
+import android.content.ComponentName
+import android.content.Context
+import android.os.Bundle
+import com.sues.campusassistant.NextClassWidgetProvider
+
+object CampusAppWidgets {
+    private val providers = listOf(
+        ProviderSpec(NextClassWidgetProvider::class.java, WidgetKind.NEXT_CLASS),
+        ProviderSpec(ExamWidgetProvider::class.java, WidgetKind.EXAMS),
+        ProviderSpec(LearningWidgetProvider::class.java, WidgetKind.LEARNING),
+        ProviderSpec(CampusCardWidgetProvider::class.java, WidgetKind.CAMPUS_CARD),
+    )
+
+    fun updateAll(context: Context) {
+        providers.forEach { provider ->
+            update(context, provider.providerClass, provider.defaultKind)
+        }
+    }
+
+    internal fun update(
+        context: Context,
+        providerClass: Class<out AppWidgetProvider>,
+        defaultKind: WidgetKind,
+        appWidgetIds: IntArray? = null,
+        options: Bundle? = null,
+    ) {
+        val manager = AppWidgetManager.getInstance(context)
+        val ids = appWidgetIds ?: manager.getAppWidgetIds(ComponentName(context, providerClass))
+        if (ids.isEmpty()) return
+        val renderer = RemoteViewsRenderer(context, defaultKind)
+        ids.forEach { id ->
+            renderer.render(manager, id, options ?: manager.getAppWidgetOptions(id))
+        }
+    }
+
+    private data class ProviderSpec(
+        val providerClass: Class<out AppWidgetProvider>,
+        val defaultKind: WidgetKind,
+    )
+}
+
+abstract class CampusWidgetProvider : AppWidgetProvider() {
+    abstract val defaultKind: WidgetKind
+
+    override fun onUpdate(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetIds: IntArray,
+    ) {
+        CampusAppWidgets.update(context, javaClass, defaultKind, appWidgetIds)
+    }
+
+    override fun onAppWidgetOptionsChanged(
+        context: Context,
+        appWidgetManager: AppWidgetManager,
+        appWidgetId: Int,
+        newOptions: Bundle,
+    ) {
+        CampusAppWidgets.update(
+            context,
+            javaClass,
+            defaultKind,
+            intArrayOf(appWidgetId),
+            newOptions,
+        )
+    }
+
+    override fun onDeleted(context: Context, appWidgetIds: IntArray) {
+        WidgetConfigStore(context).delete(appWidgetIds)
+    }
+}
+
+class ExamWidgetProvider : CampusWidgetProvider() {
+    override val defaultKind = WidgetKind.EXAMS
+}
+
+class LearningWidgetProvider : CampusWidgetProvider() {
+    override val defaultKind = WidgetKind.LEARNING
+}
+
+class CampusCardWidgetProvider : CampusWidgetProvider() {
+    override val defaultKind = WidgetKind.CAMPUS_CARD
+}

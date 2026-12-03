@@ -355,6 +355,7 @@ final class AppStore: ObservableObject {
         learningLoggedIn = false
         learningStatus = ""
         QuickLinkStore.shared.clear()
+        AppearanceStore.shared.clear()
         NotificationScheduler.cancelAll()
         WKWebsiteDataStore.default().removeData(
             ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),

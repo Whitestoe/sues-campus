@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -30,10 +31,12 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -71,6 +74,7 @@ import com.sues.campusassistant.ui.home.model.HomeWidgetRenderState
 import com.sues.campusassistant.ui.home.model.HomeWidgetSpan
 import com.sues.campusassistant.ui.home.model.isAvailable
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
+import com.sues.campusassistant.ui.theme.SuesColors
 import com.sues.campusassistant.ui.theme.suesScreenBackground
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
@@ -573,18 +577,54 @@ fun HomeScreen(
             }
         }
         if (layoutMode) {
-            Row(
+            Surface(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
-                    .padding(bottom = 18.dp),
-                horizontalArrangement = Arrangement.spacedBy(HomeWidgetTokens.GridGap),
-                verticalAlignment = Alignment.CenterVertically,
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 18.dp),
+                shape = RoundedCornerShape(28.dp),
+                color = SuesColors.BackgroundTop,
+                border = BorderStroke(1.dp, SuesColors.Outline),
+                shadowElevation = 10.dp,
+                tonalElevation = 0.dp,
             ) {
-                OutlinedButton(onClick = onFinishLayout) {
-                    Text("完成布局")
-                }
-                Button(onClick = { pickerVisible = true }) {
-                    Text("＋ 添加模块")
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(HomeWidgetTokens.GridGap),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(
+                        onClick = { pickerVisible = true },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(50),
+                        border = BorderStroke(
+                            1.dp,
+                            SuesColors.Primary.copy(alpha = 0.72f),
+                        ),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = SuesColors.SurfaceVariant,
+                            contentColor = SuesColors.PrimaryText,
+                        ),
+                    ) {
+                        Text("＋ 添加模块", fontWeight = FontWeight.Medium, maxLines = 1)
+                    }
+                    Button(
+                        onClick = onFinishLayout,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(48.dp),
+                        shape = RoundedCornerShape(50),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = SuesColors.Primary,
+                            contentColor = SuesColors.OnPrimary,
+                        ),
+                    ) {
+                        Text("完成布局", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    }
                 }
             }
         }

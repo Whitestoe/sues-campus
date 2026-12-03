@@ -29,7 +29,7 @@ struct AccountView: View {
                             store.saveAcademicCredentials(username: username, password: password)
                             password = ""
                         }
-                        .buttonStyle(.borderedProminent)
+                        .appProminentButton()
                         .tint(AppTheme.accent)
                         Spacer()
                         Button("打开教务登录") {
@@ -50,7 +50,7 @@ struct AccountView: View {
                         Label("打开学习通登录", systemImage: "graduationcap.fill")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .appProminentButton()
                     .tint(AppTheme.accent)
                 }
 
@@ -75,7 +75,7 @@ struct AccountView: View {
                             Button("刷新") {
                                 Task { await store.refreshCampusCard() }
                             }
-                            .buttonStyle(.borderedProminent)
+                            .appProminentButton()
                             .tint(AppTheme.accent)
                         }
                         Button("退出完美校园", role: .destructive) {
@@ -100,7 +100,7 @@ struct AccountView: View {
                                 await store.loginPerfectCampus(phone: campusPhone, code: campusCode)
                             }
                         }
-                        .buttonStyle(.borderedProminent)
+                        .appProminentButton()
                         .tint(AppTheme.accent)
                         .disabled(campusPhone.isEmpty || campusCode.isEmpty || store.campusBusy)
                     }
@@ -124,7 +124,7 @@ struct AccountView: View {
                             Button("刷新 U净") {
                                 Task { await store.refreshUjing() }
                             }
-                            .buttonStyle(.borderedProminent)
+                            .appProminentButton()
                             .tint(AppTheme.accent)
                             Button("退出", role: .destructive) {
                                 store.logoutUjing()
@@ -147,7 +147,7 @@ struct AccountView: View {
                         Button("登录 U净") {
                             Task { await store.loginUjing(phone: ujingPhone, code: ujingCode) }
                         }
-                        .buttonStyle(.borderedProminent)
+                        .appProminentButton()
                         .tint(AppTheme.accent)
                         .disabled(ujingPhone.isEmpty || ujingCode.isEmpty || store.ujingBusy)
                     }
@@ -188,10 +188,12 @@ struct AccountView: View {
         .fullScreenCover(isPresented: $showingAcademicSync) {
             AcademicSyncView()
                 .environmentObject(store)
+                .environmentObject(AppearanceStore.shared)
         }
         .fullScreenCover(isPresented: $showingLearningSync) {
             LearningSyncView()
                 .environmentObject(store)
+                .environmentObject(AppearanceStore.shared)
         }
         .confirmationDialog("确认清除本地数据？", isPresented: $confirmingClear) {
             Button("清除", role: .destructive) {
@@ -205,7 +207,7 @@ struct AccountView: View {
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("课程、成绩、校园卡缓存、首页布局和 Keychain 账号都会被删除。")
+            Text("课程、成绩、校园卡缓存、首页布局、外观图片和 Keychain 账号都会被删除。")
         }
     }
 }

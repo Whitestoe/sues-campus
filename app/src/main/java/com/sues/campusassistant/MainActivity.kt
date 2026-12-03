@@ -23,6 +23,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -69,6 +70,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -82,6 +84,7 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -135,6 +138,13 @@ import com.sues.campusassistant.data.CampusNetworkProbe
 import com.sues.campusassistant.data.ClassTimeTable
 import com.sues.campusassistant.data.ElectricityAutomationStore
 import com.sues.campusassistant.data.expressParcelSections
+import com.sues.campusassistant.ui.appearance.AppearanceBackground
+import com.sues.campusassistant.ui.appearance.AppearancePage
+import com.sues.campusassistant.ui.appearance.AppearancePalettes
+import com.sues.campusassistant.ui.appearance.BackgroundMode
+import com.sues.campusassistant.ui.appearance.animatedAppearancePalette
+import com.sues.campusassistant.ui.appearance.LocalAppearancePalette
+import com.sues.campusassistant.ui.appearance.LocalAppearanceSettings
 import com.sues.campusassistant.ui.home.HomeScreen
 import com.sues.campusassistant.ui.home.components.UjingWideWidget
 import com.sues.campusassistant.ui.home.formatCredit
@@ -145,6 +155,8 @@ import com.sues.campusassistant.ui.home.formatMonthDayTime
 import com.sues.campusassistant.ui.home.remainingTimeLabel
 import com.sues.campusassistant.ui.home.model.HomeWidgetId
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
+import com.sues.campusassistant.ui.home.theme.LocalWidgetTheme
+import com.sues.campusassistant.ui.home.theme.widgetTheme
 import com.sues.campusassistant.ui.theme.SuesColors
 import com.sues.campusassistant.ui.theme.DialogDismissButton
 import com.sues.campusassistant.ui.theme.suesScreenBackground
@@ -190,6 +202,7 @@ private enum class Page(val label: String) {
     LAUNDRY("U净"),
     TOOLBOX("工具箱"),
     ACCOUNT("账户"),
+    APPEARANCE("外观设置"),
 }
 
 /** 组件整卡点击进入的业务页面；紧凑版和宽版指向同一页面。 */
@@ -209,6 +222,7 @@ class MainActivity : ComponentActivity() {
     private val vpnResumeHandler = Handler(Looper.getMainLooper())
     private var vpnResumeAttempts = 0
     private var updateDialogRequest by mutableIntStateOf(0)
+    private var requestedPage by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -216,9 +230,29 @@ class MainActivity : ComponentActivity() {
         if (savedInstanceState == null && intent?.action == ACTION_OPEN_UPDATE_DIALOG) {
             updateDialogRequest++
         }
+        if (savedInstanceState == null) requestedPage = intent.widgetPageRequest()
         setContent {
-            SuesTheme {
-                CampusApp(viewModel, updateDialogRequest)
+            val settings = viewModel.appearance
+            val palette = animatedAppearancePalette(AppearancePalettes.resolve(settings))
+            CompositionLocalProvider(
+                LocalAppearanceSettings provides settings,
+                LocalAppearancePalette provides palette,
+                LocalWidgetTheme provides widgetTheme(palette, settings),
+            ) {
+                SuesTheme {
+                    AppearanceBackground(
+                        settings = settings,
+                        palette = palette,
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        CampusApp(
+                            viewModel = viewModel,
+                            updateDialogRequest = updateDialogRequest,
+                            requestedPage = requestedPage,
+                            onRequestedPageHandled = { requestedPage = null },
+                        )
+                    }
+                }
             }
         }
     }
@@ -229,7 +263,12 @@ class MainActivity : ComponentActivity() {
         if (intent.action == ACTION_OPEN_UPDATE_DIALOG) {
             updateDialogRequest++
         }
+        intent.widgetPageRequest()?.let { requestedPage = it }
     }
+
+    private fun Intent?.widgetPageRequest(): String? =
+        this?.takeIf { it.action == "com.sues.campusassistant.action.OPEN_PAGE" }
+            ?.getStringExtra("page")
 
     override fun onResume() {
         super.onResume()
@@ -292,13 +331,22 @@ private fun SuesTheme(content: @Composable () -> Unit) {
             outlineVariant = SuesColors.OutlineVariant,
             error = SuesColors.Error,
         ),
-        content = content,
-    )
+    ) {
+        CompositionLocalProvider(
+            LocalContentColor provides SuesColors.PrimaryText,
+            content = content,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun CampusApp(viewModel: CampusViewModel, updateDialogRequest: Int) {
+private fun CampusApp(
+    viewModel: CampusViewModel,
+    updateDialogRequest: Int,
+    requestedPage: String?,
+    onRequestedPageHandled: () -> Unit,
+) {
     val updateViewModel: AndroidUpdateViewModel = viewModel()
     var pageName by rememberSaveable { mutableStateOf(Page.HOME.name) }
     var navigationVisible by rememberSaveable { mutableStateOf(false) }
@@ -317,7 +365,8 @@ private fun CampusApp(viewModel: CampusViewModel, updateDialogRequest: Int) {
         .mapNotNull { name -> Page.entries.firstOrNull { it.name == name } }
         .ifEmpty { Page.entries }
         .filter { candidate ->
-            viewModel.isNavigationVisible(candidate.name) &&
+            candidate != Page.APPEARANCE &&
+                viewModel.isNavigationVisible(candidate.name) &&
                 (candidate != Page.DELIVERY || viewModel.expressFeatureEnabled)
         }
     val context = LocalContext.current
@@ -329,6 +378,15 @@ private fun CampusApp(viewModel: CampusViewModel, updateDialogRequest: Int) {
     LaunchedEffect(updateDialogRequest) {
         if (updateDialogRequest > 0) {
             updateViewModel.openFromNotification()
+        }
+    }
+
+    LaunchedEffect(requestedPage) {
+        if (requestedPage != null) {
+            Page.entries.firstOrNull { it.name == requestedPage && it != Page.APPEARANCE }?.let {
+                pageName = it.name
+            }
+            onRequestedPageHandled()
         }
     }
 
@@ -359,11 +417,14 @@ private fun CampusApp(viewModel: CampusViewModel, updateDialogRequest: Int) {
     BackHandler(enabled = navigationVisible) {
         navigationVisible = false
     }
+    BackHandler(enabled = page == Page.APPEARANCE) {
+        pageName = Page.TOOLBOX.name
+    }
     LaunchedEffect(layoutMode) {
         if (layoutMode) navigationVisible = false
     }
     LaunchedEffect(pageName, visiblePages, viewModel.expressFeatureEnabled) {
-        if (visiblePages.none { it.name == pageName }) {
+        if (page != Page.APPEARANCE && visiblePages.none { it.name == pageName }) {
             pageName = Page.HOME.name
         }
     }
@@ -475,7 +536,7 @@ private fun CampusApp(viewModel: CampusViewModel, updateDialogRequest: Int) {
     }
 
     Row(Modifier.fillMaxSize()) {
-        if (persistentNavigation) {
+        if (persistentNavigation && !(page == Page.HOME && layoutMode)) {
             SideNavigation(
                 selected = page,
                 pages = visiblePages,
@@ -486,14 +547,13 @@ private fun CampusApp(viewModel: CampusViewModel, updateDialogRequest: Int) {
         }
         Scaffold(
         modifier = Modifier.weight(1f),
-        containerColor = SuesColors.Background,
+        containerColor = Color.Transparent,
         topBar = {
             TopAppBar(
                 navigationIcon = {
-                    if (!persistentNavigation) {
+                    if (!persistentNavigation && !(page == Page.HOME && layoutMode)) {
                         IconButton(
                             onClick = { navigationVisible = !navigationVisible },
-                            enabled = !(page == Page.HOME && layoutMode),
                         ) {
                             Text(
                                 if (navigationVisible) "✕" else "☰",
@@ -560,7 +620,9 @@ private fun CampusApp(viewModel: CampusViewModel, updateDialogRequest: Int) {
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = SuesColors.BackgroundTop,
+                    containerColor = SuesColors.BackgroundTop.copy(
+                        alpha = if (viewModel.appearance.backgroundMode == BackgroundMode.IMAGE) 0.86f else 1f
+                    ),
                     titleContentColor = SuesColors.PrimaryText,
                 ),
             )
@@ -645,6 +707,18 @@ private fun CampusApp(viewModel: CampusViewModel, updateDialogRequest: Int) {
                         onOpenAppDetails = { openAppDetails(context) },
                         onConfigureRoom = { roomConfigVisible = true },
                         onCheckUpdates = updateViewModel::checkManually,
+                        onOpenAppearance = { pageName = Page.APPEARANCE.name },
+                    )
+                    Page.APPEARANCE -> AppearancePage(
+                        settings = viewModel.appearance,
+                        busy = viewModel.appearanceBusy,
+                        message = viewModel.appearanceMessage,
+                        modifier = Modifier.fillMaxSize(),
+                        onUpdate = viewModel::updateAppearance,
+                        onPickImage = viewModel::importAppearanceImage,
+                        onRemoveImage = viewModel::removeAppearanceBackground,
+                        onReset = viewModel::resetAppearance,
+                        onBack = { pageName = Page.TOOLBOX.name },
                     )
                     Page.ACCOUNT -> AccountPage(
                         viewModel = viewModel,
@@ -1350,7 +1424,7 @@ private fun AccountPage(
                             onClick = onLogin,
                             modifier = Modifier.weight(1f),
                         )
-                        AccountSecondaryButton(
+                        AccountDangerButton(
                             text = "断开",
                             onClick = viewModel::disconnect,
                             modifier = Modifier.weight(1f),
@@ -1422,7 +1496,7 @@ private fun AccountPage(
                     )
                 }
                 if (vpnConnected) {
-                    AccountSecondaryButton(
+                    AccountDangerButton(
                         text = "断开 VPN",
                         onClick = onDisconnectVpn,
                         modifier = Modifier.fillMaxWidth(),
@@ -1493,7 +1567,8 @@ private fun AccountPrimaryButton(
     Button(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(38.dp),
+        modifier = modifier.height(44.dp),
+        shape = RoundedCornerShape(50),
         colors = ButtonDefaults.buttonColors(
             containerColor = SuesColors.Primary,
             contentColor = SuesColors.OnPrimary,
@@ -1513,9 +1588,15 @@ private fun AccountSecondaryButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(38.dp),
+        modifier = modifier.height(44.dp),
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(
+            1.dp,
+            if (enabled) SuesColors.Primary.copy(alpha = 0.72f) else SuesColors.Outline,
+        ),
         colors = ButtonDefaults.outlinedButtonColors(
-            contentColor = SuesColors.Primary,
+            containerColor = SuesColors.SurfaceVariant,
+            contentColor = SuesColors.PrimaryText,
             disabledContentColor = SuesColors.TertiaryText,
         ),
     ) { Text(text) }
@@ -1531,8 +1612,14 @@ private fun AccountDangerButton(
     OutlinedButton(
         onClick = onClick,
         enabled = enabled,
-        modifier = modifier.height(38.dp),
+        modifier = modifier.height(44.dp),
+        shape = RoundedCornerShape(50),
+        border = BorderStroke(
+            1.dp,
+            if (enabled) SuesColors.Error.copy(alpha = 0.72f) else SuesColors.Outline,
+        ),
         colors = ButtonDefaults.outlinedButtonColors(
+            containerColor = SuesColors.Error.copy(alpha = 0.12f),
             contentColor = SuesColors.Error,
             disabledContentColor = SuesColors.TertiaryText,
         ),
@@ -1547,6 +1634,7 @@ private fun ToolboxPage(
     onOpenAppDetails: () -> Unit,
     onConfigureRoom: () -> Unit,
     onCheckUpdates: () -> Unit,
+    onOpenAppearance: () -> Unit,
 ) {
     val context = LocalContext.current
     var pendingReminderType by remember { mutableStateOf("") }
@@ -1678,11 +1766,12 @@ private fun ToolboxPage(
     }
     val needsNotificationPermission = !viewModel.appNotificationsAllowed
     val exactAlarmAllowed = viewModel.exactAlarmAllowed
-    val fixedNavigationPages = setOf(Page.HOME, Page.TOOLBOX, Page.ACCOUNT)
+    val fixedNavigationPages = setOf(Page.HOME, Page.TOOLBOX, Page.ACCOUNT, Page.APPEARANCE)
+    val optionalNavigationPages = Page.entries.filterNot(fixedNavigationPages::contains)
     val initialNavigationPages = viewModel.navigationOrder
         .mapNotNull { name -> Page.entries.firstOrNull { it.name == name } }
         .filterNot(fixedNavigationPages::contains)
-        .ifEmpty { Page.entries.filterNot(fixedNavigationPages::contains) }
+        .ifEmpty { optionalNavigationPages }
     var navigationPages by remember(viewModel.navigationOrder) {
         mutableStateOf(initialNavigationPages)
     }
@@ -1728,90 +1817,6 @@ private fun ToolboxPage(
                     "集中放置常用入口和需要手动开启的扩展功能。",
                     color = SuesColors.SecondaryText,
                     fontSize = 11.sp,
-                )
-            }
-        }
-        item {
-            CardBlock {
-                Text("权限管理", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    "点击模块进入系统设置；关闭权限后，依赖功能会自动停用。",
-                    color = SuesColors.SecondaryText,
-                    fontSize = 10.sp,
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PermissionTile(
-                        title = "通知显示",
-                        detail = "提醒与下载通知",
-                        enabled = viewModel.appNotificationsAllowed,
-                        modifier = Modifier.weight(1f),
-                        onClick = openAppNotificationSettings,
-                    )
-                    PermissionTile(
-                        title = "短信权限",
-                        detail = "快递与学习通短信",
-                        enabled = viewModel.learningMonitorSmsGranted,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            if (!viewModel.learningMonitorSmsGranted) {
-                                permissionManagerSmsLauncher.launch(
-                                    arrayOf(
-                                        Manifest.permission.READ_SMS,
-                                        Manifest.permission.RECEIVE_SMS,
-                                    )
-                                )
-                            } else {
-                                onOpenAppDetails()
-                            }
-                        },
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PermissionTile(
-                        title = "无障碍服务",
-                        detail = "余电与 VPN 辅助",
-                        enabled = viewModel.accessibilityEnabled,
-                        modifier = Modifier.weight(1f),
-                        onClick = onAccessibilitySettings,
-                    )
-                    PermissionTile(
-                        title = "通知使用权",
-                        detail = "学习通通知监听",
-                        enabled = viewModel.learningNotificationAccessGranted,
-                        modifier = Modifier.weight(1f),
-                        onClick = openLearningMonitorNotificationSettings,
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PermissionTile(
-                        title = "安装更新",
-                        detail = "未知来源应用安装",
-                        enabled = viewModel.installUnknownAppsAllowed,
-                        modifier = Modifier.weight(1f),
-                        onClick = openUnknownAppSettings,
-                    )
-                    PermissionTile(
-                        title = "精确提醒",
-                        detail = "准时触发事项提醒",
-                        enabled = viewModel.exactAlarmAllowed,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                openExactAlarmSettings(context)
-                            } else {
-                                Toast.makeText(
-                                    context,
-                                    "当前 Android 版本无需单独授权",
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            }
-                        },
-                    )
-                }
-                Text(
-                    "无障碍开关灰显时：应用信息 → 右上角菜单 → 允许受限设置，再返回开启。",
-                    color = SuesColors.Notice,
-                    fontSize = 9.sp,
                 )
             }
         }
@@ -1923,52 +1928,50 @@ private fun ToolboxPage(
         }
         item {
             CardBlock {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text("宿舍余电", fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (viewModel.electricityFeatureEnabled) {
-                                "已开启，首页显示余电查询入口"
-                            } else {
-                                "已关闭，首页不显示该功能"
-                            },
-                            color = if (viewModel.electricityFeatureEnabled) {
-                                SuesColors.Success
-                            } else {
-                                SuesColors.TertiaryText
-                            },
-                            fontSize = 10.sp,
-                        )
-                    }
-                    Switch(
-                        checked = viewModel.electricityFeatureEnabled,
-                        onCheckedChange = { enabled ->
-                            viewModel.updateElectricityFeature(enabled)
-                            if (enabled && !viewModel.accessibilityEnabled) {
-                                Toast.makeText(
-                                    context,
-                                    "宿舍余电需要无障碍服务，正在打开设置",
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                                onAccessibilitySettings()
-                            }
-                        },
-                    )
-                }
+                Text("测试功能", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "通过无障碍查询完美校园缴费页；可能使校园卡会话失效。",
-                    color = SuesColors.Notice,
+                    "默认关闭；需要时在这里统一开启或停用。",
+                    color = SuesColors.SecondaryText,
                     fontSize = 10.sp,
                 )
+                TestFeatureToggle(
+                    title = "宿舍余电 · 测试",
+                    description = "通过无障碍查询完美校园缴费页；可能使校园卡会话失效。",
+                    status = if (viewModel.electricityFeatureEnabled) {
+                        "已开启，首页显示余电查询入口"
+                    } else {
+                        "默认关闭"
+                    },
+                    statusColor = if (viewModel.electricityFeatureEnabled) {
+                        SuesColors.Success
+                    } else {
+                        SuesColors.TertiaryText
+                    },
+                    checked = viewModel.electricityFeatureEnabled,
+                    onCheckedChange = { enabled ->
+                        viewModel.updateElectricityFeature(enabled)
+                        if (enabled && !viewModel.accessibilityEnabled) {
+                            Toast.makeText(
+                                context,
+                                "宿舍余电需要无障碍服务，正在打开设置",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                            onAccessibilitySettings()
+                        }
+                    },
+                )
                 if (viewModel.electricityFeatureEnabled) {
-                    HorizontalDivider(color = SuesColors.Divider)
                     Text(
-                        if (viewModel.accessibilityEnabled) "无障碍服务已启用" else "无障碍服务未启用",
-                        color = if (viewModel.accessibilityEnabled) SuesColors.Success
-                        else SuesColors.Notice,
+                        if (viewModel.accessibilityEnabled) {
+                            "无障碍服务已启用"
+                        } else {
+                            "无障碍服务未启用"
+                        },
+                        color = if (viewModel.accessibilityEnabled) {
+                            SuesColors.Success
+                        } else {
+                            SuesColors.Notice
+                        },
                         fontSize = 10.sp,
                     )
                     Text(
@@ -1980,84 +1983,122 @@ private fun ToolboxPage(
                         color = SuesColors.SecondaryText,
                         fontSize = 10.sp,
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        OutlinedButton(
-                            onClick = onConfigureRoom,
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(40.dp),
-                        ) { Text("设置寝室") }
+                    OutlinedButton(
+                        onClick = onConfigureRoom,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(40.dp),
+                    ) {
+                        Text("设置寝室")
                     }
                 }
+                HorizontalDivider(color = SuesColors.Divider)
+                TestFeatureToggle(
+                    title = "校园快递 · 测试",
+                    description = "只识别含学校货架号的短信，正文不保存。",
+                    status = when {
+                        !viewModel.expressSmsPermissionGranted ->
+                            "短信权限未开启，功能不会运行"
+                        viewModel.expressFeatureEnabled ->
+                            "已开启，导航排序中显示校园快递"
+                        else -> "默认关闭"
+                    },
+                    statusColor = when {
+                        !viewModel.expressSmsPermissionGranted -> SuesColors.Notice
+                        viewModel.expressFeatureEnabled -> SuesColors.Success
+                        else -> SuesColors.TertiaryText
+                    },
+                    checked = viewModel.expressFeatureEnabled &&
+                        viewModel.expressSmsPermissionGranted,
+                    onCheckedChange = { enabled ->
+                        if (!enabled) {
+                            viewModel.updateExpressFeature(false)
+                            viewModel.updateNavigationVisibility(Page.DELIVERY.name, false)
+                        } else {
+                            viewModel.updateNavigationVisibility(Page.DELIVERY.name, true)
+                            val hasPermissions =
+                                ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.READ_SMS,
+                                ) == android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                                    ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.RECEIVE_SMS,
+                                    ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                            if (hasPermissions) {
+                                viewModel.updateExpressFeature(true)
+                            } else {
+                                smsPermissionLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.READ_SMS,
+                                        Manifest.permission.RECEIVE_SMS,
+                                    )
+                                )
+                            }
+                        }
+                    },
+                )
+                HorizontalDivider(color = SuesColors.Divider)
+                TestFeatureToggle(
+                    title = "学习通新事项监听 · 测试",
+                    description = "监听学习通通知或关键词短信并触发刷新。",
+                    status = when {
+                        viewModel.learningMonitorPendingEnable ->
+                            "等待通知使用权，监听尚未开启"
+                        !viewModel.learningMonitorSmsGranted ->
+                            "短信权限未开启，监听未生效"
+                        !viewModel.learningNotificationAccessGranted ->
+                            "通知使用权未开启，监听未生效"
+                        !viewModel.learningMonitorEnabled ->
+                            "默认关闭"
+                        !viewModel.appNotificationsAllowed ->
+                            "监听已开启；校园通通知已关闭，提醒不可见"
+                        else -> "已开启，可能失败"
+                    },
+                    statusColor = when {
+                        viewModel.learningMonitorEffective &&
+                            viewModel.appNotificationsAllowed -> SuesColors.Success
+                        viewModel.learningMonitorEnabled ||
+                            viewModel.learningMonitorPendingEnable ||
+                            !viewModel.learningMonitorSmsGranted ||
+                            !viewModel.learningNotificationAccessGranted ->
+                            SuesColors.Notice
+                        else -> SuesColors.TertiaryText
+                    },
+                    checked = viewModel.learningMonitorEnabled,
+                    onCheckedChange = { enabled ->
+                        if (!enabled) {
+                            viewModel.updateLearningMonitor(false)
+                        } else {
+                            when (viewModel.requestLearningMonitorEnable()) {
+                                LearningMonitorEnableResult.NEEDS_SMS_PERMISSION ->
+                                    learningMonitorPermissionLauncher.launch(
+                                        arrayOf(
+                                            Manifest.permission.READ_SMS,
+                                            Manifest.permission.RECEIVE_SMS,
+                                        )
+                                    )
+                                LearningMonitorEnableResult.NEEDS_NOTIFICATION_ACCESS ->
+                                    openLearningMonitorNotificationSettings()
+                                LearningMonitorEnableResult.ENABLED -> Unit
+                            }
+                        }
+                    },
+                )
             }
         }
         item {
             CardBlock {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            "学习通新事项监听 · 测试",
-                            fontSize = 16.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        val monitorStatus = when {
-                            viewModel.learningMonitorPendingEnable ->
-                                "等待通知使用权，监听尚未开启"
-                            !viewModel.learningMonitorSmsGranted ->
-                                "短信权限未开启，监听未生效"
-                            !viewModel.learningNotificationAccessGranted ->
-                                "通知使用权未开启，监听未生效"
-                            !viewModel.learningMonitorEnabled ->
-                                "默认关闭"
-                            !viewModel.appNotificationsAllowed ->
-                                "监听已开启；校园通通知已关闭，提醒不可见"
-                            else -> "已开启，可能失败"
-                        }
-                        Text(
-                            monitorStatus,
-                            color = when {
-                                viewModel.learningMonitorEffective &&
-                                    viewModel.appNotificationsAllowed -> SuesColors.Success
-                                viewModel.learningMonitorEnabled ||
-                                    viewModel.learningMonitorPendingEnable ||
-                                    !viewModel.learningMonitorSmsGranted ||
-                                    !viewModel.learningNotificationAccessGranted ->
-                                    SuesColors.Notice
-                                else -> SuesColors.TertiaryText
-                            },
-                            fontSize = 10.sp,
-                        )
-                    }
-                    Switch(
-                        checked = viewModel.learningMonitorEnabled,
-                        onCheckedChange = { enabled ->
-                            if (!enabled) {
-                                viewModel.updateLearningMonitor(false)
-                            } else {
-                                when (viewModel.requestLearningMonitorEnable()) {
-                                    LearningMonitorEnableResult.NEEDS_SMS_PERMISSION ->
-                                        learningMonitorPermissionLauncher.launch(
-                                            arrayOf(
-                                                Manifest.permission.READ_SMS,
-                                                Manifest.permission.RECEIVE_SMS,
-                                            )
-                                        )
-                                    LearningMonitorEnableResult.NEEDS_NOTIFICATION_ACCESS ->
-                                        openLearningMonitorNotificationSettings()
-                                    LearningMonitorEnableResult.ENABLED -> Unit
-                                }
-                            }
-                        },
-                    )
-                }
+                Text("外观设置", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "测试功能：监听学习通通知或关键词短信并触发刷新，可能失败。",
-                    color = SuesColors.Notice,
+                    "主题、背景图片、首页组件配色与透明度。",
+                    color = SuesColors.SecondaryText,
                     fontSize = 10.sp,
                 )
+                Button(
+                    onClick = onOpenAppearance,
+                    modifier = Modifier.fillMaxWidth().height(42.dp),
+                ) { Text("打开外观设置") }
             }
         }
         item {
@@ -2076,7 +2117,12 @@ private fun ToolboxPage(
                     userScrollEnabled = !navigationReorderState.isAnyItemDragging,
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    items(navigationPages, key = Page::name) { navigationPage ->
+                    items(
+                        items = navigationPages.filter {
+                            it != Page.DELIVERY || viewModel.expressFeatureEnabled
+                        },
+                        key = Page::name,
+                    ) { navigationPage ->
                         ReorderableItem(navigationReorderState, navigationPage.name) { isDragging ->
                             val interactionSource = remember {
                                 MutableInteractionSource()
@@ -2117,67 +2163,24 @@ private fun ToolboxPage(
                                 Text("⋮⋮", color = SuesColors.TertiaryText, fontSize = 11.sp)
                                 Spacer(Modifier.width(7.dp))
                                 Column(Modifier.weight(1f)) {
-                                    if (navigationPage == Page.DELIVERY) {
-                                        Text("校园快递 · 测试", fontSize = 13.sp)
-                                        Text(
-                                            "只读取含学校货架号的短信，正文不保存；关闭后同时停用功能并隐藏导航。",
-                                            color = SuesColors.Notice,
-                                            fontSize = 8.sp,
+                                    Text(
+                                        if (navigationPage == Page.DELIVERY) {
+                                            "快递"
+                                        } else {
+                                            navigationPage.label
+                                        },
+                                        fontSize = 13.sp,
+                                    )
+                                }
+                                Switch(
+                                    checked = viewModel.isNavigationVisible(navigationPage.name),
+                                    onCheckedChange = {
+                                        viewModel.updateNavigationVisibility(
+                                            navigationPage.name,
+                                            it,
                                         )
-                                    } else {
-                                        Text(navigationPage.label, fontSize = 13.sp)
-                                    }
-                                }
-                                when (navigationPage) {
-                                    Page.DELIVERY -> Switch(
-                                        checked = viewModel.expressFeatureEnabled &&
-                                            viewModel.expressSmsPermissionGranted,
-                                        onCheckedChange = { enabled ->
-                                            if (!enabled) {
-                                                viewModel.updateExpressFeature(false)
-                                                viewModel.updateNavigationVisibility(
-                                                    Page.DELIVERY.name,
-                                                    false,
-                                                )
-                                            } else {
-                                                viewModel.updateNavigationVisibility(
-                                                    Page.DELIVERY.name,
-                                                    true,
-                                                )
-                                                val hasPermissions =
-                                                    ContextCompat.checkSelfPermission(
-                                                        context,
-                                                        Manifest.permission.READ_SMS,
-                                                    ) == android.content.pm.PackageManager
-                                                        .PERMISSION_GRANTED &&
-                                                    ContextCompat.checkSelfPermission(
-                                                        context,
-                                                        Manifest.permission.RECEIVE_SMS,
-                                                    ) == android.content.pm.PackageManager
-                                                        .PERMISSION_GRANTED
-                                                if (hasPermissions) {
-                                                    viewModel.updateExpressFeature(true)
-                                                } else {
-                                                    smsPermissionLauncher.launch(
-                                                        arrayOf(
-                                                            Manifest.permission.READ_SMS,
-                                                            Manifest.permission.RECEIVE_SMS,
-                                                        )
-                                                    )
-                                                }
-                                            }
-                                        },
-                                    )
-                                    else -> Switch(
-                                        checked = viewModel.isNavigationVisible(navigationPage.name),
-                                        onCheckedChange = {
-                                            viewModel.updateNavigationVisibility(
-                                                navigationPage.name,
-                                                it,
-                                            )
-                                        },
-                                    )
-                                }
+                                    },
+                                )
                             }
                         }
                     }
@@ -2189,6 +2192,90 @@ private fun ToolboxPage(
                         fontSize = 9.sp,
                     )
                 }
+            }
+        }
+        item {
+            CardBlock {
+                Text("权限管理", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "点击模块进入系统设置；关闭权限后，依赖功能会自动停用。",
+                    color = SuesColors.SecondaryText,
+                    fontSize = 10.sp,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PermissionTile(
+                        title = "通知显示",
+                        detail = "提醒与下载通知",
+                        enabled = viewModel.appNotificationsAllowed,
+                        modifier = Modifier.weight(1f),
+                        onClick = openAppNotificationSettings,
+                    )
+                    PermissionTile(
+                        title = "短信权限",
+                        detail = "快递与学习通短信",
+                        enabled = viewModel.learningMonitorSmsGranted,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            if (!viewModel.learningMonitorSmsGranted) {
+                                permissionManagerSmsLauncher.launch(
+                                    arrayOf(
+                                        Manifest.permission.READ_SMS,
+                                        Manifest.permission.RECEIVE_SMS,
+                                    )
+                                )
+                            } else {
+                                onOpenAppDetails()
+                            }
+                        },
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PermissionTile(
+                        title = "无障碍服务",
+                        detail = "余电与 VPN 辅助",
+                        enabled = viewModel.accessibilityEnabled,
+                        modifier = Modifier.weight(1f),
+                        onClick = onAccessibilitySettings,
+                    )
+                    PermissionTile(
+                        title = "通知使用权",
+                        detail = "学习通通知监听",
+                        enabled = viewModel.learningNotificationAccessGranted,
+                        modifier = Modifier.weight(1f),
+                        onClick = openLearningMonitorNotificationSettings,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PermissionTile(
+                        title = "安装更新",
+                        detail = "未知来源应用安装",
+                        enabled = viewModel.installUnknownAppsAllowed,
+                        modifier = Modifier.weight(1f),
+                        onClick = openUnknownAppSettings,
+                    )
+                    PermissionTile(
+                        title = "精确提醒",
+                        detail = "准时触发事项提醒",
+                        enabled = viewModel.exactAlarmAllowed,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                openExactAlarmSettings(context)
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    "当前 Android 版本无需单独授权",
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        },
+                    )
+                }
+                Text(
+                    "无障碍开关灰显时：应用信息 → 右上角菜单 → 允许受限设置，再返回开启。",
+                    color = SuesColors.Notice,
+                    fontSize = 9.sp,
+                )
             }
         }
         item {
@@ -2228,6 +2315,31 @@ private fun ToolboxPage(
 
     if (feedbackVisible) {
         FeedbackDialog(onDismiss = { feedbackVisible = false })
+    }
+}
+
+@Composable
+private fun TestFeatureToggle(
+    title: String,
+    description: String,
+    status: String,
+    statusColor: Color,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text(description, color = SuesColors.SecondaryText, fontSize = 9.sp)
+            Text(status, color = statusColor, fontSize = 9.sp)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -3334,6 +3446,7 @@ private fun periodStartLabel(period: Int): String? = when (period) {
     else -> null
 }
 
+@Composable
 private fun courseColor(course: String): Color {
     val colors = listOf(
         SuesColors.Primary,

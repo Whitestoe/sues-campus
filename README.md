@@ -24,16 +24,18 @@
 
 ## Platform support
 
-- Android: `1.1.0` stable release with the full feature set;
-- iOS: `0.1.0`; feature migration and refactoring are complete, but real-device
-  verification has not yet been performed.
+- Android: `1.1.1` stable release with the full feature set;
+- iOS: `0.1.0`; core feature migration is present, but the latest Android
+  `1.1.1` visual redesign, in-app background/icon crop workflow, and
+  home-screen WidgetKit extension are not yet fully synchronized. Real-device
+  verification has not been performed.
 
 See [docs/IOS_INSTALL_SIDESTORE_EN.md](docs/IOS_INSTALL_SIDESTORE_EN.md) for free iOS
 signing and installation.
 
 ## Downloads
 
-- [Latest Android release](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.1.0)
+- [Latest Android release](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.1.1)
 - [Latest versioned unsigned iOS IPA](https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0)
 
 The iOS build is unsigned and requires SideStore or Xcode signing. See the
@@ -90,8 +92,8 @@ still require user interaction.
 
 ## iOS scope
 
-- Core information queries, home widgets, and local reminders shared with
-  Android;
+- Core account, academic, Chaoxing, U净, quick-link, home-module, and reminder
+  features shared with Android;
 - An unsigned IPA can be built by GitHub Actions and signed for free with
   SideStore;
 - Website shortcuts first test whether the campus academic endpoint is directly
@@ -99,6 +101,9 @@ still require user interaction.
   iOS cannot automatically operate Qianxin VPN;
 - No parcel parsing, dormitory electricity, accessibility automation, or VPN
   automation;
+- No WidgetKit home-screen extension yet;
+- The Android 1.1.1 six-theme redesign and custom image/icon crop page are not
+  yet fully synchronized; iOS still uses the earlier appearance implementation;
 - iOS does not allow third-party apps to read other apps’ notifications or SMS,
   so there is no Android-equivalent notification monitor or instant background
   trigger;

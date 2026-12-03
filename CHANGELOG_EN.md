@@ -4,6 +4,38 @@
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-03
+
+<!-- android-release-notes:start -->
+### Added
+
+- Home atomic modules can be added, removed, dragged, and arranged independently
+- Android home-screen widgets for the next class, exams, Chaoxing, and campus card
+- Six themes: Graphite, Warm Sand, Indigo, Ocean, Iris, and Clay
+- Adjustable component transparency, image backgrounds, and background blur
+- In-app cropping for background images and custom website icons
+- Unified permission management and grouped reminder and test-feature controls
+- Custom website names, URLs, VPN requirements, icons, and ordering
+
+### Improved
+
+- Modular home dashboard with compact and full-width layouts
+- Collapsible, reorderable sidebar navigation
+- Clearer schedule, grade, exam, and Chaoxing layouts
+- Consistent sizes and colors for normal, primary, and destructive actions
+- Unified icon sizes for built-in apps, custom sites, and the add action
+- Independent refreshes for academic and Chaoxing data
+
+### Fixed
+
+- Text falling back to black on dark theme surfaces
+- Theme inconsistencies between widget previews, app cards, and desktop widgets
+- Crop-page crashes, missing confirmation controls, and fullscreen overlap
+- Missing cropping and incorrect VPN placement for custom website icons
+- Delivery test navigation appearing before the test feature is enabled
+- Inconsistent styling for exit, disconnect, and destructive actions
+<!-- android-release-notes:end -->
+
 ## [1.1.0] - 2026-12-03
 
 <!-- android-release-notes:start -->

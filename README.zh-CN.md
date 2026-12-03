@@ -16,15 +16,16 @@
 
 ## 平台支持
 
-- Android：`1.1.0` 正式版，提供完整功能；
-- iOS：`0.1.0`，已完成功能迁移与重构，尚未进行真机验证。
+- Android：`1.1.1` 正式版，提供完整功能；
+- iOS：`0.1.0`，已具备主体功能，但 Android `1.1.1` 的最新视觉重构、
+  应用内背景/图标裁切和桌面 WidgetKit 组件尚未完全同步，也未进行真机验证。
 
 iOS 免费签名和安装流程见
 [docs/IOS_INSTALL_SIDESTORE.md](docs/IOS_INSTALL_SIDESTORE.md)。
 
 ## 下载
 
-- [Android 最新正式版](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.1.0)
+- [Android 最新正式版](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.1.1)
 - [iOS 最新版本化未签名 IPA](https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0)
 
 iOS 安装包未签名，需要使用 SideStore 或 Xcode 自行签名。安装前请阅读
@@ -69,11 +70,14 @@ iOS 安装包未签名，需要使用 SideStore 或 Xcode 自行签名。安装�
 
 ## iOS 功能范围
 
-- 与原 Android 版主体一致的信息查询、首页组件和本地提醒；
+- 与原 Android 版共享账户、教务、学习通、U净、便捷入口、首页模块和本地提醒；
 - 可通过 GitHub Actions 生成未签名 IPA，并使用 SideStore 免费签名安装；
 - 自定义网站会先检测校园教务入口是否可直连；要求 VPN 且无法直连时会提示先手动
   连接，iOS 不自动操作奇安信 VPN；
 - 不包含校园快递、宿舍余电、无障碍自动化或 VPN 自动操作；
+- 尚未实现 WidgetKit 桌面组件；
+- Android 1.1.1 的六套主题重构和自定义图片/图标裁切页尚未完全同步，
+  iOS 仍使用较早版本的外观实现；
 - iOS 不允许第三方 App 读取其他 App 的通知或短信，因此没有学习通通知监听和
   Android 等价的即时后台触发；
 - iOS 后台刷新受系统调度限制，不能保证实时更新。

@@ -331,6 +331,7 @@ class LearningWebActivity : ComponentActivity() {
             )
         }
         CookieManager.getInstance().flush()
+        NextClassWidgetProvider.updateAll(this@LearningWebActivity)
         Toast.makeText(this@LearningWebActivity, "学习通信息已更新", Toast.LENGTH_SHORT).show()
         setResult(RESULT_OK)
         finish()

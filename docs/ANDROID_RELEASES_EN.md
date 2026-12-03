@@ -26,8 +26,8 @@ dialog or moving the app to the background does not cancel the download. Use
 3. Create a tag matching `versionName`:
 
    ```bash
-   git tag android-v1.1.0
-   git push origin android-v1.1.0
+   git tag android-v1.1.1
+   git push origin android-v1.1.1
    ```
 
 4. `android-release.yml` builds the signed APK, runs tests and lint, verifies

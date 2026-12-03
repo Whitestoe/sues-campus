@@ -42,6 +42,7 @@ class LearningBackgroundWorker(
                 return Result.success()
             }
             LearningStore(context).write(snapshot)
+            NextClassWidgetProvider.updateAll(context)
             LearningReminderScheduler.refresh(context, snapshot)
             previous?.let { notifyNewItems(context, it, snapshot) }
             Result.success()

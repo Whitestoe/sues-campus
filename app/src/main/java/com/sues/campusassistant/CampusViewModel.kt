@@ -4,6 +4,7 @@ import android.app.Application
 import android.Manifest
 import android.app.AlarmManager
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,6 +25,12 @@ import com.sues.campusassistant.data.ExpressFeatureStore
 import com.sues.campusassistant.data.ExpressSmsImporter
 import com.sues.campusassistant.data.ExpressSmsStore
 import com.sues.campusassistant.data.HomeLayoutStore
+import com.sues.campusassistant.ui.appearance.AppearanceFiles
+import com.sues.campusassistant.ui.appearance.AppearanceSettings
+import com.sues.campusassistant.ui.appearance.AppearanceStore
+import com.sues.campusassistant.ui.appearance.BackgroundImageProcessor
+import com.sues.campusassistant.ui.appearance.BackgroundMode
+import com.sues.campusassistant.widget.WidgetConfigStore
 import com.sues.campusassistant.ui.home.model.HomeWidgetPlacement
 import com.sues.campusassistant.data.LearningStore
 import com.sues.campusassistant.data.LearningSessionStore
@@ -67,6 +74,8 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     private val expressStore = ExpressSmsStore(application)
     private val ujingStore = UjingStore(application)
     private val webShortcutStore = WebShortcutStore(application)
+    private val appearanceStore = AppearanceStore(application)
+    private val backgroundImageProcessor = BackgroundImageProcessor(application)
     private val ujingClient = UjingClient()
     private var session: PerfectCampusSession? = store.read()
     private var ujingState: UjingState? = ujingStore.read()
@@ -186,6 +195,12 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     var busy by mutableStateOf(false)
         private set
     var message by mutableStateOf(if (session == null) "尚未连接完美校园" else "")
+        private set
+    var appearance by mutableStateOf(appearanceStore.read())
+        private set
+    var appearanceBusy by mutableStateOf(false)
+        private set
+    var appearanceMessage by mutableStateOf("")
         private set
 
     init {
@@ -468,6 +483,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         LearningBackgroundScheduler.cancel(context)
         learningHomeworkRemindersEnabled = false
         learningMonitorEnabled = false
+        NextClassWidgetProvider.updateAll(context)
         message = "已退出学习通并清除本机缓存"
     }
 
@@ -752,7 +768,61 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         card = null
         electricityReading = null
         needsReloginAfterElectricity = false
+        NextClassWidgetProvider.updateAll(getApplication())
         message = "已清除本机完美校园登录"
+    }
+
+    fun updateAppearance(value: AppearanceSettings) {
+        appearance = value.normalized()
+        appearanceStore.write(appearance)
+        NextClassWidgetProvider.updateAll(getApplication())
+    }
+
+    fun importAppearanceImage(uri: Uri) {
+        if (appearanceBusy) return
+        viewModelScope.launch {
+            appearanceBusy = true
+            appearanceMessage = ""
+            val result = backgroundImageProcessor.import(uri)
+            if (result.isSuccess) {
+                updateAppearance(
+                    appearance.copy(
+                        backgroundMode = BackgroundMode.IMAGE,
+                        imagePath = AppearanceFiles.BACKGROUND,
+                        imageScale = 1.05f,
+                        imageOffsetX = 0f,
+                        imageOffsetY = 0f,
+                        widgetOpacity = if (appearance.backgroundMode == BackgroundMode.IMAGE) {
+                            appearance.widgetOpacity
+                        } else {
+                            0.78f
+                        },
+                    )
+                )
+                appearanceMessage = "背景图片已保存"
+            } else {
+                appearanceMessage = result.exceptionOrNull()?.message ?: "图片导入失败"
+            }
+            appearanceBusy = false
+        }
+    }
+
+    fun removeAppearanceBackground() {
+        appearanceStore.deleteBackground()
+        updateAppearance(
+            appearance.copy(
+                backgroundMode = BackgroundMode.THEME,
+                imagePath = null,
+                blurRadius = 0f,
+            )
+        )
+    }
+
+    fun resetAppearance() {
+        appearanceStore.clear()
+        appearance = AppearanceSettings()
+        appearanceMessage = "已恢复默认外观"
+        NextClassWidgetProvider.updateAll(getApplication())
     }
 
     fun clearAllLocalData(): Boolean {
@@ -782,6 +852,8 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         webShortcutStore.clear()
         AndroidUpdateStorage.clear(context)
         WebSessionCleaner.clearAll(context)
+        appearanceStore.clear()
+        WidgetConfigStore(context).clear()
 
         deviceId = store.deviceId()
         ujingState = null
@@ -821,6 +893,9 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         laundryBusy = false
         laundryCodeSent = false
         laundryMessage = ""
+        appearance = AppearanceSettings()
+        appearanceBusy = false
+        appearanceMessage = ""
         NextClassWidgetProvider.updateAll(context)
         message = "本地数据已清空"
         return true
@@ -927,6 +1002,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         cardResult.onSuccess {
             card = it
             runCatching { cardStore.write(it) }
+            NextClassWidgetProvider.updateAll(getApplication())
             cardNeedsLogin = false
         }
         cardResult.exceptionOrNull()?.let { error ->

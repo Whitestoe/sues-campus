@@ -1,5 +1,6 @@
 package com.sues.campusassistant.ui.webshortcuts
 
+import android.app.Activity
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
@@ -24,6 +25,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -64,6 +66,9 @@ import androidx.compose.ui.zIndex
 import com.sues.campusassistant.data.CampusNetworkProbe
 import com.sues.campusassistant.data.WebShortcut
 import com.sues.campusassistant.data.WebShortcutStore
+import com.sues.campusassistant.ui.appearance.CropBackgroundActivity
+import com.sues.campusassistant.ui.appearance.LocalAppearanceSettings
+import com.sues.campusassistant.ui.appearance.copyPickedImage
 import com.sues.campusassistant.ui.theme.DialogDismissButton
 import com.sues.campusassistant.ui.theme.SuesColors
 import com.sues.campusassistant.ui.theme.suesScreenBackground
@@ -368,6 +373,8 @@ private fun ShortcutCard(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
+private val ShortcutIconSize = 58.dp
+
 @Composable
 private fun ShortcutTile(
     shortcut: WebShortcut,
@@ -376,8 +383,11 @@ private fun ShortcutTile(
     onClick: () -> Unit,
     onDelete: () -> Unit,
 ) {
-    BoxWithConstraints(modifier = modifier.aspectRatio(0.82f)) {
-        val iconSize = (maxWidth * 0.52f).coerceIn(46.dp, 72.dp)
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(0.82f),
+    ) {
         val compact = maxWidth < 96.dp
         Column(
             modifier = Modifier
@@ -390,7 +400,7 @@ private fun ShortcutTile(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
-            ShortcutIcon(shortcut, Modifier.size(iconSize))
+            ShortcutIcon(shortcut, Modifier.requiredSize(ShortcutIconSize))
             Spacer(Modifier.size(if (compact) 5.dp else 7.dp))
             Box(
                 modifier = Modifier
@@ -398,27 +408,33 @@ private fun ShortcutTile(
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                Text(
-                    shortcut.name,
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    fontSize = if (compact) 9.sp else 10.sp,
-                    lineHeight = if (compact) 11.sp else 12.sp,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center,
-                )
-            }
-        }
-        if (shortcut.requiresVpn) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(5.dp)
-                    .clip(RoundedCornerShape(50))
-                    .background(SuesColors.Background.copy(alpha = 0.88f))
-                    .padding(horizontal = 5.dp, vertical = 2.dp),
-            ) {
-                Text("VPN", color = SuesColors.Secondary, fontSize = 8.sp)
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                ) {
+                    Text(
+                        shortcut.name,
+                        modifier = Modifier.fillMaxWidth(),
+                        fontSize = if (compact) 9.sp else 10.sp,
+                        lineHeight = if (compact) 11.sp else 12.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.Center,
+                    )
+                    if (shortcut.requiresVpn) {
+                        Spacer(Modifier.size(3.dp))
+                        Text(
+                            "需 VPN",
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(SuesColors.Background.copy(alpha = 0.88f))
+                                .padding(horizontal = 5.dp, vertical = 2.dp),
+                            color = SuesColors.Secondary,
+                            fontSize = 8.sp,
+                        )
+                    }
+                }
             }
         }
         if (managementMode) {
@@ -442,14 +458,29 @@ private fun ShortcutTile(
 private fun AddShortcutTile(modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier = modifier
-            .aspectRatio(0.74f)
+            .fillMaxWidth()
+            .aspectRatio(0.82f)
             .clip(RoundedCornerShape(16.dp))
             .border(1.dp, SuesColors.CardOutline, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Text("＋", color = SuesColors.Primary, fontSize = 34.sp)
+        Box(
+            modifier = Modifier
+                .requiredSize(ShortcutIconSize)
+                .clip(RoundedCornerShape(14.dp))
+                .background(SuesColors.PrimaryContainer),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                "＋",
+                color = SuesColors.Primary,
+                fontSize = 26.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        Spacer(Modifier.size(7.dp))
         Text("添加网站", color = SuesColors.Primary, fontSize = 10.sp)
     }
 }
@@ -461,8 +492,11 @@ private fun QuickLaunchTile(
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
-    BoxWithConstraints(modifier = modifier.aspectRatio(0.82f)) {
-        val iconSize = (maxWidth * 0.52f).coerceIn(46.dp, 72.dp)
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .aspectRatio(0.82f),
+    ) {
         val compact = maxWidth < 96.dp
         Column(
             modifier = Modifier
@@ -477,7 +511,7 @@ private fun QuickLaunchTile(
         ) {
             Box(
                 modifier = Modifier
-                    .size(iconSize)
+                    .requiredSize(ShortcutIconSize)
                     .clip(RoundedCornerShape(14.dp))
                     .background(SuesColors.PrimaryContainer),
                 contentAlignment = Alignment.Center,
@@ -485,7 +519,7 @@ private fun QuickLaunchTile(
                 Text(
                     symbol,
                     color = SuesColors.Primary,
-                    fontSize = if (compact) 20.sp else 22.sp,
+                    fontSize = 22.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -555,9 +589,49 @@ private fun WebShortcutDialog(
     var iconUri by remember { mutableStateOf<Uri?>(null) }
     var removeIcon by remember(initial?.id) { mutableStateOf(false) }
     var saving by remember { mutableStateOf(false) }
+    var preparingIcon by remember { mutableStateOf(false) }
+    val themeId = LocalAppearanceSettings.current.themePreset
+    val iconCropper = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val uri = result.data?.data
+        if (result.resultCode == Activity.RESULT_OK && uri != null) {
+            iconUri = uri
+            removeIcon = false
+        }
+    }
     val iconPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.GetContent()
-    ) { uri -> iconUri = uri }
+    ) { uri ->
+        if (uri != null) {
+            preparingIcon = true
+            scope.launch {
+                val localUri = withContext(Dispatchers.IO) {
+                    runCatching {
+                        copyPickedImage(context, uri, prefix = "selected-shortcut-icon")
+                    }.getOrNull()
+                }
+                preparingIcon = false
+                if (localUri == null) {
+                    Toast.makeText(context, "无法读取所选图标", Toast.LENGTH_SHORT).show()
+                } else {
+                    iconCropper.launch(
+                        CropBackgroundActivity.intent(
+                            context = context,
+                            inputUri = localUri,
+                            themeId = themeId,
+                            title = "裁剪网站图标",
+                            instruction = "拖动边框选择方形图标区域，双指可缩放图片",
+                            fixAspectRatio = true,
+                            aspectRatioX = 1,
+                            aspectRatioY = 1,
+                            outputName = "cropped-shortcut-icon.png",
+                        )
+                    )
+                }
+            }
+        }
+    }
     val normalizedUrl = normalizeWebsiteUrl(url)
 
     AlertDialog(
@@ -579,15 +653,19 @@ private fun WebShortcutDialog(
                     Column(Modifier.weight(1f)) {
                         OutlinedButton(
                             onClick = { iconPicker.launch("image/*") },
-                            enabled = !saving,
-                        ) { Text("选择图标图片") }
+                            enabled = !saving && !preparingIcon,
+                        ) {
+                            Text(
+                                if (preparingIcon) "正在准备图标…" else "选择并裁切图标",
+                            )
+                        }
                         if (iconUri != null || (initial?.iconPath != null && !removeIcon)) {
                             OutlinedButton(
                                 onClick = {
                                     iconUri = null
                                     removeIcon = true
                                 },
-                                enabled = !saving,
+                                enabled = !saving && !preparingIcon,
                             ) { Text("移除图标") }
                         }
                         Text(
@@ -642,7 +720,10 @@ private fun WebShortcutDialog(
                         onSave(name.trim(), validUrl, requiresVpn, iconUri, removeIcon)
                     }
                 },
-                enabled = !saving && name.isNotBlank() && normalizedUrl != null,
+                enabled = !saving &&
+                    !preparingIcon &&
+                    name.isNotBlank() &&
+                    normalizedUrl != null,
             ) { Text(if (saving) "保存中…" else "保存") }
         },
         dismissButton = {
