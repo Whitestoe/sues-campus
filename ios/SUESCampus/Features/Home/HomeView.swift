@@ -4,7 +4,6 @@ import UniformTypeIdentifiers
 struct HomeView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    @State private var editing = false
     @State private var showingPicker = false
     @State private var draggingWidget: HomeWidgetKind?
     @State private var now = Date()
@@ -25,12 +24,16 @@ struct HomeView: View {
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                     Spacer()
-                    Button(editing ? "完成" : "布局") {
-                        editing.toggle()
+                    if !store.homeEditing {
+                        Button("布局") {
+                            withAnimation(.snappy) {
+                                store.homeEditing = true
+                            }
+                        }
+                        .font(.caption.weight(.semibold))
+                        .buttonStyle(.bordered)
+                        .tint(AppTheme.accent)
                     }
-                    .font(.caption.weight(.semibold))
-                    .buttonStyle(.bordered)
-                    .tint(AppTheme.accent)
                 }
 
                 if store.isDemoData {
@@ -54,30 +57,74 @@ struct HomeView: View {
                     }
                 }
 
+                if store.homeEditing {
+                    RoundedRectangle(cornerRadius: 16)
+                        .strokeBorder(
+                            AppTheme.accent.opacity(0.34),
+                            style: StrokeStyle(lineWidth: 1, dash: [5, 5])
+                        )
+                        .frame(height: 58)
+                        .overlay {
+                            Text("拖到这里移到末尾")
+                                .font(.caption2)
+                                .foregroundStyle(AppTheme.textTertiary)
+                        }
+                        .onDrop(
+                            of: [UTType.text],
+                            delegate: HomeWidgetEndDropDelegate(
+                                source: { draggingWidget },
+                                moveToEnd: { widget in
+                                    store.moveWidgetToEnd(widget)
+                                },
+                                finish: {
+                                    draggingWidget = nil
+                                }
+                            )
+                        )
+                }
+
                 if store.homeWidgets.isEmpty {
                     EmptyHint(text: "首页还没有组件")
                 }
 
-                if editing {
-                    Text("长按组件拖动排序；点击右上角 X 删除")
-                        .font(.caption2)
-                        .foregroundStyle(AppTheme.textTertiary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .padding(16)
+            .padding(.bottom, 24)
+            }
+        }
+        .appScreen()
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if store.homeEditing {
+                HStack(spacing: 10) {
                     Button {
                         showingPicker = true
                     } label: {
                         Label("添加组件", systemImage: "plus")
                             .frame(maxWidth: .infinity)
                     }
+                    .buttonStyle(.bordered)
+                    .tint(AppTheme.accent)
+
+                    Button {
+                        withAnimation(.snappy) {
+                            store.homeEditing = false
+                        }
+                    } label: {
+                        Text("完成布局")
+                            .frame(maxWidth: .infinity)
+                    }
                     .appProminentButton()
                     .tint(AppTheme.accent)
                 }
-            }
-                .padding(16)
-                .padding(.bottom, 24)
+                .controlSize(.large)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(.ultraThinMaterial)
+                .overlay(alignment: .top) {
+                    Rectangle().fill(AppTheme.divider).frame(height: 1)
+                }
             }
         }
-        .appScreen()
         .task {
             while !Task.isCancelled {
                 now = Date()
@@ -93,6 +140,9 @@ struct HomeView: View {
                 .environmentObject(store)
                 .environmentObject(AppearanceStore.shared)
                 .presentationDetents([.medium, .large])
+        }
+        .onDisappear {
+            store.homeEditing = false
         }
     }
 
@@ -173,11 +223,11 @@ struct HomeView: View {
                 .frame(height: height)
                 .contentShape(Rectangle())
                 .onTapGesture {
-                    guard !editing else { return }
+                    guard !store.homeEditing else { return }
                     store.navigate(targetPage(for: widget))
                 }
 
-            if editing {
+            if store.homeEditing {
                 Button {
                     store.removeWidget(widget)
                 } label: {
@@ -199,7 +249,7 @@ struct HomeView: View {
             }
         }
 
-        if editing {
+        if store.homeEditing {
             cell
                 .onDrag {
                     draggingWidget = widget
@@ -255,6 +305,22 @@ private struct HomeWidgetDropDelegate: DropDelegate {
         if source() == nil {
             finish()
         }
+    }
+}
+
+private struct HomeWidgetEndDropDelegate: DropDelegate {
+    let source: () -> HomeWidgetKind?
+    let moveToEnd: (HomeWidgetKind) -> Void
+    let finish: () -> Void
+
+    func dropEntered(info: DropInfo) {
+        guard let source = source() else { return }
+        moveToEnd(source)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        finish()
+        return true
     }
 }
 
@@ -563,26 +629,58 @@ private struct WidgetPickerView: View {
 
     var body: some View {
         NavigationStack {
-            List(HomeWidgetKind.allCases) { widget in
-                Button {
-                    store.addWidget(widget)
-                } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(widget.title)
-                                .foregroundStyle(AppTheme.textPrimary)
-                            Text(widget.span == .compact ? "小组件 · 1×1" : "大组件 · 2×1")
-                                .font(.caption2)
-                                .foregroundStyle(AppTheme.textSecondary)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("点击预览添加；半屏与整行组件使用不同布局。")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+
+                    ForEach(HomeWidgetCategory.allCases) { category in
+                        let widgets = HomeWidgetKind.allCases.filter {
+                            $0.category == category
                         }
-                        Spacer()
-                        Image(systemName: store.homeWidgets.contains(widget) ? "checkmark.circle.fill" : "plus.circle")
-                            .foregroundStyle(store.homeWidgets.contains(widget) ? AppTheme.success : AppTheme.accent(for: widget.category))
+                        let compactWidgets = widgets.filter { $0.span == .compact }
+                        let wideWidgets = widgets.filter { $0.span == .wide }
+                        Text(category.title)
+                            .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(AppTheme.textSecondary)
+
+                        LazyVGrid(
+                            columns: [
+                                GridItem(.flexible(), spacing: 10),
+                                GridItem(.flexible(), spacing: 10)
+                            ],
+                            spacing: 10
+                        ) {
+                            ForEach(compactWidgets) { widget in
+                                WidgetPickerCard(
+                                    widget: widget,
+                                    added: store.homeWidgets.contains(widget)
+                                ) {
+                                    withAnimation(.snappy) {
+                                        store.addWidget(widget)
+                                    }
+                                }
+                                .environmentObject(store)
+                                .environmentObject(appearance)
+                            }
+                        }
+
+                        ForEach(wideWidgets) { widget in
+                            WidgetPickerCard(
+                                widget: widget,
+                                added: store.homeWidgets.contains(widget)
+                            ) {
+                                withAnimation(.snappy) {
+                                    store.addWidget(widget)
+                                }
+                            }
+                            .environmentObject(store)
+                            .environmentObject(appearance)
+                        }
                     }
                 }
-                .disabled(store.homeWidgets.contains(widget))
-                .listRowBackground(AppTheme.widgetSurface.opacity(appearance.effectiveWidgetOpacity))
-                .listRowSeparatorTint(AppTheme.divider)
+                .padding(16)
             }
             .appScreen(standalone: true)
             .navigationTitle("添加首页组件")
@@ -593,5 +691,49 @@ private struct WidgetPickerView: View {
                 }
             }
         }
+    }
+}
+
+private struct WidgetPickerCard: View {
+    @EnvironmentObject private var appearance: AppearanceStore
+    let widget: HomeWidgetKind
+    let added: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(alignment: .leading, spacing: 7) {
+                WidgetContentView(widget: widget, now: Date())
+                    .homeWidgetCategory(widget.category)
+                    .frame(height: widget.span == .wide ? 164 : 202)
+                    .allowsHitTesting(false)
+
+                HStack {
+                    Text(widget.span == .wide ? "整行组件" : "半屏组件")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.textSecondary)
+                    Spacer()
+                    Image(systemName: added ? "checkmark.circle.fill" : "plus.circle.fill")
+                        .foregroundStyle(added ? AppTheme.success : AppTheme.accent)
+                }
+            }
+            .padding(8)
+            .background(
+                AppTheme.surface.opacity(appearanceOpacity),
+                in: RoundedRectangle(cornerRadius: 18)
+            )
+            .overlay {
+                RoundedRectangle(cornerRadius: 18)
+                    .stroke(added ? AppTheme.success : AppTheme.divider, lineWidth: 1)
+            }
+        }
+        .buttonStyle(.plain)
+        .disabled(added)
+        .opacity(added ? 0.62 : 1)
+        .accessibilityLabel("\(widget.title)，\(widget.span == .wide ? "整行组件" : "半屏组件")")
+    }
+
+    private var appearanceOpacity: Double {
+        appearance.settings.backgroundMode == .IMAGE ? 0.88 : 0.96
     }
 }

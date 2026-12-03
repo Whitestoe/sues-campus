@@ -49,3 +49,11 @@ AGENT_HANDOFF.md
 .agents/
 .codex/
 tools/
+
+# Internal design, handoff, promotion, and deployment-only materials
+RESEARCH_REPORT.md
+docs/ADAPTIVE_LAYOUT*.md
+docs/HOME_ATOMIC_WIDGET_SPEC*.md
+docs/promotions/
+handoffs/
+infra/

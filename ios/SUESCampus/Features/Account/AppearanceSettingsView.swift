@@ -2,113 +2,152 @@ import PhotosUI
 import SwiftUI
 
 struct AppearanceSettingsView: View {
+    @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.dismiss) private var dismiss
+
     @State private var photoItem: PhotosPickerItem?
+    @State private var cropRequest: ImageCropRequest?
     @State private var importingImage = false
     @State private var confirmingReset = false
     @State private var errorMessage = ""
 
     var body: some View {
         NavigationStack {
-            Form {
-                previewSection
-                themeSection
-                backgroundSection
-                widgetSection
-                Section {
-                    Button("恢复默认外观", role: .destructive) {
-                        confirmingReset = true
-                    }
-                }
-                if !errorMessage.isEmpty {
-                    Section {
+            ScrollView {
+                VStack(spacing: 12) {
+                    previewCard
+                    themeCard
+                    backgroundCard
+                    glassCard
+                    resetButton
+                    if !errorMessage.isEmpty {
                         Text(errorMessage)
                             .font(.caption)
                             .foregroundStyle(AppTheme.danger)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 4)
                     }
                 }
+                .padding(14)
+                .padding(.bottom, 24)
             }
             .appScreen(standalone: true)
-            .navigationTitle("外观设置")
+            .navigationTitle("外观")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("完成") { dismiss() }
+                        .disabled(importingImage)
+                }
+            }
+            .overlay {
+                if importingImage {
+                    ProgressView("正在处理图片…")
+                        .padding(18)
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
                 }
             }
             .onChange(of: photoItem) { _, item in
                 guard let item else { return }
-                Task { await importPhoto(item) }
+                Task { await preparePhoto(item) }
             }
         }
         .tint(AppTheme.accent)
+        .fullScreenCover(item: $cropRequest) { request in
+            ImageCropView(request: request) { cropped in
+                saveBackground(cropped)
+            }
+            .environmentObject(appearance)
+        }
         .confirmationDialog("恢复默认外观？", isPresented: $confirmingReset) {
             Button("恢复默认", role: .destructive) {
                 appearance.resetToDefaults()
                 photoItem = nil
+                cropRequest = nil
                 errorMessage = ""
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("主题、背景图片、组件透明度和分类覆盖都会恢复默认。")
+            Text("主题、图片背景、模糊度和组件透明度都会恢复默认。")
         }
     }
 
-    @ViewBuilder
-    private var previewSection: some View {
-        Section("实时预览 · 首页组件") {
-            HStack(spacing: 10) {
-                WidgetContentView(widget: .nextClassCompact, now: Date())
-                    .homeWidgetCategory(.STUDY)
-                    .frame(maxWidth: .infinity)
-                WidgetContentView(widget: .campusCardCompact, now: Date())
-                    .homeWidgetCategory(.CAMPUS)
-                    .frame(maxWidth: .infinity)
+    private var previewCard: some View {
+        let palette = appearance.palette
+        return ZStack {
+            palette.backgroundGradient
+            if appearance.settings.backgroundMode == .IMAGE,
+               let image = appearance.backgroundImage {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
+                    .blur(radius: CGFloat(appearance.settings.blurRadius))
+                    .overlay {
+                        Color.black.opacity(0.48)
+                    }
             }
-            .frame(height: 188)
-            .listRowInsets(EdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8))
-            .listRowBackground(Color.clear)
-        }
-    }
-
-    @ViewBuilder
-    private var themeSection: some View {
-        Section("主题") {
-            Picker("配色预设", selection: presetBinding) {
-                ForEach(ThemePreset.allCases) { preset in
-                    Text(preset.label).tag(preset)
+            VStack(alignment: .leading, spacing: 8) {
+                Text("主题预览")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(palette.textPrimary.color)
+                HStack(spacing: 10) {
+                    WidgetContentView(widget: .nextClassCompact, now: Date())
+                        .homeWidgetCategory(.STUDY)
+                    WidgetContentView(widget: .campusCardCompact, now: Date())
+                        .homeWidgetCategory(.CAMPUS)
                 }
+                .frame(height: 188)
             }
-            Toggle("自定义强调色", isOn: customAccentEnabled)
-            if appearance.settings.customAccent != nil {
-                ColorPicker("强调色", selection: customAccentColor, supportsOpacity: false)
+            .padding(12)
+        }
+        .frame(height: 238)
+        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .overlay {
+            RoundedRectangle(cornerRadius: 20)
+                .stroke(palette.outline.color, lineWidth: 1)
+        }
+    }
+
+    private var themeCard: some View {
+        AppearanceCard(title: "主题") {
+            ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    Circle().fill(AppTheme.accent).frame(width: 18, height: 18)
-                    Text("实际显示会自动保证对比度")
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.textSecondary)
+                    ForEach(ThemePreset.allCases) { preset in
+                        ThemePresetCard(
+                            preset: preset,
+                            palette: AppPalette.resolve(
+                                AppearanceSettings(themePreset: preset)
+                            ),
+                            selected: appearance.settings.themePreset == preset
+                        ) {
+                            withAnimation(.easeInOut(duration: 0.22)) {
+                                appearance.update {
+                                    $0.themePreset = preset
+                                }
+                            }
+                        }
+                    }
                 }
             }
+            Text("首页、设置页和组件统一跟随主题。")
+                .font(.caption2)
+                .foregroundStyle(AppTheme.textTertiary)
         }
     }
 
-    @ViewBuilder
-    private var backgroundSection: some View {
-        Section("背景") {
-            Picker("背景模式", selection: backgroundModeBinding) {
-                Text("主题渐变").tag(BackgroundMode.THEME)
-                Text("纯色").tag(BackgroundMode.SOLID)
-                Text("本地图片").tag(BackgroundMode.IMAGE)
-            }
-            if appearance.settings.backgroundMode == .SOLID {
-                ColorPicker("背景颜色", selection: solidColorBinding, supportsOpacity: false)
-            }
+    private var backgroundCard: some View {
+        AppearanceCard(title: "图片背景") {
+            Text("选择照片后可自由调整裁切范围；图片只保存在本机。")
+                .font(.caption)
+                .foregroundStyle(AppTheme.textSecondary)
 
-            if appearance.backgroundImage != nil {
-                AppearanceBackgroundView()
+            if let image = appearance.backgroundImage {
+                Image(uiImage: image)
+                    .resizable()
+                    .scaledToFill()
                     .frame(maxWidth: .infinity)
-                    .frame(height: 160)
+                    .frame(height: 150)
                     .clipShape(RoundedRectangle(cornerRadius: 14))
                     .overlay {
                         RoundedRectangle(cornerRadius: 14)
@@ -116,167 +155,73 @@ struct AppearanceSettingsView: View {
                     }
             }
 
-            PhotosPicker(selection: $photoItem, matching: .images) {
-                if importingImage {
-                    HStack {
-                        ProgressView()
-                        Text("正在处理图片")
+            HStack(spacing: 8) {
+                PhotosPicker(selection: $photoItem, matching: .images) {
+                    Label(
+                        appearance.backgroundImage == nil ? "选择图片" : "更换图片",
+                        systemImage: "photo"
+                    )
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(AppTheme.accent)
+                .disabled(importingImage)
+
+                if appearance.backgroundImage != nil {
+                    Button("删除图片", role: .destructive) {
+                        appearance.removeImage()
+                        photoItem = nil
                     }
-                } else {
-                    Label("选择本地图片", systemImage: "photo")
-                }
-            }
-            .disabled(importingImage)
-
-            if appearance.backgroundImage != nil {
-                Button("删除背景图片", role: .destructive) {
-                    appearance.removeImage()
-                    photoItem = nil
+                    .buttonStyle(.bordered)
+                    .tint(AppTheme.danger)
+                    .disabled(importingImage)
                 }
             }
 
-            if appearance.settings.backgroundMode == .IMAGE,
-               appearance.backgroundImage != nil {
-                labeledSlider(
-                    "缩放",
-                    value: appearance.binding(for: \.imageScale),
-                    range: 1...3,
-                    format: "%.2f×"
-                )
-                labeledSlider(
-                    "水平偏移",
-                    value: appearance.binding(for: \.imageOffsetX),
-                    range: -1...1,
-                    format: "%.2f"
-                )
-                labeledSlider(
-                    "垂直偏移",
-                    value: appearance.binding(for: \.imageOffsetY),
-                    range: -1...1,
-                    format: "%.2f"
-                )
-                labeledSlider(
-                    "黑色遮罩",
-                    value: appearance.binding(for: \.dimAmount),
-                    range: 0.20...0.75,
-                    format: "%.0f%%",
-                    multiplier: 100
-                )
-                VStack(alignment: .leading) {
-                    Text("轻量模糊 \(Int(appearance.settings.blurRadius))")
-                    Slider(value: appearance.binding(for: \.blurRadius), in: 0...25)
-                }
-            }
-        } footer: {
-            Text("图片仅保存降采样后的副本；不会保存相册原始链接。")
-        }
-    }
-
-    @ViewBuilder
-    private var widgetSection: some View {
-        Section("首页组件") {
-            labeledSlider(
-                "卡片背景不透明度",
-                value: appearance.binding(for: \.widgetOpacity),
-                range: 0.55...1,
-                format: "%.0f%%",
-                multiplier: 100
+            Text(
+                appearance.settings.backgroundMode == .IMAGE
+                    ? "当前使用自定义图片"
+                    : "当前使用主题背景"
             )
-            ForEach(HomeWidgetCategory.allCases) { category in
-                Picker(category.title, selection: categoryBinding(category)) {
-                    ForEach(WidgetAccent.allCases) { accent in
-                        Text(accent.label).tag(accent.rawValue)
-                    }
-                }
-            }
-        } footer: {
-            Text("分类覆盖只改变对应首页组件的强调色。图片背景较亮时会自动提高卡片不透明度，保证可读性。")
+            .font(.caption2)
+            .foregroundStyle(AppTheme.textTertiary)
+
+            labeledSlider(
+                "背景模糊",
+                value: appearance.binding(for: \.blurRadius),
+                range: 0...24,
+                format: "%.0f",
+                suffix: "px"
+            )
         }
     }
 
-    private var presetBinding: Binding<ThemePreset> {
-        Binding(
-            get: { appearance.settings.themePreset },
-            set: { preset in
-                appearance.update {
-                    $0.themePreset = preset
-                    $0.customAccent = nil
-                }
-            }
-        )
+    private var glassCard: some View {
+        AppearanceCard(title: "组件玻璃") {
+            labeledSlider(
+                "透明度",
+                value: appearance.binding(for: \.widgetOpacity),
+                range: 0.65...1,
+                format: "%.0f",
+                multiplier: 100,
+                suffix: "%"
+            )
+            Text("数值越低组件越通透；图片背景较复杂时会自动保证基本可读性。")
+                .font(.caption2)
+                .foregroundStyle(AppTheme.textTertiary)
+        }
     }
 
-    private var customAccentEnabled: Binding<Bool> {
-        Binding(
-            get: { appearance.settings.customAccent != nil },
-            set: { enabled in
-                appearance.update {
-                    $0.customAccent = enabled
-                        ? ($0.customAccent ?? AppTheme.accent.appearanceHex ?? "#5CB8FF")
-                        : nil
-                }
-            }
-        )
-    }
-
-    private var customAccentColor: Binding<Color> {
-        Binding(
-            get: {
-                Color(appearanceHex: appearance.settings.customAccent ?? "") ?? AppTheme.accent
-            },
-            set: { color in
-                guard let hex = color.appearanceHex else { return }
-                appearance.update { $0.customAccent = hex }
-            }
-        )
-    }
-
-    private var solidColorBinding: Binding<Color> {
-        Binding(
-            get: {
-                Color(appearanceHex: appearance.settings.solidColor ?? "") ?? AppTheme.background
-            },
-            set: { color in
-                guard let hex = color.appearanceHex else { return }
-                appearance.update { $0.solidColor = hex }
-            }
-        )
-    }
-
-    private var backgroundModeBinding: Binding<BackgroundMode> {
-        Binding(
-            get: { appearance.settings.backgroundMode },
-            set: { mode in
-                if mode == .IMAGE && appearance.backgroundImage == nil {
-                    errorMessage = "请先选择一张本地图片"
-                    return
-                }
-                if mode == .SOLID && appearance.settings.solidColor == nil {
-                    appearance.update {
-                        $0.solidColor = AppTheme.background.appearanceHex ?? "#050B13"
-                        $0.backgroundMode = mode
-                    }
-                } else {
-                    appearance.update { $0.backgroundMode = mode }
-                }
-                errorMessage = ""
-            }
-        )
-    }
-
-    private func categoryBinding(_ category: HomeWidgetCategory) -> Binding<String> {
-        Binding(
-            get: {
-                appearance.settings.widgetCategoryThemes[category.rawValue]
-                    ?? WidgetAccent.theme.rawValue
-            },
-            set: { value in
-                appearance.update {
-                    $0.widgetCategoryThemes[category.rawValue] =
-                        value == WidgetAccent.theme.rawValue ? nil : value
-                }
-            }
-        )
+    private var resetButton: some View {
+        Button(role: .destructive) {
+            confirmingReset = true
+        } label: {
+            Label("恢复默认外观", systemImage: "arrow.counterclockwise")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        .tint(AppTheme.danger)
+        .disabled(importingImage)
     }
 
     private func labeledSlider(
@@ -284,26 +229,127 @@ struct AppearanceSettingsView: View {
         value: Binding<Double>,
         range: ClosedRange<Double>,
         format: String,
-        multiplier: Double = 1
+        multiplier: Double = 1,
+        suffix: String
     ) -> some View {
-        VStack(alignment: .leading) {
-            Text("\(title) \(String(format: format, value.wrappedValue * multiplier))")
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Text(title)
+                    .foregroundStyle(AppTheme.textSecondary)
+                Spacer()
+                Text(String(format: format, value.wrappedValue * multiplier) + suffix)
+                    .foregroundStyle(AppTheme.textPrimary)
+            }
+            .font(.caption)
             Slider(value: value, in: range)
+                .tint(AppTheme.accent)
         }
     }
 
     @MainActor
-    private func importPhoto(_ item: PhotosPickerItem) async {
+    private func preparePhoto(_ item: PhotosPickerItem) async {
         importingImage = true
         errorMessage = ""
         defer { importingImage = false }
         do {
             guard let data = try await item.loadTransferable(type: Data.self) else {
-                throw AppearanceStoreError.invalidImage
+                throw ImageProcessingError.invalidImage
             }
-            try await appearance.importImage(data: data)
+            let image = try await Task.detached(priority: .userInitiated) {
+                try ImageProcessing.prepare(data: data)
+            }.value
+            cropRequest = .background(image)
+            photoItem = nil
         } catch {
+            photoItem = nil
             errorMessage = error.localizedDescription
         }
+    }
+
+    private func saveBackground(_ image: UIImage) {
+        importingImage = true
+        errorMessage = ""
+        Task {
+            defer { importingImage = false }
+            do {
+                try await appearance.importImage(image)
+            } catch {
+                errorMessage = error.localizedDescription
+            }
+        }
+    }
+}
+
+private struct AppearanceCard<Content: View>: View {
+    let title: String
+    let content: Content
+
+    init(title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            Text(title)
+                .font(.subheadline.weight(.semibold))
+            content
+        }
+        .padding(12)
+        .background(AppTheme.surface.opacity(0.96), in: RoundedRectangle(cornerRadius: 18))
+        .overlay {
+            RoundedRectangle(cornerRadius: 18)
+                .stroke(AppTheme.divider, lineWidth: 1)
+        }
+    }
+}
+
+private struct ThemePresetCard: View {
+    let preset: ThemePreset
+    let palette: AppPalette
+    let selected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 6) {
+                ZStack(alignment: .bottom) {
+                    palette.backgroundGradient
+                    HStack(spacing: 4) {
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(palette.accent.color)
+                            .frame(height: 12)
+                        RoundedRectangle(cornerRadius: 4)
+                            .fill(palette.surfaceRaised.color)
+                            .frame(height: 12)
+                    }
+                    .padding(7)
+                }
+                .frame(width: 82, height: 42)
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+
+                HStack(spacing: 4) {
+                    Text(preset.label)
+                        .font(.caption)
+                        .foregroundStyle(palette.textPrimary.color)
+                    if selected {
+                        Circle()
+                            .fill(palette.accent.color)
+                            .frame(width: 5, height: 5)
+                    }
+                }
+            }
+            .padding(6)
+            .frame(width: 94)
+            .background(palette.surfaceRaised.color, in: RoundedRectangle(cornerRadius: 13))
+            .overlay {
+                RoundedRectangle(cornerRadius: 13)
+                    .stroke(
+                        selected ? palette.accent.color : palette.outline.color,
+                        lineWidth: selected ? 2 : 1
+                    )
+            }
+        }
+        .buttonStyle(.plain)
     }
 }

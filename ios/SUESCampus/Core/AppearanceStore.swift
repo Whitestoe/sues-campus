@@ -1,4 +1,3 @@
-import ImageIO
 import SwiftUI
 import UIKit
 
@@ -9,42 +8,47 @@ enum BackgroundMode: String, Codable, CaseIterable {
 }
 
 enum ThemePreset: String, Codable, CaseIterable, Identifiable {
+    case graphite = "amoled_black"
+    case warmSand = "warm_sand"
     case deepBlue = "deep_blue"
-    case amoledBlack = "amoled_black"
-    case forestGreen = "forest_green"
-    case warmAmber = "warm_amber"
-    case coolViolet = "cool_violet"
+    case oceanBlue = "ocean_blue"
+    case iris = "iris"
+    case clay = "clay"
 
     var id: String { rawValue }
 
     var label: String {
         switch self {
-        case .deepBlue: "Deep Blue"
-        case .amoledBlack: "AMOLED Black"
-        case .forestGreen: "Forest Green"
-        case .warmAmber: "Warm Amber"
-        case .coolViolet: "Cool Violet"
+        case .graphite: "石墨"
+        case .warmSand: "暖沙"
+        case .deepBlue: "靛蓝"
+        case .oceanBlue: "雾蓝"
+        case .iris: "鸢尾"
+        case .clay: "陶土"
         }
     }
-}
 
-enum WidgetAccent: String, Codable, CaseIterable, Identifiable {
-    case theme
-    case blue
-    case violet
-    case teal
-    case gold
-
-    var id: String { rawValue }
-
-    var label: String {
-        switch self {
-        case .theme: "跟随主题"
-        case .blue: "蓝色"
-        case .violet: "紫色"
-        case .teal: "青绿"
-        case .gold: "金色"
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        switch raw {
+        case Self.warmSand.rawValue, "warm_amber":
+            self = .warmSand
+        case Self.deepBlue.rawValue:
+            self = .deepBlue
+        case Self.oceanBlue.rawValue, "forest_green":
+            self = .oceanBlue
+        case Self.iris.rawValue, "cool_violet":
+            self = .iris
+        case Self.clay.rawValue:
+            self = .clay
+        default:
+            self = .graphite
         }
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
     }
 }
 
@@ -71,25 +75,21 @@ enum AppearanceFiles {
 
 struct AppearanceSettings: Codable {
     var schemaVersion = 1
-    var themePreset: ThemePreset = .deepBlue
-    var customAccent: String?
+    var themePreset: ThemePreset = .graphite
     var backgroundMode: BackgroundMode = .THEME
-    var solidColor: String?
     var imagePath: String?
-    var imageScale = 1.05
-    var imageOffsetX = 0.0
-    var imageOffsetY = 0.0
-    var dimAmount = 0.48
     var blurRadius = 0.0
     var widgetOpacity = 0.92
-    var widgetCategoryThemes: [String: String] = [:]
 
     init() {}
 
+    init(themePreset: ThemePreset) {
+        self.themePreset = themePreset
+    }
+
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, themePreset, customAccent, backgroundMode, solidColor
-        case imagePath, imageScale, imageOffsetX, imageOffsetY, dimAmount, blurRadius
-        case widgetOpacity, widgetCategoryThemes
+        case schemaVersion, themePreset, backgroundMode, imagePath, blurRadius
+        case widgetOpacity
     }
 
     init(from decoder: Decoder) throws {
@@ -103,80 +103,44 @@ struct AppearanceSettings: Codable {
         schemaVersion = version
         themePreset = (try? container.decode(ThemePreset.self, forKey: .themePreset))
             ?? defaults.themePreset
-        customAccent = try container.decodeIfPresent(String.self, forKey: .customAccent)
-        backgroundMode = (try? container.decode(BackgroundMode.self, forKey: .backgroundMode))
-            ?? defaults.backgroundMode
-        solidColor = try container.decodeIfPresent(String.self, forKey: .solidColor)
+        backgroundMode = (
+            try? container.decode(BackgroundMode.self, forKey: .backgroundMode)
+        ) ?? defaults.backgroundMode
         imagePath = try container.decodeIfPresent(String.self, forKey: .imagePath)
-        imageScale = try container.decodeIfPresent(Double.self, forKey: .imageScale)
-            ?? defaults.imageScale
-        imageOffsetX = try container.decodeIfPresent(Double.self, forKey: .imageOffsetX)
-            ?? defaults.imageOffsetX
-        imageOffsetY = try container.decodeIfPresent(Double.self, forKey: .imageOffsetY)
-            ?? defaults.imageOffsetY
-        dimAmount = try container.decodeIfPresent(Double.self, forKey: .dimAmount)
-            ?? defaults.dimAmount
         blurRadius = try container.decodeIfPresent(Double.self, forKey: .blurRadius)
             ?? defaults.blurRadius
         widgetOpacity = try container.decodeIfPresent(Double.self, forKey: .widgetOpacity)
             ?? defaults.widgetOpacity
-        widgetCategoryThemes = try container.decodeIfPresent(
-            [String: String].self,
-            forKey: .widgetCategoryThemes
-        ) ?? defaults.widgetCategoryThemes
         self = normalized()
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(schemaVersion, forKey: .schemaVersion)
+        try container.encode(themePreset, forKey: .themePreset)
+        try container.encode(backgroundMode, forKey: .backgroundMode)
+        try container.encodeIfPresent(imagePath, forKey: .imagePath)
+        try container.encode(blurRadius, forKey: .blurRadius)
+        try container.encode(widgetOpacity, forKey: .widgetOpacity)
     }
 
     func normalized() -> AppearanceSettings {
         var value = self
         value.schemaVersion = 1
-        value.customAccent = Self.normalizedColor(customAccent)
-        value.solidColor = Self.normalizedColor(solidColor)
         value.imagePath = imagePath == AppearanceFiles.background ? imagePath : nil
+        if value.backgroundMode == .SOLID {
+            value.backgroundMode = .THEME
+        }
         if value.backgroundMode == .IMAGE && value.imagePath == nil {
             value.backgroundMode = .THEME
         }
-        value.imageScale = imageScale.clamped(to: 1...3)
-        value.imageOffsetX = imageOffsetX.clamped(to: -1...1)
-        value.imageOffsetY = imageOffsetY.clamped(to: -1...1)
-        value.dimAmount = dimAmount.clamped(to: 0.20...0.75)
-        value.blurRadius = blurRadius.clamped(to: 0...25)
-        value.widgetOpacity = widgetOpacity.clamped(to: 0.55...1)
-        value.widgetCategoryThemes = widgetCategoryThemes.reduce(into: [String: String]()) { result, item in
-            guard HomeWidgetCategory(rawValue: item.key) != nil,
-                  let accent = WidgetAccent(rawValue: item.value),
-                  accent != .theme else { return }
-            result[item.key] = item.value
-        }
+        value.blurRadius = blurRadius.isFinite
+            ? min(max(blurRadius, 0), 24)
+            : 0
+        value.widgetOpacity = widgetOpacity.isFinite
+            ? min(max(widgetOpacity, 0.65), 1)
+            : 0.92
         return value
-    }
-
-    private static func normalizedColor(_ value: String?) -> String? {
-        guard var text = value?.trimmingCharacters(in: .whitespacesAndNewlines),
-              text.hasPrefix("#") else { return nil }
-        text.removeFirst()
-        guard text.count == 6, UInt32(text, radix: 16) != nil else { return nil }
-        return "#\(text.uppercased())"
-    }
-}
-
-private extension Double {
-    func clamped(to range: ClosedRange<Double>) -> Double {
-        min(max(self, range.lowerBound), range.upperBound)
-    }
-}
-
-enum AppearanceStoreError: LocalizedError {
-    case invalidImage
-    case imageTooLarge
-    case exportFailed
-
-    var errorDescription: String? {
-        switch self {
-        case .invalidImage: "无法识别这张图片"
-        case .imageTooLarge: "图片超过 30 MB 或压缩后仍超过 3 MB"
-        case .exportFailed: "图片处理失败，请换一张重试"
-        }
     }
 }
 
@@ -199,13 +163,13 @@ final class AppearanceStore: ObservableObject {
     }
 
     var effectiveWidgetOpacity: Double {
-        let requested = settings.widgetOpacity
-        let imageSafety = settings.backgroundMode == .IMAGE &&
-            (settings.dimAmount < 0.30 || requested < 0.70)
-        return imageSafety ? max(requested, 0.78) : requested
+        guard settings.backgroundMode == .IMAGE else { return settings.widgetOpacity }
+        return max(settings.widgetOpacity, 0.78)
     }
 
-    func binding<Value>(for keyPath: WritableKeyPath<AppearanceSettings, Value>) -> Binding<Value> {
+    func binding<Value>(
+        for keyPath: WritableKeyPath<AppearanceSettings, Value>
+    ) -> Binding<Value> {
         Binding(
             get: { self.settings[keyPath: keyPath] },
             set: { value in self.update { $0[keyPath: keyPath] = value } }
@@ -219,25 +183,20 @@ final class AppearanceStore: ObservableObject {
         persist()
     }
 
-    func importImage(data source: Data) async throws {
-        guard !source.isEmpty else { throw AppearanceStoreError.invalidImage }
-        guard source.count <= 30 * 1_024 * 1_024 else {
-            throw AppearanceStoreError.imageTooLarge
-        }
+    func importImage(_ image: UIImage) async throws {
         let data = try await Task.detached(priority: .userInitiated) {
-            try Self.downsampledJPEG(from: source)
+            try ImageProcessing.compressedData(from: image)
         }.value
-        guard let image = UIImage(data: data) else {
-            throw AppearanceStoreError.invalidImage
+        guard let storedImage = UIImage(data: data) else {
+            throw ImageProcessingError.invalidImage
         }
-        let fileURL = Self.backgroundFileURL
         try FileManager.default.createDirectory(
-            at: fileURL.deletingLastPathComponent(),
+            at: Self.backgroundFileURL.deletingLastPathComponent(),
             withIntermediateDirectories: true,
             attributes: nil
         )
-        try data.write(to: fileURL, options: .atomic)
-        backgroundImage = image
+        try data.write(to: Self.backgroundFileURL, options: .atomic)
+        backgroundImage = storedImage
         update {
             $0.imagePath = AppearanceFiles.background
             $0.backgroundMode = .IMAGE
@@ -290,46 +249,21 @@ final class AppearanceStore: ObservableObject {
     }
 
     private static func loadBackgroundImage() -> UIImage? {
-        guard FileManager.default.fileExists(atPath: backgroundFileURL.path) else { return nil }
+        guard FileManager.default.fileExists(atPath: backgroundFileURL.path) else {
+            return nil
+        }
         return UIImage(contentsOfFile: backgroundFileURL.path)
     }
 
     private static var imageDirectory: URL {
-        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-            .appendingPathComponent(AppearanceFiles.directory, isDirectory: true)
+        FileManager.default.urls(
+            for: .applicationSupportDirectory,
+            in: .userDomainMask
+        )[0].appendingPathComponent(AppearanceFiles.directory, isDirectory: true)
     }
 
     private static var backgroundFileURL: URL {
         imageDirectory.appendingPathComponent(AppearanceFiles.background, isDirectory: false)
-    }
-
-    nonisolated private static func downsampledJPEG(from data: Data) throws -> Data {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else {
-            throw AppearanceStoreError.invalidImage
-        }
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageAlways: true,
-            kCGImageSourceCreateThumbnailWithTransform: true,
-            kCGImageSourceThumbnailMaxPixelSize: 2_048,
-        ]
-        guard let thumbnail = CGImageSourceCreateThumbnailAtIndex(
-            source,
-            0,
-            options as CFDictionary
-        ) else {
-            throw AppearanceStoreError.invalidImage
-        }
-        let image = UIImage(cgImage: thumbnail)
-        let qualities: [CGFloat] = [0.82, 0.70, 0.58, 0.46]
-        for quality in qualities {
-            guard let encoded = image.jpegData(compressionQuality: quality) else {
-                throw AppearanceStoreError.exportFailed
-            }
-            if encoded.count <= 3 * 1_024 * 1_024 {
-                return encoded
-            }
-        }
-        throw AppearanceStoreError.imageTooLarge
     }
 }
 

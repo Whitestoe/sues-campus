@@ -24,8 +24,8 @@ final class QuickLinkStore: ObservableObject {
 
     func add(name: String, url: String, requiresVpn: Bool, image: UIImage?) {
         var item = QuickLink(
-            name: name.trimmingCharacters(in: .whitespacesAndNewlines),
-            url: url,
+            name: normalizedName(name),
+            url: url.trimmingCharacters(in: .whitespacesAndNewlines),
             requiresVpn: requiresVpn
         )
         if let image {
@@ -53,8 +53,8 @@ final class QuickLinkStore: ObservableObject {
     ) {
         guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
         var updated = items[index]
-        updated.name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        updated.url = url
+        updated.name = normalizedName(name)
+        updated.url = url.trimmingCharacters(in: .whitespacesAndNewlines)
         updated.requiresVpn = requiresVpn
 
         if let image {
@@ -95,6 +95,10 @@ final class QuickLinkStore: ObservableObject {
         if let data = try? JSONEncoder().encode(items) {
             UserDefaults.standard.set(data, forKey: defaultsKey)
         }
+    }
+
+    private func normalizedName(_ value: String) -> String {
+        String(value.trimmingCharacters(in: .whitespacesAndNewlines).prefix(30))
     }
 
     private func saveIcon(_ image: UIImage, id: UUID) -> String? {

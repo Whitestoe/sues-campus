@@ -13,10 +13,10 @@ struct ToolboxView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                PageHeader(title: "工具箱", subtitle: "外观、通知、演示数据和受限功能说明")
+                PageHeader(title: "工具箱", subtitle: "提醒、外观、权限和本机数据")
 
                 SectionCard(title: "外观设置", badge: appearance.settings.themePreset.label) {
-                    Text("设置主题配色、本地图片背景、首页组件透明度和分类强调色。")
+                    Text("设置六套主题、可裁切的图片背景和组件透明度。")
                         .font(.caption)
                         .foregroundStyle(AppTheme.textSecondary)
                     Button {
@@ -89,13 +89,14 @@ struct ToolboxView: View {
                     .tint(AppTheme.gold)
                 }
 
-                SectionCard(title: "iOS 版移除功能", badge: "已取消") {
+                SectionCard(title: "iOS 受限功能", badge: "系统限制") {
                     VStack(alignment: .leading, spacing: 7) {
                         Text("• 宿舍余电和充值")
                         Text("• 快递短信读取与快递页面")
                         Text("• 跨 App 无障碍点击")
                         Text("• 自动连接或操作奇安信 VPN")
                         Text("• 小程序后台数据读取")
+                        Text("• WidgetKit 桌面组件（免费签名路径）")
                     }
                     .font(.caption)
                     .foregroundStyle(AppTheme.textSecondary)

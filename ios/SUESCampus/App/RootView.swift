@@ -7,10 +7,11 @@ struct RootView: View {
     var body: some View {
         GeometryReader { proxy in
             let expanded = proxy.size.width >= 700
+            let editingHome = store.page == .home && store.homeEditing
             ZStack(alignment: .leading) {
                 AppearanceBackgroundView()
 
-                if expanded {
+                if expanded && !editingHome {
                     HStack(spacing: 0) {
                         SidebarView()
                             .frame(width: 218)
@@ -21,11 +22,11 @@ struct RootView: View {
                     }
                 } else {
                     VStack(spacing: 0) {
-                        topBar(showMenu: true)
+                        topBar(showMenu: !editingHome)
                         content
                     }
 
-                    if store.sidebarOpen {
+                    if store.sidebarOpen && !editingHome {
                         Color.black.opacity(0.52)
                             .ignoresSafeArea()
                             .onTapGesture {
@@ -79,17 +80,19 @@ struct RootView: View {
                     .background(AppTheme.gold.opacity(0.12), in: Capsule())
             }
 
-            Button {
-                Task {
-                    _ = await NotificationScheduler.requestPermission()
-                    await NotificationScheduler.schedule(snapshot: store.snapshot)
-                    store.statusMessage = "提醒已重新安排"
+            if store.page != .home || !store.homeEditing {
+                Button {
+                    Task {
+                        _ = await NotificationScheduler.requestPermission()
+                        await NotificationScheduler.schedule(snapshot: store.snapshot)
+                        store.statusMessage = "提醒已重新安排"
+                    }
+                } label: {
+                    Image(systemName: "arrow.clockwise")
+                        .font(.system(size: 16, weight: .semibold))
+                        .frame(width: 38, height: 38)
+                        .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 12))
                 }
-            } label: {
-                Image(systemName: "arrow.clockwise")
-                    .font(.system(size: 16, weight: .semibold))
-                    .frame(width: 38, height: 38)
-                    .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 12))
             }
         }
         .foregroundStyle(AppTheme.textPrimary)

@@ -203,34 +203,23 @@ private struct QuickLinkTile: View {
                     let iconSize = min(max(proxy.size.width * 0.52, 46), 72)
                     let compact = proxy.size.width < 96
                     VStack(spacing: compact ? 5 : 7) {
-                        ZStack(alignment: .topLeading) {
-                            Group {
-                                if let image {
-                                    Image(uiImage: image)
-                                        .resizable()
-                                        .scaledToFill()
-                                } else {
-                                    ZStack {
-                                        AppTheme.accent.opacity(0.16)
-                                        Text(String(item.name.prefix(1)).uppercased())
-                                            .font(.system(size: iconSize * 0.4, weight: .semibold))
-                                            .foregroundStyle(AppTheme.accent)
-                                    }
+                        Spacer(minLength: 0)
+                        Group {
+                            if let image {
+                                Image(uiImage: image)
+                                    .resizable()
+                                    .scaledToFill()
+                            } else {
+                                ZStack {
+                                    AppTheme.accent.opacity(0.16)
+                                    Text(String(item.name.prefix(1)).uppercased())
+                                        .font(.system(size: iconSize * 0.4, weight: .semibold))
+                                        .foregroundStyle(AppTheme.accent)
                                 }
                             }
-                            .frame(width: iconSize, height: iconSize)
-                            .clipShape(RoundedRectangle(cornerRadius: 14))
-
-                            if item.requiresVpn {
-                                Text("VPN")
-                                    .font(.system(size: 8, weight: .semibold))
-                                    .foregroundStyle(AppTheme.gold)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 2)
-                                    .background(.black.opacity(0.6), in: Capsule())
-                                    .padding(3)
-                            }
                         }
+                        .frame(width: iconSize, height: iconSize)
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
 
                         Text(item.name)
                             .font(compact ? .caption2 : .caption)
@@ -238,7 +227,15 @@ private struct QuickLinkTile: View {
                             .lineLimit(2)
                             .minimumScaleFactor(0.78)
                             .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        if item.requiresVpn {
+                            Text("需 VPN")
+                                .font(.system(size: 8, weight: .semibold))
+                                .foregroundStyle(AppTheme.textSecondary)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(AppTheme.background.opacity(0.88), in: Capsule())
+                        }
+                        Spacer(minLength: 0)
                     }
                     .padding(8)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -294,8 +291,11 @@ private struct QuickLinkEditorView: View {
     @State private var url: String
     @State private var requiresVpn: Bool
     @State private var photoItem: PhotosPickerItem?
+    @State private var cropRequest: ImageCropRequest?
     @State private var image: UIImage?
     @State private var removeIcon = false
+    @State private var preparingIcon = false
+    @State private var iconError = ""
 
     init(
         existing: QuickLink?,
@@ -325,12 +325,21 @@ private struct QuickLinkEditorView: View {
                     HStack {
                         iconPreview
                         PhotosPicker(selection: $photoItem, matching: .images) {
-                            Label("选择图片", systemImage: "photo")
+                            Label(
+                                preparingIcon ? "正在准备图标…" : "选择并裁切图标",
+                                systemImage: "photo"
+                            )
                         }
+                        .disabled(preparingIcon)
                     }
                     Text("未上传图片时显示网站名称第一个字。")
                         .font(.caption)
                         .foregroundStyle(AppTheme.textSecondary)
+                    if !iconError.isEmpty {
+                        Text(iconError)
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.danger)
+                    }
                     if image != nil || (existing?.iconFileName != nil && !removeIcon) {
                         Button("移除图标", role: .destructive) {
                             image = nil
@@ -351,6 +360,11 @@ private struct QuickLinkEditorView: View {
             .appScreen(standalone: true)
             .navigationTitle(existing == nil ? "添加便捷入口" : "编辑便捷入口")
             .navigationBarTitleDisplayMode(.inline)
+            .onChange(of: name) { _, value in
+                if value.count > 30 {
+                    name = String(value.prefix(30))
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("取消") { dismiss() }
@@ -376,13 +390,31 @@ private struct QuickLinkEditorView: View {
             .onChange(of: photoItem) { _, item in
                 guard let item else { return }
                 Task {
-                    if let data = try? await item.loadTransferable(type: Data.self),
-                       let value = UIImage(data: data) {
-                        image = value
-                        removeIcon = false
+                    preparingIcon = true
+                    defer { preparingIcon = false }
+                    do {
+                        guard let data = try await item.loadTransferable(type: Data.self) else {
+                            throw ImageProcessingError.invalidImage
+                        }
+                        let prepared = try await Task.detached(priority: .userInitiated) {
+                            try ImageProcessing.prepare(data: data)
+                        }.value
+                        cropRequest = .shortcutIcon(prepared)
+                        photoItem = nil
+                        iconError = ""
+                    } catch {
+                        photoItem = nil
+                        iconError = error.localizedDescription
                     }
                 }
             }
+        }
+        .fullScreenCover(item: $cropRequest) { request in
+            ImageCropView(request: request) { cropped in
+                image = cropped
+                removeIcon = false
+            }
+            .environmentObject(appearance)
         }
     }
 

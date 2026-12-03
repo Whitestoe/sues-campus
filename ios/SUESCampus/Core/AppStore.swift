@@ -6,6 +6,7 @@ import WebKit
 final class AppStore: ObservableObject {
     @Published var page: AppPage = .home
     @Published var sidebarOpen = false
+    @Published var homeEditing = false
     @Published var snapshot: AppSnapshot
     @Published var homeWidgets: [HomeWidgetKind]
     @Published var isDemoData: Bool
@@ -117,6 +118,7 @@ final class AppStore: ObservableObject {
     func navigate(_ target: AppPage) {
         page = target
         sidebarOpen = false
+        homeEditing = false
     }
 
     func addWidget(_ widget: HomeWidgetKind) {
@@ -135,6 +137,13 @@ final class AppStore: ObservableObject {
               let from = homeWidgets.firstIndex(of: source),
               let to = homeWidgets.firstIndex(of: target) else { return }
         homeWidgets.move(fromOffsets: IndexSet(integer: from), toOffset: to > from ? to + 1 : to)
+        persistWidgets()
+    }
+
+    func moveWidgetToEnd(_ widget: HomeWidgetKind) {
+        guard let index = homeWidgets.firstIndex(of: widget),
+              index != homeWidgets.count - 1 else { return }
+        homeWidgets.append(homeWidgets.remove(at: index))
         persistWidgets()
     }
 
@@ -339,6 +348,7 @@ final class AppStore: ObservableObject {
     func clearAllData() {
         snapshot = .empty
         homeWidgets = [.nextClassWide]
+        homeEditing = false
         UserDefaults.standard.removeObject(forKey: snapshotKey)
         secureStore.remove("academic.username")
         secureStore.remove("academic.password")

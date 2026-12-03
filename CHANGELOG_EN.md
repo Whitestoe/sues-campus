@@ -4,6 +4,18 @@
 
 ## [Unreleased]
 
+### iOS
+
+- Added the six-theme system, component glass opacity, background blur, and in-app background/icon cropping
+- Moved home layout actions to a bottom add/finish bar and hid navigation and refresh controls while editing
+- Replaced text-only home component choices with live previews that distinguish compact and full-width layouts
+- Added square cropping for custom website icons and moved VPN markers below website names
+
+### Documentation
+
+- Condensed the English and Chinese READMEs to installation, features, build, security, and license entry points
+- Removed internal research, page-design specifications, and handoff requirements
+
 ## [1.1.1] - 2026-12-03
 
 <!-- android-release-notes:start -->
