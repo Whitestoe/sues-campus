@@ -1,0 +1,217 @@
+# Changelog
+
+[简体中文](CHANGELOG.md) | **English**
+
+## [Unreleased]
+
+## [1.1.0] - 2026-12-03
+
+<!-- android-release-notes:start -->
+### Improvements
+
+- Update downloads now resume after network interruptions
+- The app retries with fixed public Release mirrors and exponential backoff when GitHub is unreachable
+- Updates verify file size, SHA-256, package name, and APK signing certificate before installation
+<!-- android-release-notes:end -->
+
+## [1.0.5] - 2026-12-02
+
+<!-- android-release-notes:start -->
+### Fixes
+
+- Permission card descriptions now expand with system font and display scaling instead of being clipped
+- Moved the Chaoxing event monitor test switch above navigation and ordering settings
+- Android update details now exclude releases and changes for other platforms
+<!-- android-release-notes:end -->
+
+## [1.0.4] - 2026-12-02
+
+### Added
+
+- Unified permission management in the toolbox for notifications, SMS,
+  accessibility, notification access, update installation, and exact alarms
+- Feedback in the toolbox with problem, suggestion, and data-error categories
+  that opens a prefilled GitHub Issue
+- Matching notification permission management and feedback entry points on iOS
+
+### Improvements
+
+- Toolbox features are ordered by expected use frequency, with updates and
+  feedback at the end
+- Account sections are ordered for faster access to academic, Chaoxing,
+  Perfect Campus, U净, VPN, and local-data management
+- Shortened account, accessibility, electricity, Chaoxing, U净, and
+  data-clearing descriptions
+
+### Documentation and licensing
+
+- Root README is now English with a separate Chinese `README.zh-CN.md`
+- Added complete GPL, MIT, and Apache-2.0 license texts
+- Documented upstream sources and revisions for both Kotlin and Swift code
+- Expanded the privacy notice to Android and iOS
+- Added release policies, contribution guidance, a code of conduct, and
+  issue/pull-request templates
+- Release assets include license bundles and build-commit metadata
+- iOS releases now use immutable `ios-v*` tags
+- Chaoxing monitor state is revalidated after returning to the app
+
+### Fixes
+
+- Clearing iOS data also removes WebKit data, notifications, the device
+  identifier, and pending reminders
+- VPN status checks now use the active network
+- Tightened WebView navigation, file access, and mixed-content policies
+- Empty Chaoxing notifications no longer trigger refreshes
+- Technical source, license, and build metadata is hidden from update details
+- Removed plaintext HTTP exceptions for academic domains
+
+## [1.0.3] - 2026-12-02
+
+### Improvements
+
+- Academic refresh and campus-network shortcuts test direct availability before
+  starting a VPN connection
+
+### Fixes
+
+- Improved returning to the app after an electricity query
+- Prevented automatic return actions from closing the app
+
+## [1.0.2] - 2026-12-01
+
+### Fixes
+
+- Existing custom shortcuts can now be edited
+- Custom names are limited to two lines
+- Icon size adapts to card width, with the VPN marker fixed at the top-left
+
+## [1.0.1] - 2026-12-01
+
+### Improvements
+
+- Update progress and completion notifications return to the app and open the
+  update dialog
+- Chaoxing task rows show one explicit white time value and one blue live
+  countdown without duplicate gray details
+
+## [1.0.0] - 2026-12-01
+
+### Improvements
+
+- Chaoxing task deadlines, start times, and end times are separated from the
+  live remaining-time countdown
+
+## [0.28.18] - 2026-12-01
+
+### Improvements
+
+- U净 refreshes once in the background after its countdown ends and continues
+  waiting if the order is still active
+- Removed home pull-to-refresh and periodic home refresh; each feature page now
+  owns its data updates
+
+## [0.28.17] - 2026-12-01
+
+### Added
+
+- Replaced website shortcuts with a unified Quick Access page containing Perfect
+  Campus, Qianxin VPN, U净, and custom websites
+- Added a management mode with long-press reorder and live position swapping
+- Delete controls appear only in management mode and support removing custom
+  websites one by one
+
+### Improvements
+
+- Renamed the accessibility service to “SUES Campus Automation” to reflect VPN
+  and Perfect Campus automation
+
+## [0.28.16] - 2026-12-01
+
+### Added
+
+- Added a standalone website shortcuts page with names, URLs, and custom icons
+- Uses three icons per row and falls back to the first character of the name
+- Each website can request VPN access before opening
+
+### Fixes
+
+- Chaoxing task countdowns now update continuously
+- The U净 button in the toolbox now uses the same half-width layout as the
+  entries above it
+
+## [0.28.15] - 2026-12-01
+
+### Fixes
+
+- Fixed stale percentages and progress bars in background update notifications
+- Incomplete update files are deleted immediately on cancellation or failure,
+  with interrupted leftovers retained for no more than 24 hours
+- Clearing local data now stops update work and removes update files, check
+  records, and notifications
+
+## [0.28.14] - 2026-12-01
+
+### Improvements
+
+- Academic refresh restores automatic VPN navigation when disconnected and
+  reports failure after 30 seconds
+- Notes for every skipped version are combined in a fixed-height scrolling
+  window
+- The update-check entry point remains in the toolbox; home version notices
+  navigate to it
+
+## [0.28.13] - 2026-11-30
+
+### Fixes
+
+- Removed the duplicated “Update details” title in the update dialog
+- Release bodies no longer generate a duplicate update heading
+- Removed the duplicate “Cancel download” action
+- Update downloads now run through WorkManager and continue in the background
+  with notification progress
+
+## [0.28.12] - 2026-11-30
+
+### Improvements
+
+- Unified colors for account titles, status, descriptions, and actions
+- Invalid Perfect Campus sessions no longer appear as successful
+- Unified primary, secondary, destructive, and close button styles
+
+## [0.28.11] - 2026-11-30
+
+### Fixes
+
+- Removed the duplicate close button from the “already up to date” dialog
+- Unified close, cancel, later, and complete button colors and styles
+
+## [0.28.10] - 2026-11-30
+
+### Improvements
+
+- All event reminders are disabled by default for new users, including U净
+  laundry-completion reminders
+- GitHub Release update details are now concise, user-facing descriptions
+
+## [0.28.9] - 2026-11-30
+
+### Added
+
+- The home screen shows an available-version notice that navigates to update
+  checking
+
+## [0.28.8] - 2026-11-30
+
+### Added
+
+- First-run guidance for Android restricted settings and accessibility access
+
+## [0.28.7] - 2026-11-30
+
+### Fixes and improvements
+
+- Added feedback and automatic dialog dismissal when U净 login succeeds
+- Fixed incomplete and unscrollable landscape navigation
+- Added restricted-setting guidance and reminders after returning from Settings
+- Academic refresh no longer forces a VPN check or navigation
+- The toolbox supports manual update checks and version summaries

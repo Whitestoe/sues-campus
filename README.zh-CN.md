@@ -139,6 +139,8 @@ xcodebuild \
 - [更新日志](CHANGELOG.md)
 - [Android 发布流程](docs/ANDROID_RELEASES.md)
 - [iOS 发布流程](docs/IOS_RELEASES.md)
+- [窗口适配说明](docs/ADAPTIVE_LAYOUT.md)
+- [首页原子组件规范](docs/HOME_ATOMIC_WIDGET_SPEC.md)
 - [隐私与数据处理](docs/PRIVACY.md)
 - [安全策略](SECURITY.md)
 - [参与贡献](CONTRIBUTING.md)

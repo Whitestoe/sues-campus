@@ -28,7 +28,7 @@
 - iOS: `0.1.0`; feature migration and refactoring are complete, but real-device
   verification has not yet been performed.
 
-See [docs/IOS_INSTALL_SIDESTORE.md](docs/IOS_INSTALL_SIDESTORE.md) for free iOS
+See [docs/IOS_INSTALL_SIDESTORE_EN.md](docs/IOS_INSTALL_SIDESTORE_EN.md) for free iOS
 signing and installation.
 
 ## Downloads
@@ -37,7 +37,7 @@ signing and installation.
 - [Latest versioned unsigned iOS IPA](https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0)
 
 The iOS build is unsigned and requires SideStore or Xcode signing. See the
-[iOS installation guide](docs/IOS_INSTALL_SIDESTORE.md) before installing.
+[iOS installation guide](docs/IOS_INSTALL_SIDESTORE_EN.md) before installing.
 
 ## Shared features
 
@@ -119,8 +119,7 @@ still require user interaction.
   sign out the official app;
 - Third-party interfaces may require updates when their fields change.
 
-See [docs/PRIVACY.md](docs/PRIVACY.md) and
-[docs/PRIVACY_EN.md](docs/PRIVACY_EN.md) for the complete disclosure. For
+See [docs/PRIVACY_EN.md](docs/PRIVACY_EN.md) for the complete disclosure. For
 security issues, follow [SECURITY.md](SECURITY.md) and use
 private vulnerability reporting. Never post credentials, cookies, tokens, or
 sensitive reproduction data publicly.
@@ -169,9 +168,11 @@ existing copyright notices. Third-party sources and dependencies are listed in
 
 ## Project documents
 
-- [Changelog](CHANGELOG.md)
-- [Android release process](docs/ANDROID_RELEASES.md)
-- [iOS release process](docs/IOS_RELEASES.md)
+- [Changelog](CHANGELOG_EN.md)
+- [Android release process](docs/ANDROID_RELEASES_EN.md)
+- [iOS release process](docs/IOS_RELEASES_EN.md)
+- [Adaptive layout](docs/ADAPTIVE_LAYOUT_EN.md)
+- [Home atomic widget specification](docs/HOME_ATOMIC_WIDGET_SPEC_EN.md)
 - [Privacy and data handling](docs/PRIVACY_EN.md)
 - [Security policy](SECURITY.md)
 - [Contributing](CONTRIBUTING.md)

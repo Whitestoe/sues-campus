@@ -1,5 +1,7 @@
 # iOS 免费安装说明
 
+**简体中文** | [English](IOS_INSTALL_SIDESTORE_EN.md)
+
 ## 适用范围
 
 本仓库的 `ios/` 使用 SwiftUI 开发，通过 GitHub Actions 生成未签名 IPA。用户使用

@@ -1,5 +1,7 @@
 # 更新日志
 
+**简体中文** | [English](CHANGELOG_EN.md)
+
 ## [Unreleased]
 
 ## [1.1.0] - 2026-12-03

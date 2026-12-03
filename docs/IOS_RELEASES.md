@@ -1,5 +1,7 @@
 # iOS 构建与发布规范
 
+**简体中文** | [English](IOS_RELEASES_EN.md)
+
 ## 版本来源
 
 iOS 版本号定义在 `ios/project.yml`：

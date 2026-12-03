@@ -1,5 +1,7 @@
 # Android 发布与自动更新
 
+**简体中文** | [English](ANDROID_RELEASES_EN.md)
+
 Android App 最多每 24 小时读取一次 GitHub Releases，只接受以下格式的正式版本：
 
 ```text
