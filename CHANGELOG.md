@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+## [1.0.7] - 2026-12-03
+
+<!-- android-release-notes:start -->
+### 修复
+
+- 修复发布工作流对正式 APK 签名证书指纹的读取和比对
+- 使用受保护的环境专用签名 Secrets 构建正式 APK
+<!-- android-release-notes:end -->
+
 ## [1.0.6] - 2026-12-03
 
 <!-- android-release-notes:start -->
