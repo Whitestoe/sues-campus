@@ -32,7 +32,7 @@ The iOS package requires SideStore or Xcode signing. See the [iOS installation g
 |---|---|
 | Academic | Current-semester schedule, grades, GPA, credits, and exams |
 | Chaoxing | Assignments, exams, seven-day check-ins, and countdowns |
-| Campus card | Balance and current-semester transaction categories |
+| Campus card | Balance and current-month transaction categories |
 | U净 | Washing, drying, drinking-water records, and monthly spending |
 | Home | Addable and reorderable widgets, six themes, image backgrounds, and glass controls |
 | Quick links | Three-column website shortcuts with custom names, icons, ordering, and VPN markers |
