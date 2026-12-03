@@ -16,8 +16,8 @@ campus card data, Chaoxing tasks, and U净 records.
 
 - **Android:** `1.1.1` stable.
 - **iOS:** `0.1.0` test build. The source includes the current appearance and
-  interaction refresh, effective in the next IPA build. Real-device
-  verification is pending.
+  interaction refresh, and the unsigned IPA builds successfully in GitHub
+  Actions. Real-device verification is pending.
 
 ## Download
 
