@@ -10,52 +10,12 @@
 - 更新包下载支持断点续传，网络中断后可从已下载位置继续
 - GitHub 直连失败时会依次尝试固定公共 Release 镜像，并按指数退避自动重试
 - 安装前同时校验文件大小、SHA-256、包名和 APK 签名证书
+- GitHub Actions 优先使用官方 Maven 仓库，避免公共镜像偶发故障导致正式构建失败
 
 ### 安全
 
 - 正式签名密钥迁移到受保护的 `android-release` 环境，仓库级签名 Secrets 已移除
 - 发布工作流拆分只读构建与写权限发布，固定 Actions 版本并校验签名证书指纹
-<!-- android-release-notes:end -->
-
-## [1.0.9] - 2026-12-03
-
-<!-- android-release-notes:start -->
-### 修复
-
-- 兼容 APK Signer v2 与多签名方案的证书 SHA-256 输出格式
-<!-- android-release-notes:end -->
-
-## [1.0.8] - 2026-12-03
-
-<!-- android-release-notes:start -->
-### 修复
-
-- 发布工作流将完整签名证书输出写入日志后再提取指纹，确保正式签名校验可靠执行
-<!-- android-release-notes:end -->
-
-## [1.0.7] - 2026-12-03
-
-<!-- android-release-notes:start -->
-### 修复
-
-- 修复发布工作流对正式 APK 签名证书指纹的读取和比对
-- 使用受保护的环境专用签名 Secrets 构建正式 APK
-<!-- android-release-notes:end -->
-
-## [1.0.6] - 2026-12-03
-
-<!-- android-release-notes:start -->
-### 优化
-
-- 更新包下载支持断点续传，网络中断后可从已下载位置继续
-- GitHub 直连失败时会依次尝试固定公共 Release 镜像
-- 网络临时失败会按指数退避自动重试，最多尝试 5 次
-
-### 安全
-
-- Release 信息和 SHA-256 仅从 GitHub 获取，公共镜像只代理 APK 文件
-- 安装前同时校验文件大小、SHA-256、包名和 APK 签名证书
-- 正式签名密钥迁移到受保护的 `android-release` 环境，发布工作流固定 Actions 版本并校验签名证书指纹
 <!-- android-release-notes:end -->
 
 ## [1.0.5] - 2026-12-02
