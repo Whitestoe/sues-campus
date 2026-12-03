@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.0.9] - 2026-12-03
+
+<!-- android-release-notes:start -->
+### 修复
+
+- 兼容 APK Signer v2 与多签名方案的证书 SHA-256 输出格式
+<!-- android-release-notes:end -->
+
 ## [1.0.8] - 2026-12-03
 
 <!-- android-release-notes:start -->

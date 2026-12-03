@@ -21,8 +21,8 @@ SHA-256，校验成功后通过 `FileProvider` 打开 Android 系统安装器。
 3. 创建与 `versionName` 一致的标签：
 
    ```bash
-   git tag android-v1.0.8
-   git push origin android-v1.0.8
+   git tag android-v1.0.9
+   git push origin android-v1.0.9
    ```
 
 4. `android-release.yml` 会构建签名 APK、运行测试和 lint、验证签名，并在
