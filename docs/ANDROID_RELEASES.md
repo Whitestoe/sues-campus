@@ -32,6 +32,9 @@ SHA-256，校验成功后通过 `FileProvider` 打开 Android 系统安装器。
 版本日志必须使用以下 Android 专用标记包围 App 内更新说明。工作流只提取这段内容，
 缺少标记时会拒绝发布，避免 Android 更新详情混入 iOS 事项。
 
+该标记区段只写用户可感知的新增、优化和修复结果，不写构建方法、仓库配置、
+Secret 迁移、Actions 版本、签名流程等实现细节。
+
 ```markdown
 <!-- android-release-notes:start -->
 ### 修复
