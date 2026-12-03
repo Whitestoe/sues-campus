@@ -16,11 +16,8 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.workDataOf
 import java.io.File
-import java.io.FileInputStream
 import java.io.IOException
-import java.io.RandomAccessFile
 import java.net.URI
-import java.security.MessageDigest
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +25,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlin.coroutines.coroutineContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
@@ -44,9 +40,7 @@ private val APK_MIRROR_PREFIXES = listOf(
     "https://ghfast.top/",
 )
 private const val UPDATE_CHECK_INTERVAL_MS = 24L * 60L * 60L * 1_000L
-private const val MAX_APK_BYTES = 100L * 1024L * 1024L
 private const val RELEASE_CHECK_ATTEMPTS = 3
-private const val BUFFER_BYTES = 64 * 1024
 
 data class AndroidAppRelease(
     val versionName: String,
@@ -526,173 +520,16 @@ internal class AndroidUpdateClient(context: Context) {
                 .coerceIn(0L, 99L)
                 .toInt()
         )
-        var lastError: Throwable? = null
-        for (source in sources) {
-            try {
-                downloadFromSource(source, release, temporary, onProgress)
-                if (temporary.length() != release.assetSize) {
-                    throw IOException("更新包下载不完整")
-                }
-                if (!verifyDownloadedAsset(temporary, release)) {
-                    temporary.delete()
-                    destination.delete()
-                    throw SecurityException("更新包 SHA-256 校验失败")
-                }
-                moveIntoPlace(temporary, destination)
-                onProgress(100)
-                return@withContext destination
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: SecurityException) {
-                temporary.delete()
-                destination.delete()
-                throw error
-            } catch (error: Throwable) {
-                lastError = error
-            }
-        }
-        throw (lastError as? IOException)
-            ?: IOException("所有更新下载地址均不可用", lastError)
+        AndroidResumableDownloader(http).download(
+            sources = sources,
+            release = release,
+            temporary = temporary,
+            onProgress = onProgress,
+        )
+        moveIntoPlace(temporary, destination)
+        onProgress(100)
+        destination
     }
-
-    private suspend fun downloadFromSource(
-        source: String,
-        release: AndroidAppRelease,
-        temporary: File,
-        onProgress: suspend (Int?) -> Unit,
-    ) {
-        if (!isTrustedDownloadSource(source)) throw IOException("更新下载地址不受信任")
-        val resumeAt = temporary.length()
-            .takeIf { it in 1 until release.assetSize }
-            ?: 0L
-        val request = Request.Builder()
-            .url(source)
-            .header("Accept", "application/octet-stream")
-            .header("User-Agent", "SUES-Campus-Android-Updater")
-            .apply {
-                if (resumeAt > 0L) header("Range", "bytes=$resumeAt-")
-            }
-            .build()
-        val call = http.newCall(request)
-        val cancellationHandle = coroutineContext[Job]?.invokeOnCompletion { cause ->
-            if (cause is CancellationException) call.cancel()
-        }
-        try {
-            call.execute().use { response ->
-                val finalHost = response.request.url.host.lowercase()
-                if (!isTrustedFinalHost(source, finalHost)) {
-                    throw IOException("更新包被重定向到不受信任的地址")
-                }
-                if (response.code == 416 && resumeAt > 0L) {
-                    throw IOException("服务器拒绝断点续传请求")
-                }
-                if (!response.isSuccessful) {
-                    throw IOException("更新包下载失败：HTTP ${response.code}")
-                }
-                val contentType = response.header("Content-Type")
-                    ?.substringBefore(';')
-                    ?.trim()
-                    ?.lowercase()
-                if (contentType == "text/html" || contentType == "text/plain") {
-                    throw IOException("下载地址返回了网页而不是 APK")
-                }
-                val body = response.body ?: throw IOException("更新包返回空响应")
-                val actualStart = when (response.code) {
-                    206 -> parseContentRangeStart(
-                        response.header("Content-Range"),
-                        resumeAt,
-                        release.assetSize,
-                    )
-                    200 -> 0L
-                    else -> throw IOException("更新包下载返回异常状态：HTTP ${response.code}")
-                }
-                if (actualStart > release.assetSize) {
-                    throw IOException("更新包断点位置无效")
-                }
-                onProgress(((actualStart * 100L) / release.assetSize).toInt())
-                RandomAccessFile(temporary, "rw").use { file ->
-                    if (actualStart == 0L) file.setLength(0L)
-                    file.seek(actualStart)
-                    var received = actualStart
-                    var lastProgress = -1
-                    body.byteStream().use { input ->
-                        val buffer = ByteArray(BUFFER_BYTES)
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            received += count
-                            if (received > MAX_APK_BYTES ||
-                                received > release.assetSize
-                            ) {
-                                throw IOException("更新包超过允许大小")
-                            }
-                            file.write(buffer, 0, count)
-                            val progress = ((received * 100L) / release.assetSize)
-                                .coerceIn(0L, 100L)
-                                .toInt()
-                            if (progress != lastProgress) {
-                                lastProgress = progress
-                                onProgress(progress)
-                            }
-                        }
-                    }
-                    if (received != release.assetSize) {
-                        throw IOException("更新包下载中断，已保留断点")
-                    }
-                }
-            }
-        } finally {
-            cancellationHandle?.dispose()
-        }
-    }
-
-    private fun parseContentRangeStart(
-        value: String?,
-        requestedStart: Long,
-        expectedSize: Long,
-    ): Long {
-        val match = Regex("""bytes\s+(\d+)-(\d+)/(\d+)""").matchEntire(value.orEmpty())
-            ?: throw IOException("断点续传响应缺少有效 Content-Range")
-        val start = match.groupValues[1].toLongOrNull()
-            ?: throw IOException("断点续传响应格式错误")
-        val end = match.groupValues[2].toLongOrNull()
-            ?: throw IOException("断点续传响应格式错误")
-        val total = match.groupValues[3].toLongOrNull()
-            ?: throw IOException("断点续传响应格式错误")
-        if (
-            start != requestedStart ||
-            end < start ||
-            total != expectedSize
-        ) {
-            throw IOException("断点续传响应与当前更新包不匹配")
-        }
-        return start
-    }
-
-    private fun isTrustedFinalHost(source: String, finalHost: String): Boolean {
-        val sourceHost = URI(source).host.lowercase()
-        return if (sourceHost == "github.com") {
-            finalHost == "github.com" || finalHost.endsWith(".githubusercontent.com")
-        } else {
-            finalHost == sourceHost
-        }
-    }
-
-    private fun verifyDownloadedAsset(file: File, release: AndroidAppRelease): Boolean =
-        runCatching {
-            if (file.length() != release.assetSize) return@runCatching false
-            val digest = MessageDigest.getInstance("SHA-256")
-            FileInputStream(file).buffered().use { input ->
-                val buffer = ByteArray(BUFFER_BYTES)
-                while (true) {
-                    val count = input.read(buffer)
-                    if (count < 0) break
-                    digest.update(buffer, 0, count)
-                }
-            }
-            val actual = digest.digest().joinToString("") { "%02x".format(it) }
-            actual.equals(release.sha256, ignoreCase = true)
-        }.getOrDefault(false)
 
     private fun moveIntoPlace(temporary: File, destination: File) {
         if (!temporary.renameTo(destination)) {
