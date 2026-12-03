@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [1.0.8] - 2026-12-03
+
+<!-- android-release-notes:start -->
+### 修复
+
+- 发布工作流将完整签名证书输出写入日志后再提取指纹，确保正式签名校验可靠执行
+<!-- android-release-notes:end -->
+
 ## [1.0.7] - 2026-12-03
 
 <!-- android-release-notes:start -->
