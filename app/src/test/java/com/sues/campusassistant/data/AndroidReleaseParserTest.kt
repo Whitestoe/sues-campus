@@ -112,6 +112,39 @@ class AndroidReleaseParserTest {
         assertNull(AndroidReleaseParser.latest(json, "0.28.5"))
         assertEquals(1, AndroidReleaseParser.compareVersions("0.28.10", "0.28.9"))
         assertEquals(-1, AndroidReleaseParser.compareVersions("0.28.5", "0.28.10"))
+        assertEquals(1, AndroidReleaseParser.compareVersions("1.1.2", "1.1.2-test.2"))
+        assertEquals(-1, AndroidReleaseParser.compareVersions("1.1.2-test.1", "1.1.2"))
+        assertEquals(-1, AndroidReleaseParser.compareVersions("1.1.2-test.1", "1.1.2-test.2"))
+    }
+
+    @Test
+    fun `测试版只向已安装的测试版提供预发布更新`() {
+        val json = releaseJson(
+            tag = "android-v1.1.2-test.2",
+            prerelease = true,
+        )
+
+        assertNull(AndroidReleaseParser.latest(json, "1.1.1"))
+        assertEquals(
+            "1.1.2-test.2",
+            AndroidReleaseParser.latest(json, "1.1.2-test.1")?.versionName,
+        )
+    }
+
+    @Test
+    fun `测试版会优先升级到同版本正式版`() {
+        val test = releaseEntry(
+            tag = "android-v1.1.2-test.2",
+            prerelease = true,
+        )
+        val stable = releaseEntry(
+            tag = "android-v1.1.2",
+            prerelease = false,
+        )
+
+        val release = AndroidReleaseParser.latest("[$test,$stable]", "1.1.2-test.1")
+
+        assertEquals("1.1.2", release?.versionName)
     }
 
     @Test
@@ -230,5 +263,25 @@ class AndroidReleaseParserTest {
                     "releases/download/v1/app.apk"
             )
         )
+    }
+
+    private fun releaseJson(tag: String, prerelease: Boolean): String =
+        "[${releaseEntry(tag, prerelease)}]"
+
+    private fun releaseEntry(tag: String, prerelease: Boolean): String {
+        val version = tag.removePrefix("android-v")
+        return """
+            {
+              "tag_name": "$tag",
+              "draft": false,
+              "prerelease": $prerelease,
+              "assets": [{
+                "name": "SUES-Campus-$version.apk",
+                "size": 1000,
+                "digest": "sha256:$digest",
+                "browser_download_url": "https://github.com/Whitestoe/sues-campus/releases/download/$tag/SUES-Campus-$version.apk"
+              }]
+            }
+        """.trimIndent()
     }
 }

@@ -2,11 +2,12 @@
 
 **简体中文** | [English](ANDROID_RELEASES_EN.md)
 
-Android App 最多每 24 小时读取一次 GitHub Releases，只接受以下格式的正式版本：
+Android App 最多每 24 小时读取一次 GitHub Releases，接受以下格式：
 
 ```text
-Tag:   android-v<versionName>
-Asset: SUES-Campus-<versionName>.apk
+正式版 Tag: android-v<major>.<minor>.<patch>
+测试版 Tag: android-v<major>.<minor>.<patch>-test.<n>
+Asset:      SUES-Campus-<versionName>.apk
 ```
 
 Release 必须由 GitHub 为 APK 生成 `sha256` digest。App 下载后会在本机重新计算
@@ -16,6 +17,30 @@ SHA-256，校验成功后通过 `FileProvider` 打开 Android 系统安装器。
 下载任务由 WorkManager 执行并显示进度通知。关闭更新对话框或退到后台不会取消
 下载；需要停止时应在通知或更新对话框中使用“取消下载”。
 
+## 测试版本与正式版
+
+以 `1.1.1` 之后的版本为例：
+
+- 测试版依次使用 `1.1.2-test.1`、`1.1.2-test.2`；
+- 测试完成后发布正式版 `1.1.2`；
+- 测试版 Release 必须标记为 prerelease，正式版不得标记；
+- 安装正式版的用户不会收到测试版；安装测试版的用户会收到后续测试版，
+  并在 `1.1.2` 正式版发布后升级到正式版。
+
+`versionCode` 使用固定区间，保证测试版低于同版本正式版：
+
+```text
+major * 10_000_000 + minor * 100_000 + patch * 1_000 + ordinal
+测试 ordinal = 1..998
+正式 ordinal = 999
+```
+
+因此 `1.1.2-test.1` 为 `10_102_001`，`1.1.2` 为 `10_102_999`。这样后续
+`1.1.3-test.1` 为 `10_103_001`，仍严格高于上一正式版。
+
+从正式版切换到测试版需要手动安装一次测试 APK。之后保持同一签名，即可在 App
+内继续更新测试版并最终升级正式版。
+
 ## 发布步骤
 
 1. 在 `app/build.gradle.kts` 同时提高 `versionCode` 和 `versionName`。
@@ -23,13 +48,14 @@ SHA-256，校验成功后通过 `FileProvider` 打开 Android 系统安装器。
 3. 创建与 `versionName` 一致的标签：
 
    ```bash
-   git tag android-v1.1.1
-   git push origin android-v1.1.1
+   git tag android-v1.1.2-test.1
+   git push origin android-v1.1.2-test.1
    ```
 
 4. `android-release.yml` 会构建签名 APK、运行测试和 lint、验证签名，并在
-   GitHub Releases 创建正式版本。工作流同时上传 APK 校验文件、许可证归档和构建
-   提交信息，并在 Release 正文中链接对应源码。
+   GitHub Releases 创建对应版本；带 `-test.` 的标签自动发布为 prerelease。
+   工作流同时上传 APK 校验文件、许可证归档和构建提交信息，并在 Release 正文中
+   链接对应源码。
 
 版本日志必须使用以下 Android 专用标记包围 App 内更新说明。工作流只提取这段内容，
 缺少标记时会拒绝发布，避免 Android 更新详情混入 iOS 事项。

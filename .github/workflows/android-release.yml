@@ -135,6 +135,10 @@ jobs:
             echo "::error::CHANGELOG.md 缺少 $VERSION_NAME 的 Android 专用更新说明区段" >&2
             exit 1
           fi
+          RELEASE_ARGS=()
+          if [[ "$VERSION_NAME" == *-test.* ]]; then
+            RELEASE_ARGS+=(--prerelease)
+          fi
           LICENSE_ASSET="SUES-Campus-$VERSION_NAME-licenses.zip"
           NOTES=$(printf '%s\n' \
             "$NOTES" \
@@ -156,7 +160,9 @@ jobs:
               "release-assets/SUES-Campus-$VERSION_NAME-licenses.zip" \
               "release-assets/SOURCE_COMMIT.txt" \
               --clobber
-            gh release edit "$GITHUB_REF_NAME" --notes-file release-notes.md
+            gh release edit "$GITHUB_REF_NAME" \
+              --notes-file release-notes.md \
+              "${RELEASE_ARGS[@]}"
           else
             gh release create "$GITHUB_REF_NAME" \
               "release-assets/SUES-Campus-$VERSION_NAME.apk" \
@@ -164,5 +170,6 @@ jobs:
               "release-assets/SUES-Campus-$VERSION_NAME-licenses.zip" \
               "release-assets/SOURCE_COMMIT.txt" \
               --title "SUES 校园通 $VERSION_NAME" \
+              "${RELEASE_ARGS[@]}" \
               --notes-file release-notes.md
           fi

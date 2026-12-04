@@ -3,11 +3,12 @@
 [简体中文](ANDROID_RELEASES.md) | **English**
 
 The Android app reads GitHub Releases at most once every 24 hours and accepts
-only stable releases with this format:
+these release formats:
 
 ```text
-Tag:   android-v<versionName>
-Asset: SUES-Campus-<versionName>.apk
+Stable tag: android-v<major>.<minor>.<patch>
+Test tag:   android-v<major>.<minor>.<patch>-test.<n>
+Asset:      SUES-Campus-<versionName>.apk
 ```
 
 GitHub must provide a `sha256` digest for the APK. The app recalculates the
@@ -19,6 +20,33 @@ WorkManager performs downloads and displays progress notifications. Closing the
 dialog or moving the app to the background does not cancel the download. Use
 “Cancel download” in the notification or update dialog to stop it.
 
+## Test and stable channels
+
+For a release after `1.1.1`:
+
+- use `1.1.2-test.1`, `1.1.2-test.2`, and so on for test builds;
+- publish `1.1.2` after testing is complete;
+- test releases must be marked as prereleases, while stable releases must not;
+- stable installations ignore test releases;
+- test installations receive later test builds and automatically move to the
+  stable `1.1.2` release when it becomes available.
+
+`versionCode` uses a fixed range so the stable build outranks every test build:
+
+```text
+major * 10_000_000 + minor * 100_000 + patch * 1_000 + ordinal
+test ordinal = 1..998
+stable ordinal = 999
+```
+
+For example, `1.1.2-test.1` is `10_102_001` and stable `1.1.2` is
+`10_102_999`. The next patch, `1.1.3-test.1`, is `10_103_001`, which remains
+higher than the previous stable build.
+
+Moving from stable to test requires one manual test-APK installation. Keep the
+same signing key afterward and future test and stable updates remain available
+inside the app.
+
 ## Release steps
 
 1. Increase both `versionCode` and `versionName` in `app/build.gradle.kts`.
@@ -26,13 +54,14 @@ dialog or moving the app to the background does not cancel the download. Use
 3. Create a tag matching `versionName`:
 
    ```bash
-   git tag android-v1.1.1
-   git push origin android-v1.1.1
+   git tag android-v1.1.2-test.1
+   git push origin android-v1.1.2-test.1
    ```
 
 4. `android-release.yml` builds the signed APK, runs tests and lint, verifies
-   the signature, and creates the GitHub Release. The workflow also uploads the
-   APK checksum, license bundle, and source-commit metadata.
+   the signature, and creates the GitHub Release. Tags containing `-test.` are
+   published as prereleases. The workflow also uploads the APK checksum, license
+   bundle, and source-commit metadata.
 
 The Android-specific markers below are required around notes shown inside the
 app. The workflow extracts only this section and refuses to publish if the

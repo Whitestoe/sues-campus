@@ -52,8 +52,9 @@ data class AndroidAppRelease(
 )
 
 internal object AndroidReleaseParser {
-    private val tagPattern = Regex("""^android-v(\d+\.\d+\.\d+)$""")
-    private val apkPattern = Regex("""^SUES-Campus-(\d+\.\d+\.\d+)\.apk$""")
+    private const val VERSION_TOKEN = """(\d+\.\d+\.\d+(?:-test\.\d+)?)"""
+    private val tagPattern = Regex("""^android-v$VERSION_TOKEN$""")
+    private val apkPattern = Regex("""^SUES-Campus-$VERSION_TOKEN\.apk$""")
     private val sha256Pattern = Regex("""^[0-9a-fA-F]{64}$""")
     private val nonAndroidPlatformPattern = Regex(
         """\b(iOS|iPhone|iPad|Apple|Xcode|TestFlight|IPA|Swift|Keychain|WebKit)\b""",
@@ -65,13 +66,16 @@ internal object AndroidReleaseParser {
         val candidates = buildList<AndroidAppRelease> {
             for (index in 0 until releases.length()) {
                 val release = releases.optJSONObject(index) ?: continue
-                if (release.optBoolean("draft") || release.optBoolean("prerelease")) continue
+                if (release.optBoolean("draft")) continue
 
                 val tagName = release.optString("tag_name")
                 val versionName = tagPattern.matchEntire(tagName)
                     ?.groupValues
                     ?.getOrNull(1)
                     ?: continue
+                val testVersion = isTestVersion(versionName)
+                if (testVersion != release.optBoolean("prerelease")) continue
+                if (testVersion && !isTestVersion(currentVersion)) continue
                 val assets = release.optJSONArray("assets") ?: continue
                 val apkAsset = findApkAsset(assets, versionName) ?: continue
                 val apkUrl = apkAsset.optString("browser_download_url")
@@ -106,14 +110,21 @@ internal object AndroidReleaseParser {
     }
 
     fun compareVersions(left: String, right: String): Int {
-        val leftParts = parseVersion(left)
-        val rightParts = parseVersion(right)
+        val leftVersion = parseVersion(left)
+        val rightVersion = parseVersion(right)
         for (index in 0..2) {
-            val comparison = leftParts[index].compareTo(rightParts[index])
+            val comparison = leftVersion.numbers[index].compareTo(rightVersion.numbers[index])
             if (comparison != 0) return comparison
         }
-        return 0
+        return when {
+            leftVersion.testNumber == null && rightVersion.testNumber == null -> 0
+            leftVersion.testNumber == null -> 1
+            rightVersion.testNumber == null -> -1
+            else -> leftVersion.testNumber.compareTo(rightVersion.testNumber)
+        }
     }
+
+    fun isTestVersion(value: String): Boolean = value.contains("-test.", ignoreCase = true)
 
     private fun findApkAsset(assets: JSONArray, versionName: String) =
         (0 until assets.length())
@@ -124,11 +135,24 @@ internal object AndroidReleaseParser {
                 match.groupValues[1] == versionName
             }
 
-    private fun parseVersion(value: String): List<Long> =
-        value.split('.')
-            .take(3)
-            .map { part -> part.toLongOrNull() ?: 0L }
-            .let { parts -> parts + List(3 - parts.size) { 0L } }
+    private fun parseVersion(value: String): ParsedVersion {
+        val match = Regex("""^(\d+)\.(\d+)\.(\d+)(?:-test\.(\d+))?$""")
+            .matchEntire(value.trim())
+        if (match == null) return ParsedVersion(listOf(0L, 0L, 0L), null)
+        return ParsedVersion(
+            numbers = listOf(
+                match.groupValues[1].toLongOrNull() ?: 0L,
+                match.groupValues[2].toLongOrNull() ?: 0L,
+                match.groupValues[3].toLongOrNull() ?: 0L,
+            ),
+            testNumber = match.groupValues[4].takeIf(String::isNotBlank)?.toLongOrNull(),
+        )
+    }
+
+    private data class ParsedVersion(
+        val numbers: List<Long>,
+        val testNumber: Long?,
+    )
 
     internal fun conciseReleaseNotes(body: String): String {
         val normalized = body.lineSequence()
