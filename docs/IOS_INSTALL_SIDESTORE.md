@@ -1,80 +1,71 @@
-# iOS 免费安装说明
+# iOS 免费安装：LiveContainer + SideStore
 
 **简体中文** | [English](IOS_INSTALL_SIDESTORE_EN.md)
 
-## 适用范围
+本教程只提供官方入口和本项目的安装顺序，不重复编写 LiveContainer、SideStore
+或签名工具的下载与配置步骤。相关步骤可能变化，请始终以官方文档为准。
 
-本仓库的 `ios/` 使用 SwiftUI 开发，通过 GitHub Actions 生成未签名 IPA。用户使用
-SideStore 和自己的免费 Apple ID 完成签名和安装，不需要付费 Apple Developer
-Program，也不需要 Mac。
+## 推荐组合
 
-免费签名不是永久签名。证书通常约 7 天到期，SideStore 必须在过期前完成续签。
+请选择 **LiveContainer + SideStore** 官方组合包。该版本内置 SideStore，只需一个
+免费 Apple ID 签名槽位，可在 LiveContainer 内运行本项目和其他 IPA。
 
-## 安装前准备
+- [LiveContainer 官方安装指南][lc-guide]
+- [LiveContainer 官方项目与发布页][lc-project]
+- [LiveContainer + SideStore 官方最新 IPA][lc-ipa]
+- [SideStore 官方安装前置条件][sidestore-prerequisites]
 
-- 一台运行 Windows 或 macOS 的电脑，仅用于首次配置 SideStore；
-- iPhone 或 iPad；
-- 用户自己的免费 Apple ID；
-- 从 SideStore 官方渠道下载工具。
+只使用官方开源构建。不要使用闭源重打包版本、共享证书或在线代签服务，它们可以
+接触 LiveContainer 内的登录凭据和应用数据。
 
-不要使用共享企业证书、破解签名或其他来源不明的 IPA 签名服务。
+## 安装流程
 
-## 首次配置
+1. 打开 [LiveContainer 官方安装指南][lc-guide]。
+2. 选择 **LiveContainer + SideStore**，按官方页面完成首次安装。
+3. 首次安装通常需要一台电脑、Wi-Fi 和用户自己的 Apple ID；完成后不再需要每次
+   连接电脑。
+4. 打开本项目的 [iOS 0.1.0 Release][sues-ios-release]，
+   下载 `SUESCampus-0.1.0-unsigned.ipa`。
+5. 在 LiveContainer 中点击右上角加号导入该 IPA，然后启动。
+6. 在 LiveContainer 的项目专属设置中开启 **Fix Local Notifications**；如果文件
+   选择器异常，再开启 **Fix File Picker**。
+7. 保持 Wi-Fi；安装、更新或刷新时按 SideStore 官方要求开启 LocalDevVPN。
 
-1. 按 SideStore 官方文档在电脑上生成配对文件。
-2. 将配对文件导入 iPhone 上的 SideStore。
-3. 在 SideStore 中使用自己的 Apple ID 完成首次登录和签名。
-4. 打开 [iOS `ios-v0.1.0` Release](https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0)。
-5. 下载 `SUESCampus-0.1.0-unsigned.ipa` 和
-   `SUESCampus-0.1.0-licenses.zip`；也可以在对应 GitHub Actions 运行记录中下载
-   `SUESCampus-unsigned-ipa` 构建产物。
-6. 在 iPhone 上通过 SideStore 导入 `SUESCampus-unsigned.ipa`。
-7. 选择该 IPA，使用免费 Apple ID 签名并安装。
+免费 Apple ID 证书通常约 7 天有效，LiveContainer 内置的 SideStore 会在后台尝试
+刷新宿主 App。刷新失败时打开 SideStore 手动刷新，不要重新安装并覆盖应用数据。
 
-`ios-vX.Y.Z` 是不可变版本标签。Release 附带的 `SOURCE_COMMIT.txt` 记录构建提交，
-GitHub 自动生成的源码归档和许可证 ZIP 对应同一标签。
+## 使用 Agent 助手安装
 
-## 后续续签
+可以在明确授权后让 Agent 协助：
 
-- 保持 SideStore 正常配置；
-- 在证书到期前打开 SideStore 完成刷新；
-- 自动续签失败时，重新选择已安装 App 的 IPA 完成签名；
-- 免费 Apple ID 通常最多同时使用 3 个自签 App。
+- 打开并核对上述官方页面和项目 Release；
+- 下载 `LiveContainer+SideStore.ipa` 与本项目 IPA；
+- 核对文件名、下载域名和 SHA-256；
+- 在已授权的设备连接环境中执行可自动化的安装步骤。
 
-## 用户自行构建
+Apple ID 登录、双重认证、密码和验证码必须由用户本人完成。不要把这些凭据发送给
+Agent、写入对话或提交到仓库。
 
-必须使用 macOS 和 Xcode，或者 GitHub Actions：
+## 兼容性与限制
 
-```bash
-cd ios
-brew install xcodegen
-xcodegen generate
-xcodebuild \
-  -project SUESCampus.xcodeproj \
-  -scheme SUESCampus \
-  -configuration Release \
-  -sdk iphoneos \
-  -destination "generic/platform=iOS" \
-  -derivedDataPath build \
-  CODE_SIGNING_ALLOWED=NO \
-  CODE_SIGNING_REQUIRED=NO \
-  CODE_SIGN_IDENTITY="" \
-  build
-```
-
-生成的应用位于：
-
-```text
-ios/build/Build/Products/Release-iphoneos/SUESCampus.app
-```
-
-将其放入 `Payload/SUESCampus.app` 后压缩 `Payload` 目录即可得到未签名 IPA。
+- LiveContainer 不能取消 Apple 对宿主 App 的签名和有效期限制；
+- 免费账号仍为约 7 天，付费 Apple Developer 账号通常为约 365 天；
+- 首次安装 SideStore/LiveContainer 仍需要一次电脑引导；
+- App Extension、远程推送等能力不受支持；本项目使用本地通知，需开启官方修复项；
+- 内部 App 之间的文件隔离有限，不要加入来源不明的 IPA；
+- 兼容性以 [LiveContainer 官方指南][lc-guide]
+  和官方兼容性列表为准。
 
 ## 安全说明
 
-- 仓库不会保存 Apple ID、密码、证书或 Provisioning Profile；
-- 不使用来路不明的签名证书；
-- SideStore 只能从官方发布渠道获取；
+- 仓库不会保存 Apple ID、密码、验证码、证书或 Provisioning Profile；
+- 只从 LiveContainer、SideStore 和本项目 GitHub Releases 下载文件；
 - 安装前可审阅 [LICENSE](../LICENSE)、[LICENSES/](../LICENSES/) 和
   [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)；
-- 第三方平台服务条款风险不会因免费签名而消失。
+- 免费签名不会消除学校或第三方服务条款风险。
+
+[lc-guide]: https://livecontainer.github.io/docs/installation
+[lc-project]: https://github.com/LiveContainer/LiveContainer
+[lc-ipa]: https://github.com/LiveContainer/LiveContainer/releases/latest/download/LiveContainer+SideStore.ipa
+[sidestore-prerequisites]: https://docs.sidestore.io/docs/installation/prerequisites
+[sues-ios-release]: https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0

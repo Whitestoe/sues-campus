@@ -24,7 +24,9 @@ campus card data, Chaoxing tasks, and U净 records.
 - [Latest Android release](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.1.2)
 - [Unsigned iOS IPA](https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0)
 
-The iOS package requires SideStore or Xcode signing. See the [iOS installation guide](docs/IOS_INSTALL_SIDESTORE_EN.md).
+The recommended iOS path is the official LiveContainer + SideStore package.
+See the [iOS installation guide](docs/IOS_INSTALL_SIDESTORE_EN.md) for the
+official download links and Agent-assisted setup checklist.
 
 ## Quick start
 
@@ -40,7 +42,7 @@ The iOS package requires SideStore or Xcode signing. See the [iOS installation g
 
 | Area | Available features |
 |---|---|
-| Academic | Current-week schedule by default, rotating overlap display, whole-semester view, grades, GPA, credits, and exams |
+| Academic | Weekly/full-semester schedule, rotating overlaps, grades, GPA, and exams |
 | Chaoxing | Assignments, exams, seven-day check-ins, and countdowns |
 | Campus card | Balance and current-month transaction categories |
 | U净 | Washing, drying, drinking-water records, and monthly spending |

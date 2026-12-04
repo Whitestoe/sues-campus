@@ -17,7 +17,8 @@ SUES 校园通是一个面向上海工程技术大学的非官方个人项目，
 - [Android 最新版](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.1.2)
 - [iOS 未签名 IPA](https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0)
 
-iOS 安装包需要 SideStore 或 Xcode 签名，详见 [iOS 安装说明](docs/IOS_INSTALL_SIDESTORE.md)。
+iOS 推荐使用官方 LiveContainer + SideStore 组合包，详见
+[iOS 安装说明](docs/IOS_INSTALL_SIDESTORE.md)中的官方下载入口和 Agent 协助流程。
 
 ## 快速开始
 
