@@ -1,106 +1,142 @@
+<p align="center">
+  <img
+    src="ios/SUESCampus/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+    width="112"
+    alt="SUES 校园通应用图标"
+  />
+</p>
+
 # SUES 校园通
 
 **简体中文** | [English](README.md)
 
-SUES 校园通是一个面向上海工程技术大学的非官方个人项目，用于集中查询课程、成绩、考试、校园卡、学习通和 U净等信息。
+[![Android 版本][android-badge]][android-release]
+[![iOS 构建][ios-badge]][ios-release]
+[![许可证][license-badge]][license]
+[![平台][platform-badge]][docs]
 
-> **声明：**本项目与学校及完美校园、新开普、学习通、U净、奇安信等第三方服务无隶属或授权关系，按“现状”提供。项目在开发中使用生成式 AI，发布者负责功能取舍、数据处理和实际设备验证。开源许可证合规不等于第三方服务条款合规。
+面向上海工程技术大学的非官方双端校园助手，集中提供课表、成绩、考试、
+校园卡消费、学习通事项、U净记录、提醒和可自定义首页组件。应用以本机存储为
+基础，不依赖开发者业务后端。
 
-## 版本
+[下载](#下载) • [文档][docs] • [iOS 安装][ios-install] •
+[更新日志][changelog] • [参与贡献][contributing] • [安全策略][security]
 
-- **Android：**`1.1.2` 正式版。
-- **iOS：**`0.1.0` 测试版。源码已同步本次外观与交互重构，未签名 IPA
-  已通过 GitHub Actions 构建；仍待真机验证。
+> [!WARNING]
+> 本项目与学校及所连接的第三方服务无隶属或授权关系，按“现状”提供。开源许可证
+> 合规不能替代学校或第三方服务条款。项目开发使用生成式 AI，发布者仍负责功能
+> 取舍、数据处理和设备验证。
+
+## 平台支持
+
+| 平台 | 状态 | 要求 |
+| --- | --- | --- |
+| Android | `1.1.2` 正式版 | Android 8.0+（API 26） |
+| iOS / iPadOS | `0.1.0` 测试版 | iOS 17+；LiveContainer + SideStore 或 Xcode 签名 |
+
+iOS 在完成真机验证前继续标记为测试版。当前免费签名分发无法保证 App Group
+entitlement，因此暂不提供 WidgetKit 组件。
 
 ## 下载
 
-- [Android 最新版](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.1.2)
-- [iOS 未签名 IPA](https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0)
+| 平台 | 安装包 | 安装方式 |
+| --- | --- | --- |
+| Android | [APK][android-release] | 安装签名 APK，并确认系统安装提示 |
+| iOS | [未签名 IPA][ios-release] | 按 [LiveContainer + SideStore 教程][ios-install]操作 |
 
-iOS 推荐使用官方 LiveContainer + SideStore 组合包，详见
-[iOS 安装说明](docs/IOS_INSTALL_SIDESTORE.md)中的官方下载入口和 Agent 协助流程。
-
-## 快速开始
-
-1. 安装 Android APK 或已签名的 iOS IPA；
-2. 在“账户”页面登录需要的服务，账号和会话只保存在本机；
-3. 首次登录或缓存过期后，在对应页面单独下拉刷新；
-4. 在“工具箱”配置首页布局、主题、权限、提醒和测试功能。
+Android 包使用项目固定发布密钥签名。iOS 包必须由用户自己的 Apple ID 在设备端
+签名；不要共享 Apple ID、密码、验证码或 Provisioning Profile。
 
 ## 功能
 
-| 模块 | 已实现内容 |
-|---|---|
-| 教务 | 默认本周课表、重叠课程轮换、全学期视图、成绩、GPA、学分和考试安排 |
-| 学习通 | 作业、考试、近 7 天签到和倒计时 |
+| 模块 | 提供内容 |
+| --- | --- |
+| 教务 | 默认本周课表、全学期视图、重叠轮换、成绩、GPA 和考试安排 |
+| 学习通 | 作业、考试、近 7 天签到、截止时间和倒计时 |
 | 校园卡 | 余额与本月交易分类 |
-| U净 | 洗衣、烘干、饮水记录及本月花费 |
-| 首页 | 可增删、拖动和调整顺序的组件，六套主题，图片背景与组件玻璃 |
-| 便捷入口 | 每行三个网站入口，支持自定义名称、图标、排序和 VPN 标记 |
+| U净 | 洗衣、烘干、饮水记录和本月花费 |
+| 首页 | 可排序即时信息组件、六套主题、图片背景和玻璃控制 |
+| 便捷入口 | 每行三个快捷入口，支持名称、图标、排序和 VPN 标记 |
 | 提醒 | 课程、考试、学习通事项和 U净订单本地通知 |
-| 数据 | 本地缓存、手动刷新和本地数据清理 |
+| 数据 | 本地缓存、各页面独立刷新和本地数据清理 |
 
-Android 额外提供校园快递、宿舍余电、VPN 自动化、系统更新和桌面小组件。iOS 受系统能力及免费签名限制，不提供跨 App 自动化、短信或通知监听、VPN 自动操作和 WidgetKit 桌面组件。
+Android 额外支持校园快递、宿舍余电、辅助 VPN、应用内 APK 更新和桌面小组件。
+
+## 快速开始
+
+1. 安装 Android APK，或按 iOS 安装教程完成首次配置；
+2. 在“账户”中仅登录需要使用服务；
+3. 缓存过期后在对应页面下拉刷新；
+4. 在“工具箱”配置外观、提醒、权限、导航、测试功能和更新。
 
 ## 技术栈
 
-- **Android：**Kotlin、Jetpack Compose、WorkManager、WebView 和本地缓存；
-- **iOS：**SwiftUI、WebKit、Keychain 会话和 GitHub Actions 未签名 IPA 构建；
-- **后端：**无开发者业务后端，请求直接发送给用户选择的学校或第三方服务。
+| 层 | 技术 |
+| --- | --- |
+| Android | Kotlin、Jetpack Compose、WorkManager、WebView 和本地 JSON 缓存 |
+| iOS | SwiftUI、WebKit、Keychain、UIKit 图片处理和 GitHub Actions |
+| 后端 | 无开发者业务后端；请求直接发送给用户选择的服务 |
 
-## 构建
+## 构建与测试
 
 Android 需要 JDK 17+ 和 Android SDK Platform 36：
 
 ```powershell
-.\gradlew.bat :app:testDebugUnitTest :app:assembleDebug
+.\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-iOS 需要 macOS + Xcode，或使用仓库中的 GitHub Actions。具体步骤见 [iOS 发布流程](docs/IOS_RELEASES.md)。
+iOS 构建需要 macOS/Xcode 或仓库中的 GitHub Actions，详见
+[iOS 发布规范][ios-releases]。
 
-## 数据与安全
+## 隐私与安全
 
-- App 不运营开发者控制的业务后端；
-- 账号和密码使用平台安全存储保存在本机；
-- Cookie、会话、课程、成绩和交易缓存不会上传到开发者服务器；
+- 账号凭据保存在 Android Keystore 或 iOS Keychain；
+- Cookie 和会话由系统 WebView/WebKit 管理；
+- 校园数据和交易记录只保存在本机，不上传到开发者业务后端；
 - 完美校园通常只允许一个有效会话，第三方登录可能使官方 App 下线；
-- 请勿公开提交账号、Cookie、token、寝室或短信内容。
+- 请勿公开账号、Cookie、token、寝室或短信内容。
 
-完整说明见 [隐私说明](docs/PRIVACY.md) 和 [安全策略](SECURITY.md)。
+使用前请阅读[隐私说明][privacy]和[安全策略][security]。
+
+## 参与贡献
+
+欢迎提交问题和范围明确的 Pull Request。修改代码或文档前请阅读
+[CONTRIBUTING.md][contributing]。安全问题必须按 [SECURITY.md][security]
+使用 GitHub 私密漏洞报告。
 
 ## 许可证
 
-本项目采用 GNU General Public License v3.0，SPDX 标识为
-`GPL-3.0-only`。完整文本见 [LICENSE](LICENSE) 和 [LICENSES/](LICENSES/)。
-第三方来源见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+项目采用 GNU GPL v3.0，SPDX 标识为 `GPL-3.0-only`。详见
+[LICENSE][license]、[LICENSES/](LICENSES/) 和
+[THIRD_PARTY_NOTICES.md][third-party]。
 
-## 文档
-
-- [文档索引](docs/README.md)
-- [更新日志](CHANGELOG.md)
-- [参与贡献](CONTRIBUTING.md)
-- [Android 发布流程](docs/ANDROID_RELEASES.md)
-- [iOS 发布流程](docs/IOS_RELEASES.md)
-- [iOS 安装说明](docs/IOS_INSTALL_SIDESTORE.md)
-- [隐私说明](docs/PRIVACY.md)
-- [安全策略](SECURITY.md)
-- [行为准则](CODE_OF_CONDUCT.md)
-
-## 参考项目
-
-项目在接口调研和开源实现基础上完成，感谢以下项目：
+## 致谢
 
 - [HsxMark/MySUES](https://github.com/HsxMark/MySUES)，GPL-3.0：
-  教务接口调研，以及课程、成绩和考试业务逻辑；
+  教务接口调研以及课程、成绩和考试逻辑；
 - [sweetcornna/university-helper](https://github.com/sweetcornna/university-helper)，
-  MIT：学习通登录隔离和只读任务解析参考；
+  MIT：学习通登录隔离和只读解析参考；
 - [baijuqi/ujing-mini](https://github.com/baijuqi/ujing-mini)，MIT：
-  U净请求字段、订单数据和只读解析参考；
+  U净请求字段和订单解析参考；
 - [Calvin-LL/Reorderable](https://github.com/Calvin-LL/Reorderable)，
-  Apache-2.0：Android 拖动排序依赖；
+  Apache-2.0：Android 拖动排序；
 - [CanHub/Android-Image-Cropper](https://github.com/CanHub/Android-Image-Cropper)，
-  Apache-2.0：Android 背景图片裁切流程。
+  Apache-2.0：Android 图片裁切流程。
 
-iOS 端为原生 Swift 实现，不嵌入 MySUES Flutter 运行时，也不链接 Android
-专用拖动排序库。上游精确提交、版权声明和依赖版本见
-[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+精确上游提交、依赖版本和版权声明见[第三方来源][third-party]。
+
+[docs]: docs/README.md
+[ios-install]: docs/IOS_INSTALL_SIDESTORE.md
+[ios-releases]: docs/IOS_RELEASES.md
+[privacy]: docs/PRIVACY.md
+[security]: SECURITY.md
+[contributing]: CONTRIBUTING.md
+[changelog]: CHANGELOG.md
+[third-party]: THIRD_PARTY_NOTICES.md
+[license]: LICENSE
+[android-release]: https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.1.2
+[ios-release]: https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0
+[android-badge]: https://img.shields.io/badge/Android-1.1.2-3DDC84?logo=android&logoColor=white
+[ios-badge]: https://img.shields.io/badge/iOS-0.1.0%20test-000000?logo=apple&logoColor=white
+[license-badge]: https://img.shields.io/badge/license-GPL--3.0--only-blue
+[platform-badge]: https://img.shields.io/badge/platform-Android%20%7C%20iOS-4C8BF5

@@ -15,7 +15,7 @@
 
 ### Documentation
 
-- Condensed the English and Chinese READMEs to installation, features, build, security, and license entry points
+- Reorganized both READMEs around badges, platform support, download matrices, feature tables, and document navigation
 - Removed internal research, page-design specifications, and handoff requirements
 - Updated the iOS installation guide with official LiveContainer + SideStore links and an Agent-assisted checklist
 - Added a bilingual documentation index and aligned README, release, and contribution navigation
