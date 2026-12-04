@@ -56,6 +56,15 @@ automation, in-app updates, and home-screen widgets. iOS omits cross-app
 automation, SMS or notification monitoring, automatic VPN operation, and
 WidgetKit widgets because of platform and free-signing limits.
 
+## Tech stack
+
+- **Android:** Kotlin, Jetpack Compose, WorkManager, WebView, and Room-free
+  local caching.
+- **iOS:** SwiftUI, WebKit, Keychain-backed local sessions, and GitHub Actions
+  for unsigned IPA builds.
+- **Backend:** no developer-operated data backend; requests go directly to the
+  school or third-party service selected by the user.
+
 ## Build
 
 Android requires JDK 17+ and Android SDK Platform 36:
@@ -84,6 +93,7 @@ sources are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Documents
 
+- [Documentation index](docs/README_EN.md)
 - [Changelog](CHANGELOG_EN.md)
 - [Contributing](CONTRIBUTING.md)
 - [Android release process](docs/ANDROID_RELEASES_EN.md)

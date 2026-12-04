@@ -42,6 +42,12 @@ iOS 推荐使用官方 LiveContainer + SideStore 组合包，详见
 
 Android 额外提供校园快递、宿舍余电、VPN 自动化、系统更新和桌面小组件。iOS 受系统能力及免费签名限制，不提供跨 App 自动化、短信或通知监听、VPN 自动操作和 WidgetKit 桌面组件。
 
+## 技术栈
+
+- **Android：**Kotlin、Jetpack Compose、WorkManager、WebView 和本地缓存；
+- **iOS：**SwiftUI、WebKit、Keychain 会话和 GitHub Actions 未签名 IPA 构建；
+- **后端：**无开发者业务后端，请求直接发送给用户选择的学校或第三方服务。
+
 ## 构建
 
 Android 需要 JDK 17+ 和 Android SDK Platform 36：
@@ -70,6 +76,7 @@ iOS 需要 macOS + Xcode，或使用仓库中的 GitHub Actions。具体步骤�
 
 ## 文档
 
+- [文档索引](docs/README.md)
 - [更新日志](CHANGELOG.md)
 - [参与贡献](CONTRIBUTING.md)
 - [Android 发布流程](docs/ANDROID_RELEASES.md)

@@ -33,8 +33,9 @@ xcodebuild \
   build
 ```
 
-See [IOS_INSTALL_SIDESTORE_EN.md](IOS_INSTALL_SIDESTORE_EN.md) for unsigned IPA
-packaging and installation instructions.
+See [iOS installation and first-time setup](IOS_INSTALL_SIDESTORE_EN.md) for
+unsigned IPA packaging and installation instructions. The recommended iOS
+installation path uses the official LiveContainer + SideStore package.
 
 ## Stable assets
 

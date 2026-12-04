@@ -18,6 +18,7 @@
 - Condensed the English and Chinese READMEs to installation, features, build, security, and license entry points
 - Removed internal research, page-design specifications, and handoff requirements
 - Updated the iOS installation guide with official LiveContainer + SideStore links and an Agent-assisted checklist
+- Added a bilingual documentation index and aligned README, release, and contribution navigation
 
 ## [1.1.2] - 2026-12-04
 
