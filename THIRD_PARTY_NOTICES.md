@@ -8,13 +8,41 @@ advice.
 
 ## Referenced or adapted projects
 
-| Project | Reviewed revision | SPDX license | Use in this project |
-| --- | --- | --- | --- |
-| [HsxMark/MySUES](https://github.com/HsxMark/MySUES) | [`69d66f3`](https://github.com/HsxMark/MySUES/commit/69d66f3beb8075f2b6cbca3dbfad99a9cdc47ffd) | `GPL-3.0` | Academic interface discovery, data structures, course, grade, and exam logic. Parts were reimplemented in Kotlin and then translated into Swift for iOS. |
-| [sweetcornna/university-helper](https://github.com/sweetcornna/university-helper) | [`78be73b`](https://github.com/sweetcornna/university-helper/commit/78be73bd93f606b089447463868b320c9d9dde8b) | `MIT` | Chaoxing login isolation, read-only endpoint behavior, and task field parsing references used by the Kotlin and Swift clients. |
-| [baijuqi/ujing-mini](https://github.com/baijuqi/ujing-mini) | [`80c940e`](https://github.com/baijuqi/ujing-mini/commit/80c940eeeb5aec4b2434a43b17e715a1ac996791) | `MIT` | U净 request headers, order fields, and read-only response parsing references used by the Kotlin and Swift clients. |
-| [Calvin-LL/Reorderable](https://github.com/Calvin-LL/Reorderable) | [`66de575`](https://github.com/Calvin-LL/Reorderable/commit/66de5751227c440bcdbd63acc94999231ed67487) | `Apache-2.0` | Android drag-and-drop dependency, version `3.1.0`. It is not linked into the iOS target. |
-| [CanHub/Android-Image-Cropper](https://github.com/CanHub/Android-Image-Cropper) | Maven `4.7.0` | `Apache-2.0` | Android crop workflow for user-selected appearance backgrounds. |
+### HsxMark/MySUES
+
+- Project: <https://github.com/HsxMark/MySUES>
+- Reviewed revision: `69d66f3beb8075f2b6cbca3dbfad99a9cdc47ffd`
+- License: `GPL-3.0`
+- Use: academic interface discovery, data structures, and course, grade, and
+  exam logic. Parts were reimplemented in Kotlin and translated to Swift.
+
+### sweetcornna/university-helper
+
+- Project: <https://github.com/sweetcornna/university-helper>
+- Reviewed revision: `78be73bd93f606b089447463868b320c9d9dde8b`
+- License: `MIT`
+- Use: Chaoxing login isolation, read-only endpoint behavior, and task parsing.
+
+### baijuqi/ujing-mini
+
+- Project: <https://github.com/baijuqi/ujing-mini>
+- Reviewed revision: `80c940eeeb5aec4b2434a43b17e715a1ac996791`
+- License: `MIT`
+- Use: U净 request headers, order fields, and read-only response parsing.
+
+### Calvin-LL/Reorderable
+
+- Project: <https://github.com/Calvin-LL/Reorderable>
+- Reviewed revision: `66de5751227c440bcdbd63acc94999231ed67487`
+- License: `Apache-2.0`
+- Use: Android drag-and-drop dependency version `3.1.0`; not linked on iOS.
+
+### CanHub/Android-Image-Cropper
+
+- Project: <https://github.com/CanHub/Android-Image-Cropper>
+- Version: Maven `4.7.0`
+- License: `Apache-2.0`
+- Use: Android crop workflow for user-selected appearance backgrounds.
 
 The iOS application is a platform-specific Swift implementation of the same
 product behavior as the Android application. It does not embed the Flutter UI

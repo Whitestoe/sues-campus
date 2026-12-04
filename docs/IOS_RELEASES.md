@@ -32,8 +32,8 @@ xcodebuild \
   build
 ```
 
-生成未签名 IPA 的过程见
-[IOS_INSTALL_SIDESTORE.md](IOS_INSTALL_SIDESTORE.md)。
+生成未签名 IPA 的过程见 [iOS 安装与首次配置](IOS_INSTALL_SIDESTORE.md)。
+iOS 安装入口推荐使用 LiveContainer + SideStore 官方组合包。
 
 ## 正式资产
 
