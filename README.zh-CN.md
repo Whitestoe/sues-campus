@@ -1,11 +1,3 @@
-<p align="center">
-  <img
-    src="ios/SUESCampus/Resources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
-    width="112"
-    alt="SUES 校园通应用图标"
-  />
-</p>
-
 # SUES 校园通
 
 **简体中文** | [English](README.md)
