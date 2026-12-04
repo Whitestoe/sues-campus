@@ -4,13 +4,6 @@
 
 ## [Unreleased]
 
-### Android
-
-- The schedule now defaults to the current week and supports a whole-semester view
-- Overlapping courses rotate inside one timetable cell, and the visible course keeps its detail view
-- Records sharing a course code merge their room values instead of counting as separate courses
-- Academic sync now retains courses from the whole semester so the complete view is accurate
-
 ### iOS
 
 - Added the six-theme system, component glass opacity, background blur, and in-app background/icon cropping
@@ -23,6 +16,25 @@
 
 - Condensed the English and Chinese READMEs to installation, features, build, security, and license entry points
 - Removed internal research, page-design specifications, and handoff requirements
+
+## [1.1.2] - 2026-12-04
+
+<!-- android-release-notes:start -->
+### Added
+
+- A “Current week / Whole semester” switch in the schedule, defaulting to the current week
+- Rotating display for overlapping courses, with details available for the visible course
+
+### Improved
+
+- The whole-semester view retains courses from completed weeks
+- Course details show the course code, and rotating cells show the current position
+
+### Fixed
+
+- Schedule records with the same course code are merged into one course with combined rooms
+- Records with different course codes remain separate even when their names match
+<!-- android-release-notes:end -->
 
 ## [1.1.1] - 2026-12-03
 

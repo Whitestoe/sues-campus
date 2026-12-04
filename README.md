@@ -14,14 +14,14 @@ campus card data, Chaoxing tasks, and U净 records.
 
 ## Versions
 
-- **Android:** `1.1.1` stable.
+- **Android:** `1.1.2` stable.
 - **iOS:** `0.1.0` test build. The source includes the current appearance and
   interaction refresh, and the unsigned IPA builds successfully in GitHub
   Actions. Real-device verification is pending.
 
 ## Download
 
-- [Latest Android release](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.1.1)
+- [Latest Android release](https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.1.2)
 - [Unsigned iOS IPA](https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0)
 
 The iOS package requires SideStore or Xcode signing. See the [iOS installation guide](docs/IOS_INSTALL_SIDESTORE_EN.md).
