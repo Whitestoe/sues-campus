@@ -10,12 +10,15 @@
 - Moved home layout actions to a bottom add/finish bar and hid navigation and refresh controls while editing
 - Replaced text-only home component choices with live previews that distinguish compact and full-width layouts
 - Added square cropping for custom website icons and moved VPN markers below website names
-- The schedule now defaults to the current week, supports a whole-semester view, and rotates overlapping courses with details
+- The schedule now defaults to the current week, supports a whole-semester
+  view, and rotates overlapping courses with details
 
 ### Documentation
 
 - Condensed the English and Chinese READMEs to installation, features, build, security, and license entry points
 - Removed internal research, page-design specifications, and handoff requirements
+- Updated the iOS installation guide with official LiveContainer + SideStore links and an Agent-assisted checklist
+- Added a bilingual documentation index and aligned README, release, and contribution navigation
 
 ## [1.1.2] - 2026-12-04
 

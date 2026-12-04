@@ -1,87 +1,86 @@
-# Free iOS Installation Guide
+# Free iOS Installation: LiveContainer + SideStore
 
 [简体中文](IOS_INSTALL_SIDESTORE.md) | **English**
 
-## Scope
+This guide links to the official setup instructions and explains only the order
+required for this project. LiveContainer, SideStore, and signing-tool setup are
+not duplicated here because they may change. Always use the official guides.
 
-The `ios/` project uses SwiftUI and GitHub Actions produces an unsigned IPA.
-Users sign and install it with SideStore and their own free Apple ID. A paid
-Apple Developer Program membership and a Mac are not required.
+## Recommended package
 
-Free signing is not permanent. Certificates usually expire after about seven
-days, so SideStore must refresh the app before expiration.
+Choose the official **LiveContainer + SideStore** package. It includes SideStore
+and uses one free Apple ID signing slot to run this project and other IPAs inside
+LiveContainer.
 
-## Before installation
+- [Official LiveContainer installation guide][lc-guide]
+- [Official LiveContainer project and releases][lc-project]
+- [Official latest LiveContainer + SideStore IPA][lc-ipa]
+- [Official SideStore prerequisites][sidestore-prerequisites]
 
-- A Windows or macOS computer for initial SideStore setup;
-- An iPhone or iPad;
-- The user's own free Apple ID;
-- SideStore downloaded from an official distribution channel.
+Use official open-source builds only. Do not use closed-source repackages,
+shared certificates, or online signing services; they can access credentials
+and app data inside LiveContainer.
 
-Do not use shared enterprise certificates, cracked signing services, or IPAs
-from untrusted sources.
+## Installation order
 
-## Initial setup
+1. Open the [official LiveContainer installation guide][lc-guide].
+2. Choose **LiveContainer + SideStore** and complete the official first-time
+   installation.
+3. The first installation generally requires a computer, Wi-Fi, and the user's
+   own Apple ID. A computer connection is not required for every refresh.
+4. Open this project's
+   [iOS 0.1.0 release][sues-ios-release]
+   and download `SUESCampus-0.1.0-unsigned.ipa`.
+5. In LiveContainer, tap the add button in the upper-right corner, import the
+   IPA, and launch it.
+6. Enable **Fix Local Notifications** in the app-specific settings. Enable
+   **Fix File Picker** only if the system file picker does not work.
+7. Keep Wi-Fi available. Follow SideStore's official instructions and enable
+   LocalDevVPN while installing, updating, or refreshing apps.
 
-1. Generate a pairing file on the computer according to SideStore's official
-   documentation.
-2. Import the pairing file into SideStore on the iPhone.
-3. Sign in to SideStore with your own Apple ID and complete its initial setup.
-4. Open the [iOS `ios-v0.1.0` Release](https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0).
-5. Download `SUESCampus-0.1.0-unsigned.ipa` and
-   `SUESCampus-0.1.0-licenses.zip`. The `SUESCampus-unsigned-ipa` artifact is
-   also available from the corresponding GitHub Actions run.
-6. Import `SUESCampus-unsigned.ipa` into SideStore on the iPhone.
-7. Select the IPA, sign it with the free Apple ID, and install it.
+Free Apple ID certificates usually last about seven days. The built-in SideStore
+will try to refresh the LiveContainer host in the background. If that fails,
+open SideStore and refresh manually instead of reinstalling over app data.
 
-`ios-vX.Y.Z` is an immutable release tag. `SOURCE_COMMIT.txt` identifies the
-build commit, while GitHub's generated source archive and the license ZIP
-correspond to the same tag.
+## Agent-assisted installation
 
-## Renewal
+With explicit permission, an Agent can help to:
 
-- Keep SideStore configured correctly.
-- Open SideStore before the certificate expires and refresh the app.
-- If automatic renewal fails, reselect the installed app's IPA and sign it
-  again.
-- A free Apple ID generally supports at most three self-signed apps at once.
+- open and verify the official pages and this project's release;
+- download `LiveContainer+SideStore.ipa` and the project IPA;
+- verify filenames, download domains, and SHA-256 values;
+- perform automatable steps when an authorized device connection is available.
 
-## Build it yourself
+Apple ID sign-in, two-factor authentication, passwords, and verification codes
+must be completed by the user. Never send these credentials to an Agent, place
+them in chat, or commit them to the repository.
 
-Building requires macOS with Xcode, or GitHub Actions:
+## Compatibility and limits
 
-```bash
-cd ios
-brew install xcodegen
-xcodegen generate
-xcodebuild \
-  -project SUESCampus.xcodeproj \
-  -scheme SUESCampus \
-  -configuration Release \
-  -sdk iphoneos \
-  -destination "generic/platform=iOS" \
-  -derivedDataPath build \
-  CODE_SIGNING_ALLOWED=NO \
-  CODE_SIGNING_REQUIRED=NO \
-  CODE_SIGN_IDENTITY="" \
-  build
-```
-
-The app is generated at:
-
-```text
-ios/build/Build/Products/Release-iphoneos/SUESCampus.app
-```
-
-Place it at `Payload/SUESCampus.app`, then compress the `Payload` directory to
-create an unsigned IPA.
+- LiveContainer does not remove Apple's signing or expiration requirements for
+  the host app;
+- free accounts usually expire after about seven days; paid Apple Developer
+  accounts usually last about 365 days;
+- SideStore/LiveContainer first-time installation still requires a one-time
+  computer bootstrap;
+- App Extensions and remote push notifications are unsupported; this project
+  uses local notifications and may require the official compatibility fix;
+- file isolation between guest apps is limited, so do not import untrusted IPAs;
+- follow the [official LiveContainer guide][lc-guide]
+  and its compatibility list.
 
 ## Security
 
-- The repository does not store Apple IDs, passwords, certificates, or
-  provisioning profiles.
-- Do not use certificates from unknown sources.
-- Obtain SideStore only from its official distribution channels.
+- The repository never stores Apple IDs, passwords, verification codes,
+  certificates, or provisioning profiles;
+- Download only from LiveContainer, SideStore, and this project's GitHub
+  Releases;
 - Review [LICENSE](../LICENSE), [LICENSES/](../LICENSES/), and
-  [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) before installation.
-- Free signing does not remove risks related to third-party service terms.
+  [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) before installation;
+- Free signing does not remove university or third-party service-term risks.
+
+[lc-guide]: https://livecontainer.github.io/docs/installation
+[lc-project]: https://github.com/LiveContainer/LiveContainer
+[lc-ipa]: https://github.com/LiveContainer/LiveContainer/releases/latest/download/LiveContainer+SideStore.ipa
+[sidestore-prerequisites]: https://docs.sidestore.io/docs/installation/prerequisites
+[sues-ios-release]: https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0

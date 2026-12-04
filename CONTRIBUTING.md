@@ -21,11 +21,14 @@ project, so changes are reviewed on a best-effort basis.
 2. Follow the existing Kotlin, Jetpack Compose, and SwiftUI style.
 3. Update tests and documentation when behavior changes.
 4. Every formal Chinese document under `docs/` must have a matching `_EN.md`
-   version with reciprocal language links; update both versions together.
+   version with reciprocal language links; update both versions and the
+   [documentation index](docs/README_EN.md) together.
 5. Reuse the academic interfaces and parsing patterns documented in
    [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md); do not copy unrelated code.
 6. Preserve upstream copyright, license, and attribution notices.
 7. State whether generative AI materially assisted the change.
+8. Do not publish internal research, handoff notes, private screenshots, or
+   implementation-planning documents.
 
 ### Privacy and test data
 
@@ -66,8 +69,10 @@ license and the notices in [LICENSES/](LICENSES/).
 - 一次修改只解决一个明确问题；
 - 遵循现有 Kotlin、Compose 和 SwiftUI 风格；
 - 行为发生变化时同步更新测试和文档；
-- `docs/` 下的正式中文文档必须提供对应的 `_EN.md` 英文版本，并添加双向语言链接；
+- `docs/` 下的正式中文文档必须提供对应的 `_EN.md` 英文版本，添加双向语言链接，
+  并同步更新[文档索引](docs/README.md)；
 - 保留上游版权、许可证和来源声明；
+- 不公开内部调研、交接记录、私人截图或实现规划文档；
 - 不提交账号、密码、学号、手机号、寝室、Cookie、token、短信正文、签名密钥、
   APK/IPA 或构建目录；
 - 使用本人测试账号，截图中的个人信息必须使用不可还原的色块遮挡；
