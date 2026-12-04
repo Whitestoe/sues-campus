@@ -72,6 +72,7 @@ class AcademicStore(context: Context) {
         .put("room", value.room)
         .put("startTime", value.startTime ?: "")
         .put("endTime", value.endTime ?: "")
+        .put("courseCode", value.courseCode)
 
     private fun courseFromJson(value: JSONObject) = CourseScheduleEntry(
         course = value.optString("course"),
@@ -83,6 +84,7 @@ class AcademicStore(context: Context) {
         room = value.optString("room"),
         startTime = value.optString("startTime").takeIf(String::isNotBlank),
         endTime = value.optString("endTime").takeIf(String::isNotBlank),
+        courseCode = value.optString("courseCode"),
     )
 
     private fun examToJson(value: ExamItem) = JSONObject()

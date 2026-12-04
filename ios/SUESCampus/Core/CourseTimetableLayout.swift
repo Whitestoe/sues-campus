@@ -56,11 +56,18 @@ enum CourseTimetableLayout {
                 }
                 return merged.map { value in
                     let entries = Dictionary(grouping: value.entries) { entry in
-                        [
-                            entry.name.trimmingCharacters(in: .whitespacesAndNewlines)
-                                .lowercased(),
-                            entry.teacher.trimmingCharacters(in: .whitespacesAndNewlines)
-                                .lowercased(),
+                        let code = entry.courseCode?
+                            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                        if !code.isEmpty {
+                            return "code:\(code)"
+                        }
+                        return [
+                            "missing",
+                            entry.name,
+                            entry.teacher,
+                            entry.weeks,
+                            "\(entry.startPeriod)",
+                            entry.room,
                         ].joined(separator: "|")
                     }.values.map { grouped -> CourseEntry in
                         var merged = grouped[0]

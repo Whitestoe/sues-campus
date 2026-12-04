@@ -8,7 +8,7 @@
 
 - The schedule now defaults to the current week and supports a whole-semester view
 - Overlapping courses rotate inside one timetable cell, and the visible course keeps its detail view
-- Duplicate records with the same course and teacher merge their room values instead of counting as separate courses
+- Records sharing a course code merge their room values instead of counting as separate courses
 - Academic sync now retains courses from the whole semester so the complete view is accurate
 
 ### iOS

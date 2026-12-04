@@ -3219,6 +3219,7 @@ private fun CourseDetailDialog(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                DetailLine("课程代码", course.courseCode.ifBlank { "未提供" })
                 DetailLine("教师", course.teacher.ifBlank { "未提供" })
                 DetailLine("教室", course.room.ifBlank { "未提供" })
                 DetailLine("节次", course.periods.ifBlank { "未提供" })

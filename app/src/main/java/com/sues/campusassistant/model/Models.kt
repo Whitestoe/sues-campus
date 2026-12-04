@@ -63,6 +63,7 @@ data class CourseScheduleEntry(
     val room: String,
     val startTime: String?,
     val endTime: String?,
+    val courseCode: String = "",
 )
 
 data class ExamItem(

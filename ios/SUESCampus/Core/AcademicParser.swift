@@ -42,11 +42,19 @@ enum AcademicParser {
             let courseObject = lesson["course"] as? [String: Any] ?? [:]
             let courseName = string(courseObject["nameZh"]).trimmingCharacters(in: .whitespacesAndNewlines)
             guard !courseName.isEmpty else { continue }
+            let courseCode = string(courseObject["code"])
+                .trimmingCharacters(in: .whitespacesAndNewlines)
             let teacher = string(lesson["teacherAssignmentString"])
             let schedule = (lesson["scheduleText"] as? [String: Any])?["dateTimePlacePersonText"] as? [String: Any]
             let text = string(schedule?["text"])
             for line in scheduleLines(text) {
-                if let entry = parseCourseLine(line, course: courseName, teacher: teacher, semester: semester) {
+                if let entry = parseCourseLine(
+                    line,
+                    course: courseName,
+                    courseCode: courseCode,
+                    teacher: teacher,
+                    semester: semester
+                ) {
                     courses.append(entry)
                 }
             }
@@ -141,6 +149,7 @@ enum AcademicParser {
     private static func parseCourseLine(
         _ raw: String,
         course: String,
+        courseCode: String,
         teacher: String,
         semester: String
     ) -> CourseEntry? {
@@ -182,7 +191,8 @@ enum AcademicParser {
             endPeriod: endPeriod,
             weeks: weeks,
             startTime: time.0,
-            endTime: time.1
+            endTime: time.1,
+            courseCode: courseCode.isEmpty ? nil : courseCode
         )
     }
 
@@ -246,7 +256,14 @@ enum AcademicParser {
     private static func uniqueCourses(_ courses: [CourseEntry]) -> [CourseEntry] {
         var seen = Set<String>()
         return courses.filter { course in
-            let key = "\(course.name)|\(course.weeks)|\(course.weekday)|\(course.startPeriod)|\(course.room)"
+            let key = [
+                course.courseCode ?? "",
+                course.name,
+                course.weeks,
+                "\(course.weekday)",
+                "\(course.startPeriod)",
+                course.room,
+            ].joined(separator: "|")
             return seen.insert(key).inserted
         }
     }

@@ -90,6 +90,7 @@ struct CourseEntry: Identifiable, Codable, Hashable {
     var weeks: String
     var startTime: String
     var endTime: String
+    var courseCode: String? = nil
 
     func occurs(inWeek week: Int) -> Bool {
         let normalized = weeks.replacingOccurrences(of: " ", with: "")

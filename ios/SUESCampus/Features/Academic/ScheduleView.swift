@@ -249,6 +249,10 @@ private struct ScheduleCourseDetailView: View {
         NavigationStack {
             List {
                 Section(course.name) {
+                    LabeledContent(
+                        "课程代码",
+                        value: course.courseCode?.ifBlank("未提供") ?? "未提供"
+                    )
                     LabeledContent("教师", value: course.teacher.ifBlank("未提供"))
                     LabeledContent("教室", value: course.room.ifBlank("未提供"))
                     LabeledContent("节次", value: "\(course.startPeriod)-\(course.endPeriod)")

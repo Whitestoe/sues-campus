@@ -63,19 +63,21 @@ object AcademicParser {
         val entries = buildList {
             for (index in 0 until lessons.length()) {
                 val lesson = lessons.optJSONObject(index) ?: continue
-                val course = lesson.optJSONObject("course")?.optString("nameZh").orEmpty().trim()
+                val courseObject = lesson.optJSONObject("course")
+                val course = courseObject?.optString("nameZh").orEmpty().trim()
                 if (course.isBlank()) continue
+                val courseCode = courseObject?.optString("code").orEmpty().trim()
                 val teacher = lesson.optString("teacherAssignmentString").trim()
                 val scheduleText = lesson.optJSONObject("scheduleText")
                     ?.optJSONObject("dateTimePlacePersonText")
                     ?.optString("text")
                     .orEmpty()
                 splitScheduleLines(scheduleText).forEach { line ->
-                    parseCourseLine(line, course, teacher, semester)?.let(::add)
+                    parseCourseLine(line, course, courseCode, teacher, semester)?.let(::add)
                 }
             }
         }.distinctBy {
-            listOf(it.course, it.weeks, it.weekday, it.periods, it.room, it.teacher)
+            listOf(it.courseCode, it.course, it.weeks, it.weekday, it.periods, it.room, it.teacher)
         }
         val courseDetails = root.optJSONObject("courseData")
             ?.let(::parseCourseCatalog)
@@ -152,7 +154,18 @@ object AcademicParser {
         val currentWeek = AcademicRules.currentWeek(semesterStartDate, 0)
         val studentTable = courseData.optJSONArray("studentTableVms")?.optJSONObject(0)
         val student = studentTable?.let(::parseStudent)
-        val courses = parseDirectCourses(courseData, semester)
+        val courseDetails = parseCourseCatalog(courseData)
+        val courseCodes = courseDetails
+            .filter { it.courseName.isNotBlank() && it.courseCode.isNotBlank() }
+            .groupBy { it.courseName.trim() }
+            .mapNotNull { (courseName, entries) ->
+                entries.map { it.courseCode.trim() }
+                    .distinct()
+                    .singleOrNull()
+                    ?.let { courseName to it }
+            }
+            .toMap()
+        val courses = parseDirectCourses(courseData, semester, courseCodes)
         val examHtml = root.optString("examHtml")
         val exams = if (examHtml.isBlank() || examHtml == "ERROR") {
             emptyList()
@@ -160,7 +173,6 @@ object AcademicParser {
             parseExamHtml(examHtml).entries
         }
         val scores = parseScores(root.optJSONObject("scores"))
-        val courseDetails = parseCourseCatalog(courseData)
         return ParsedAcademicBundle(
             semester = semester,
             semesterStartDate = semesterStartDate,
@@ -234,7 +246,11 @@ object AcademicParser {
         adminClass = value.optString("adminclass"),
     )
 
-    private fun parseDirectCourses(root: JSONObject, semester: String): List<CourseScheduleEntry> {
+    private fun parseDirectCourses(
+        root: JSONObject,
+        semester: String,
+        courseCodes: Map<String, String>,
+    ): List<CourseScheduleEntry> {
         val studentTable = root.optJSONArray("studentTableVms")?.optJSONObject(0) ?: return emptyList()
         val activities = studentTable.optJSONArray("activities") ?: return emptyList()
         return buildList {
@@ -242,6 +258,9 @@ object AcademicParser {
                 val activity = activities.optJSONObject(index) ?: continue
                 val course = activity.optString("courseName").trim()
                 if (course.isBlank()) continue
+                val courseCode = activity.optString("courseCode").trim()
+                    .ifBlank { activity.optJSONObject("course")?.optString("code").orEmpty().trim() }
+                    .ifBlank { courseCodes[course].orEmpty() }
                 val weekdayNumber = activity.optInt("weekday", 1)
                 val startUnit = activity.optInt("startUnit", 1)
                 val endUnit = activity.optInt("endUnit", startUnit)
@@ -259,6 +278,7 @@ object AcademicParser {
                 add(
                     CourseScheduleEntry(
                         course = course,
+                        courseCode = courseCode,
                         teacher = teacher,
                         semester = semester,
                         weeks = formatWeeks(weeks),
@@ -271,7 +291,7 @@ object AcademicParser {
                 )
             }
         }.distinctBy {
-            listOf(it.course, it.weeks, it.weekday, it.periods, it.room, it.teacher)
+            listOf(it.courseCode, it.course, it.weeks, it.weekday, it.periods, it.room, it.teacher)
         }
     }
 
@@ -402,6 +422,7 @@ object AcademicParser {
     private fun parseCourseLine(
         rawLine: String,
         course: String,
+        courseCode: String,
         teacher: String,
         semester: String,
     ): CourseScheduleEntry? {
@@ -431,6 +452,7 @@ object AcademicParser {
         val time = ClassTimeTable.forPeriods(periods, actualRoom)
         return CourseScheduleEntry(
             course = course,
+            courseCode = courseCode,
             teacher = actualTeacher,
             semester = semester,
             weeks = weeks,

@@ -55,11 +55,13 @@ class CourseTimetableLayoutTest {
     }
 
     @Test
-    fun sameCourseAndTeacherWithDifferentRoomsCountsAsOneCourse() {
+    fun sameCourseCodeWithDifferentRoomsCountsAsOneCourse() {
         val blocks = CourseTimetableLayout.blocks(
             listOf(
-                course("操作系统", periods = "1-2").copy(room = "A101"),
-                course("操作系统", periods = "1-2").copy(room = "B202"),
+                course("操作系统", periods = "1-2", courseCode = "CS301")
+                    .copy(room = "A101", teacher = "教师甲"),
+                course("操作系统实验", periods = "1-2", courseCode = "CS301")
+                    .copy(room = "B202", teacher = "教师乙"),
             )
         )
 
@@ -68,14 +70,33 @@ class CourseTimetableLayoutTest {
         assertEquals("A101 / B202", blocks.single().entries.single().room)
     }
 
+    @Test
+    fun differentCourseCodesRemainSeparateEvenWhenNamesMatch() {
+        val blocks = CourseTimetableLayout.blocks(
+            listOf(
+                course("同名课程", courseCode = "CS001"),
+                course("同名课程", courseCode = "CS002"),
+            )
+        )
+
+        assertEquals(1, blocks.size)
+        assertEquals(
+            listOf("CS001", "CS002"),
+            blocks.single().entries.map(CourseScheduleEntry::courseCode),
+        )
+    }
+
     private fun course(
         name: String,
         weekday: String = "星期一",
         weeks: String = "1-16周",
         periods: String = "1-2",
+        courseCode: String = name,
+        teacher: String = "教师",
     ) = CourseScheduleEntry(
         course = name,
-        teacher = "教师",
+        courseCode = courseCode,
+        teacher = teacher,
         semester = "2026-2027-1",
         weeks = weeks,
         weekday = weekday,

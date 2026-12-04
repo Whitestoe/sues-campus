@@ -56,10 +56,19 @@ object CourseTimetableLayout {
 
     private fun collapseSameCourse(entries: List<CourseScheduleEntry>): List<CourseScheduleEntry> {
         return entries.groupBy { entry ->
-            listOf(
-                entry.course.trim().lowercase(),
-                entry.teacher.trim().lowercase(),
-            )
+            val code = entry.courseCode.trim()
+            if (code.isNotBlank()) {
+                "code:$code"
+            } else {
+                listOf(
+                    "missing",
+                    entry.course,
+                    entry.teacher,
+                    entry.weeks,
+                    entry.periods,
+                    entry.room,
+                ).joinToString("|")
+            }
         }.values.map { grouped ->
             val first = grouped.first()
             first.copy(

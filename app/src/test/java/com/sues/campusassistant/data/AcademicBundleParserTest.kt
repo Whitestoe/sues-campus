@@ -77,6 +77,7 @@ class AcademicBundleParserTest {
         assertEquals("测试学生", bundle.student?.name)
         assertEquals(1, bundle.courses.size)
         assertEquals("星期一", bundle.courses.single().weekday)
+        assertEquals("CS301", bundle.courses.single().courseCode)
         assertEquals(1, bundle.exams.size)
         assertEquals(1, bundle.scores.size)
         assertEquals("CS301", bundle.courseDetails.single().courseCode)
