@@ -12,8 +12,8 @@ android {
         applicationId = "com.sues.campusassistant"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10_102_001
-        versionName = "1.1.2-test.1"
+        versionCode = 10_102_002
+        versionName = "1.1.2-test.2"
     }
 
     buildFeatures {

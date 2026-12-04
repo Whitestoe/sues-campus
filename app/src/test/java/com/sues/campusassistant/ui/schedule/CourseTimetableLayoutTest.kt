@@ -54,6 +54,20 @@ class CourseTimetableLayoutTest {
         assertEquals(1, blocks[1].day)
     }
 
+    @Test
+    fun sameCourseAndTeacherWithDifferentRoomsCountsAsOneCourse() {
+        val blocks = CourseTimetableLayout.blocks(
+            listOf(
+                course("操作系统", periods = "1-2").copy(room = "A101"),
+                course("操作系统", periods = "1-2").copy(room = "B202"),
+            )
+        )
+
+        assertEquals(1, blocks.size)
+        assertEquals(1, blocks.single().entries.size)
+        assertEquals("A101 / B202", blocks.single().entries.single().room)
+    }
+
     private fun course(
         name: String,
         weekday: String = "星期一",

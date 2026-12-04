@@ -40,7 +40,7 @@ The iOS package requires SideStore or Xcode signing. See the [iOS installation g
 
 | Area | Available features |
 |---|---|
-| Academic | Current-week schedule by default, whole-semester view, grades, GPA, credits, and exams |
+| Academic | Current-week schedule by default, rotating overlap display, whole-semester view, grades, GPA, credits, and exams |
 | Chaoxing | Assignments, exams, seven-day check-ins, and countdowns |
 | Campus card | Balance and current-month transaction categories |
 | U净 | Washing, drying, drinking-water records, and monthly spending |

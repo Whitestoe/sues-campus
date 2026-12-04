@@ -55,16 +55,29 @@ enum CourseTimetableLayout {
                     }
                 }
                 return merged.map { value in
-                    var seen = Set<String>()
-                    let entries = value.entries.filter { entry in
-                        let key = [
-                            entry.name,
-                            entry.teacher,
-                            entry.weeks,
-                            "\(entry.startPeriod)-\(entry.endPeriod)",
-                            entry.room,
+                    let entries = Dictionary(grouping: value.entries) { entry in
+                        [
+                            entry.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                                .lowercased(),
+                            entry.teacher.trimmingCharacters(in: .whitespacesAndNewlines)
+                                .lowercased(),
                         ].joined(separator: "|")
-                        return seen.insert(key).inserted
+                    }.values.map { grouped -> CourseEntry in
+                        var merged = grouped[0]
+                        merged.room = grouped.map(\.room)
+                            .filter { !$0.isEmpty }
+                            .uniqued()
+                            .joined(separator: " / ")
+                        merged.weeks = grouped.map(\.weeks)
+                            .filter { !$0.isEmpty }
+                            .uniqued()
+                            .joined(separator: " / ")
+                        return merged
+                    }.sorted {
+                        if $0.name != $1.name {
+                            return $0.name < $1.name
+                        }
+                        return $0.room < $1.room
                     }
                     let id = [
                         "\(weekday)",
@@ -87,5 +100,12 @@ enum CourseTimetableLayout {
                 }
                 return $0.startPeriod < $1.startPeriod
             }
+    }
+}
+
+private extension Array where Element: Hashable {
+    func uniqued() -> [Element] {
+        var seen = Set<Element>()
+        return filter { seen.insert($0).inserted }
     }
 }

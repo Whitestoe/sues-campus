@@ -7,7 +7,8 @@
 ### Android
 
 - The schedule now defaults to the current week and supports a whole-semester view
-- Overlapping courses are merged into one timetable block with a full course list on tap
+- Overlapping courses rotate inside one timetable cell, and the visible course keeps its detail view
+- Duplicate records with the same course and teacher merge their room values instead of counting as separate courses
 - Academic sync now retains courses from the whole semester so the complete view is accurate
 
 ### iOS
@@ -16,7 +17,7 @@
 - Moved home layout actions to a bottom add/finish bar and hid navigation and refresh controls while editing
 - Replaced text-only home component choices with live previews that distinguish compact and full-width layouts
 - Added square cropping for custom website icons and moved VPN markers below website names
-- The schedule now defaults to the current week, supports a whole-semester view, and groups overlapping courses
+- The schedule now defaults to the current week, supports a whole-semester view, and rotates overlapping courses with details
 
 ### Documentation
 

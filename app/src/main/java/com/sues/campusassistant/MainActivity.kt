@@ -147,7 +147,6 @@ import com.sues.campusassistant.ui.appearance.LocalAppearancePalette
 import com.sues.campusassistant.ui.appearance.LocalAppearanceSettings
 import com.sues.campusassistant.ui.home.HomeScreen
 import com.sues.campusassistant.ui.schedule.CourseTimetableLayout
-import com.sues.campusassistant.ui.schedule.TimetableBlock
 import com.sues.campusassistant.ui.home.components.UjingWideWidget
 import com.sues.campusassistant.ui.home.formatCredit
 import com.sues.campusassistant.ui.home.formatGpa
@@ -2419,7 +2418,7 @@ private fun AcademicPage(
     onRefresh: () -> Unit,
 ) {
     val snapshot = viewModel.academicSnapshot
-    var selectedBlock by remember { mutableStateOf<TimetableBlock?>(null) }
+    var selectedCourse by remember { mutableStateOf<CourseScheduleEntry?>(null) }
     var showWholeSemester by rememberSaveable { mutableStateOf(false) }
     var currentDate by remember { mutableStateOf(LocalDate.now()) }
     LaunchedEffect(Unit) {
@@ -2481,11 +2480,11 @@ private fun AcademicPage(
                     )
                     Text(
                         if (showWholeSemester) {
-                            "已显示本学期全部课程；重叠时段合并为一格，点击查看全部课程。"
+                            "已显示本学期全部课程；重叠课程每 3 秒轮换，点击当前课程查看详情。"
                         } else if (currentWeek <= 0) {
                             "当前周次尚未确定，暂显示全部课程。"
                         } else if (viewModel.hasAcademicCredentials) {
-                            "默认只显示本周；重叠课程已合并，点击课程格查看详情。"
+                            "默认只显示本周；重叠课程每 3 秒轮换，点击当前课程查看详情。"
                         } else {
                             "请先在账户页保存教务账号，再下拉刷新课表。"
                         },
@@ -2521,7 +2520,7 @@ private fun AcademicPage(
                     item {
                         TimetableGrid(
                             courses = courses,
-                            onBlockClick = { selectedBlock = it },
+                            onCourseClick = { selectedCourse = it },
                         )
                     }
                 }
@@ -2529,23 +2528,14 @@ private fun AcademicPage(
             item { Spacer(Modifier.height(16.dp)) }
         }
     }
-    selectedBlock?.let { block ->
-        val entries = block.entries
-        if (entries.size == 1) {
-            val course = entries.single()
-            CourseDetailDialog(
-                course = course,
-                detail = snapshot?.courseDetails?.firstOrNull {
-                    it.courseName.trim() == course.course.trim()
-                },
-                onDismiss = { selectedBlock = null },
-            )
-        } else {
-            CourseOverlapDialog(
-                entries = entries,
-                onDismiss = { selectedBlock = null },
-            )
-        }
+    selectedCourse?.let { course ->
+        CourseDetailDialog(
+            course = course,
+            detail = snapshot?.courseDetails?.firstOrNull {
+                it.courseName.trim() == course.course.trim()
+            },
+            onDismiss = { selectedCourse = null },
+        )
     }
 }
 
@@ -3290,51 +3280,6 @@ private fun CourseDetailDialog(
 }
 
 @Composable
-private fun CourseOverlapDialog(
-    entries: List<CourseScheduleEntry>,
-    onDismiss: () -> Unit,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("同一时段 ${entries.size} 门课程") },
-        text = {
-            Column(
-                modifier = Modifier
-                    .heightIn(max = 430.dp)
-                    .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(9.dp),
-            ) {
-                Text(
-                    "这些课程在课表图中共用同一时间范围；以下列出周次、节次和教室以便区分。",
-                    color = SuesColors.SecondaryText,
-                    fontSize = 10.sp,
-                )
-                entries.sortedWith(
-                    compareBy<CourseScheduleEntry> { AcademicRules.periodSpan(it.periods)?.first ?: 0 }
-                        .thenBy(CourseScheduleEntry::course)
-                ).forEachIndexed { index, course ->
-                    if (index > 0) HorizontalDivider(color = SuesColors.Divider)
-                    Text(course.course, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
-                    Text(
-                        listOf(
-                            course.weeks,
-                            course.periods,
-                            course.room,
-                            course.teacher,
-                        ).filter(String::isNotBlank).joinToString(" · "),
-                        color = SuesColors.SecondaryText,
-                        fontSize = 10.sp,
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            DialogDismissButton("关闭", onClick = onDismiss)
-        },
-    )
-}
-
-@Composable
 private fun DetailLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth()) {
         Text(label, modifier = Modifier.width(76.dp), color = SuesColors.SecondaryText, fontSize = 11.sp)
@@ -3383,7 +3328,7 @@ private fun ScheduleScopeSelector(
 @Composable
 private fun TimetableGrid(
     courses: List<CourseScheduleEntry>,
-    onBlockClick: (TimetableBlock) -> Unit,
+    onCourseClick: (CourseScheduleEntry) -> Unit,
 ) {
     val weekdays = listOf("一", "二", "三", "四", "五", "六", "日")
     val rowHeight = 50.dp
@@ -3391,6 +3336,14 @@ private fun TimetableGrid(
     val lineColor = SuesColors.Divider
     val scroll = rememberScrollState()
     val blocks = CourseTimetableLayout.blocks(courses)
+    var rotationTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(blocks) {
+        if (blocks.none { it.entries.size > 1 }) return@LaunchedEffect
+        while (true) {
+            delay(3_000)
+            rotationTick++
+        }
+    }
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val periodWidth = 34.dp
@@ -3462,27 +3415,12 @@ private fun TimetableGrid(
                 val blockHeight = rowHeight * (block.endPeriod - block.startPeriod + 1) - 3.dp
                 val entries = block.entries
                 val overlapping = entries.size > 1
-                val color = if (overlapping) {
-                    SuesColors.Warning
-                } else {
-                    courseColor(entries.first().course)
-                }
-                val courseText = if (overlapping) {
-                    "${entries.size} 门重叠"
-                } else {
-                    entries.first().course
-                }
-                val detailText = if (overlapping) {
-                    entries.map(CourseScheduleEntry::course).distinct().joinToString(" / ")
-                } else {
-                    entries.firstOrNull()?.let { entry ->
-                        ClassTimeTable.forPeriods(entry.periods, entry.room)?.let {
-                            "${it.start}\n${it.end}"
-                        }
-                    }.orEmpty()
-                }
-                val roomText = entries.map(CourseScheduleEntry::room)
-                    .filter(String::isNotBlank).distinct().joinToString(" / ")
+                val rotationOffset = block.day * 7 + block.startPeriod
+                val current = entries[(rotationTick + rotationOffset) % entries.size]
+                val color = courseColor(current.course)
+                val timeText = ClassTimeTable.forPeriods(current.periods, current.room)?.let {
+                    "${it.start}\n${it.end}"
+                }.orEmpty()
                 Box(
                     modifier = Modifier
                         .offset(
@@ -3494,7 +3432,7 @@ private fun TimetableGrid(
                         .clip(RoundedCornerShape(8.dp))
                         .background(color.copy(alpha = 0.28f))
                         .border(1.dp, color.copy(alpha = 0.72f), RoundedCornerShape(8.dp))
-                        .clickable { onBlockClick(block) }
+                        .clickable { onCourseClick(current) }
                         .padding(2.dp),
                 ) {
                     Column(
@@ -3502,15 +3440,15 @@ private fun TimetableGrid(
                         verticalArrangement = Arrangement.Top,
                     ) {
                         Text(
-                            courseText,
+                            current.course,
                             fontSize = 7.sp,
                             lineHeight = 8.sp,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (detailText.isNotBlank()) {
+                        if (timeText.isNotBlank()) {
                             Text(
-                                detailText,
+                                timeText,
                                 fontSize = 6.sp,
                                 color = SuesColors.MutedText2,
                                 maxLines = 2,
@@ -3518,12 +3456,20 @@ private fun TimetableGrid(
                             )
                         }
                         Text(
-                            roomText,
+                            current.room,
                             fontSize = 6.sp,
                             color = SuesColors.MutedText,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
+                        if (overlapping) {
+                            Text(
+                                "${(rotationTick + rotationOffset) % entries.size + 1}/${entries.size}",
+                                modifier = Modifier.align(Alignment.End),
+                                color = SuesColors.Warning,
+                                fontSize = 6.sp,
+                            )
+                        }
                     }
                 }
             }

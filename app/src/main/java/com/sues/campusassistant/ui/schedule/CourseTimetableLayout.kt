@@ -45,15 +45,36 @@ object CourseTimetableLayout {
                         day = block.day,
                         startPeriod = block.startPeriod,
                         endPeriod = block.endPeriod,
-                        entries = block.entries.distinctBy {
-                            listOf(it.course, it.teacher, it.weeks, it.periods, it.room)
-                        },
+                        entries = collapseSameCourse(block.entries),
                     )
                 }
             }
             .sortedWith(compareBy<TimetableBlock>(TimetableBlock::day).thenBy {
                 it.startPeriod
             })
+    }
+
+    private fun collapseSameCourse(entries: List<CourseScheduleEntry>): List<CourseScheduleEntry> {
+        return entries.groupBy { entry ->
+            listOf(
+                entry.course.trim().lowercase(),
+                entry.teacher.trim().lowercase(),
+            )
+        }.values.map { grouped ->
+            val first = grouped.first()
+            first.copy(
+                room = grouped.map(CourseScheduleEntry::room)
+                    .filter(String::isNotBlank)
+                    .distinct()
+                    .joinToString(" / "),
+                weeks = grouped.map(CourseScheduleEntry::weeks)
+                    .filter(String::isNotBlank)
+                    .distinct()
+                    .joinToString(" / "),
+            )
+        }.sortedWith(compareBy<CourseScheduleEntry>(CourseScheduleEntry::course).thenBy {
+            it.room
+        })
     }
 
     private fun timedBlock(entry: CourseScheduleEntry): TimedBlock? {

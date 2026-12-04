@@ -3,7 +3,7 @@ import SwiftUI
 struct ScheduleView: View {
     @EnvironmentObject private var store: AppStore
     @State private var scope: CourseScheduleScope = .currentWeek
-    @State private var selectedBlock: CourseTimetableBlock?
+    @State private var selectedCourse: CourseEntry?
 
     private let periods = [
         "08:15", "08:55", "09:55", "10:35", "11:15",
@@ -66,9 +66,8 @@ struct ScheduleView: View {
         }
         .appScreen()
         .navigationTitle("课程表")
-        .sheet(item: $selectedBlock) { block in
-            ScheduleBlockDetailView(block: block)
-                .environmentObject(store)
+        .sheet(item: $selectedCourse) { course in
+            ScheduleCourseDetailView(course: course)
                 .presentationDetents([.medium, .large])
         }
     }
@@ -146,42 +145,54 @@ struct ScheduleView: View {
         if let block = starting {
             let entries = block.entries
             let overlapping = entries.count > 1
-            VStack(alignment: .leading, spacing: 2) {
-                Text(overlapping ? "\(entries.count) 门重叠" : entries.first?.name ?? "课程")
-                    .font(.system(size: 10, weight: .semibold))
-                    .lineLimit(2)
-                if overlapping {
-                    Text(entries.map(\.name).joined(separator: " / "))
-                        .font(.system(size: 7))
-                        .foregroundStyle(AppTheme.warning)
-                        .lineLimit(1)
-                } else if let first = entries.first {
-                    Text(first.room)
-                        .font(.system(size: 8))
-                        .foregroundStyle(AppTheme.accent)
-                        .lineLimit(1)
+            if overlapping {
+                TimelineView(.periodic(from: .now, by: 3)) { context in
+                    let tick = Int(context.date.timeIntervalSince1970 / 3)
+                    let index = (tick + block.weekday * 7 + block.startPeriod) % entries.count
+                    courseCell(
+                        entry: entries[index],
+                        position: "\(index + 1)/\(entries.count)"
+                    )
                 }
+            } else if let entry = entries.first {
+                courseCell(entry: entry, position: nil)
             }
-            .foregroundStyle(AppTheme.textPrimary)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            .padding(6)
-            .background(
-                (overlapping ? AppTheme.warning : AppTheme.accent).opacity(0.16)
-            )
-            .contentShape(Rectangle())
-            .onTapGesture {
-                selectedBlock = block
-            }
-            .accessibilityLabel(
-                overlapping
-                    ? "同一时段 \(entries.count) 门课程，点击查看"
-                    : entries.first?.name ?? "课程"
-            )
         } else if covered {
             AppTheme.accent.opacity(0.08)
         } else {
             AppTheme.surface.opacity(0.55)
         }
+    }
+
+    private func courseCell(entry: CourseEntry, position: String?) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(alignment: .top, spacing: 2) {
+                Text(entry.name)
+                    .font(.system(size: 10, weight: .semibold))
+                    .lineLimit(2)
+                Spacer(minLength: 0)
+                if let position {
+                    Text(position)
+                        .font(.system(size: 7, weight: .semibold))
+                        .foregroundStyle(AppTheme.warning)
+                }
+            }
+            Text(entry.room)
+                .font(.system(size: 8))
+                .foregroundStyle(AppTheme.accent)
+                .lineLimit(1)
+        }
+        .foregroundStyle(AppTheme.textPrimary)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(6)
+        .background(AppTheme.accent.opacity(0.16))
+        .contentShape(Rectangle())
+        .onTapGesture {
+            selectedCourse = entry
+        }
+        .accessibilityLabel(
+            position == nil ? entry.name : "\(entry.name)，重叠课程 \(position ?? "")"
+        )
     }
 
     private var summaryText: String {
@@ -196,9 +207,9 @@ struct ScheduleView: View {
 
     private var hintText: String {
         if scope == .wholeSemester {
-            return "重叠时段已合并为一格；点击查看全部课程、周次和教室。"
+            return "重叠课程每 3 秒轮换；点击当前课程查看周次、教室和教师。"
         }
-        return "默认仅显示本周；同一时段冲突会合并显示。"
+        return "默认仅显示本周；重叠课程每 3 秒轮换。"
     }
 
     private var distinctCourseCount: Int {
@@ -230,43 +241,23 @@ struct ScheduleView: View {
     }
 }
 
-private struct ScheduleBlockDetailView: View {
+private struct ScheduleCourseDetailView: View {
     @Environment(\.dismiss) private var dismiss
-    let block: CourseTimetableBlock
-
-    private var entries: [CourseEntry] {
-        block.entries.sorted {
-            if $0.startPeriod != $1.startPeriod {
-                return $0.startPeriod < $1.startPeriod
-            }
-            return $0.name < $1.name
-        }
-    }
+    let course: CourseEntry
 
     var body: some View {
         NavigationStack {
             List {
-                if entries.count > 1 {
-                    Section {
-                        Text("这些课程在课表图中共用同一时间范围；周次可能不同。")
-                            .font(.caption)
-                            .foregroundStyle(AppTheme.textSecondary)
-                    }
-                }
-                ForEach(entries) { entry in
-                    Section {
-                        LabeledContent("教师", value: entry.teacher.ifBlank("未提供"))
-                        LabeledContent("教室", value: entry.room.ifBlank("未提供"))
-                        LabeledContent("节次", value: "\(entry.startPeriod)-\(entry.endPeriod)")
-                        LabeledContent("周次", value: entry.weeks.ifBlank("未提供"))
-                        LabeledContent("时间", value: "\(entry.startTime)-\(entry.endTime)")
-                    } header: {
-                        Text(entry.name)
-                    }
+                Section(course.name) {
+                    LabeledContent("教师", value: course.teacher.ifBlank("未提供"))
+                    LabeledContent("教室", value: course.room.ifBlank("未提供"))
+                    LabeledContent("节次", value: "\(course.startPeriod)-\(course.endPeriod)")
+                    LabeledContent("周次", value: course.weeks.ifBlank("未提供"))
+                    LabeledContent("时间", value: "\(course.startTime)-\(course.endTime)")
                 }
             }
             .appScreen(standalone: true)
-            .navigationTitle(entries.count > 1 ? "同一时段课程" : entries.first?.name ?? "课程")
+            .navigationTitle(course.name)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
