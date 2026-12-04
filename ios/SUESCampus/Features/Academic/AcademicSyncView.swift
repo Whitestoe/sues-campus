@@ -332,7 +332,10 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
             semesterIds: semesterIds,
             studentInternalId: courseData?.studentTableVms?.[0]?.id || '',
             lessons: data.lessons.map(lesson => ({
-              course: { nameZh: lesson.course?.nameZh || '' },
+              course: {
+                nameZh: lesson.course?.nameZh || '',
+                code: lesson.course?.code || ''
+              },
               teacherAssignmentString: lesson.teacherAssignmentString || '',
               scheduleText: {
                 dateTimePlacePersonText: {

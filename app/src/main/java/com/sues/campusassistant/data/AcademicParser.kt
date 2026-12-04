@@ -82,6 +82,14 @@ object AcademicParser {
         val courseDetails = root.optJSONObject("courseData")
             ?.let(::parseCourseCatalog)
             .orEmpty()
+        val courseCodes = courseCodeLookup(courseDetails)
+        val entriesWithCodes = entries.map { entry ->
+            if (entry.courseCode.isBlank()) {
+                entry.copy(courseCode = courseCodes[entry.course.trim()].orEmpty())
+            } else {
+                entry
+            }
+        }
         val studentInternalId = root.optJSONObject("courseData")
             ?.optJSONArray("studentTableVms")
             ?.optJSONObject(0)
@@ -90,7 +98,7 @@ object AcademicParser {
         return ParsedCourses(
             semester = semester,
             currentWeek = currentWeek,
-            entries = entries,
+            entries = entriesWithCodes,
             semesterStartDate = semesterStartDate,
             courseDetails = courseDetails,
             studentInternalId = studentInternalId,
@@ -155,16 +163,7 @@ object AcademicParser {
         val studentTable = courseData.optJSONArray("studentTableVms")?.optJSONObject(0)
         val student = studentTable?.let(::parseStudent)
         val courseDetails = parseCourseCatalog(courseData)
-        val courseCodes = courseDetails
-            .filter { it.courseName.isNotBlank() && it.courseCode.isNotBlank() }
-            .groupBy { it.courseName.trim() }
-            .mapNotNull { (courseName, entries) ->
-                entries.map { it.courseCode.trim() }
-                    .distinct()
-                    .singleOrNull()
-                    ?.let { courseName to it }
-            }
-            .toMap()
+        val courseCodes = courseCodeLookup(courseDetails)
         val courses = parseDirectCourses(courseData, semester, courseCodes)
         val examHtml = root.optString("examHtml")
         val exams = if (examHtml.isBlank() || examHtml == "ERROR") {
@@ -301,6 +300,19 @@ object AcademicParser {
             .ifBlank { objectValue.optString("name") }
             .trim()
     }
+
+    private fun courseCodeLookup(
+        courseDetails: List<CourseCatalogEntry>,
+    ): Map<String, String> = courseDetails
+        .filter { it.courseName.isNotBlank() && it.courseCode.isNotBlank() }
+        .groupBy { it.courseName.trim() }
+        .mapNotNull { (courseName, entries) ->
+            entries.map { it.courseCode.trim() }
+                .distinct()
+                .singleOrNull()
+                ?.let { courseName to it }
+        }
+        .toMap()
 
     private fun JSONObject.optionalDouble(key: String): Double? =
         if (!has(key) || isNull(key)) null else opt(key)?.toString()?.toDoubleOrNull()

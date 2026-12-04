@@ -38,7 +38,7 @@ class AcademicParserTest {
               },
               "lessons": [
                 {
-                  "course": {"nameZh": "高等数学"},
+                  "course": {"nameZh": "高等数学", "code": "MATH101"},
                   "teacherAssignmentString": "孔丽红, 黄勃",
                   "scheduleText": {
                     "dateTimePlacePersonText": {
@@ -47,7 +47,7 @@ class AcademicParserTest {
                   }
                 },
                 {
-                  "course": {"nameZh": "大学英语"},
+                  "course": {"nameZh": "大学英语", "code": "ENG101"},
                   "teacherAssignmentString": "孔丽红",
                   "scheduleText": {
                     "dateTimePlacePersonText": {
@@ -64,6 +64,7 @@ class AcademicParserTest {
         assertEquals("2026-09-14", parsed.semesterStartDate)
         assertEquals(12, parsed.currentWeek)
         assertEquals(3, parsed.entries.size)
+        assertEquals("MATH101", parsed.entries[0].courseCode)
         assertEquals("星期一", parsed.entries[0].weekday)
         assertEquals("14~15节", parsed.entries[0].periods)
         assertEquals("19:35", parsed.entries[0].startTime)

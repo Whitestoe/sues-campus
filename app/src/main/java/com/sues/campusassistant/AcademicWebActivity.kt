@@ -824,7 +824,10 @@ class AcademicWebActivity : ComponentActivity() {
                     startDate: data.lessons[0]?.semester?.startDate || '',
                     courseData,
                     lessons: data.lessons.map(lesson => ({
-                      course: { nameZh: lesson.course?.nameZh || '' },
+                      course: {
+                        nameZh: lesson.course?.nameZh || '',
+                        code: lesson.course?.code || ''
+                      },
                       teacherAssignmentString: lesson.teacherAssignmentString || '',
                       scheduleText: {
                         dateTimePlacePersonText: {
