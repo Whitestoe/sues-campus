@@ -5,6 +5,10 @@
 本教程只提供官方入口和本项目的安装顺序，不重复编写 LiveContainer、SideStore
 或签名工具的下载与配置步骤。相关步骤可能变化，请始终以官方文档为准。
 
+> [!IMPORTANT]
+> LiveContainer 不会取消 Apple 对宿主 App 的签名限制。首次安装仍需一次电脑引导；
+> 后续刷新无需电脑，但要求 Wi-Fi、LocalDevVPN 和 SideStore 正常工作。
+
 ## 推荐组合
 
 请选择 **LiveContainer + SideStore** 官方组合包。该版本内置 SideStore，只需一个
@@ -15,8 +19,9 @@
 - [LiveContainer + SideStore 官方最新 IPA][lc-ipa]
 - [SideStore 官方安装前置条件][sidestore-prerequisites]
 
-只使用官方开源构建。不要使用闭源重打包版本、共享证书或在线代签服务，它们可以
-接触 LiveContainer 内的登录凭据和应用数据。
+> [!CAUTION]
+> 只使用官方开源构建。闭源重打包版本、共享证书和在线代签服务可能接触
+> LiveContainer 内的登录凭据和应用数据。
 
 ## 安装流程
 

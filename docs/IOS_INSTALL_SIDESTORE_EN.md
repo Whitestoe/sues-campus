@@ -6,6 +6,12 @@ This guide links to the official setup instructions and explains only the order
 required for this project. LiveContainer, SideStore, and signing-tool setup are
 not duplicated here because they may change. Always use the official guides.
 
+> [!IMPORTANT]
+> LiveContainer does not remove Apple's signing requirements for the host app.
+> The first installation still needs a one-time computer bootstrap. Later
+> refreshes do not need a computer, but require Wi-Fi, LocalDevVPN, and a working
+> SideStore setup.
+
 ## Recommended package
 
 Choose the official **LiveContainer + SideStore** package. It includes SideStore
@@ -17,9 +23,10 @@ LiveContainer.
 - [Official latest LiveContainer + SideStore IPA][lc-ipa]
 - [Official SideStore prerequisites][sidestore-prerequisites]
 
-Use official open-source builds only. Do not use closed-source repackages,
-shared certificates, or online signing services; they can access credentials
-and app data inside LiveContainer.
+> [!CAUTION]
+> Use official open-source builds only. Closed-source repackages, shared
+> certificates, and online signing services may access credentials and app data
+> inside LiveContainer.
 
 ## Installation order
 
