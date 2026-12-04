@@ -515,15 +515,6 @@ object AcademicRules {
         return (ChronoUnit.DAYS.between(start, today) / 7 + 1).toInt()
     }
 
-    fun hasNotFinished(weeks: String, currentWeek: Int): Boolean {
-        if (currentWeek <= 0) return true
-        val lastWeek = Regex("""\d{1,2}""").findAll(weeks)
-            .mapNotNull { it.value.toIntOrNull() }
-            .maxOrNull()
-            ?: return true
-        return lastWeek >= currentWeek
-    }
-
     fun occursInWeek(weeks: String, currentWeek: Int): Boolean {
         if (currentWeek <= 0) return true
         return weeks.split(',', '，').any { rawToken ->

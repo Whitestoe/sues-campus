@@ -447,12 +447,8 @@ class AcademicWebActivity : ComponentActivity() {
                 parsed.semesterStartDate.ifBlank { previous?.semesterStartDate },
                 parsed.currentWeek.takeIf { it > 0 } ?: previous?.currentWeek ?: 0,
             )
-            val activeCourses = parsed.entries.filter {
-                AcademicRules.hasNotFinished(it.weeks, currentWeek)
-            }
             val filtered = parsed.copy(
                 currentWeek = currentWeek,
-                entries = activeCourses,
             )
             parsedCourses = filtered
             studentInternalId = filtered.studentInternalId.ifBlank {

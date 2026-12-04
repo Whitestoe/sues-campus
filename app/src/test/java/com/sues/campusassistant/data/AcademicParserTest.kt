@@ -175,7 +175,7 @@ class AcademicParserTest {
     }
 
     @Test
-    fun filtersEndedWeeksAndReadsCurrentWeekParity() {
+    fun readsCurrentWeekParityAndPeriods() {
         assertEquals(
             11,
             AcademicRules.currentWeek("2026-09-14", 12, LocalDate.of(2026, 11, 28)),
@@ -184,8 +184,6 @@ class AcademicParserTest {
             0,
             AcademicRules.currentWeek("2026-09-14", 12, LocalDate.of(2026, 9, 1)),
         )
-        assertFalse(AcademicRules.hasNotFinished("1~8周", 11))
-        assertTrue(AcademicRules.hasNotFinished("1~5(单),6~16周", 11))
         assertFalse(AcademicRules.occursInWeek("1~8周", 11))
         assertTrue(AcademicRules.occursInWeek("1~5(单),6~16周", 11))
         assertTrue(AcademicRules.occursInWeek("2~16(双)周", 12))
