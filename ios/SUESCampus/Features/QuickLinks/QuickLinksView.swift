@@ -19,7 +19,7 @@ struct QuickLinksView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                SectionCard {
+                SectionCard(usesWidgetSurface: true) {
                     HStack {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("便捷入口")
@@ -87,13 +87,8 @@ struct QuickLinksView: View {
                             .frame(maxWidth: .infinity)
                             .aspectRatio(0.82, contentMode: .fit)
                             .background(
-                                AppTheme.surface,
-                                in: RoundedRectangle(cornerRadius: 16)
+                                QuickLinkCardBackground(cornerRadius: 16)
                             )
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 16)
-                                    .stroke(AppTheme.divider, lineWidth: 1)
-                            }
                         }
                         .buttonStyle(.plain)
                     }
@@ -233,7 +228,7 @@ private struct QuickLinkTile: View {
                                 .foregroundStyle(AppTheme.textSecondary)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 2)
-                                .background(AppTheme.background.opacity(0.88), in: Capsule())
+                                .background(AppTheme.background.opacity(0.62), in: Capsule())
                         }
                         Spacer(minLength: 0)
                     }
@@ -241,11 +236,7 @@ private struct QuickLinkTile: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .aspectRatio(0.82, contentMode: .fit)
-                .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 16))
-                .overlay {
-                    RoundedRectangle(cornerRadius: 16)
-                        .stroke(AppTheme.divider, lineWidth: 1)
-                }
+                .background(QuickLinkCardBackground(cornerRadius: 16))
             }
             .buttonStyle(.plain)
 
@@ -261,6 +252,28 @@ private struct QuickLinkTile: View {
                 .padding(5)
             }
         }
+    }
+}
+
+private struct QuickLinkCardBackground: View {
+    @EnvironmentObject private var appearance: AppearanceStore
+    let cornerRadius: CGFloat
+
+    var body: some View {
+        let opacity = appearance.effectiveWidgetOpacity
+        RoundedRectangle(cornerRadius: cornerRadius)
+            .fill(
+                LinearGradient(
+                    colors: [AppTheme.surfaceTop, AppTheme.widgetSurface],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            )
+            .opacity(opacity)
+            .overlay {
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .stroke(AppTheme.widgetOverlay.opacity(opacity), lineWidth: 1)
+            }
     }
 }
 

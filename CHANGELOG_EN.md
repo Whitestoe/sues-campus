@@ -14,6 +14,7 @@
   view, and rotates overlapping courses with details
 - Background crops now match the current display ratio, and schedule rotation uses a transition animation
 - The home Chaoxing compact widget uses the same card slide transition
+- Quick link surfaces now follow the widget glass opacity setting
 
 ### Documentation
 
@@ -38,6 +39,7 @@
 ### Fixed
 
 - Removed blank areas that appeared after moving the image inside the crop frame
+- Fixed quick link surfaces not following the widget opacity setting
 <!-- android-release-notes:end -->
 
 ## [1.1.2] - 2026-12-04

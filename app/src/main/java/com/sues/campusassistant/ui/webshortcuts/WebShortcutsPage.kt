@@ -51,6 +51,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -361,9 +362,11 @@ fun WebShortcutsPage(
 @Composable
 private fun ShortcutCard(content: @Composable ColumnScope.() -> Unit) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = SuesColors.Surface),
+        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
         shape = RoundedCornerShape(20.dp),
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(SuesColors.CardBrush, RoundedCornerShape(20.dp)),
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -393,7 +396,7 @@ private fun ShortcutTile(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(16.dp))
-                .background(SuesColors.CardAlt)
+                .background(SuesColors.CardBrush, RoundedCornerShape(16.dp))
                 .border(1.dp, SuesColors.CardOutline, RoundedCornerShape(16.dp))
                 .clickable(onClick = onClick)
                 .padding(8.dp),
@@ -428,7 +431,7 @@ private fun ShortcutTile(
                             "需 VPN",
                             modifier = Modifier
                                 .clip(RoundedCornerShape(50))
-                                .background(SuesColors.Background.copy(alpha = 0.88f))
+                                .background(SuesColors.Background.copy(alpha = 0.62f))
                                 .padding(horizontal = 5.dp, vertical = 2.dp),
                             color = SuesColors.Secondary,
                             fontSize = 8.sp,
@@ -461,6 +464,7 @@ private fun AddShortcutTile(modifier: Modifier, onClick: () -> Unit) {
             .fillMaxWidth()
             .aspectRatio(0.82f)
             .clip(RoundedCornerShape(16.dp))
+            .background(SuesColors.CardBrush, RoundedCornerShape(16.dp))
             .border(1.dp, SuesColors.CardOutline, RoundedCornerShape(16.dp))
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -502,7 +506,7 @@ private fun QuickLaunchTile(
             modifier = Modifier
                 .fillMaxSize()
                 .clip(RoundedCornerShape(16.dp))
-                .background(SuesColors.CardAlt)
+                .background(SuesColors.CardBrush, RoundedCornerShape(16.dp))
                 .border(1.dp, SuesColors.CardOutline, RoundedCornerShape(16.dp))
                 .clickable(onClick = onClick)
                 .padding(8.dp),

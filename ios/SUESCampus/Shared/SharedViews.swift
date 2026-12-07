@@ -6,28 +6,32 @@ struct SectionCard<Content: View>: View {
     let title: String?
     let badge: String?
     let badgeColor: Color?
+    let usesWidgetSurface: Bool
     let content: Content
 
     init(
         title: String? = nil,
         badge: String? = nil,
         badgeColor: Color? = nil,
+        usesWidgetSurface: Bool = false,
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
         self.badge = badge
         self.badgeColor = badgeColor
+        self.usesWidgetSurface = usesWidgetSurface
         self.content = content()
     }
 
     var body: some View {
-        let opacity = category == nil ? 1 : appearance.effectiveWidgetOpacity
-        let gradient = category == nil ? AppTheme.cardGradient : LinearGradient(
+        let usesWidgetStyle = category != nil || usesWidgetSurface
+        let opacity = usesWidgetStyle ? appearance.effectiveWidgetOpacity : 1
+        let gradient = usesWidgetStyle ? LinearGradient(
             colors: [AppTheme.surfaceTop, AppTheme.widgetSurface],
             startPoint: .top,
             endPoint: .bottom
-        )
-        let stroke = category == nil ? AppTheme.divider : AppTheme.widgetOverlay
+        ) : AppTheme.cardGradient
+        let stroke = usesWidgetStyle ? AppTheme.widgetOverlay : AppTheme.divider
         VStack(alignment: .leading, spacing: 12) {
             if title != nil || badge != nil {
                 HStack {
