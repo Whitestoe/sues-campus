@@ -258,7 +258,12 @@ struct AppearanceSettingsView: View {
             let image = try await Task.detached(priority: .userInitiated) {
                 try ImageProcessing.prepare(data: data)
             }.value
-            cropRequest = .background(image)
+            let screenSize = UIScreen.main.bounds.size
+            let displayAspectRatio = screenSize.width / max(screenSize.height, 1)
+            cropRequest = .background(
+                image,
+                aspectRatio: min(max(displayAspectRatio, 0.42), 1.5)
+            )
             photoItem = nil
         } catch {
             photoItem = nil

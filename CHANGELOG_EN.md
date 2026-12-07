@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+### Android
+
+- Background cropping is locked to the current display aspect ratio; users move and zoom the image inside a fixed crop frame
+- Overlapping schedule courses now crossfade during rotation
+
 ### iOS
 
 - Added the six-theme system, component glass opacity, background blur, and in-app background/icon cropping
@@ -12,6 +17,7 @@
 - Added square cropping for custom website icons and moved VPN markers below website names
 - The schedule now defaults to the current week, supports a whole-semester
   view, and rotates overlapping courses with details
+- Background crops now match the current display ratio, and schedule rotation uses a transition animation
 
 ### Documentation
 

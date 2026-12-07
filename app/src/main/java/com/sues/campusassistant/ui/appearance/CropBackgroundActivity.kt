@@ -63,7 +63,7 @@ class CropBackgroundActivity : ComponentActivity() {
         ).palette
         val title = intent?.getStringExtra(EXTRA_TITLE) ?: "调整背景范围"
         val instruction = intent?.getStringExtra(EXTRA_INSTRUCTION)
-            ?: "拖动边框选择显示区域，双指可缩放图片"
+            ?: "裁切框比例固定；拖动图片调整位置，双指缩放图片"
         val fixAspectRatio = intent?.getBooleanExtra(EXTRA_FIX_ASPECT_RATIO, false) == true
         val aspectRatioX = intent?.getIntExtra(EXTRA_ASPECT_RATIO_X, 1) ?: 1
         val aspectRatioY = intent?.getIntExtra(EXTRA_ASPECT_RATIO_Y, 1) ?: 1
@@ -142,7 +142,7 @@ class CropBackgroundActivity : ComponentActivity() {
             inputUri: Uri,
             themeId: String,
             title: String = "调整背景范围",
-            instruction: String = "拖动边框选择显示区域，双指可缩放图片",
+            instruction: String = "裁切框比例固定；拖动图片调整位置，双指缩放图片",
             fixAspectRatio: Boolean = false,
             aspectRatioX: Int = 1,
             aspectRatioY: Int = 1,
@@ -250,9 +250,11 @@ private fun CropContent(
                             ViewGroup.LayoutParams.MATCH_PARENT,
                         )
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        setCenterMoveEnabled(true)
                         setFixedAspectRatio(fixAspectRatio)
                         setImageCropOptions(
                             CropImageOptions(
+                                canChangeCropWindow = false,
                                 guidelines = CropImageView.Guidelines.ON,
                                 scaleType = CropImageView.ScaleType.FIT_CENTER,
                                 fixAspectRatio = fixAspectRatio,
