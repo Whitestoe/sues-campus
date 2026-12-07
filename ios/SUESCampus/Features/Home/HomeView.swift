@@ -590,15 +590,17 @@ private struct LearningCompactHomeWidget: View {
                 }
             }
             .id(selected?.id)
-            .transition(.opacity.combined(with: .scale(scale: 0.98)))
+            .transition(RotationMotion.transition)
         }
-        .animation(.easeInOut(duration: 0.32), value: rotation)
+        .animation(.easeInOut(duration: RotationMotion.duration), value: rotation)
         .task(id: candidates.map(\.id)) {
             rotation = 0
             guard candidates.count > 1 else { return }
             while !Task.isCancelled {
                 do {
-                    try await Task.sleep(nanoseconds: 4_000_000_000)
+                    try await Task.sleep(
+                        nanoseconds: RotationMotion.intervalNanoseconds
+                    )
                 } catch {
                     return
                 }

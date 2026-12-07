@@ -6,7 +6,6 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
@@ -29,13 +28,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.exifinterface.media.ExifInterface
@@ -189,25 +187,38 @@ fun FixedImageCropper(
         ) {
             val bitmap = state.bitmap
             if (bitmap != null) {
-                Image(
-                    bitmap = bitmap.asImageBitmap(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
+                Canvas(
                     modifier = Modifier
                         .fillMaxSize()
-                        .graphicsLayer {
-                            scaleX = state.scale
-                            scaleY = state.scale
-                            translationX = state.offset.x
-                            translationY = state.offset.y
-                            transformOrigin = TransformOrigin.Center
-                        }
                         .pointerInput(bitmap, state.viewportSize) {
                             detectTransformGestures { _, pan, zoom, _ ->
                                 state.transform(pan, zoom)
                             }
                         },
-                )
+                ) {
+                    val baseScale = max(
+                        size.width / bitmap.width,
+                        size.height / bitmap.height,
+                    )
+                    val drawWidth = bitmap.width * baseScale * state.scale
+                    val drawHeight = bitmap.height * baseScale * state.scale
+                    val originX = (size.width - drawWidth) / 2f + state.offset.x
+                    val originY = (size.height - drawHeight) / 2f + state.offset.y
+                    drawImage(
+                        image = bitmap.asImageBitmap(),
+                        srcOffset = IntOffset.Zero,
+                        srcSize = IntSize(bitmap.width, bitmap.height),
+                        dstOffset = IntOffset(
+                            originX.roundToInt(),
+                            originY.roundToInt(),
+                        ),
+                        dstSize = IntSize(
+                            drawWidth.roundToInt(),
+                            drawHeight.roundToInt(),
+                        ),
+                        filterQuality = FilterQuality.High,
+                    )
+                }
                 CropGrid(color = palette.accent)
             } else {
                 if (state.error == null) {

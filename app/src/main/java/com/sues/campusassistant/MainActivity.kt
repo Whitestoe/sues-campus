@@ -19,8 +19,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -162,6 +161,8 @@ import com.sues.campusassistant.ui.home.model.HomeWidgetId
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
 import com.sues.campusassistant.ui.home.theme.LocalWidgetTheme
 import com.sues.campusassistant.ui.home.theme.widgetTheme
+import com.sues.campusassistant.ui.motion.ROTATION_INTERVAL_MS
+import com.sues.campusassistant.ui.motion.rotationCardTransform
 import com.sues.campusassistant.ui.theme.SuesColors
 import com.sues.campusassistant.ui.theme.DialogDismissButton
 import com.sues.campusassistant.ui.theme.suesScreenBackground
@@ -2411,7 +2412,7 @@ private fun SampleCourseRotation() {
     var index by remember { mutableIntStateOf(0) }
     LaunchedEffect(Unit) {
         while (true) {
-            delay(3_000)
+            delay(ROTATION_INTERVAL_MS)
             index = (index + 1) % courses.size
         }
     }
@@ -2422,9 +2423,9 @@ private fun SampleCourseRotation() {
             .clip(RoundedCornerShape(16.dp))
             .background(SuesColors.CardAlt),
     ) {
-        Crossfade(
+        AnimatedContent(
             targetState = courses[index],
-            animationSpec = tween(durationMillis = 320),
+            transitionSpec = { rotationCardTransform() },
             label = "toolbox-course-rotation-preview",
         ) { course ->
             Column(
@@ -2611,11 +2612,11 @@ private fun AcademicPage(
                     )
                     Text(
                         if (showWholeSemester) {
-                            "已显示本学期全部课程；重叠课程每 3 秒轮换，点击当前课程查看详情。"
+                            "已显示本学期全部课程；重叠课程每 4 秒轮换，点击当前课程查看详情。"
                         } else if (currentWeek <= 0) {
                             "当前周次尚未确定，暂显示全部课程。"
                         } else if (viewModel.hasAcademicCredentials) {
-                            "默认只显示本周；重叠课程每 3 秒轮换，点击当前课程查看详情。"
+                            "默认只显示本周；重叠课程每 4 秒轮换，点击当前课程查看详情。"
                         } else {
                             "请先在账户页保存教务账号，再下拉刷新课表。"
                         },
@@ -3472,7 +3473,7 @@ private fun TimetableGrid(
     LaunchedEffect(blocks) {
         if (blocks.none { it.entries.size > 1 }) return@LaunchedEffect
         while (true) {
-            delay(3_000)
+            delay(ROTATION_INTERVAL_MS)
             rotationTick++
         }
     }
@@ -3558,9 +3559,9 @@ private fun TimetableGrid(
                         .width(dayWidth - 3.dp)
                         .height(blockHeight),
                 ) {
-                    Crossfade(
+                    AnimatedContent(
                         targetState = current,
-                        animationSpec = tween(durationMillis = 320),
+                        transitionSpec = { rotationCardTransform() },
                         label = "timetable-course-rotation",
                     ) { visibleCourse ->
                         val color = courseColor(visibleCourse.course)

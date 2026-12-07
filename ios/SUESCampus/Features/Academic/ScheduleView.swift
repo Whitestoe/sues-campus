@@ -146,8 +146,10 @@ struct ScheduleView: View {
             let entries = block.entries
             let overlapping = entries.count > 1
             if overlapping {
-                TimelineView(.periodic(from: .now, by: 3)) { context in
-                    let tick = Int(context.date.timeIntervalSince1970 / 3)
+                TimelineView(.periodic(from: .now, by: RotationMotion.interval)) { context in
+                    let tick = Int(
+                        context.date.timeIntervalSince1970 / RotationMotion.interval
+                    )
                     let index = (tick + block.weekday * 7 + block.startPeriod) % entries.count
                     ZStack {
                         courseCell(
@@ -155,11 +157,12 @@ struct ScheduleView: View {
                             position: "\(index + 1)/\(entries.count)"
                         )
                         .id(entries[index].id)
-                        .transition(
-                            .opacity.combined(with: .scale(scale: 0.97))
-                        )
+                        .transition(RotationMotion.transition)
                     }
-                    .animation(.easeInOut(duration: 0.32), value: index)
+                    .animation(
+                        .easeInOut(duration: RotationMotion.duration),
+                        value: index
+                    )
                 }
             } else if let entry = entries.first {
                 courseCell(entry: entry, position: nil)
@@ -214,9 +217,9 @@ struct ScheduleView: View {
 
     private var hintText: String {
         if scope == .wholeSemester {
-            return "重叠课程每 3 秒轮换；点击当前课程查看周次、教室和教师。"
+            return "重叠课程每 4 秒轮换；点击当前课程查看周次、教室和教师。"
         }
-        return "默认仅显示本周；重叠课程每 3 秒轮换。"
+        return "默认仅显示本周；重叠课程每 4 秒轮换。"
     }
 
     private var distinctCourseCount: Int {

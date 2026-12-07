@@ -6,8 +6,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,6 +25,8 @@ import com.sues.campusassistant.ui.home.WidgetBadge
 import com.sues.campusassistant.ui.home.countdownParts
 import com.sues.campusassistant.ui.home.formatMonthDayTime
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
+import com.sues.campusassistant.ui.motion.ROTATION_INTERVAL_MS
+import com.sues.campusassistant.ui.motion.rotationCardTransform
 import kotlinx.coroutines.delay
 
 /** 学习通 · 紧凑：最近作业、进行中签到、最近考试三项轮换显示。 */
@@ -43,7 +44,7 @@ fun LearningCompactWidget(
             return@LaunchedEffect
         }
         while (true) {
-            delay(4_000)
+            delay(ROTATION_INTERVAL_MS)
             rotation = (rotation + 1) % candidates.size
         }
     }
@@ -53,9 +54,9 @@ fun LearningCompactWidget(
     val signIns = HomeWidgetSelectors.learningSignInCount(items, nowMillis)
     val exams = HomeWidgetSelectors.learningExamCount(items, nowMillis)
     val pending = homework + signIns + exams
-    Crossfade(
+    AnimatedContent(
         targetState = selected,
-        animationSpec = tween(durationMillis = 320),
+        transitionSpec = { rotationCardTransform() },
         label = "learning-widget-rotation",
     ) { visible ->
         val pastLabel = when (visible?.kind) {
