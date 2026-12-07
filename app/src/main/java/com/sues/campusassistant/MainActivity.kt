@@ -148,6 +148,8 @@ import com.sues.campusassistant.ui.appearance.animatedAppearancePalette
 import com.sues.campusassistant.ui.appearance.LocalAppearancePalette
 import com.sues.campusassistant.ui.appearance.LocalAppearanceSettings
 import com.sues.campusassistant.ui.home.HomeScreen
+import com.sues.campusassistant.ui.home.HomeWidgetPreviewSamples
+import com.sues.campusassistant.ui.home.components.LearningCompactWidget
 import com.sues.campusassistant.ui.schedule.CourseTimetableLayout
 import com.sues.campusassistant.ui.home.components.UjingWideWidget
 import com.sues.campusassistant.ui.home.formatCredit
@@ -1642,6 +1644,7 @@ private fun ToolboxPage(
     val context = LocalContext.current
     var pendingReminderType by remember { mutableStateOf("") }
     var feedbackVisible by remember { mutableStateOf(false) }
+    var rotationPreviewVisible by remember { mutableStateOf(false) }
     val openAppNotificationSettings = {
         val opened = runCatching {
             context.startActivity(
@@ -1937,6 +1940,12 @@ private fun ToolboxPage(
                     color = SuesColors.SecondaryText,
                     fontSize = 10.sp,
                 )
+                OutlinedButton(
+                    onClick = { rotationPreviewVisible = true },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text("打开轮换动画测试")
+                }
                 TestFeatureToggle(
                     title = "宿舍余电 · 测试",
                     description = "通过无障碍查询完美校园缴费页；可能使校园卡会话失效。",
@@ -2318,6 +2327,126 @@ private fun ToolboxPage(
 
     if (feedbackVisible) {
         FeedbackDialog(onDismiss = { feedbackVisible = false })
+    }
+    if (rotationPreviewVisible) {
+        RotationAnimationPreviewDialog(
+            onDismiss = { rotationPreviewVisible = false },
+        )
+    }
+}
+
+@Composable
+private fun RotationAnimationPreviewDialog(
+    onDismiss: () -> Unit,
+) {
+    val nowMillis = remember { System.currentTimeMillis() }
+    val previewState = remember { HomeWidgetPreviewSamples.state(nowMillis) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("轮换动画测试") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .heightIn(max = 520.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    "以下为内置演示数据，不读取或修改账户信息。",
+                    color = SuesColors.SecondaryText,
+                    fontSize = 10.sp,
+                )
+                Text("课表重叠课程", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                SampleCourseRotation()
+                Text("首页学习通组件", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(190.dp),
+                ) {
+                    LearningCompactWidget(
+                        items = previewState.learning?.items.orEmpty(),
+                        nowMillis = nowMillis,
+                        onClick = null,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            DialogDismissButton("关闭", onClick = onDismiss)
+        },
+    )
+}
+
+@Composable
+private fun SampleCourseRotation() {
+    val courses = remember {
+        listOf(
+            CourseScheduleEntry(
+                course = "演示课程 A",
+                courseCode = "DEMO-A",
+                teacher = "演示教师 A",
+                semester = "演示学期",
+                weeks = "1-16周",
+                weekday = "星期一",
+                periods = "1-2节",
+                room = "A101",
+                startTime = "08:15",
+                endTime = "09:35",
+            ),
+            CourseScheduleEntry(
+                course = "演示课程 B",
+                courseCode = "DEMO-B",
+                teacher = "演示教师 B",
+                semester = "演示学期",
+                weeks = "1-16周",
+                weekday = "星期一",
+                periods = "1-2节",
+                room = "B202",
+                startTime = "08:15",
+                endTime = "09:35",
+            ),
+        )
+    }
+    var index by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(3_000)
+            index = (index + 1) % courses.size
+        }
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(94.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(SuesColors.CardAlt),
+    ) {
+        Crossfade(
+            targetState = courses[index],
+            animationSpec = tween(durationMillis = 320),
+            label = "toolbox-course-rotation-preview",
+        ) { course ->
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.Center,
+            ) {
+                Text(course.course, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "${course.room} · ${course.startTime}-${course.endTime}",
+                    color = SuesColors.SecondaryText,
+                    fontSize = 11.sp,
+                )
+                Text(
+                    "${index + 1}/${courses.size}",
+                    modifier = Modifier.align(Alignment.End),
+                    color = SuesColors.Warning,
+                    fontSize = 10.sp,
+                )
+            }
+        }
     }
 }
 
