@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -78,6 +79,7 @@ fun AppearancePage(
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
+    val configuration = LocalConfiguration.current
     val scope = rememberCoroutineScope()
     val normalizedSettings = remember(settings) { settings.normalized() }
     var draft by remember(settings) { mutableStateOf(settings.simplifiedForEditor()) }
@@ -114,6 +116,9 @@ fun AppearancePage(
                             context = context,
                             inputUri = localUri,
                             themeId = draft.themePreset,
+                            fixAspectRatio = true,
+                            aspectRatioX = configuration.screenWidthDp.coerceAtLeast(1),
+                            aspectRatioY = configuration.screenHeightDp.coerceAtLeast(1),
                         )
                     )
                 }

@@ -19,6 +19,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -3418,10 +3420,6 @@ private fun TimetableGrid(
                 val overlapping = entries.size > 1
                 val rotationOffset = block.day * 7 + block.startPeriod
                 val current = entries[(rotationTick + rotationOffset) % entries.size]
-                val color = courseColor(current.course)
-                val timeText = ClassTimeTable.forPeriods(current.periods, current.room)?.let {
-                    "${it.start}\n${it.end}"
-                }.orEmpty()
                 Box(
                     modifier = Modifier
                         .offset(
@@ -3429,47 +3427,66 @@ private fun TimetableGrid(
                             y = headerHeight + rowHeight * (block.startPeriod - 1).toFloat() + 1.5.dp,
                         )
                         .width(dayWidth - 3.dp)
-                        .height(blockHeight)
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(color.copy(alpha = 0.28f))
-                        .border(1.dp, color.copy(alpha = 0.72f), RoundedCornerShape(8.dp))
-                        .clickable { onCourseClick(current) }
-                        .padding(2.dp),
+                        .height(blockHeight),
                 ) {
-                    Column(
-                        modifier = Modifier.fillMaxSize(),
-                        verticalArrangement = Arrangement.Top,
-                    ) {
-                        Text(
-                            current.course,
-                            fontSize = 7.sp,
-                            lineHeight = 8.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (timeText.isNotBlank()) {
+                    Crossfade(
+                        targetState = current,
+                        animationSpec = tween(durationMillis = 320),
+                        label = "timetable-course-rotation",
+                    ) { visibleCourse ->
+                        val color = courseColor(visibleCourse.course)
+                        val timeText = ClassTimeTable.forPeriods(
+                            visibleCourse.periods,
+                            visibleCourse.room,
+                        )?.let {
+                            "${it.start}\n${it.end}"
+                        }.orEmpty()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(color.copy(alpha = 0.28f))
+                                .border(
+                                    1.dp,
+                                    color.copy(alpha = 0.72f),
+                                    RoundedCornerShape(8.dp),
+                                )
+                                .clickable { onCourseClick(visibleCourse) }
+                                .padding(2.dp),
+                            verticalArrangement = Arrangement.Top,
+                        ) {
                             Text(
-                                timeText,
-                                fontSize = 6.sp,
-                                color = SuesColors.MutedText2,
+                                visibleCourse.course,
+                                fontSize = 7.sp,
+                                lineHeight = 8.sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                        }
-                        Text(
-                            current.room,
-                            fontSize = 6.sp,
-                            color = SuesColors.MutedText,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (overlapping) {
+                            if (timeText.isNotBlank()) {
+                                Text(
+                                    timeText,
+                                    fontSize = 6.sp,
+                                    color = SuesColors.MutedText2,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                             Text(
-                                "${(rotationTick + rotationOffset) % entries.size + 1}/${entries.size}",
-                                modifier = Modifier.align(Alignment.End),
-                                color = SuesColors.Warning,
+                                visibleCourse.room,
                                 fontSize = 6.sp,
+                                color = SuesColors.MutedText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
+                            if (overlapping) {
+                                val position = entries.indexOf(visibleCourse) + 1
+                                Text(
+                                    "$position/${entries.size}",
+                                    modifier = Modifier.align(Alignment.End),
+                                    color = SuesColors.Warning,
+                                    fontSize = 6.sp,
+                                )
+                            }
                         }
                     }
                 }

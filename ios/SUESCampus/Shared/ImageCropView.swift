@@ -8,12 +8,12 @@ struct ImageCropRequest: Identifiable {
     let title: String
     let instruction: String
 
-    static func background(_ image: UIImage) -> ImageCropRequest {
+    static func background(_ image: UIImage, aspectRatio: CGFloat) -> ImageCropRequest {
         ImageCropRequest(
             image: image,
-            aspectRatio: 0.75,
+            aspectRatio: aspectRatio,
             title: "调整背景范围",
-            instruction: "拖动图片调整位置，双指缩放"
+            instruction: "裁切框比例固定；拖动图片调整位置，双指缩放"
         )
     }
 

@@ -149,10 +149,17 @@ struct ScheduleView: View {
                 TimelineView(.periodic(from: .now, by: 3)) { context in
                     let tick = Int(context.date.timeIntervalSince1970 / 3)
                     let index = (tick + block.weekday * 7 + block.startPeriod) % entries.count
-                    courseCell(
-                        entry: entries[index],
-                        position: "\(index + 1)/\(entries.count)"
-                    )
+                    ZStack {
+                        courseCell(
+                            entry: entries[index],
+                            position: "\(index + 1)/\(entries.count)"
+                        )
+                        .id(entries[index].id)
+                        .transition(
+                            .opacity.combined(with: .scale(scale: 0.97))
+                        )
+                    }
+                    .animation(.easeInOut(duration: 0.32), value: index)
                 }
             } else if let entry = entries.first {
                 courseCell(entry: entry, position: nil)
