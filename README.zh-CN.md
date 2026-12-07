@@ -112,8 +112,6 @@ iOS 构建需要 macOS/Xcode 或仓库中的 GitHub Actions，详见
   U净请求字段和订单解析参考；
 - [Calvin-LL/Reorderable](https://github.com/Calvin-LL/Reorderable)，
   Apache-2.0：Android 拖动排序；
-- [CanHub/Android-Image-Cropper](https://github.com/CanHub/Android-Image-Cropper)，
-  Apache-2.0：Android 图片裁切流程。
 
 精确上游提交、依赖版本和版权声明见[第三方来源][third-party]。
 

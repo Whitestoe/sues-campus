@@ -116,7 +116,6 @@ fun AppearancePage(
                             context = context,
                             inputUri = localUri,
                             themeId = draft.themePreset,
-                            fixAspectRatio = true,
                             aspectRatioX = configuration.screenWidthDp.coerceAtLeast(1),
                             aspectRatioY = configuration.screenHeightDp.coerceAtLeast(1),
                         )

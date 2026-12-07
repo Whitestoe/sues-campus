@@ -622,7 +622,6 @@ private fun WebShortcutDialog(
                             themeId = themeId,
                             title = "裁剪网站图标",
                             instruction = "拖动边框选择方形图标区域，双指可缩放图片",
-                            fixAspectRatio = true,
                             aspectRatioX = 1,
                             aspectRatioY = 1,
                             outputName = "cropped-shortcut-icon.png",

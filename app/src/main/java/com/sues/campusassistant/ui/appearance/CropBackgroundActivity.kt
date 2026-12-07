@@ -6,12 +6,10 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
-import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,34 +19,32 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
-import com.canhub.cropper.CropImageOptions
-import com.canhub.cropper.CropImageView
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import kotlin.math.roundToInt
 
 class CropBackgroundActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -64,7 +60,6 @@ class CropBackgroundActivity : ComponentActivity() {
         val title = intent?.getStringExtra(EXTRA_TITLE) ?: "调整背景范围"
         val instruction = intent?.getStringExtra(EXTRA_INSTRUCTION)
             ?: "裁切框比例固定；拖动图片调整位置，双指缩放图片"
-        val fixAspectRatio = intent?.getBooleanExtra(EXTRA_FIX_ASPECT_RATIO, false) == true
         val aspectRatioX = intent?.getIntExtra(EXTRA_ASPECT_RATIO_X, 1) ?: 1
         val aspectRatioY = intent?.getIntExtra(EXTRA_ASPECT_RATIO_Y, 1) ?: 1
         val outputName = intent?.getStringExtra(EXTRA_OUTPUT_NAME) ?: "cropped-background.png"
@@ -86,7 +81,6 @@ class CropBackgroundActivity : ComponentActivity() {
                     palette = palette,
                     title = title,
                     instruction = instruction,
-                    fixAspectRatio = fixAspectRatio,
                     aspectRatioX = aspectRatioX,
                     aspectRatioY = aspectRatioY,
                     onCropped = ::finishWithCroppedImage,
@@ -132,7 +126,6 @@ class CropBackgroundActivity : ComponentActivity() {
         private const val EXTRA_THEME_ID = "theme_id"
         private const val EXTRA_TITLE = "title"
         private const val EXTRA_INSTRUCTION = "instruction"
-        private const val EXTRA_FIX_ASPECT_RATIO = "fix_aspect_ratio"
         private const val EXTRA_ASPECT_RATIO_X = "aspect_ratio_x"
         private const val EXTRA_ASPECT_RATIO_Y = "aspect_ratio_y"
         private const val EXTRA_OUTPUT_NAME = "output_name"
@@ -143,7 +136,6 @@ class CropBackgroundActivity : ComponentActivity() {
             themeId: String,
             title: String = "调整背景范围",
             instruction: String = "裁切框比例固定；拖动图片调整位置，双指缩放图片",
-            fixAspectRatio: Boolean = false,
             aspectRatioX: Int = 1,
             aspectRatioY: Int = 1,
             outputName: String = "cropped-background.png",
@@ -153,7 +145,6 @@ class CropBackgroundActivity : ComponentActivity() {
                 .putExtra(EXTRA_THEME_ID, themeId)
                 .putExtra(EXTRA_TITLE, title)
                 .putExtra(EXTRA_INSTRUCTION, instruction)
-                .putExtra(EXTRA_FIX_ASPECT_RATIO, fixAspectRatio)
                 .putExtra(EXTRA_ASPECT_RATIO_X, aspectRatioX)
                 .putExtra(EXTRA_ASPECT_RATIO_Y, aspectRatioY)
                 .putExtra(EXTRA_OUTPUT_NAME, outputName)
@@ -166,29 +157,25 @@ private fun CropContent(
     palette: SemanticPalette,
     title: String,
     instruction: String,
-    fixAspectRatio: Boolean,
     aspectRatioX: Int,
     aspectRatioY: Int,
     onCropped: (Bitmap) -> Unit,
 ) {
     val context = LocalContext.current
-    var cropView by remember { mutableStateOf<CropImageView?>(null) }
-    var imageReady by remember { mutableStateOf(false) }
+    val cropState = rememberFixedImageCropperState(inputUri)
     var saving by remember { mutableStateOf(false) }
+    val aspectRatio = aspectRatioX.toFloat() / aspectRatioY.coerceAtLeast(1)
 
     fun crop() {
-        val view = cropView ?: return
+        if (!cropState.isReady) return
         saving = true
-        view.setOnCropImageCompleteListener { _, result ->
-            val bitmap = result.bitmap
-            if (!result.isSuccessful || bitmap == null) {
-                saving = false
-                Toast.makeText(context, "裁切失败，请重试", Toast.LENGTH_SHORT).show()
-            } else {
-                onCropped(bitmap)
-            }
+        val bitmap = cropState.crop()
+        if (bitmap == null) {
+            saving = false
+            Toast.makeText(context, "裁切失败，请重试", Toast.LENGTH_SHORT).show()
+        } else {
+            onCropped(bitmap)
         }
-        view.croppedImageAsync()
     }
 
     Column(
@@ -220,7 +207,7 @@ private fun CropContent(
             )
             Button(
                 onClick = ::crop,
-                enabled = imageReady && !saving,
+                enabled = cropState.isReady && !saving,
             ) {
                 Text(if (saving) "处理中…" else "完成", fontSize = 12.sp)
             }
@@ -236,48 +223,36 @@ private fun CropContent(
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f)
-                .padding(top = 10.dp)
-                .clip(RoundedCornerShape(20.dp))
-                .background(palette.surface)
-                .border(1.dp, palette.outline, RoundedCornerShape(20.dp)),
+                .padding(top = 10.dp),
         ) {
-            AndroidView(
+            FixedImageCropper(
+                state = cropState,
+                aspectRatio = aspectRatio,
+                palette = palette,
                 modifier = Modifier.fillMaxSize(),
-                factory = { viewContext ->
-                    CropImageView(viewContext).apply {
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                        )
-                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                        setCenterMoveEnabled(true)
-                        setFixedAspectRatio(fixAspectRatio)
-                        setImageCropOptions(
-                            CropImageOptions(
-                                canChangeCropWindow = false,
-                                guidelines = CropImageView.Guidelines.ON,
-                                scaleType = CropImageView.ScaleType.FIT_CENTER,
-                                fixAspectRatio = fixAspectRatio,
-                                aspectRatioX = aspectRatioX,
-                                aspectRatioY = aspectRatioY,
-                                initialCropWindowPaddingRatio = 0.12f,
-                                guidelinesColor = palette.accent.copy(alpha = 0.52f).toArgb(),
-                                borderLineColor = palette.accent.copy(alpha = 0.82f).toArgb(),
-                                borderCornerColor = palette.accent.toArgb(),
-                                backgroundColor = palette.surface.toArgb(),
-                            )
-                        )
-                        setOnSetImageUriCompleteListener { _, _, error ->
-                            imageReady = error == null
-                            if (error != null) {
-                                Toast.makeText(viewContext, "无法加载所选图片", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                        setImageUriAsync(inputUri)
-                        cropView = this
-                    }
-                },
             )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("缩放", color = palette.secondaryText, fontSize = 10.sp)
+            Slider(
+                value = cropState.scale,
+                onValueChange = cropState::updateScale,
+                valueRange = 1f..4f,
+                colors = SliderDefaults.colors(
+                    thumbColor = palette.accent,
+                    activeTrackColor = palette.accent,
+                    inactiveTrackColor = palette.outline,
+                ),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(horizontal = 10.dp),
+            )
+            Text("${(cropState.scale * 100).roundToInt()}%", color = palette.primaryText, fontSize = 10.sp)
         }
     }
 }

@@ -37,13 +37,6 @@ advice.
 - License: `Apache-2.0`
 - Use: Android drag-and-drop dependency version `3.1.0`; not linked on iOS.
 
-### CanHub/Android-Image-Cropper
-
-- Project: <https://github.com/CanHub/Android-Image-Cropper>
-- Version: Maven `4.7.0`
-- License: `Apache-2.0`
-- Use: Android crop workflow for user-selected appearance backgrounds.
-
 The iOS application is a platform-specific Swift implementation of the same
 product behavior as the Android application. It does not embed the Flutter UI
 or runtime from MySUES and does not link the Android-only Reorderable library.
@@ -69,7 +62,6 @@ and must remain with copies or substantial portions of the MIT-licensed work.
 | Material 3 | Managed by the Compose BOM | `Apache-2.0` |
 | OkHttp | `4.12.0` | `Apache-2.0` |
 | Calvin-LL/Reorderable | `3.1.0` | `Apache-2.0` |
-| CanHub Android Image Cropper | `4.7.0` | `Apache-2.0` |
 
 The complete Apache License 2.0 text is in
 [LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt).

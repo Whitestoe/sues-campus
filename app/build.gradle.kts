@@ -12,8 +12,8 @@ android {
         applicationId = "com.sues.campusassistant"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10_103_001
-        versionName = "1.1.3-test.1"
+        versionCode = 10_103_002
+        versionName = "1.1.3-test.2"
     }
 
     buildFeatures {
@@ -74,7 +74,6 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("sh.calvin.reorderable:reorderable:3.1.0")
-    implementation("com.vanniktech:android-image-cropper:4.7.0")
     debugImplementation("androidx.compose.ui:ui-tooling")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")

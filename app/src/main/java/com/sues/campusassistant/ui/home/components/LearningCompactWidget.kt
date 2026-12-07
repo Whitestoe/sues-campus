@@ -6,6 +6,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,89 +53,95 @@ fun LearningCompactWidget(
     val signIns = HomeWidgetSelectors.learningSignInCount(items, nowMillis)
     val exams = HomeWidgetSelectors.learningExamCount(items, nowMillis)
     val pending = homework + signIns + exams
-    val pastLabel = when (selected?.kind) {
-        LearningItemKind.HOMEWORK -> "已截止"
-        LearningItemKind.SIGN_IN -> "签到已结束"
-        LearningItemKind.EXAM -> "考试已开始"
-        null -> "已结束"
-    }
-    val (value, unit) = countdownParts(selected?.eventAt, nowMillis, pastLabel)
-    val deadlinePrefix = when (selected?.kind) {
-        LearningItemKind.HOMEWORK -> "截止"
-        LearningItemKind.SIGN_IN -> "结束"
-        LearningItemKind.EXAM -> "开始"
-        null -> "时间"
-    }
-    AtomicWidgetSurface(
-        title = "学习通",
-        badge = WidgetBadge(selected?.kind?.label ?: "待办 $pending"),
-        onClick = onClick,
-    ) {
-        if (selected == null) {
-            WidgetEmptyHint("暂无即将到期事项")
-        } else {
-            WidgetCompactLayout(
-                primary = {
-                    Text(
-                        selected.title,
-                        color = HomeWidgetTokens.PrimaryText,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                    )
-                    WidgetLine(
-                        selected.course,
-                        color = HomeWidgetTokens.SecondaryText,
-                        tertiary = true,
-                        maxLines = 1,
-                    )
-                },
-                secondary = {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.Bottom,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
+    Crossfade(
+        targetState = selected,
+        animationSpec = tween(durationMillis = 320),
+        label = "learning-widget-rotation",
+    ) { visible ->
+        val pastLabel = when (visible?.kind) {
+            LearningItemKind.HOMEWORK -> "已截止"
+            LearningItemKind.SIGN_IN -> "签到已结束"
+            LearningItemKind.EXAM -> "考试已开始"
+            null -> "已结束"
+        }
+        val (value, unit) = countdownParts(visible?.eventAt, nowMillis, pastLabel)
+        val deadlinePrefix = when (visible?.kind) {
+            LearningItemKind.HOMEWORK -> "截止"
+            LearningItemKind.SIGN_IN -> "结束"
+            LearningItemKind.EXAM -> "开始"
+            null -> "时间"
+        }
+        AtomicWidgetSurface(
+            title = "学习通",
+            badge = WidgetBadge(visible?.kind?.label ?: "待办 $pending"),
+            onClick = onClick,
+        ) {
+            if (visible == null) {
+                WidgetEmptyHint("暂无即将到期事项")
+            } else {
+                WidgetCompactLayout(
+                    primary = {
                         Text(
-                            value,
+                            visible.title,
                             color = HomeWidgetTokens.PrimaryText,
-                            fontSize = 22.sp,
-                            fontFamily = FontFamily.Serif,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
+                            maxLines = 2,
                         )
-                        if (unit.isNotBlank()) {
-                            Text(
-                                unit,
-                                color = HomeWidgetTokens.SecondaryText,
-                                fontSize = 10.sp,
-                                maxLines = 1,
-                            )
-                        }
-                    }
-                    WidgetLine(
-                        when (selected.kind) {
-                            LearningItemKind.HOMEWORK ->
-                                if (unit.isBlank()) "作业截止" else "后截止"
-                            LearningItemKind.SIGN_IN ->
-                                if (unit.isBlank()) "签到剩余" else "后结束"
-                            LearningItemKind.EXAM ->
-                                if (unit.isBlank()) "考试开始" else "后开考"
-                        },
-                        color = HomeWidgetTokens.Accent,
-                        tertiary = true,
-                        maxLines = 1,
-                    )
-                    selected.eventAt?.let { eventAt ->
                         WidgetLine(
-                            "$deadlinePrefix ${formatMonthDayTime(eventAt)}",
-                            color = HomeWidgetTokens.TertiaryText,
+                            visible.course,
+                            color = HomeWidgetTokens.SecondaryText,
                             tertiary = true,
                             maxLines = 1,
                         )
-                    }
-                },
-            )
+                    },
+                    secondary = {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.Bottom,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                value,
+                                color = HomeWidgetTokens.PrimaryText,
+                                fontSize = 22.sp,
+                                fontFamily = FontFamily.Serif,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                            )
+                            if (unit.isNotBlank()) {
+                                Text(
+                                    unit,
+                                    color = HomeWidgetTokens.SecondaryText,
+                                    fontSize = 10.sp,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                        WidgetLine(
+                            when (visible.kind) {
+                                LearningItemKind.HOMEWORK ->
+                                    if (unit.isBlank()) "作业截止" else "后截止"
+                                LearningItemKind.SIGN_IN ->
+                                    if (unit.isBlank()) "签到剩余" else "后结束"
+                                LearningItemKind.EXAM ->
+                                    if (unit.isBlank()) "考试开始" else "后开考"
+                            },
+                            color = HomeWidgetTokens.Accent,
+                            tertiary = true,
+                            maxLines = 1,
+                        )
+                        visible.eventAt?.let { eventAt ->
+                            WidgetLine(
+                                "$deadlinePrefix ${formatMonthDayTime(eventAt)}",
+                                color = HomeWidgetTokens.TertiaryText,
+                                tertiary = true,
+                                maxLines = 1,
+                            )
+                        }
+                    },
+                )
+            }
         }
     }
 }

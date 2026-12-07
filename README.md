@@ -120,8 +120,6 @@ Licensed under GNU GPL v3.0 using SPDX `GPL-3.0-only`. See [LICENSE][license],
   fields and order parsing references.
 - [Calvin-LL/Reorderable](https://github.com/Calvin-LL/Reorderable),
   Apache-2.0: Android drag-and-drop.
-- [CanHub/Android-Image-Cropper](https://github.com/CanHub/Android-Image-Cropper),
-  Apache-2.0: Android image-crop workflow.
 
 Exact revisions, dependency versions, and copyright notices are recorded in
 [THIRD_PARTY_NOTICES.md][third-party].

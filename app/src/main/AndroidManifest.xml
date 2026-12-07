@@ -33,11 +33,6 @@
         android:theme="@style/Theme.SuesCampus"
         android:usesCleartextTraffic="false">
         <activity
-            android:name="com.canhub.cropper.CropImageActivity"
-            android:exported="false"
-            android:theme="@style/Theme.AppCompat.DayNight"
-            tools:replace="android:exported" />
-        <activity
             android:name=".ui.appearance.CropBackgroundActivity"
             android:exported="false"
             android:theme="@style/Theme.SuesCampus" />

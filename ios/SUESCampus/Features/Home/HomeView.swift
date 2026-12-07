@@ -562,32 +562,37 @@ private struct LearningCompactHomeWidget: View {
             pastLabel: selected.map { learningPastLabel($0.kind) } ?? "已结束"
         )
 
-        SectionCard(title: "学习通", badge: selected?.kind.rawValue ?? "\(counts.total) 项") {
-            if let selected {
-                Text(selected.title)
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(AppTheme.textPrimary)
-                    .lineLimit(2)
-                Text(selected.course)
-                    .font(.caption2)
-                    .foregroundStyle(AppTheme.textSecondary)
-                    .lineLimit(1)
-                HStack(alignment: .firstTextBaseline, spacing: 4) {
-                    Text(countdown.value)
-                        .font(.system(size: 22, weight: .semibold, design: .serif))
+        ZStack {
+            SectionCard(title: "学习通", badge: selected?.kind.rawValue ?? "\(counts.total) 项") {
+                if let selected {
+                    Text(selected.title)
+                        .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(AppTheme.textPrimary)
-                    Text(countdown.unit)
-                        .font(.caption)
+                        .lineLimit(2)
+                    Text(selected.course)
+                        .font(.caption2)
                         .foregroundStyle(AppTheme.textSecondary)
+                        .lineLimit(1)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text(countdown.value)
+                            .font(.system(size: 22, weight: .semibold, design: .serif))
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Text(countdown.unit)
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+                    Text(learningDeadlineLabel(selected))
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.textTertiary)
+                        .lineLimit(1)
+                } else {
+                    EmptyHint(text: "暂无即将到期事项")
                 }
-                Text(learningDeadlineLabel(selected))
-                    .font(.caption2)
-                    .foregroundStyle(AppTheme.textTertiary)
-                    .lineLimit(1)
-            } else {
-                EmptyHint(text: "暂无即将到期事项")
             }
+            .id(selected?.id)
+            .transition(.opacity.combined(with: .scale(scale: 0.98)))
         }
+        .animation(.easeInOut(duration: 0.32), value: rotation)
         .task(id: candidates.map(\.id)) {
             rotation = 0
             guard candidates.count > 1 else { return }

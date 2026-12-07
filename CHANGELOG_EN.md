@@ -8,6 +8,7 @@
 
 - Background cropping is locked to the current display aspect ratio; users move and zoom the image inside a fixed crop frame
 - Overlapping schedule courses now crossfade during rotation
+- The home Chaoxing compact widget uses the same transition when rotating homework, check-ins, and exams
 
 ### iOS
 
@@ -18,6 +19,7 @@
 - The schedule now defaults to the current week, supports a whole-semester
   view, and rotates overlapping courses with details
 - Background crops now match the current display ratio, and schedule rotation uses a transition animation
+- The home Chaoxing compact widget uses the same fade transition during rotation
 
 ### Documentation
 
