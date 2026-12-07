@@ -4,12 +4,6 @@
 
 ## [Unreleased]
 
-### Android
-
-- Background cropping is locked to the current display aspect ratio; users move and zoom the image inside a fixed crop frame
-- Overlapping schedule courses now use a four-second card slide transition
-- The home Chaoxing compact widget uses the same card slide transition
-
 ### iOS
 
 - Added the six-theme system, component glass opacity, background blur, and in-app background/icon cropping
@@ -27,6 +21,25 @@
 - Removed internal research, page-design specifications, and handoff requirements
 - Updated the iOS installation guide with official LiveContainer + SideStore links and an Agent-assisted checklist
 - Added a bilingual documentation index and aligned README, release, and contribution navigation
+
+## [1.1.3] - 2026-12-07
+
+<!-- android-release-notes:start -->
+### Added
+
+- Background cropping now uses a fixed crop frame matched to the device display ratio
+- Toolbox includes a standalone rotation-animation test
+
+### Improved
+
+- Overlapping schedule courses rotate with a four-second card slide transition
+- The home Chaoxing compact widget uses the same rotation timing and transition
+- The full image can be moved, pinched, or adjusted with the zoom slider inside the crop frame
+
+### Fixed
+
+- Removed blank areas that appeared after moving the image inside the crop frame
+<!-- android-release-notes:end -->
 
 ## [1.1.2] - 2026-12-04
 

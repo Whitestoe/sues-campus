@@ -26,7 +26,7 @@ local-first app.
 
 | Platform | Status | Requirements |
 | --- | --- | --- |
-| Android | `1.1.2` stable | Android 8.0+ (API 26) |
+| Android | `1.1.3` stable | Android 8.0+ (API 26) |
 | iOS / iPadOS | `0.1.0` test | iOS 17+; LiveContainer + SideStore or Xcode signing |
 
 iOS remains a test release until real-device verification is complete.
@@ -133,9 +133,9 @@ Exact revisions, dependency versions, and copyright notices are recorded in
 [changelog]: CHANGELOG_EN.md
 [third-party]: THIRD_PARTY_NOTICES.md
 [license]: LICENSE
-[android-release]: https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.1.2
+[android-release]: https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.1.3
 [ios-release]: https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0
-[android-badge]: https://img.shields.io/badge/Android-1.1.2-3DDC84?logo=android&logoColor=white
+[android-badge]: https://img.shields.io/badge/Android-1.1.3-3DDC84?logo=android&logoColor=white
 [ios-badge]: https://img.shields.io/badge/iOS-0.1.0%20test-000000?logo=apple&logoColor=white
 [license-badge]: https://img.shields.io/badge/license-GPL--3.0--only-blue
 [platform-badge]: https://img.shields.io/badge/platform-Android%20%7C%20iOS-4C8BF5
