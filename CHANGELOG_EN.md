@@ -28,7 +28,6 @@
 ### Added
 
 - Background cropping now uses a fixed crop frame matched to the device display ratio
-- Toolbox includes a standalone rotation-animation test
 
 ### Improved
 
