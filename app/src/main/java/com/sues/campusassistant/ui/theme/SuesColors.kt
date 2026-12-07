@@ -6,7 +6,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import com.sues.campusassistant.ui.appearance.LocalAppearancePalette
-import com.sues.campusassistant.ui.appearance.LocalAppearanceSettings
 
 /** 兼容现有页面的语义色入口；实际颜色由应用级 Appearance CompositionLocal 提供。 */
 object SuesColors {
@@ -18,19 +17,31 @@ object SuesColors {
     val SurfaceTop: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.surfaceRaised
     val SurfaceVariant: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.surfaceVariant
     val CardAlt: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.cardAlt
+    val SurfaceContainerLowest: Color @Composable @ReadOnlyComposable
+        get() = LocalAppearancePalette.current.surfaceContainerLowest
+    val SurfaceContainerLow: Color @Composable @ReadOnlyComposable
+        get() = LocalAppearancePalette.current.surfaceContainerLow
+    val SurfaceContainer: Color @Composable @ReadOnlyComposable
+        get() = LocalAppearancePalette.current.surfaceContainer
+    val SurfaceContainerHigh: Color @Composable @ReadOnlyComposable
+        get() = LocalAppearancePalette.current.surfaceContainerHigh
+    val SurfaceContainerHighest: Color @Composable @ReadOnlyComposable
+        get() = LocalAppearancePalette.current.surfaceContainerHighest
+    val SurfaceDim: Color @Composable @ReadOnlyComposable get() = Background
+    val SurfaceBright: Color @Composable @ReadOnlyComposable get() = SurfaceTop
 
-    val CardBrush: Brush @Composable @ReadOnlyComposable get() {
-        val palette = LocalAppearancePalette.current
-        val opacity = LocalAppearanceSettings.current.widgetOpacity.coerceIn(0.65f, 1f)
-        return Brush.verticalGradient(
-            listOf(
-                palette.surfaceRaised.copy(alpha = opacity),
-                palette.surface.copy(alpha = opacity),
-            )
-        )
+    val CardBrush: Brush @Composable @ReadOnlyComposable get() =
+        surfaceSpec(SurfaceKind.SECTION_CARD).brush
+    val CardOutline: Color @Composable @ReadOnlyComposable get() {
+        val spec = surfaceSpec(SurfaceKind.SECTION_CARD)
+        return spec.outlineColor.copy(alpha = spec.outlineAlpha)
     }
-    val CardOutline: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.widgetOverlay
-    val CardShadow: Color @Composable @ReadOnlyComposable get() = Color.Black.copy(alpha = 0.60f)
+    val EntryBrush: Brush @Composable @ReadOnlyComposable get() =
+        surfaceSpec(SurfaceKind.ENTRY_TILE).brush
+    val EntryOutline: Color @Composable @ReadOnlyComposable get() {
+        val spec = surfaceSpec(SurfaceKind.ENTRY_TILE)
+        return spec.outlineColor.copy(alpha = spec.outlineAlpha)
+    }
 
     val Primary: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.accent
     val PrimaryDim: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.primaryDim
@@ -44,22 +55,21 @@ object SuesColors {
     val SecondaryText: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.secondaryText
     val TertiaryText: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.tertiaryText
     val MutedText: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.mutedText
-    val MutedText2: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.secondaryText
 
     val Success: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.success
-    val Notice: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.accentSecondary
+    val Notice: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.notice
     val Warning: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.warning
     val Error: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.error
 
     val Divider: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.divider
     val Outline: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.outline
     val OutlineVariant: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.divider
+    val Scrim: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.scrim
 
     val NavItem: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.navItem
     val NavItemDragging: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.surfaceVariant
     val NavActive: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.navActive
 
-    val AccentPurple: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.accentSecondary
     val AccentRed: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.error
     val NavInactive: Color @Composable @ReadOnlyComposable get() = LocalAppearancePalette.current.navInactive
 }

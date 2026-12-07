@@ -221,7 +221,10 @@ private struct PermissionTile: View {
             }
             .frame(maxWidth: .infinity, minHeight: 74, alignment: .leading)
             .padding(10)
-            .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 14))
+            .background(
+                AppTheme.surface,
+                in: RoundedRectangle(cornerRadius: DesignTokens.Radius.entryTile)
+            )
             .overlay {
                 RoundedRectangle(cornerRadius: 14)
                     .stroke(AppTheme.divider, lineWidth: 1)

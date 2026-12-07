@@ -9,13 +9,15 @@ import androidx.compose.ui.graphics.Color
 import com.sues.campusassistant.ui.appearance.AppearancePalettes
 import com.sues.campusassistant.ui.appearance.AppearanceSettings
 import com.sues.campusassistant.ui.appearance.SemanticPalette
+import com.sues.campusassistant.ui.appearance.ThemeMode
+import com.sues.campusassistant.ui.theme.SuesDesignTokens
+import com.sues.campusassistant.ui.theme.effectiveSurfaceOpacity
 
 @Immutable
 data class WidgetTheme(
     val surface: Color,
     val surfaceRaised: Color,
     val overlay: Color,
-    val shadow: Color,
     val title: Color,
     val primaryText: Color,
     val secondaryText: Color,
@@ -25,6 +27,8 @@ data class WidgetTheme(
     val warning: Color,
     val error: Color,
     val notice: Color,
+    val hairline: Color,
+    val topHighlight: Color,
 ) {
     val cardBrush: Brush get() = Brush.verticalGradient(listOf(surfaceRaised, surface))
 }
@@ -37,12 +41,18 @@ fun widgetTheme(
     palette: SemanticPalette,
     settings: AppearanceSettings,
 ): WidgetTheme {
-    val opacity = effectiveWidgetOpacity(settings)
+    val opacity = effectiveSurfaceOpacity(settings, palette.mode)
+    val isLight = palette.mode == ThemeMode.LIGHT
+    // 结构描边始终使用中性边框，避免石墨主题出现蓝色组件边框。
+    val overlay = if (isLight) {
+        palette.widgetBorder
+    } else {
+        palette.widgetBorder.copy(alpha = SuesDesignTokens.Opacity.Hairline)
+    }
     return WidgetTheme(
         surface = palette.widgetSurface.copy(alpha = opacity),
         surfaceRaised = palette.surfaceRaised.copy(alpha = opacity),
-        overlay = palette.widgetOverlay,
-        shadow = Color.Black.copy(alpha = 0.55f),
+        overlay = overlay,
         title = palette.secondaryText,
         primaryText = palette.primaryText,
         secondaryText = palette.secondaryText,
@@ -51,12 +61,16 @@ fun widgetTheme(
         success = palette.success,
         warning = palette.warning,
         error = palette.error,
-        notice = palette.accentSecondary,
+        notice = palette.notice,
+        hairline = palette.hairline,
+        topHighlight = palette.hairline.copy(
+            alpha = if (isLight) {
+                SuesDesignTokens.Opacity.TopHighlightLight
+            } else {
+                SuesDesignTokens.Opacity.TopHighlight
+            },
+        ),
     )
-}
-
-fun effectiveWidgetOpacity(settings: AppearanceSettings): Float {
-    return settings.widgetOpacity.coerceIn(0.65f, 1f)
 }
 
 @Composable

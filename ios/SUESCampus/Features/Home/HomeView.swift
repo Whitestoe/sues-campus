@@ -4,14 +4,17 @@ import UniformTypeIdentifiers
 struct HomeView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showingPicker = false
     @State private var draggingWidget: HomeWidgetKind?
+    @State private var dropTarget: HomeWidgetKind?
     @State private var now = Date()
 
     var body: some View {
         GeometryReader { proxy in
             let columns = adaptiveColumns(for: proxy.size.width)
-            let contentWidth = max(0, proxy.size.width - 32)
+            let pagePadding = DesignTokens.Space.pagePadding(width: proxy.size.width)
+            let contentWidth = max(0, proxy.size.width - pagePadding * 2)
             let cardHeight = widgetCardHeight(contentWidth: contentWidth, columns: columns)
             ScrollView {
                 VStack(spacing: 12) {
@@ -26,7 +29,14 @@ struct HomeView: View {
                     Spacer()
                     if !store.homeEditing {
                         Button("布局") {
-                            withAnimation(.snappy) {
+                            withAnimation(
+                                reduceMotion
+                                    ? nil
+                                    : .timingCurve(
+                                        0.2, 0, 0, 1,
+                                        duration: DesignTokens.Motion.standard
+                                    )
+                            ) {
                                 store.homeEditing = true
                             }
                         }
@@ -78,6 +88,7 @@ struct HomeView: View {
                                 },
                                 finish: {
                                     draggingWidget = nil
+                                    dropTarget = nil
                                 }
                             )
                         )
@@ -88,7 +99,7 @@ struct HomeView: View {
                 }
 
             }
-            .padding(16)
+            .padding(pagePadding)
             .padding(.bottom, 24)
             }
         }
@@ -106,7 +117,14 @@ struct HomeView: View {
                     .tint(AppTheme.accent)
 
                     Button {
-                        withAnimation(.snappy) {
+                        withAnimation(
+                            reduceMotion
+                                ? nil
+                                : .timingCurve(
+                                    0.2, 0, 0, 1,
+                                    duration: DesignTokens.Motion.standard
+                                )
+                        ) {
                             store.homeEditing = false
                         }
                     } label: {
@@ -147,8 +165,8 @@ struct HomeView: View {
     }
 
     private func adaptiveColumns(for width: CGFloat) -> Int {
-        if width >= 900 { return 4 }
-        if width >= 700 { return 3 }
+        if width >= 840 { return 4 }
+        if width >= 600 { return 3 }
         return 2
     }
 
@@ -161,11 +179,11 @@ struct HomeView: View {
         )
         let base: CGFloat
         if cellWidth < 150 {
-            base = 216
+            base = 224
         } else if cellWidth < 190 {
-            base = 204
+            base = 212
         } else {
-            base = 188
+            base = 196
         }
         let extra: CGFloat
         switch dynamicTypeSize {
@@ -248,11 +266,22 @@ struct HomeView: View {
                 .accessibilityLabel("删除\(widget.title)组件")
             }
         }
+        .overlay {
+            if store.homeEditing && dropTarget == widget {
+                RoundedRectangle(cornerRadius: DesignTokens.Radius.card)
+                    .stroke(
+                        AppTheme.accent,
+                        style: StrokeStyle(lineWidth: 2, dash: [6, 4])
+                    )
+                    .allowsHitTesting(false)
+            }
+        }
 
         if store.homeEditing {
             cell
                 .onDrag {
                     draggingWidget = widget
+                    dropTarget = nil
                     return NSItemProvider(object: widget.rawValue as NSString)
                 }
                 .onDrop(
@@ -260,11 +289,13 @@ struct HomeView: View {
                     delegate: HomeWidgetDropDelegate(
                         target: widget,
                         source: { draggingWidget },
+                        setTarget: { dropTarget = $0 },
                         move: { source, target in
                             store.moveWidget(from: source, to: target)
                         },
                         finish: {
                             draggingWidget = nil
+                            dropTarget = nil
                         }
                     )
                 )
@@ -288,20 +319,24 @@ struct HomeView: View {
 private struct HomeWidgetDropDelegate: DropDelegate {
     let target: HomeWidgetKind
     let source: () -> HomeWidgetKind?
+    let setTarget: (HomeWidgetKind?) -> Void
     let move: (HomeWidgetKind, HomeWidgetKind) -> Void
     let finish: () -> Void
 
     func dropEntered(info: DropInfo) {
         guard let source = source(), source != target else { return }
+        setTarget(target)
         move(source, target)
     }
 
     func performDrop(info: DropInfo) -> Bool {
+        setTarget(nil)
         finish()
         return true
     }
 
     func dropExited(info: DropInfo) {
+        setTarget(nil)
         if source() == nil {
             finish()
         }
@@ -334,12 +369,32 @@ struct WidgetContentView: View {
         AppTheme.accent(for: widget.category)
     }
 
+    private var gpaText: String {
+        store.snapshot.evaluatedScores.isEmpty
+            ? "—"
+            : String(format: "%.3f", store.snapshot.gpa)
+    }
+
     var body: some View {
         switch widget {
         case .nextClassCompact:
-            SectionCard(title: widget.title, badge: "下一件") {
+            SectionCard(title: widget.title, badge: "近期") {
                 if let (course, start) = store.snapshot.nextCourse(after: now) {
-                    MetricText(value: Formatters.relative(start, pastLabel: "上课中"), caption: course.name)
+                    let countdown = Formatters.countdownParts(
+                        start,
+                        now: now,
+                        pastLabel: "上课中"
+                    )
+                    MetricText(
+                        value: countdown.value,
+                        caption: countdown.unit.isEmpty
+                            ? "上课中"
+                            : "\(countdown.unit)后开课"
+                    )
+                    Text(course.name)
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .lineLimit(2)
                     Text("\(course.room) · \(course.startTime)–\(course.endTime)")
                         .font(.caption)
                         .foregroundStyle(accent)
@@ -349,12 +404,26 @@ struct WidgetContentView: View {
                 }
             }
         case .nextClassWide:
-            SectionCard(title: widget.title, badge: "15 分钟前提醒") {
+            SectionCard(title: widget.title, badge: "近期") {
                 if let (course, start) = store.snapshot.nextCourse(after: now) {
                     HStack(spacing: 12) {
-                        MetricText(value: Formatters.relative(start, pastLabel: "上课中"), caption: course.name)
+                        let countdown = Formatters.countdownParts(
+                            start,
+                            now: now,
+                            pastLabel: "上课中"
+                        )
+                        MetricText(
+                            value: countdown.value,
+                            caption: countdown.unit.isEmpty
+                                ? "上课中"
+                                : "\(countdown.unit)后开课",
+                            wide: true
+                        )
                             .frame(maxWidth: .infinity, alignment: .leading)
                         VStack(alignment: .leading, spacing: 5) {
+                            Text(course.name)
+                                .font(.caption.weight(.semibold))
+                                .lineLimit(2)
                             Label(course.startTime, systemImage: "clock")
                             Label(course.room, systemImage: "mappin.and.ellipse")
                             Text(course.teacher)
@@ -382,7 +451,12 @@ struct WidgetContentView: View {
         case .campusCardWide:
             SectionCard(title: widget.title, badge: "近期交易") {
                 HStack {
-                    MetricText(value: money(store.snapshot.card.balance), caption: "余额 · 元", color: AppTheme.textPrimary)
+                    MetricText(
+                        value: money(store.snapshot.card.balance),
+                        caption: "余额 · 元",
+                        color: AppTheme.textPrimary,
+                        wide: true
+                    )
                     Spacer()
                     VStack(alignment: .trailing, spacing: 5) {
                         ForEach(store.snapshot.card.transactions.prefix(2)) { item in
@@ -409,7 +483,8 @@ struct WidgetContentView: View {
                     HStack(spacing: 12) {
                         MetricText(
                             value: countdown.value,
-                            caption: countdown.unit
+                            caption: countdown.unit,
+                            wide: true
                         )
                             .frame(maxWidth: .infinity, alignment: .leading)
                         VStack(alignment: .leading, spacing: 5) {
@@ -430,7 +505,20 @@ struct WidgetContentView: View {
         case .examCompact:
             SectionCard(title: widget.title, badge: "\(store.snapshot.exams.filter { $0.startAt > now }.count) 场") {
                 if let exam = store.nextExam(now: now) {
-                    MetricText(value: Formatters.relative(exam.startAt, pastLabel: "考试已开始"), caption: exam.course)
+                    let countdown = Formatters.countdownParts(
+                        exam.startAt,
+                        now: now,
+                        pastLabel: "考试已开始"
+                    )
+                    MetricText(
+                        value: countdown.value,
+                        caption: countdown.unit.isEmpty
+                            ? "考试已开始"
+                            : "\(countdown.unit)后开考"
+                    )
+                    Text(exam.course)
+                        .font(.callout.weight(.semibold))
+                        .lineLimit(2)
                     Text("\(exam.type) · \(exam.location)")
                         .font(.caption)
                         .foregroundStyle(accent)
@@ -443,9 +531,21 @@ struct WidgetContentView: View {
             SectionCard(title: widget.title, badge: store.nextExam(now: now)?.type) {
                 if let exam = store.nextExam(now: now) {
                     HStack {
-                        MetricText(value: Formatters.relative(exam.startAt, pastLabel: "考试已开始"), caption: exam.course)
+                        let countdown = Formatters.countdownParts(
+                            exam.startAt,
+                            now: now,
+                            pastLabel: "考试已开始"
+                        )
+                        MetricText(
+                            value: countdown.value,
+                            caption: countdown.unit.isEmpty
+                                ? "考试已开始"
+                                : "\(countdown.unit)后开考",
+                            wide: true
+                        )
                         Spacer()
                         VStack(alignment: .trailing, spacing: 5) {
+                            Text(exam.course).lineLimit(2)
                             Text(Formatters.dateTime.string(from: exam.startAt))
                             Text(exam.location)
                         }
@@ -458,7 +558,7 @@ struct WidgetContentView: View {
             }
         case .gradesCompact:
             SectionCard(title: widget.title, badge: "本学期") {
-                MetricText(value: String(format: "%.3f", store.snapshot.gpa), caption: "GPA")
+                MetricText(value: gpaText, caption: "GPA")
                 Text("\(store.snapshot.evaluatedScores.count) 门 · \(String(format: "%.1f", store.snapshot.evaluatedCredits)) 学分")
                     .font(.caption)
                     .foregroundStyle(accent)
@@ -466,7 +566,11 @@ struct WidgetContentView: View {
         case .gradesWide:
             SectionCard(title: widget.title, badge: "本学期") {
                 HStack {
-                    MetricText(value: String(format: "%.3f", store.snapshot.gpa), caption: "GPA")
+                    MetricText(
+                        value: gpaText,
+                        caption: "GPA",
+                        wide: true
+                    )
                     Spacer()
                     VStack(alignment: .trailing, spacing: 5) {
                         if let best = store.snapshot.evaluatedScores.max(by: { $0.gradePoint < $1.gradePoint }) {
@@ -481,7 +585,7 @@ struct WidgetContentView: View {
                 }
             }
         case .ujingCompact:
-            SectionCard(title: widget.title, badge: store.snapshot.runningLaundry == nil ? "本月" : "运行中") {
+            SectionCard(title: widget.title, badge: store.snapshot.runningLaundry == nil ? "最近" : "运行中") {
                 if let order = store.snapshot.runningLaundry {
                     MetricText(
                         value: countdown(order.estimatedEnd),
@@ -493,10 +597,14 @@ struct WidgetContentView: View {
                         .foregroundStyle(accent)
                         .lineLimit(1)
                 } else {
-                    MetricText(value: money(store.thisMonthLaundrySpend), caption: "本月花费 · 元")
-                    Text("\(store.snapshot.laundry.count) 条近 30 天记录")
+                    let latest = store.snapshot.laundry.max(by: { $0.createdAt < $1.createdAt })
+                    MetricText(
+                        value: latest?.kind.rawValue ?? "无记录",
+                        caption: latest?.title ?? "最近一次使用"
+                    )
+                    Text(latest.map { Formatters.dateTime.string(from: $0.createdAt) } ?? "登录后同步 U净记录")
                         .font(.caption)
-                        .foregroundStyle(accent)
+                        .foregroundStyle(latest == nil ? AppTheme.gold : accent)
                 }
             }
         case .ujingWide:
@@ -506,10 +614,15 @@ struct WidgetContentView: View {
                         MetricText(
                             value: countdown(order.estimatedEnd),
                             caption: "\(order.kind.rawValue)剩余",
-                            color: AppTheme.success
+                            color: AppTheme.success,
+                            wide: true
                         )
                     } else {
-                        MetricText(value: money(store.thisMonthLaundrySpend), caption: "本月花费 · 元")
+                        MetricText(
+                            value: money(store.thisMonthLaundrySpend),
+                            caption: "本月花费 · 元",
+                            wide: true
+                        )
                     }
                     Spacer()
                     VStack(alignment: .trailing, spacing: 5) {
@@ -547,6 +660,7 @@ struct WidgetContentView: View {
 
 private struct LearningCompactHomeWidget: View {
     @EnvironmentObject private var store: AppStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let now: Date
     @State private var rotation = 0
 
@@ -565,6 +679,12 @@ private struct LearningCompactHomeWidget: View {
         ZStack {
             SectionCard(title: "学习通", badge: selected?.kind.rawValue ?? "\(counts.total) 项") {
                 if let selected {
+                    MetricText(
+                        value: countdown.value,
+                        caption: countdown.unit.isEmpty
+                            ? selected.kind.rawValue
+                            : "\(countdown.unit)后\(selected.kind == .homework ? "截止" : "到期")"
+                    )
                     Text(selected.title)
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(AppTheme.textPrimary)
@@ -573,14 +693,6 @@ private struct LearningCompactHomeWidget: View {
                         .font(.caption2)
                         .foregroundStyle(AppTheme.textSecondary)
                         .lineLimit(1)
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text(countdown.value)
-                            .font(.system(size: 22, weight: .semibold, design: .serif))
-                            .foregroundStyle(AppTheme.textPrimary)
-                        Text(countdown.unit)
-                            .font(.caption)
-                            .foregroundStyle(AppTheme.textSecondary)
-                    }
                     Text(learningDeadlineLabel(selected))
                         .font(.caption2)
                         .foregroundStyle(AppTheme.textTertiary)
@@ -590,9 +702,14 @@ private struct LearningCompactHomeWidget: View {
                 }
             }
             .id(selected?.id)
-            .transition(RotationMotion.transition)
+            .transition(RotationMotion.transition(reduceMotion: reduceMotion))
         }
-        .animation(.easeInOut(duration: RotationMotion.duration), value: rotation)
+        .animation(
+            reduceMotion
+                ? nil
+                : .timingCurve(0.2, 0, 0, 1, duration: RotationMotion.duration),
+            value: rotation
+        )
         .task(id: candidates.map(\.id)) {
             rotation = 0
             guard candidates.count > 1 else { return }
@@ -633,6 +750,7 @@ private struct WidgetPickerView: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         NavigationStack {
@@ -664,7 +782,14 @@ private struct WidgetPickerView: View {
                                     widget: widget,
                                     added: store.homeWidgets.contains(widget)
                                 ) {
-                                    withAnimation(.snappy) {
+                                    withAnimation(
+                                        reduceMotion
+                                            ? nil
+                                            : .timingCurve(
+                                                0.2, 0, 0, 1,
+                                                duration: DesignTokens.Motion.appear
+                                            )
+                                    ) {
                                         store.addWidget(widget)
                                     }
                                 }
@@ -678,7 +803,14 @@ private struct WidgetPickerView: View {
                                 widget: widget,
                                 added: store.homeWidgets.contains(widget)
                             ) {
-                                withAnimation(.snappy) {
+                                withAnimation(
+                                    reduceMotion
+                                        ? nil
+                                        : .timingCurve(
+                                            0.2, 0, 0, 1,
+                                            duration: DesignTokens.Motion.appear
+                                        )
+                                ) {
                                     store.addWidget(widget)
                                 }
                             }
@@ -703,6 +835,7 @@ private struct WidgetPickerView: View {
 
 private struct WidgetPickerCard: View {
     @EnvironmentObject private var appearance: AppearanceStore
+    @Environment(\.colorScheme) private var colorScheme
     let widget: HomeWidgetKind
     let added: Bool
     let action: () -> Void
@@ -712,7 +845,7 @@ private struct WidgetPickerCard: View {
             VStack(alignment: .leading, spacing: 7) {
                 WidgetContentView(widget: widget, now: Date())
                     .homeWidgetCategory(widget.category)
-                    .frame(height: widget.span == .wide ? 164 : 202)
+                    .frame(height: widget.span == .wide ? 196 : 212)
                     .allowsHitTesting(false)
 
                 HStack {
@@ -725,12 +858,29 @@ private struct WidgetPickerCard: View {
                 }
             }
             .padding(8)
-            .background(
-                AppTheme.surface.opacity(appearanceOpacity),
-                in: RoundedRectangle(cornerRadius: 18)
-            )
+            .background {
+                let mode = appearance.settings.appearanceMode.themeMode(
+                    systemDark: colorScheme == .dark
+                )
+                let palette = AppPalette.resolve(appearance.settings, mode: mode)
+                let spec = surfaceSpec(
+                    .entryTile,
+                    appearance: appearance,
+                    palette: palette,
+                    mode: mode
+                )
+                RoundedRectangle(cornerRadius: spec.cornerRadius)
+                    .fill(
+                        LinearGradient(
+                            colors: spec.colors,
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    .opacity(spec.surfaceOpacity)
+            }
             .overlay {
-                RoundedRectangle(cornerRadius: 18)
+                RoundedRectangle(cornerRadius: DesignTokens.Radius.entryTile)
                     .stroke(added ? AppTheme.success : AppTheme.divider, lineWidth: 1)
             }
         }
@@ -738,9 +888,5 @@ private struct WidgetPickerCard: View {
         .disabled(added)
         .opacity(added ? 0.62 : 1)
         .accessibilityLabel("\(widget.title)，\(widget.span == .wide ? "整行组件" : "半屏组件")")
-    }
-
-    private var appearanceOpacity: Double {
-        appearance.settings.backgroundMode == .IMAGE ? 0.88 : 0.96
     }
 }

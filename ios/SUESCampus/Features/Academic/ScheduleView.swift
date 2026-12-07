@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ScheduleView: View {
     @EnvironmentObject private var store: AppStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scope: CourseScheduleScope = .currentWeek
     @State private var selectedCourse: CourseEntry?
 
@@ -157,10 +158,12 @@ struct ScheduleView: View {
                             position: "\(index + 1)/\(entries.count)"
                         )
                         .id(entries[index].id)
-                        .transition(RotationMotion.transition)
+                        .transition(RotationMotion.transition(reduceMotion: reduceMotion))
                     }
                     .animation(
-                        .easeInOut(duration: RotationMotion.duration),
+                        reduceMotion
+                            ? nil
+                            : .timingCurve(0.2, 0, 0, 1, duration: RotationMotion.duration),
                         value: index
                     )
                 }
@@ -195,7 +198,16 @@ struct ScheduleView: View {
         .foregroundStyle(AppTheme.textPrimary)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .padding(6)
-        .background(AppTheme.accent.opacity(0.16))
+        .background(AppTheme.surface)
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(AppTheme.accent.opacity(0.12))
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .overlay {
+            RoundedRectangle(cornerRadius: 8)
+                .stroke(AppTheme.accent.opacity(0.72), lineWidth: 1)
+        }
         .contentShape(Rectangle())
         .onTapGesture {
             selectedCourse = entry

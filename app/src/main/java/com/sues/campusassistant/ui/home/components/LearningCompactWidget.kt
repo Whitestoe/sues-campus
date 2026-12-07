@@ -7,15 +7,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sues.campusassistant.model.LearningItem
 import com.sues.campusassistant.model.LearningItemKind
@@ -26,6 +19,7 @@ import com.sues.campusassistant.ui.home.countdownParts
 import com.sues.campusassistant.ui.home.formatMonthDayTime
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
 import com.sues.campusassistant.ui.motion.ROTATION_INTERVAL_MS
+import com.sues.campusassistant.ui.motion.rememberReduceMotion
 import com.sues.campusassistant.ui.motion.rotationCardTransform
 import kotlinx.coroutines.delay
 
@@ -54,9 +48,10 @@ fun LearningCompactWidget(
     val signIns = HomeWidgetSelectors.learningSignInCount(items, nowMillis)
     val exams = HomeWidgetSelectors.learningExamCount(items, nowMillis)
     val pending = homework + signIns + exams
+    val reduceMotion = rememberReduceMotion()
     AnimatedContent(
         targetState = selected,
-        transitionSpec = { rotationCardTransform() },
+        transitionSpec = { rotationCardTransform(reduceMotion) },
         label = "learning-widget-rotation",
     ) { visible ->
         val pastLabel = when (visible?.kind) {
@@ -82,43 +77,32 @@ fun LearningCompactWidget(
             } else {
                 WidgetCompactLayout(
                     primary = {
+                        WidgetPrimaryValue(
+                            value = value,
+                            caption = when (visible.kind) {
+                                LearningItemKind.HOMEWORK ->
+                                    if (unit.isBlank()) "作业截止" else "${unit}后截止"
+                                LearningItemKind.SIGN_IN ->
+                                    if (unit.isBlank()) "签到剩余" else "${unit}后结束"
+                                LearningItemKind.EXAM ->
+                                    if (unit.isBlank()) "考试开始" else "${unit}后开考"
+                            },
+                            valueColor = HomeWidgetTokens.Warning,
+                        )
                         Text(
                             visible.title,
                             color = HomeWidgetTokens.PrimaryText,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 2,
                         )
+                    },
+                    secondary = {
                         WidgetLine(
                             visible.course,
                             color = HomeWidgetTokens.SecondaryText,
-                            tertiary = true,
-                            maxLines = 1,
+                            maxLines = 2,
                         )
-                    },
-                    secondary = {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text(
-                                value,
-                                color = HomeWidgetTokens.PrimaryText,
-                                fontSize = 22.sp,
-                                fontFamily = FontFamily.Serif,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                            )
-                            if (unit.isNotBlank()) {
-                                Text(
-                                    unit,
-                                    color = HomeWidgetTokens.SecondaryText,
-                                    fontSize = 10.sp,
-                                    maxLines = 1,
-                                )
-                            }
-                        }
                         WidgetLine(
                             when (visible.kind) {
                                 LearningItemKind.HOMEWORK ->
@@ -133,11 +117,9 @@ fun LearningCompactWidget(
                             maxLines = 1,
                         )
                         visible.eventAt?.let { eventAt ->
-                            WidgetLine(
+                            TimeAnchorChip(
                                 "$deadlinePrefix ${formatMonthDayTime(eventAt)}",
-                                color = HomeWidgetTokens.TertiaryText,
-                                tertiary = true,
-                                maxLines = 1,
+                                color = HomeWidgetTokens.Warning,
                             )
                         }
                     },

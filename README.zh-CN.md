@@ -23,7 +23,7 @@
 
 | 平台 | 状态 | 要求 |
 | --- | --- | --- |
-| Android | `1.1.3` 正式版 | Android 8.0+（API 26） |
+| Android | `1.2.0` 正式版 | Android 8.0+（API 26） |
 | iOS / iPadOS | `0.1.0` 测试版 | iOS 17+；LiveContainer + SideStore 或 Xcode 签名 |
 
 iOS 在完成真机验证前继续标记为测试版。当前免费签名分发无法保证 App Group
@@ -124,9 +124,9 @@ iOS 构建需要 macOS/Xcode 或仓库中的 GitHub Actions，详见
 [changelog]: CHANGELOG.md
 [third-party]: THIRD_PARTY_NOTICES.md
 [license]: LICENSE
-[android-release]: https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.1.3
+[android-release]: https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.2.0
 [ios-release]: https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.1.0
-[android-badge]: https://img.shields.io/badge/Android-1.1.3-3DDC84?logo=android&logoColor=white
+[android-badge]: https://img.shields.io/badge/Android-1.2.0-3DDC84?logo=android&logoColor=white
 [ios-badge]: https://img.shields.io/badge/iOS-0.1.0%20test-000000?logo=apple&logoColor=white
 [license-badge]: https://img.shields.io/badge/license-GPL--3.0--only-blue
 [platform-badge]: https://img.shields.io/badge/platform-Android%20%7C%20iOS-4C8BF5

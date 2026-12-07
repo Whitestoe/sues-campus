@@ -12,21 +12,21 @@ import androidx.compose.ui.unit.sp
 object HomeWidgetTokens {
     val ScreenPadding = 16.dp
     val GridGap = 12.dp
-    val CardPadding = 14.dp
-    val CardRadius = 22.dp
-    val HeaderHeight = 24.dp
-    val ActionHeight = 32.dp
-    val RemoveTouchSize = 32.dp
-    val WidePrimaryFraction = 0.55f
+    val CardPadding = 12.dp
+    val CardRadius = 24.dp
+    val HeaderHeight = 20.dp
+    val ActionHeight = 44.dp
+    val RemoveTouchSize = 44.dp
+    val WidePrimaryFraction = 0.60f
 
-    val TitleSize = 12.sp
-    val BadgeSize = 10.sp
-    val PrimaryValueSize = 28.sp
-    val PrimaryWideValueSize = 32.sp
-    val PrimaryUnitSize = 11.sp
-    val SecondarySize = 11.sp
-    val TertiarySize = 10.sp
-    val ActionTextSize = 11.sp
+    val TitleSize = 13.sp
+    val BadgeSize = 12.sp
+    val PrimaryValueSize = 30.sp
+    val PrimaryWideValueSize = 34.sp
+    val PrimaryUnitSize = 13.sp
+    val SecondarySize = 13.sp
+    val TertiarySize = 12.sp
+    val ActionTextSize = 13.sp
 
     fun columnsFor(width: Dp): Int = when {
         width >= 840.dp -> 4
@@ -36,17 +36,16 @@ object HomeWidgetTokens {
 
     fun heightForContentWidth(width: Dp, fontScale: Float): Dp {
         val base = when {
-            width < 150.dp -> 216.dp
-            width < 190.dp -> 204.dp
-            else -> 188.dp
+            width < 150.dp -> 224.dp
+            width < 190.dp -> 212.dp
+            else -> 196.dp
         }
-        val extraForFontScale = ((fontScale - 1f).coerceAtLeast(0f) * 64f).dp
+        val extraForFontScale = ((fontScale - 1f).coerceAtLeast(0f) * 72f).dp
         return base + extraForFontScale
     }
 
     val CardBrush: Brush @Composable @ReadOnlyComposable get() = LocalWidgetTheme.current.cardBrush
     val CardOutline: Color @Composable @ReadOnlyComposable get() = LocalWidgetTheme.current.overlay
-    val ShadowColor: Color @Composable @ReadOnlyComposable get() = LocalWidgetTheme.current.shadow
 
     val HeaderAccentWidth = 3.dp
     val HeaderAccentHeight = 11.dp
@@ -60,6 +59,8 @@ object HomeWidgetTokens {
     val Warning: Color @Composable @ReadOnlyComposable get() = LocalWidgetTheme.current.warning
     val Error: Color @Composable @ReadOnlyComposable get() = LocalWidgetTheme.current.error
     val Notice: Color @Composable @ReadOnlyComposable get() = LocalWidgetTheme.current.notice
+    val topHighlightColor: Color @Composable @ReadOnlyComposable get() =
+        LocalWidgetTheme.current.topHighlight
     val PlaceholderFill: Color @Composable @ReadOnlyComposable get() = LocalWidgetTheme.current.notice.copy(alpha = 0.14f)
     val PlaceholderIdleFill: Color @Composable @ReadOnlyComposable get() = LocalWidgetTheme.current.surface.copy(alpha = 0.12f)
     val PlaceholderBorder: Color @Composable @ReadOnlyComposable get() = LocalWidgetTheme.current.notice

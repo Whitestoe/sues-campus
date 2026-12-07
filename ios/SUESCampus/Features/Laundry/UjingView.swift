@@ -2,7 +2,7 @@ import SwiftUI
 
 struct UjingView: View {
     @EnvironmentObject private var store: AppStore
-    @State private var selectedKind: LaundryKind?
+    @State private var selectedKind: LaundryKind = .wash
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -32,12 +32,12 @@ struct UjingView: View {
                     }
 
                     Picker("分类", selection: $selectedKind) {
-                        Text("全部").tag(LaundryKind?.none)
                         ForEach(LaundryKind.allCases, id: \.self) { kind in
-                            Text(kind.rawValue).tag(Optional(kind))
+                            Text(kind.rawValue).tag(kind)
                         }
                     }
                     .pickerStyle(.segmented)
+                    .tint(AppTheme.accent)
 
                     ForEach(filteredRecords) { record in
                         SectionCard(title: record.kind.rawValue, badge: money(record.amount)) {
@@ -80,7 +80,7 @@ struct UjingView: View {
     private var filteredRecords: [LaundryRecord] {
         let cutoff = Date().addingTimeInterval(-30 * 86_400)
         return store.snapshot.laundry
-            .filter { $0.createdAt >= cutoff && (selectedKind == nil || $0.kind == selectedKind) }
+            .filter { $0.createdAt >= cutoff && $0.kind == selectedKind }
             .sorted { $0.createdAt > $1.createdAt }
     }
 

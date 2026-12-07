@@ -29,6 +29,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,6 +49,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
@@ -61,6 +63,11 @@ import com.sues.campusassistant.ui.home.HomeWidgetRenderer
 import com.sues.campusassistant.ui.home.model.HomeWidgetId
 import com.sues.campusassistant.ui.home.model.HomeWidgetRenderMode
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
+import com.sues.campusassistant.ui.theme.SuesDesignTokens
+import com.sues.campusassistant.ui.theme.SuesColors
+import com.sues.campusassistant.ui.theme.SurfaceKind
+import com.sues.campusassistant.ui.theme.currentThemeMode
+import com.sues.campusassistant.ui.theme.surfaceSpec
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -84,8 +91,9 @@ fun AppearancePage(
     val normalizedSettings = remember(settings) { settings.normalized() }
     var draft by remember(settings) { mutableStateOf(settings.simplifiedForEditor()) }
     var preparingImage by remember { mutableStateOf(false) }
-    val palette = remember(draft.themePreset) {
-        AppearancePalettes.find(draft.themePreset).palette
+    val mode = currentThemeMode()
+    val palette = remember(draft.themePreset, mode) {
+        AppearancePalettes.find(draft.themePreset).palette(mode)
     }
     val previewState = remember { HomeWidgetPreviewSamples.state(System.currentTimeMillis()) }
     val imageCropper = rememberLauncherForActivityResult(
@@ -187,7 +195,7 @@ fun AppearancePage(
                             message.ifBlank { "正在处理图片…" },
                             modifier = Modifier.padding(start = 8.dp, top = 4.dp),
                             color = palette.secondaryText,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                         )
                     }
                 }
@@ -206,8 +214,12 @@ fun AppearancePage(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(widgetHeight + 48.dp)
-                            .clip(RoundedCornerShape(20.dp))
-                            .border(1.dp, palette.outline, RoundedCornerShape(20.dp)),
+                            .clip(RoundedCornerShape(SuesDesignTokens.Radius.Card))
+                            .border(
+                                1.dp,
+                                palette.outline,
+                                RoundedCornerShape(SuesDesignTokens.Radius.Card),
+                            ),
                     ) {
                         Column(Modifier.padding(10.dp)) {
                             Text(
@@ -255,7 +267,7 @@ fun AppearancePage(
                         AppearancePalettes.presets.forEach { preset ->
                             ThemePresetOption(
                                 label = preset.label,
-                                palette = preset.palette,
+                                palette = preset.palette(mode),
                                 selected = draft.themePreset == preset.id,
                                 enabled = !busy,
                                 modifier = Modifier.width(94.dp),
@@ -274,8 +286,79 @@ fun AppearancePage(
                     Text(
                         "左右滑动查看更多；首页和桌面组件统一跟随主题。",
                         color = palette.tertiaryText,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                     )
+                    Text(
+                        "明暗模式",
+                        color = palette.secondaryText,
+                        fontSize = 12.sp,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        AppearanceMode.entries.forEach { appearanceMode ->
+                            val selected = draft.appearanceMode == appearanceMode
+                            val label = when (appearanceMode) {
+                                AppearanceMode.SYSTEM -> "跟随系统"
+                                AppearanceMode.LIGHT -> "浅色"
+                                AppearanceMode.DARK -> "深色"
+                            }
+                            if (selected) {
+                                Button(
+                                    onClick = {
+                                        commit(draft.copy(appearanceMode = appearanceMode))
+                                    },
+                                    enabled = !busy,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(SuesDesignTokens.Touch.MinTarget),
+                                    contentPadding = PaddingValues(horizontal = 4.dp),
+                                    shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = palette.accent,
+                                        contentColor = palette.onAccent,
+                                    ),
+                                ) {
+                                    Text(
+                                        label,
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = {
+                                        commit(draft.copy(appearanceMode = appearanceMode))
+                                    },
+                                    enabled = !busy,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(SuesDesignTokens.Touch.MinTarget),
+                                    contentPadding = PaddingValues(horizontal = 4.dp),
+                                    shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        1.dp,
+                                        SuesColors.CardOutline,
+                                    ),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = palette.surfaceVariant,
+                                        contentColor = palette.primaryText,
+                                    ),
+                                ) {
+                                    Text(
+                                        label,
+                                        fontSize = 12.sp,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -284,7 +367,7 @@ fun AppearancePage(
                     Text(
                         "选择照片后可自由裁切；图片只保存在本机。",
                         color = palette.secondaryText,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
@@ -319,7 +402,7 @@ fun AppearancePage(
                             "当前使用主题背景"
                         },
                         color = palette.tertiaryText,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -329,12 +412,12 @@ fun AppearancePage(
                             "背景模糊",
                             modifier = Modifier.weight(1f),
                             color = palette.secondaryText,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                         )
                         Text(
                             "${draft.blurRadius.roundToInt()} dp",
                             color = palette.primaryText,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                         )
                     }
                     Slider(
@@ -358,7 +441,7 @@ fun AppearancePage(
                             "添加图片背景后可调节模糊度。"
                         },
                         color = palette.tertiaryText,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                     )
                 }
             }
@@ -373,12 +456,12 @@ fun AppearancePage(
                             "透明度",
                             modifier = Modifier.weight(1f),
                             color = palette.secondaryText,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                         )
                         Text(
                             "${(draft.widgetOpacity * 100).roundToInt()}%",
                             color = palette.primaryText,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                         )
                     }
                     Slider(
@@ -387,7 +470,7 @@ fun AppearancePage(
                             draft = draft.copy(widgetOpacity = next)
                         },
                         onValueChangeFinished = { commit(draft) },
-                        valueRange = 0.65f..1f,
+                        valueRange = 0.5f..1f,
                         enabled = !busy,
                         colors = SliderDefaults.colors(
                             thumbColor = palette.accent,
@@ -396,12 +479,13 @@ fun AppearancePage(
                         ),
                     )
                     Text(
-                        "数值越低，组件越通透；背景较复杂时建议保持在 75% 以上。",
+                        "数值越低组件越通透，最低可设置为 50%。",
                         color = palette.tertiaryText,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                     )
                 }
             }
+
         }
     }
 }
@@ -427,14 +511,27 @@ private fun SettingsCard(
     palette: SemanticPalette,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = palette.surface.copy(alpha = 0.96f)),
+    val spec = surfaceSpec(SurfaceKind.SECTION_CARD)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = spec.elevation,
+                shape = spec.shape,
+                ambientColor = spec.ambientColor,
+                spotColor = spec.spotColor,
+            )
+            .clip(spec.shape)
+            .background(spec.brush, spec.shape)
+            .border(
+                1.dp,
+                spec.outlineColor.copy(alpha = spec.outlineAlpha),
+                spec.shape,
+            ),
     ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp),
+            modifier = Modifier.padding(SuesDesignTokens.Space.MD),
+            verticalArrangement = Arrangement.spacedBy(SuesDesignTokens.Space.XS),
         ) {
             Text(
                 title,
@@ -458,12 +555,12 @@ private fun ThemePresetOption(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(13.dp))
+            .clip(RoundedCornerShape(SuesDesignTokens.Radius.Control))
             .background(palette.surfaceRaised)
             .border(
                 width = if (selected) 2.dp else 1.dp,
                 color = if (selected) palette.accent else palette.outline,
-                shape = RoundedCornerShape(13.dp),
+                shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
             )
             .clickable(enabled = enabled, onClick = onClick)
             .padding(6.dp),
@@ -474,7 +571,7 @@ private fun ThemePresetOption(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(42.dp)
-                .clip(RoundedCornerShape(9.dp))
+                .clip(RoundedCornerShape(SuesDesignTokens.Radius.SM))
                 .background(palette.backgroundBrush),
         ) {
             Row(
@@ -488,14 +585,14 @@ private fun ThemePresetOption(
                     Modifier
                         .weight(1.3f)
                         .height(12.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(SuesDesignTokens.Radius.XS))
                         .background(palette.accent),
                 )
                 Box(
                     Modifier
                         .weight(1f)
                         .height(12.dp)
-                        .clip(RoundedCornerShape(4.dp))
+                        .clip(RoundedCornerShape(SuesDesignTokens.Radius.XS))
                         .background(palette.surfaceRaised),
                 )
             }
@@ -507,7 +604,7 @@ private fun ThemePresetOption(
             Text(
                 label,
                 color = palette.primaryText,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,

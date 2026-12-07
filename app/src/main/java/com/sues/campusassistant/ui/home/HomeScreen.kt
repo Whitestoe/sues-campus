@@ -74,6 +74,7 @@ import com.sues.campusassistant.ui.home.model.HomeWidgetRenderState
 import com.sues.campusassistant.ui.home.model.HomeWidgetSpan
 import com.sues.campusassistant.ui.home.model.isAvailable
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
+import com.sues.campusassistant.ui.motion.FeedbackMotion
 import com.sues.campusassistant.ui.theme.SuesColors
 import com.sues.campusassistant.ui.theme.suesScreenBackground
 import kotlin.math.roundToInt
@@ -260,7 +261,7 @@ fun HomeScreen(
     // 拖拽到网格上下边缘时自动滚动，便于把组件拖到屏幕外的位置。
     LaunchedEffect(dragging) {
         if (dragging == null) return@LaunchedEffect
-        val edge = with(density) { 64.dp.toPx() }
+        val edge = with(density) { FeedbackMotion.AutoScrollEdgeDp.dp.toPx() }
         val maxStep = with(density) { 12.dp.toPx() }
         while (dragging != null) {
             val y = lastDragPoint.y
@@ -419,7 +420,7 @@ fun HomeScreen(
                                         )
                                     }
                                     Text(
-                                        "前往工具箱检查 ›",
+                                        "查看更新详情 ›",
                                         color = HomeWidgetTokens.Accent,
                                         fontSize = HomeWidgetTokens.SecondarySize,
                                     )
@@ -558,11 +559,11 @@ fun HomeScreen(
                     .height(cardHeight)
                     .zIndex(20f)
                     .graphicsLayer {
-                        scaleX = 1.025f
-                        scaleY = 1.025f
+                        scaleX = 1.02f
+                        scaleY = 1.02f
                     }
                     .shadow(
-                        elevation = 18.dp,
+                        elevation = 24.dp,
                         shape = RoundedCornerShape(HomeWidgetTokens.CardRadius),
                     ),
             ) {

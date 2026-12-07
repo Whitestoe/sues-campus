@@ -38,6 +38,7 @@ object WidgetContentFactory {
                 title = WidgetKind.LEARNING.title,
                 primary = "暂无学习通缓存",
                 secondary = "更新学习通后显示",
+                detail = "打开学习通页面完成同步",
             )
         }
         val upcoming = snapshot.items.filter {
@@ -48,6 +49,7 @@ object WidgetContentFactory {
             badge = "0 项待办",
             primary = "暂无即将到期事项",
             secondary = "当前没有待处理事项",
+            detail = "新的作业或签到会自动显示",
         )
         if (large) {
             return WidgetContent(
@@ -67,6 +69,7 @@ object WidgetContentFactory {
             primary = first.title.ifBlank { first.kind.label },
             secondary = first.course.ifBlank { first.status },
             tertiary = learningTime(first),
+            detail = "共 ${upcoming.size} 项待办",
         )
     }
 
@@ -76,6 +79,7 @@ object WidgetContentFactory {
                 title = WidgetKind.CAMPUS_CARD.title,
                 primary = "暂无校园卡缓存",
                 secondary = "更新校园卡后显示余额与交易",
+                detail = "请先在账户页登录完美校园",
             )
         }
         val transactions = card.transactions
@@ -91,9 +95,9 @@ object WidgetContentFactory {
             detail = if (large) {
                 transactions.getOrNull(1)?.let {
                     "上一笔 · ${transactionLabel(it)} ${it.time}".trim()
-                }.orEmpty()
+                }.orEmpty().ifBlank { "本月 ${transactions.size} 笔交易" }
             } else {
-                ""
+                "本月 ${transactions.size} 笔交易"
             },
         )
     }
@@ -104,12 +108,14 @@ object WidgetContentFactory {
                 title = WidgetKind.NEXT_CLASS.title,
                 primary = "暂无教务缓存",
                 secondary = "更新教务信息后显示",
+                detail = "请在课表页下拉同步",
             )
         }
         val course = AcademicSchedule.nextCourse(snapshot, now) ?: return WidgetContent(
             title = WidgetKind.NEXT_CLASS.title,
             primary = "近期没有课程安排",
             secondary = "更新课表后查看最新安排",
+            detail = "当前学期暂无后续课程",
         )
         val exam = AcademicSchedule.nextExam(snapshot, now)
         val examLabel = exam?.let {
@@ -131,7 +137,14 @@ object WidgetContentFactory {
             } else {
                 examLabel.ifBlank { course.entry.teacher }
             },
-            detail = if (large) examLabel else "",
+            detail = if (large) {
+                examLabel.ifBlank { "课程数据已同步" }
+            } else {
+                joined(
+                    course.entry.periods.takeIf(String::isNotBlank),
+                    examLabel.takeIf(String::isNotBlank),
+                ).ifBlank { "课程数据已同步" }
+            },
         )
     }
 
@@ -141,6 +154,7 @@ object WidgetContentFactory {
                 title = WidgetKind.EXAMS.title,
                 primary = "暂无教务缓存",
                 secondary = "更新教务考试后显示",
+                detail = "请在考试页面下拉同步",
             )
         }
         val upcoming = snapshot.exams.asSequence()
@@ -154,6 +168,7 @@ object WidgetContentFactory {
             badge = "0 场待考",
             primary = "暂无待考考试",
             secondary = "更新教务考试后显示最近安排",
+            detail = "新的考试安排会自动显示",
         )
         return WidgetContent(
             title = WidgetKind.EXAMS.title,
@@ -167,6 +182,7 @@ object WidgetContentFactory {
                 exam.entry.type.takeIf(String::isNotBlank),
                 exam.entry.status.takeIf(String::isNotBlank),
             ),
+            detail = "共 ${upcoming.size} 场待考",
         )
     }
 

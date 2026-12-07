@@ -7,6 +7,30 @@ enum BackgroundMode: String, Codable, CaseIterable {
     case IMAGE
 }
 
+enum AppearanceMode: String, Codable, CaseIterable, Identifiable {
+    case SYSTEM
+    case LIGHT
+    case DARK
+
+    var id: String { rawValue }
+
+    var label: String {
+        switch self {
+        case .SYSTEM: "跟随系统"
+        case .LIGHT: "浅色"
+        case .DARK: "深色"
+        }
+    }
+
+    func themeMode(systemDark: Bool) -> ThemeMode {
+        switch self {
+        case .SYSTEM: systemDark ? .dark : .light
+        case .LIGHT: .light
+        case .DARK: .dark
+        }
+    }
+}
+
 enum ThemePreset: String, Codable, CaseIterable, Identifiable {
     case graphite = "amoled_black"
     case warmSand = "warm_sand"
@@ -76,6 +100,7 @@ enum AppearanceFiles {
 struct AppearanceSettings: Codable {
     var schemaVersion = 1
     var themePreset: ThemePreset = .graphite
+    var appearanceMode: AppearanceMode = .SYSTEM
     var backgroundMode: BackgroundMode = .THEME
     var imagePath: String?
     var blurRadius = 0.0
@@ -88,7 +113,7 @@ struct AppearanceSettings: Codable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case schemaVersion, themePreset, backgroundMode, imagePath, blurRadius
+        case schemaVersion, themePreset, appearanceMode, backgroundMode, imagePath, blurRadius
         case widgetOpacity
     }
 
@@ -103,6 +128,9 @@ struct AppearanceSettings: Codable {
         schemaVersion = version
         themePreset = (try? container.decode(ThemePreset.self, forKey: .themePreset))
             ?? defaults.themePreset
+        appearanceMode = (
+            try? container.decode(AppearanceMode.self, forKey: .appearanceMode)
+        ) ?? defaults.appearanceMode
         backgroundMode = (
             try? container.decode(BackgroundMode.self, forKey: .backgroundMode)
         ) ?? defaults.backgroundMode
@@ -118,6 +146,7 @@ struct AppearanceSettings: Codable {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(schemaVersion, forKey: .schemaVersion)
         try container.encode(themePreset, forKey: .themePreset)
+        try container.encode(appearanceMode, forKey: .appearanceMode)
         try container.encode(backgroundMode, forKey: .backgroundMode)
         try container.encodeIfPresent(imagePath, forKey: .imagePath)
         try container.encode(blurRadius, forKey: .blurRadius)
@@ -138,7 +167,7 @@ struct AppearanceSettings: Codable {
             ? min(max(blurRadius, 0), 24)
             : 0
         value.widgetOpacity = widgetOpacity.isFinite
-            ? min(max(widgetOpacity, 0.65), 1)
+            ? min(max(widgetOpacity, DesignTokens.Opacity.widgetMin), 1)
             : 0.92
         return value
     }
@@ -159,12 +188,28 @@ final class AppearanceStore: ObservableObject {
     }
 
     var palette: AppPalette {
-        AppPalette.resolve(settings)
+        AppPalette.resolve(settings, mode: .dark)
+    }
+
+    func palette(for scheme: ColorScheme) -> AppPalette {
+        AppPalette.resolve(
+            settings,
+            mode: settings.appearanceMode.themeMode(systemDark: scheme == .dark)
+        )
     }
 
     var effectiveWidgetOpacity: Double {
-        guard settings.backgroundMode == .IMAGE else { return settings.widgetOpacity }
-        return max(settings.widgetOpacity, 0.78)
+        effectiveWidgetOpacity(for: .dark)
+    }
+
+    func effectiveWidgetOpacity(for mode: ThemeMode) -> Double {
+        let base = min(max(settings.widgetOpacity, DesignTokens.Opacity.widgetMin),
+                       DesignTokens.Opacity.widgetMax)
+        guard settings.backgroundMode == .IMAGE else { return base }
+        let floor = mode == .light
+            ? DesignTokens.Opacity.imageModeFloorLight
+            : DesignTokens.Opacity.imageModeFloor
+        return max(base, floor)
     }
 
     func binding<Value>(
@@ -215,9 +260,16 @@ final class AppearanceStore: ObservableObject {
     }
 
     func resetToDefaults() {
-        try? FileManager.default.removeItem(at: Self.imageDirectory)
-        settings = AppearanceSettings()
-        backgroundImage = nil
+        let preservedImage = backgroundImage
+        let keepImage = settings.imagePath == AppearanceFiles.background &&
+            FileManager.default.fileExists(atPath: Self.backgroundFileURL.path)
+        var reset = AppearanceSettings()
+        if keepImage {
+            reset.imagePath = AppearanceFiles.background
+            reset.backgroundMode = .IMAGE
+        }
+        settings = reset.normalized()
+        backgroundImage = keepImage ? preservedImage : nil
         persist()
     }
 

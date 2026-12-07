@@ -5,6 +5,7 @@ struct AppearanceSettingsView: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var photoItem: PhotosPickerItem?
     @State private var cropRequest: ImageCropRequest?
@@ -69,12 +70,15 @@ struct AppearanceSettingsView: View {
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("主题、图片背景、模糊度和组件透明度都会恢复默认。")
+            Text("主题、模糊度和组件透明度会恢复默认；自定义图片背景会保留。")
         }
     }
 
     private var previewCard: some View {
-        let palette = appearance.palette
+        let palette = appearance.palette(for: colorScheme)
+        let mode = appearance.settings.appearanceMode.themeMode(
+            systemDark: colorScheme == .dark
+        )
         return ZStack {
             palette.backgroundGradient
             if appearance.settings.backgroundMode == .IMAGE,
@@ -84,7 +88,9 @@ struct AppearanceSettingsView: View {
                     .scaledToFill()
                     .blur(radius: CGFloat(appearance.settings.blurRadius))
                     .overlay {
-                        Color.black.opacity(0.48)
+                        mode == .light
+                            ? Color.white.opacity(DesignTokens.Opacity.scrimImageLight)
+                            : Color.black.opacity(DesignTokens.Opacity.scrimImage)
                     }
             }
             VStack(alignment: .leading, spacing: 8) {
@@ -97,31 +103,35 @@ struct AppearanceSettingsView: View {
                     WidgetContentView(widget: .campusCardCompact, now: Date())
                         .homeWidgetCategory(.CAMPUS)
                 }
-                .frame(height: 188)
+                .frame(height: 212)
             }
             .padding(12)
         }
-        .frame(height: 238)
-        .clipShape(RoundedRectangle(cornerRadius: 20))
+        .frame(height: 262)
+        .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.card))
         .overlay {
-            RoundedRectangle(cornerRadius: 20)
+            RoundedRectangle(cornerRadius: DesignTokens.Radius.card)
                 .stroke(palette.outline.color, lineWidth: 1)
         }
     }
 
     private var themeCard: some View {
-        AppearanceCard(title: "主题") {
+        let mode = appearance.settings.appearanceMode.themeMode(
+            systemDark: colorScheme == .dark
+        )
+        return AppearanceCard(title: "主题") {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(ThemePreset.allCases) { preset in
                         ThemePresetCard(
                             preset: preset,
                             palette: AppPalette.resolve(
-                                AppearanceSettings(themePreset: preset)
+                                AppearanceSettings(themePreset: preset),
+                                mode: mode
                             ),
                             selected: appearance.settings.themePreset == preset
                         ) {
-                            withAnimation(.easeInOut(duration: 0.22)) {
+                            withAnimation(.easeInOut(duration: DesignTokens.Motion.theme)) {
                                 appearance.update {
                                     $0.themePreset = preset
                                 }
@@ -133,6 +143,19 @@ struct AppearanceSettingsView: View {
             Text("首页、设置页和组件统一跟随主题。")
                 .font(.caption2)
                 .foregroundStyle(AppTheme.textTertiary)
+            Text("明暗模式")
+                .font(.caption)
+                .foregroundStyle(AppTheme.textSecondary)
+            Picker(
+                "明暗模式",
+                selection: appearance.binding(for: \.appearanceMode)
+            ) {
+                ForEach(AppearanceMode.allCases) { mode in
+                    Text(mode.label).tag(mode)
+                }
+            }
+            .pickerStyle(.segmented)
+            .tint(AppTheme.accent)
         }
     }
 
@@ -148,9 +171,9 @@ struct AppearanceSettingsView: View {
                     .scaledToFill()
                     .frame(maxWidth: .infinity)
                     .frame(height: 150)
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                    .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.control))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 14)
+                        RoundedRectangle(cornerRadius: DesignTokens.Radius.control)
                             .stroke(AppTheme.divider, lineWidth: 1)
                     }
             }
@@ -201,14 +224,15 @@ struct AppearanceSettingsView: View {
             labeledSlider(
                 "透明度",
                 value: appearance.binding(for: \.widgetOpacity),
-                range: 0.65...1,
+                range: Double(DesignTokens.Opacity.widgetMin)...1,
                 format: "%.0f",
                 multiplier: 100,
                 suffix: "%"
             )
-            Text("数值越低组件越通透；图片背景较复杂时会自动保证基本可读性。")
+            Text("数值越低组件越通透，最低可设置为 50%。")
                 .font(.caption2)
                 .foregroundStyle(AppTheme.textTertiary)
+
         }
     }
 
@@ -295,16 +319,8 @@ private struct AppearanceCard<Content: View>: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 9) {
-            Text(title)
-                .font(.subheadline.weight(.semibold))
+        SectionCard(title: title) {
             content
-        }
-        .padding(12)
-        .background(AppTheme.surface.opacity(0.96), in: RoundedRectangle(cornerRadius: 18))
-        .overlay {
-            RoundedRectangle(cornerRadius: 18)
-                .stroke(AppTheme.divider, lineWidth: 1)
         }
     }
 }
@@ -331,7 +347,7 @@ private struct ThemePresetCard: View {
                     .padding(7)
                 }
                 .frame(width: 82, height: 42)
-                .clipShape(RoundedRectangle(cornerRadius: 9))
+                .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.sm))
 
                 HStack(spacing: 4) {
                     Text(preset.label)
@@ -346,9 +362,12 @@ private struct ThemePresetCard: View {
             }
             .padding(6)
             .frame(width: 94)
-            .background(palette.surfaceRaised.color, in: RoundedRectangle(cornerRadius: 13))
+            .background(
+                palette.surfaceRaised.color,
+                in: RoundedRectangle(cornerRadius: DesignTokens.Radius.control)
+            )
             .overlay {
-                RoundedRectangle(cornerRadius: 13)
+                RoundedRectangle(cornerRadius: DesignTokens.Radius.control)
                     .stroke(
                         selected ? palette.accent.color : palette.outline.color,
                         lineWidth: selected ? 2 : 1

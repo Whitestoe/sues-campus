@@ -1,6 +1,8 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -9,17 +11,24 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
+import com.sues.campusassistant.ui.theme.SuesDesignTokens
 
 /** 主数据：大数字或倒计时，衬线字体，单位与基线对齐。 */
 @Composable
@@ -36,8 +45,11 @@ internal fun WidgetPrimaryValue(
             color = valueColor,
             fontSize = if (wide) HomeWidgetTokens.PrimaryWideValueSize
             else HomeWidgetTokens.PrimaryValueSize,
-            fontFamily = FontFamily.Serif,
-            maxLines = 1,
+            style = TextStyle(
+                fontFamily = FontFamily.Serif,
+                fontFeatureSettings = "tnum",
+            ),
+            maxLines = SuesDesignTokens.Type.MaxLinesPrimaryValue,
             overflow = TextOverflow.Ellipsis,
         )
         if (caption.isNotBlank()) {
@@ -45,7 +57,7 @@ internal fun WidgetPrimaryValue(
                 caption,
                 color = HomeWidgetTokens.SecondaryText,
                 fontSize = HomeWidgetTokens.PrimaryUnitSize,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
         }
@@ -80,6 +92,63 @@ internal fun WidgetEmptyHint(text: String, modifier: Modifier = Modifier) {
     ) {
         WidgetLine(text, color = HomeWidgetTokens.TertiaryText, maxLines = 2)
     }
+}
+
+@Composable
+internal fun TimeAnchorChip(
+    text: String,
+    color: Color = HomeWidgetTokens.Accent,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        modifier = modifier
+            .clip(RoundedCornerShape(SuesDesignTokens.Radius.Chip))
+            .background(HomeWidgetTokens.PlaceholderIdleFill)
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        color = color,
+        fontSize = HomeWidgetTokens.TertiarySize,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
+}
+
+@Composable
+internal fun ProgressMeter(
+    fraction: Float,
+    color: Color = HomeWidgetTokens.Accent,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(SuesDesignTokens.Type.MeterHeight)
+            .clip(RoundedCornerShape(SuesDesignTokens.Radius.AccentBar))
+            .background(HomeWidgetTokens.PlaceholderIdleFill),
+    ) {
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier
+                .width(maxWidth * fraction.coerceIn(0f, 1f))
+                .fillMaxHeight()
+                .background(color),
+        )
+    }
+}
+
+@Composable
+internal fun DenseStateLine(
+    text: String,
+    color: Color = HomeWidgetTokens.SecondaryText,
+    modifier: Modifier = Modifier,
+) {
+    Text(
+        text = text,
+        modifier = modifier.fillMaxWidth(),
+        color = color,
+        fontSize = HomeWidgetTokens.TertiarySize,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 /** 宽版统一布局：左侧主指标区 55%，右侧第二层信息 45%。 */

@@ -36,6 +36,10 @@ struct RGBColor {
         Color(.sRGB, red: red, green: green, blue: blue, opacity: alpha)
     }
 
+    var uiColor: UIColor {
+        UIColor(red: red, green: green, blue: blue, alpha: alpha)
+    }
+
     func mixed(with other: RGBColor, amount: Double) -> RGBColor {
         RGBColor(
             red: red + (other.red - red) * amount,
@@ -89,9 +93,12 @@ struct AppPalette {
     var divider: RGBColor
     var widgetSurface: RGBColor
     var widgetOverlay: RGBColor
+    var surfaceContainerLow: RGBColor
+    var cardBorder: RGBColor
+    var widgetBorder: RGBColor
 
     var surfaceRaised: RGBColor {
-        surfaceTop.mixed(with: accent, amount: 0.10)
+        surfaceTop
     }
 
     var onAccent: Color { accent.readableForeground }
@@ -111,117 +118,227 @@ struct AppPalette {
         )
     }
 
+    // v1.3：浅色页面卡与组件卡分层；深色保持原渐变（零漂移）。
+    private var isLight: Bool { surface.red > 0.8 }
+
+    var cardGradientTop: RGBColor { isLight ? surface : surfaceTop }
+    var cardGradientBottom: RGBColor { isLight ? surfaceContainerLow : surface }
+
     var cardGradient: LinearGradient {
         LinearGradient(
-            colors: [surfaceTop.color, surface.color],
+            colors: [cardGradientTop.color, cardGradientBottom.color],
             startPoint: .top,
             endPoint: .bottom
         )
     }
 
     static let deepBlue = AppPalette(
-        backgroundTop: rgb("11131F"), background: rgb("0D0F18"),
-        surface: rgb("141726"), surfaceTop: rgb("1D2440"),
-        accent: rgb("9EB1FF"), accentSecondary: rgb("D6E1FF"),
-        success: rgb("6FD3A6"), warning: rgb("FFC978"), danger: rgb("FF9592"),
-        textPrimary: rgb("EDEFF4"), textSecondary: rgb("B8BFD0"),
-        textTertiary: rgb("8E97AA"), outline: rgb("333C58"),
-        divider: rgb("242A3A"), widgetSurface: rgb("141726"),
-        widgetOverlay: rgb("339EB1FF")
+        backgroundTop: rgb("101218"), background: rgb("0C0D12"), surface: rgb("161822"), surfaceTop: rgb("212331"),
+        surfaceContainerLow: rgb("1B1D28"), accent: rgb("7E9BFC"), accentSecondary: rgb("D0D8F0"), success: rgb("83D8B0"),
+        warning: rgb("F6C879"), danger: rgb("F68B84"), textPrimary: rgb("F1F2F3"), textSecondary: rgb("C6C8D2"),
+        textTertiary: rgb("9FA3B7"), outline: rgb("454B68"), divider: rgb("2D3143"), widgetSurface: rgb("161822"),
+        widgetOverlay: rgb("7E9BFC"), cardBorder: rgb("454B68"), widgetBorder: rgb("454B68"),
     )
 
     static let graphite = AppPalette(
-        backgroundTop: rgb("111113"), background: rgb("0C0C0E"),
-        surface: rgb("18191B"), surfaceTop: rgb("272A2D"),
-        accent: rgb("8AB4F8"), accentSecondary: rgb("C7D6F5"),
-        success: rgb("72D6A3"), warning: rgb("F1C56A"), danger: rgb("FF8F8C"),
-        textPrimary: rgb("EDEEF0"), textSecondary: rgb("B0B4BA"),
-        textTertiary: rgb("858A92"), outline: rgb("3F444B"),
-        divider: rgb("2B2E33"), widgetSurface: rgb("18191B"),
-        widgetOverlay: rgb("308AB4F8")
+        backgroundTop: rgb("131415"), background: rgb("0F0F10"), surface: rgb("1B1C1D"), surfaceTop: rgb("27282B"),
+        surfaceContainerLow: rgb("1F2123"), accent: rgb("B9BDC3"), accentSecondary: rgb("E3E5E8"), success: rgb("83D8B0"),
+        warning: rgb("F6C879"), danger: rgb("F68B84"), textPrimary: rgb("F1F2F3"), textSecondary: rgb("C6CAD2"),
+        textTertiary: rgb("9FA7B7"), outline: rgb("52555B"), divider: rgb("35373B"), widgetSurface: rgb("1B1C1D"),
+        widgetOverlay: rgb("B9BDC3"), cardBorder: rgb("52555B"), widgetBorder: rgb("52555B"),
     )
 
     static let warmSand = AppPalette(
-        backgroundTop: rgb("191918"), background: rgb("121211"),
-        surface: rgb("222221"), surfaceTop: rgb("31312E"),
-        accent: rgb("F4C56B"), accentSecondary: rgb("E5D6B6"),
-        success: rgb("85D0A1"), warning: rgb("F5CE73"), danger: rgb("FF9A8F"),
-        textPrimary: rgb("EEEEEC"), textSecondary: rgb("BAB8B2"),
-        textTertiary: rgb("8F8B83"), outline: rgb("494844"),
-        divider: rgb("34332F"), widgetSurface: rgb("222221"),
-        widgetOverlay: rgb("30F4C56B")
+        backgroundTop: rgb("161513"), background: rgb("10100E"), surface: rgb("1E1D1A"), surfaceTop: rgb("2C2A26"),
+        surfaceContainerLow: rgb("23221F"), accent: rgb("F4D185"), accentSecondary: rgb("EFE6D2"), success: rgb("83D8B0"),
+        warning: rgb("F6C879"), danger: rgb("F68B84"), textPrimary: rgb("F3F3F1"), textSecondary: rgb("D2CEC6"),
+        textTertiary: rgb("B7AF9F"), outline: rgb("5D5951"), divider: rgb("3C3934"), widgetSurface: rgb("1E1D1A"),
+        widgetOverlay: rgb("F4D185"), cardBorder: rgb("5D5951"), widgetBorder: rgb("5D5951"),
     )
 
     static let oceanBlue = AppPalette(
-        backgroundTop: rgb("111C24"), background: rgb("0B1319"),
-        surface: rgb("111C24"), surfaceTop: rgb("1A2B37"),
-        accent: rgb("7DD3FC"), accentSecondary: rgb("C5EEFF"),
-        success: rgb("6ED6AB"), warning: rgb("F4CA72"), danger: rgb("FF9592"),
-        textPrimary: rgb("EDF5F8"), textSecondary: rgb("B7CBD5"),
-        textTertiary: rgb("88A0AD"), outline: rgb("304958"),
-        divider: rgb("223843"), widgetSurface: rgb("111C24"),
-        widgetOverlay: rgb("327DD3FC")
+        backgroundTop: rgb("101619"), background: rgb("0C1013"), surface: rgb("161E22"), surfaceTop: rgb("202C32"),
+        surfaceContainerLow: rgb("1A2428"), accent: rgb("82D2F7"), accentSecondary: rgb("D2E6EF"), success: rgb("83D8B0"),
+        warning: rgb("F6C879"), danger: rgb("F68B84"), textPrimary: rgb("F1F3F3"), textSecondary: rgb("C6CED2"),
+        textTertiary: rgb("9FAFB7"), outline: rgb("445D6A"), divider: rgb("2C3C44"), widgetSurface: rgb("161E22"),
+        widgetOverlay: rgb("82D2F7"), cardBorder: rgb("445D6A"), widgetBorder: rgb("445D6A"),
     )
 
     static let iris = AppPalette(
-        backgroundTop: rgb("1A1723"), background: rgb("121019"),
-        surface: rgb("1A1723"), surfaceTop: rgb("272238"),
-        accent: rgb("C9B8FF"), accentSecondary: rgb("E5DCFF"),
-        success: rgb("78D5A8"), warning: rgb("F3C96F"), danger: rgb("FF9592"),
-        textPrimary: rgb("F3F0FA"), textSecondary: rgb("C7BEDB"),
-        textTertiary: rgb("9A8FB2"), outline: rgb("423956"),
-        divider: rgb("302941"), widgetSurface: rgb("1A1723"),
-        widgetOverlay: rgb("32C9B8FF")
+        backgroundTop: rgb("141118"), background: rgb("0F0D12"), surface: rgb("1C1721"), surfaceTop: rgb("292130"),
+        surfaceContainerLow: rgb("211B27"), accent: rgb("AC7EFC"), accentSecondary: rgb("DCD0F0"), success: rgb("83D8B0"),
+        warning: rgb("F6C879"), danger: rgb("F68B84"), textPrimary: rgb("F2F1F3"), textSecondary: rgb("CCC6D2"),
+        textTertiary: rgb("AB9FB7"), outline: rgb("574766"), divider: rgb("382E42"), widgetSurface: rgb("1C1721"),
+        widgetOverlay: rgb("AC7EFC"), cardBorder: rgb("574766"), widgetBorder: rgb("574766"),
     )
 
     static let clay = AppPalette(
-        backgroundTop: rgb("241B1A"), background: rgb("17110F"),
-        surface: rgb("241B1A"), surfaceTop: rgb("332624"),
-        accent: rgb("F2B8A8"), accentSecondary: rgb("F5D6CD"),
-        success: rgb("82D2A0"), warning: rgb("F1C66B"), danger: rgb("FF7F7F"),
-        textPrimary: rgb("FAF1EE"), textSecondary: rgb("D8BDB7"),
-        textTertiary: rgb("AC918A"), outline: rgb("58433F"),
-        divider: rgb("41312E"), widgetSurface: rgb("241B1A"),
-        widgetOverlay: rgb("32F2B8A8")
+        backgroundTop: rgb("181311"), background: rgb("120E0D"), surface: rgb("211A18"), surfaceTop: rgb("2F2622"),
+        surfaceContainerLow: rgb("261E1C"), accent: rgb("F3A086"), accentSecondary: rgb("EED9D3"), success: rgb("83D8B0"),
+        warning: rgb("F6C879"), danger: rgb("F68B84"), textPrimary: rgb("F3F2F1"), textSecondary: rgb("D2C9C6"),
+        textTertiary: rgb("B7A59F"), outline: rgb("655049"), divider: rgb("41342F"), widgetSurface: rgb("211A18"),
+        widgetOverlay: rgb("F3A086"), cardBorder: rgb("655049"), widgetBorder: rgb("655049"),
     )
 
-    static func resolve(_ settings: AppearanceSettings) -> AppPalette {
+    static let deepBlueLight = AppPalette(
+        backgroundTop: rgb("F0F1F5"), background: rgb("E0E2EB"), surface: rgb("F6F6F9"), surfaceTop: rgb("FFFFFF"),
+        surfaceContainerLow: rgb("F0F1F5"), accent: rgb("274ECE"), accentSecondary: rgb("EAEDF5"), success: rgb("2D8F62"),
+        warning: rgb("B1740B"), danger: rgb("DA1E10"), textPrimary: rgb("2D2F39"), textSecondary: rgb("4E515F"),
+        textTertiary: rgb("5E6378"), outline: rgb("A9AEC6"), divider: rgb("D4D7E2"), widgetSurface: rgb("F6F6F9"),
+        widgetOverlay: rgb("274ECE"), cardBorder: rgb("B6BACE"), widgetBorder: rgb("A3A8C2"),
+    )
+
+    static let graphiteLight = AppPalette(
+        backgroundTop: rgb("F2F2F3"), background: rgb("E4E5E7"), surface: rgb("F7F7F8"), surfaceTop: rgb("FFFFFF"),
+        surfaceContainerLow: rgb("F2F2F3"), accent: rgb("4F5359"), accentSecondary: rgb("E8E9EB"), success: rgb("2F9364"),
+        warning: rgb("B1740B"), danger: rgb("DA1E10"), textPrimary: rgb("2D3139"), textSecondary: rgb("4E545F"),
+        textTertiary: rgb("5E6778"), outline: rgb("B4B6BB"), divider: rgb("DADBDD"), widgetSurface: rgb("F7F7F8"),
+        widgetOverlay: rgb("4F5359"), cardBorder: rgb("BFC1C5"), widgetBorder: rgb("AFB1B6"),
+    )
+
+    static let warmSandLight = AppPalette(
+        backgroundTop: rgb("F3F3F1"), background: rgb("E7E6E4"), surface: rgb("F8F8F7"), surfaceTop: rgb("FFFFFF"),
+        surfaceContainerLow: rgb("F3F3F1"), accent: rgb("7F611F"), accentSecondary: rgb("F4F1EB"), success: rgb("2F9364"),
+        warning: rgb("B1740B"), danger: rgb("DA1E10"), textPrimary: rgb("39352D"), textSecondary: rgb("5F5A4E"),
+        textTertiary: rgb("6D6555"), outline: rgb("BDB9B3"), divider: rgb("DEDCD9"), widgetSurface: rgb("F8F8F7"),
+        widgetOverlay: rgb("7F611F"), cardBorder: rgb("C6C3BE"), widgetBorder: rgb("B8B4AD"),
+    )
+
+    static let oceanBlueLight = AppPalette(
+        backgroundTop: rgb("EFF3F5"), background: rgb("E0E7EB"), surface: rgb("F6F8F9"), surfaceTop: rgb("FFFFFF"),
+        surfaceContainerLow: rgb("EFF3F5"), accent: rgb("216E92"), accentSecondary: rgb("EBF1F5"), success: rgb("2F9364"),
+        warning: rgb("B1740B"), danger: rgb("DA1E10"), textPrimary: rgb("2D3539"), textSecondary: rgb("4E5A5F"),
+        textTertiary: rgb("58676F"), outline: rgb("A8BDC7"), divider: rgb("D3DEE3"), widgetSurface: rgb("F6F8F9"),
+        widgetOverlay: rgb("216E92"), cardBorder: rgb("B4C6CF"), widgetBorder: rgb("A2B8C3"),
+    )
+
+    static let irisLight = AppPalette(
+        backgroundTop: rgb("F2F0F5"), background: rgb("E6E1EA"), surface: rgb("F7F6F9"), surfaceTop: rgb("FFFFFF"),
+        surfaceContainerLow: rgb("F2F0F5"), accent: rgb("6427CE"), accentSecondary: rgb("EEEAF5"), success: rgb("2D8F62"),
+        warning: rgb("B1740B"), danger: rgb("DA1E10"), textPrimary: rgb("332D39"), textSecondary: rgb("574E5F"),
+        textTertiary: rgb("6E607B"), outline: rgb("B8ABC4"), divider: rgb("DBD5E2"), widgetSurface: rgb("F7F6F9"),
+        widgetOverlay: rgb("6427CE"), cardBorder: rgb("C2B7CD"), widgetBorder: rgb("B2A5C0"),
+    )
+
+    static let clayLight = AppPalette(
+        backgroundTop: rgb("F4F1F0"), background: rgb("EAE3E1"), surface: rgb("F9F7F6"), surfaceTop: rgb("FFFFFF"),
+        surfaceContainerLow: rgb("F4F1F0"), accent: rgb("A6482B"), accentSecondary: rgb("F4EDEB"), success: rgb("2F9364"),
+        warning: rgb("B1740B"), danger: rgb("DA1E10"), textPrimary: rgb("39302D"), textSecondary: rgb("5F524E"),
+        textTertiary: rgb("75625C"), outline: rgb("C3B2AC"), divider: rgb("E1D8D6"), widgetSurface: rgb("F9F7F6"),
+        widgetOverlay: rgb("A6482B"), cardBorder: rgb("CCBDB8"), widgetBorder: rgb("BFACA6"),
+    )
+
+    static func resolve(_ settings: AppearanceSettings, mode: ThemeMode = .dark) -> AppPalette {
+        if mode == .light {
+            switch settings.themePreset {
+            case .graphite: return .graphiteLight
+            case .warmSand: return .warmSandLight
+            case .deepBlue: return .deepBlueLight
+            case .oceanBlue: return .oceanBlueLight
+            case .iris: return .irisLight
+            case .clay: return .clayLight
+            }
+        }
         switch settings.themePreset {
-        case .graphite: .graphite
-        case .warmSand: .warmSand
-        case .deepBlue: .deepBlue
-        case .oceanBlue: .oceanBlue
-        case .iris: .iris
-        case .clay: .clay
+        case .graphite: return .graphite
+        case .warmSand: return .warmSand
+        case .deepBlue: return .deepBlue
+        case .oceanBlue: return .oceanBlue
+        case .iris: return .iris
+        case .clay: return .clay
         }
     }
 }
 
 @MainActor
 enum AppTheme {
-    private static var palette: AppPalette { AppearanceStore.shared.palette }
+    private static func adaptive(_ keyPath: KeyPath<AppPalette, RGBColor>) -> Color {
+        let settings = AppearanceStore.shared.settings
+        let dark = AppPalette.resolve(settings, mode: .dark)[keyPath: keyPath]
+        let light = AppPalette.resolve(settings, mode: .light)[keyPath: keyPath]
+        return Color(uiColor: UIColor { traits in
+            let mode = settings.appearanceMode.themeMode(
+                systemDark: traits.userInterfaceStyle == .dark
+            )
+            return mode == .light ? light.uiColor : dark.uiColor
+        })
+    }
 
-    static var backgroundTop: Color { palette.backgroundTop.color }
-    static var background: Color { palette.background.color }
-    static var surface: Color { palette.surface.color }
-    static var surfaceTop: Color { palette.surfaceTop.color }
-    static var surfaceRaised: Color { palette.surfaceRaised.color }
-    static var accent: Color { palette.accent.color }
-    static var onAccent: Color { palette.onAccent }
-    static var gold: Color { palette.accentSecondary.color }
-    static var success: Color { palette.success.color }
-    static var warning: Color { palette.warning.color }
-    static var danger: Color { palette.danger.color }
-    static var textPrimary: Color { palette.textPrimary.color }
-    static var textSecondary: Color { palette.textSecondary.color }
-    static var textTertiary: Color { palette.textTertiary.color }
-    static var outline: Color { palette.outline.color }
-    static var divider: Color { palette.divider.color }
-    static var widgetSurface: Color { palette.widgetSurface.color }
-    static var widgetOverlay: Color { palette.widgetOverlay.color }
+    static var backgroundTop: Color { adaptive(\.backgroundTop) }
+    static var background: Color { adaptive(\.background) }
+    static var surface: Color { adaptive(\.surface) }
+    static var surfaceTop: Color { adaptive(\.surfaceTop) }
+    static var surfaceRaised: Color { adaptive(\.surfaceRaised) }
+    static var accent: Color { adaptive(\.accent) }
+    static var onAccent: Color {
+        let settings = AppearanceStore.shared.settings
+        let dark = AppPalette.resolve(settings, mode: .dark).onAccent
+        let light = AppPalette.resolve(settings, mode: .light).onAccent
+        return Color(uiColor: UIColor { traits in
+            let mode = settings.appearanceMode.themeMode(
+                systemDark: traits.userInterfaceStyle == .dark
+            )
+            return UIColor(mode == .light ? light : dark)
+        })
+    }
+    static var gold: Color {
+        // v1.3：浅色下 accentSecondary 近白（#EBEFF4 级），用作文字 / 徽标 /
+        // 状态标记时在浅底与浅卡上完全不可读。浅色改用 accent（六套均 >=5.3:1，
+        // 且仍带各自主题色相），深色保持 accentSecondary 原值，零漂移。
+        let settings = AppearanceStore.shared.settings
+        let light = AppPalette.resolve(settings, mode: .light)
+        let dark = AppPalette.resolve(settings, mode: .dark)
+        return Color(uiColor: UIColor { traits in
+            let mode = settings.appearanceMode.themeMode(
+                systemDark: traits.userInterfaceStyle == .dark
+            )
+            return (mode == .light ? light.accent : dark.accentSecondary).uiColor
+        })
+    }
+    static var success: Color { adaptive(\.success) }
+    static var warning: Color { adaptive(\.warning) }
+    static var danger: Color { adaptive(\.danger) }
+    static var textPrimary: Color { adaptive(\.textPrimary) }
+    static var textSecondary: Color { adaptive(\.textSecondary) }
+    static var textTertiary: Color { adaptive(\.textTertiary) }
+    static var outline: Color { adaptive(\.outline) }
+    static var divider: Color { adaptive(\.divider) }
+    static var widgetSurface: Color { adaptive(\.widgetSurface) }
+    static var widgetOverlay: Color { adaptive(\.widgetOverlay) }
+    static var surfaceContainerLow: Color { adaptive(\.surfaceContainerLow) }
+    static var cardBorder: Color { adaptive(\.cardBorder) }
+    static var widgetBorder: Color { adaptive(\.widgetBorder) }
 
-    static var backgroundGradient: LinearGradient { palette.backgroundGradient }
-    static var cardGradient: LinearGradient { palette.cardGradient }
+    static var backgroundGradient: LinearGradient {
+        LinearGradient(
+            colors: [backgroundTop, background],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+
+    static var cardGradient: LinearGradient {
+        // v1.3：KeyPath 不能可靠指向计算属性，改为按 traits 显式取两套色板，
+        // 深色仍用 surfaceTop/surface（零漂移），浅色用 surface/surfaceContainerLow。
+        let settings = AppearanceStore.shared.settings
+        let light = AppPalette.resolve(settings, mode: .light)
+        let dark = AppPalette.resolve(settings, mode: .dark)
+        let top = Color(uiColor: UIColor { traits in
+            let mode = settings.appearanceMode.themeMode(
+                systemDark: traits.userInterfaceStyle == .dark
+            )
+            return (mode == .light
+                ? light.cardGradientTop : dark.cardGradientTop).uiColor
+        })
+        let bottom = Color(uiColor: UIColor { traits in
+            let mode = settings.appearanceMode.themeMode(
+                systemDark: traits.userInterfaceStyle == .dark
+            )
+            return (mode == .light
+                ? light.cardGradientBottom : dark.cardGradientBottom).uiColor
+        })
+        return LinearGradient(colors: [top, bottom], startPoint: .top, endPoint: .bottom)
+    }
 
     static func accent(for _: HomeWidgetCategory?) -> Color {
         accent
@@ -230,10 +347,12 @@ enum AppTheme {
 
 struct AppearanceBackgroundView: View {
     @EnvironmentObject private var appearance: AppearanceStore
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         let settings = appearance.settings
-        let palette = appearance.palette
+        let palette = appearance.palette(for: colorScheme)
+        let mode = settings.appearanceMode.themeMode(systemDark: colorScheme == .dark)
         ZStack {
             palette.backgroundGradient
 
@@ -247,7 +366,9 @@ struct AppearanceBackgroundView: View {
                             .blur(radius: CGFloat(settings.blurRadius))
                             .frame(width: proxy.size.width, height: proxy.size.height)
                             .clipped()
-                        Color.black.opacity(0.48)
+                        mode == .light
+                            ? Color.white.opacity(DesignTokens.Opacity.scrimImageLight)
+                            : Color.black.opacity(DesignTokens.Opacity.scrimImage)
                     }
                 }
             }

@@ -819,9 +819,18 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun resetAppearance() {
-        appearanceStore.clear()
-        appearance = AppearanceSettings()
-        appearanceMessage = "已恢复默认外观"
+        val keepImage = appearance.imagePath == AppearanceFiles.BACKGROUND &&
+            appearanceStore.backgroundFile().isFile
+        appearance = AppearanceSettings().copy(
+            backgroundMode = if (keepImage) BackgroundMode.IMAGE else BackgroundMode.THEME,
+            imagePath = if (keepImage) AppearanceFiles.BACKGROUND else null,
+        ).normalized()
+        appearanceStore.write(appearance)
+        appearanceMessage = if (keepImage) {
+            "已恢复默认外观，图片背景已保留"
+        } else {
+            "已恢复默认外观"
+        }
         NextClassWidgetProvider.updateAll(getApplication())
     }
 

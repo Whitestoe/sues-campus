@@ -3,17 +3,16 @@ package com.sues.campusassistant.widget
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
-import android.graphics.Shader
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.sues.campusassistant.ui.appearance.AppearancePalettes
 import com.sues.campusassistant.ui.appearance.BackgroundMode
 import com.sues.campusassistant.ui.appearance.SemanticPalette
+import com.sues.campusassistant.ui.appearance.ThemeMode
 import java.io.File
 import kotlin.math.roundToInt
 
@@ -65,18 +64,31 @@ internal object WidgetBackgroundRenderer {
     }
 
     private fun drawTheme(canvas: Canvas, width: Int, height: Int, palette: SemanticPalette) {
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            shader = LinearGradient(
-                0f,
-                0f,
-                0f,
-                height.toFloat(),
-                palette.backgroundTop.toArgb(),
-                palette.backgroundBottom.toArgb(),
-                Shader.TileMode.CLAMP,
-            )
+        canvas.drawColor(palette.surface.toArgb())
+        // v1.3：桌面组件为实色不透明，浅色下同样需要肉眼可见的边界；
+        // 改用不透明中性 widgetBorder，不再用彩色 overlay @ 0.14。
+        val outlineColor = if (palette.mode == ThemeMode.LIGHT) {
+            palette.widgetBorder
+        } else {
+            palette.widgetOverlay.copy(alpha = 0.12f)
         }
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+        val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+            color = outlineColor.toArgb()
+        }
+        val inset = 1f
+        canvas.drawRoundRect(
+            RectF(
+                inset,
+                inset,
+                width.toFloat() - inset,
+                height.toFloat() - inset,
+            ),
+            24f,
+            24f,
+            outline,
+        )
     }
 
     private fun decodeSampled(file: File): Bitmap? = runCatching {

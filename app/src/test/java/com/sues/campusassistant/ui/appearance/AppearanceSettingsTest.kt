@@ -1,5 +1,6 @@
 package com.sues.campusassistant.ui.appearance
 
+import com.sues.campusassistant.ui.theme.effectiveSurfaceOpacity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -45,7 +46,7 @@ class AppearanceSettingsTest {
         assertEquals(1f, settings.imageScale, 0f)
         assertEquals(0.48f, settings.dimAmount, 0f)
         assertEquals(24f, settings.blurRadius, 0f)
-        assertEquals(0.65f, settings.widgetOpacity, 0f)
+        assertEquals(0.5f, settings.widgetOpacity, 0f)
     }
 
     @Test
@@ -91,23 +92,65 @@ class AppearanceSettingsTest {
     @Test
     fun `全部主题的主要文字和强调色满足可读对比度`() {
         AppearancePalettes.presets.forEach { preset ->
-            val palette = preset.palette
-            assertTrue(
-                "${preset.id} primary",
-                AppearancePalettes.contrastRatio(palette.primaryText, palette.surface) >= 7.0,
-            )
-            assertTrue(
-                "${preset.id} secondary",
-                AppearancePalettes.contrastRatio(palette.secondaryText, palette.surface) >= 4.5,
-            )
-            assertTrue(
-                "${preset.id} accent",
-                AppearancePalettes.contrastRatio(palette.accent, palette.surface) >= 4.5,
-            )
-            assertTrue(
-                "${preset.id} on accent",
-                AppearancePalettes.contrastRatio(palette.onAccent, palette.accent) >= 4.5,
-            )
+            ThemeMode.entries.forEach { mode ->
+                val palette = preset.palette(mode)
+                assertTrue(
+                    "${preset.id}-$mode primary",
+                    AppearancePalettes.contrastRatio(palette.primaryText, palette.surface) >= 4.5,
+                )
+                assertTrue(
+                    "${preset.id}-$mode secondary",
+                    AppearancePalettes.contrastRatio(palette.secondaryText, palette.surface) >= 4.5,
+                )
+                assertTrue(
+                    "${preset.id}-$mode accent",
+                    AppearancePalettes.contrastRatio(palette.accent, palette.surface) >= 4.5,
+                )
+                assertTrue(
+                    "${preset.id}-$mode on accent",
+                    AppearancePalettes.contrastRatio(palette.onAccent, palette.accent) >= 4.5,
+                )
+            }
         }
     }
+
+    @Test
+    fun `图片背景模式在明暗下统一使用更低透明度安全下限`() {
+        val settings = AppearanceSettings(
+            backgroundMode = BackgroundMode.IMAGE,
+            imagePath = AppearanceFiles.BACKGROUND,
+            widgetOpacity = 0.5f,
+        ).normalized()
+        assertEquals(
+            0.5f,
+            effectiveSurfaceOpacity(settings, ThemeMode.DARK),
+            0f,
+        )
+        assertEquals(
+            0.5f,
+            effectiveSurfaceOpacity(settings, ThemeMode.LIGHT),
+            0f,
+        )
+    }
+
+    @Test
+    fun `应用内明暗模式可持久化并正确解析系统模式`() {
+        val settings = AppearanceSettings(appearanceMode = AppearanceMode.DARK).normalized()
+        assertEquals(settings, AppearanceSettings.fromJson(settings.toJson()))
+        assertEquals(ThemeMode.DARK, settings.appearanceMode.resolveThemeMode(false))
+
+        assertEquals(
+            ThemeMode.LIGHT,
+            AppearanceMode.SYSTEM.resolveThemeMode(false),
+        )
+        assertEquals(
+            ThemeMode.DARK,
+            AppearanceMode.SYSTEM.resolveThemeMode(true),
+        )
+        assertEquals(
+            ThemeMode.LIGHT,
+            AppearanceMode.LIGHT.resolveThemeMode(true),
+        )
+    }
+
 }

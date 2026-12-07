@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.AlarmManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.os.Bundle
 import android.os.Build
@@ -23,11 +24,16 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -83,6 +89,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -124,6 +131,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -146,6 +155,7 @@ import com.sues.campusassistant.ui.appearance.BackgroundMode
 import com.sues.campusassistant.ui.appearance.animatedAppearancePalette
 import com.sues.campusassistant.ui.appearance.LocalAppearancePalette
 import com.sues.campusassistant.ui.appearance.LocalAppearanceSettings
+import com.sues.campusassistant.ui.appearance.ThemeMode
 import com.sues.campusassistant.ui.home.HomeScreen
 import com.sues.campusassistant.ui.schedule.CourseTimetableLayout
 import com.sues.campusassistant.ui.home.components.UjingWideWidget
@@ -160,12 +170,16 @@ import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
 import com.sues.campusassistant.ui.home.theme.LocalWidgetTheme
 import com.sues.campusassistant.ui.home.theme.widgetTheme
 import com.sues.campusassistant.ui.motion.ROTATION_INTERVAL_MS
+import com.sues.campusassistant.ui.motion.FeedbackMotion
+import com.sues.campusassistant.ui.motion.rememberReduceMotion
 import com.sues.campusassistant.ui.motion.rotationCardTransform
 import com.sues.campusassistant.ui.theme.SuesColors
 import com.sues.campusassistant.ui.theme.DialogDismissButton
+import com.sues.campusassistant.ui.theme.SuesDesignTokens
 import com.sues.campusassistant.ui.theme.suesScreenBackground
 import com.sues.campusassistant.ui.update.AndroidUpdateHost
 import com.sues.campusassistant.ui.webshortcuts.WebShortcutsPage
+import com.sues.campusassistant.widget.CampusAppWidgets
 import com.sues.campusassistant.data.VpnStatus
 import com.sues.campusassistant.model.AcademicSnapshot
 import com.sues.campusassistant.model.CampusCard
@@ -231,19 +245,36 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        val systemDark = (
+            resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+            ) == Configuration.UI_MODE_NIGHT_YES
+        val lightSystemBars = viewModel.appearance.appearanceMode.resolveThemeMode(
+            systemDark,
+        ) == ThemeMode.LIGHT
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = lightSystemBars
+            isAppearanceLightNavigationBars = lightSystemBars
+        }
         if (savedInstanceState == null && intent?.action == ACTION_OPEN_UPDATE_DIALOG) {
             updateDialogRequest++
         }
         if (savedInstanceState == null) requestedPage = intent.widgetPageRequest()
         setContent {
             val settings = viewModel.appearance
-            val palette = animatedAppearancePalette(AppearancePalettes.resolve(settings))
+            val mode = settings.appearanceMode.resolveThemeMode(isSystemInDarkTheme())
+            val palette = animatedAppearancePalette(AppearancePalettes.resolve(settings, mode))
+            LaunchedEffect(mode) {
+                WindowInsetsControllerCompat(window, window.decorView).apply {
+                    isAppearanceLightStatusBars = mode == ThemeMode.LIGHT
+                    isAppearanceLightNavigationBars = mode == ThemeMode.LIGHT
+                }
+            }
             CompositionLocalProvider(
                 LocalAppearanceSettings provides settings,
                 LocalAppearancePalette provides palette,
                 LocalWidgetTheme provides widgetTheme(palette, settings),
             ) {
-                SuesTheme {
+                SuesTheme(mode) {
                     AppearanceBackground(
                         settings = settings,
                         palette = palette,
@@ -286,6 +317,21 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        val systemDark =
+            (newConfig.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+                Configuration.UI_MODE_NIGHT_YES
+        val lightSystemBars = viewModel.appearance.appearanceMode.resolveThemeMode(
+            systemDark,
+        ) == ThemeMode.LIGHT
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = lightSystemBars
+            isAppearanceLightNavigationBars = lightSystemBars
+        }
+        CampusAppWidgets.updateAll(this)
+    }
+
     override fun onPause() {
         vpnResumeHandler.removeCallbacksAndMessages(null)
         vpnResumeAttempts = 0
@@ -312,9 +358,9 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-private fun SuesTheme(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = darkColorScheme(
+private fun SuesTheme(mode: ThemeMode, content: @Composable () -> Unit) {
+    val colors = if (mode == ThemeMode.DARK) {
+        darkColorScheme(
             primary = SuesColors.Primary,
             onPrimary = SuesColors.OnPrimary,
             primaryContainer = SuesColors.PrimaryContainer,
@@ -322,8 +368,8 @@ private fun SuesTheme(content: @Composable () -> Unit) {
             secondary = SuesColors.Secondary,
             onSecondary = SuesColors.OnPrimary,
             secondaryContainer = SuesColors.SecondaryContainer,
-            onSecondaryContainer = SuesColors.Secondary,
-            tertiary = SuesColors.AccentPurple,
+            onSecondaryContainer = SuesColors.SecondaryText,
+            tertiary = SuesColors.Secondary,
             onTertiary = SuesColors.OnPrimary,
             background = SuesColors.Background,
             onBackground = SuesColors.PrimaryText,
@@ -331,10 +377,51 @@ private fun SuesTheme(content: @Composable () -> Unit) {
             onSurface = SuesColors.PrimaryText,
             surfaceVariant = SuesColors.SurfaceVariant,
             onSurfaceVariant = SuesColors.SecondaryText,
+            surfaceDim = SuesColors.SurfaceDim,
+            surfaceBright = SuesColors.SurfaceBright,
+            surfaceContainerLowest = SuesColors.SurfaceContainerLowest,
+            surfaceContainerLow = SuesColors.SurfaceContainerLow,
+            surfaceContainer = SuesColors.SurfaceContainer,
+            surfaceContainerHigh = SuesColors.SurfaceContainerHigh,
+            surfaceContainerHighest = SuesColors.SurfaceContainerHighest,
             outline = SuesColors.Outline,
             outlineVariant = SuesColors.OutlineVariant,
+            scrim = SuesColors.Scrim,
             error = SuesColors.Error,
-        ),
+        )
+    } else {
+        lightColorScheme(
+            primary = SuesColors.Primary,
+            onPrimary = SuesColors.OnPrimary,
+            primaryContainer = SuesColors.PrimaryContainer,
+            onPrimaryContainer = SuesColors.PrimaryText,
+            secondary = SuesColors.Secondary,
+            onSecondary = SuesColors.OnPrimary,
+            secondaryContainer = SuesColors.SecondaryContainer,
+            onSecondaryContainer = SuesColors.SecondaryText,
+            tertiary = SuesColors.Secondary,
+            onTertiary = SuesColors.OnPrimary,
+            background = SuesColors.Background,
+            onBackground = SuesColors.PrimaryText,
+            surface = SuesColors.Surface,
+            onSurface = SuesColors.PrimaryText,
+            surfaceVariant = SuesColors.SurfaceVariant,
+            onSurfaceVariant = SuesColors.SecondaryText,
+            surfaceDim = SuesColors.SurfaceDim,
+            surfaceBright = SuesColors.SurfaceBright,
+            surfaceContainerLowest = SuesColors.SurfaceContainerLowest,
+            surfaceContainerLow = SuesColors.SurfaceContainerLow,
+            surfaceContainer = SuesColors.SurfaceContainer,
+            surfaceContainerHigh = SuesColors.SurfaceContainerHigh,
+            surfaceContainerHighest = SuesColors.SurfaceContainerHighest,
+            outline = SuesColors.Outline,
+            outlineVariant = SuesColors.OutlineVariant,
+            scrim = SuesColors.Scrim,
+            error = SuesColors.Error,
+        )
+    }
+    MaterialTheme(
+        colorScheme = colors,
     ) {
         CompositionLocalProvider(
             LocalContentColor provides SuesColors.PrimaryText,
@@ -375,6 +462,7 @@ private fun CampusApp(
         }
     val context = LocalContext.current
     val persistentNavigation = LocalConfiguration.current.screenWidthDp >= 840
+    val reduceMotion = rememberReduceMotion()
     val scope = rememberCoroutineScope()
     var vpnConnected by remember { mutableStateOf(VpnStatus.isConnected(context)) }
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -569,14 +657,22 @@ private fun CampusApp(
                 },
                 title = {
                     Column {
-                        Text(page.label, fontWeight = FontWeight.SemiBold)
-                        Text("SUES 校园速查", fontSize = 10.sp, color = SuesColors.SecondaryText)
+                        Text(
+                            page.label,
+                            fontSize = SuesDesignTokens.Type.PageTitle,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            "SUES 校园通",
+                            fontSize = SuesDesignTokens.Type.PageSubtitle,
+                            color = SuesColors.SecondaryText,
+                        )
                     }
                 },
                 actions = {
                     if (page == Page.HOME && !layoutMode) {
                         TextButton(onClick = { layoutMode = true }) {
-                            Text("布局", fontSize = 11.sp)
+                            Text("布局", fontSize = 12.sp)
                         }
                     }
                     if (
@@ -617,7 +713,7 @@ private fun CampusApp(
                                 } else {
                                     "更新中"
                                 },
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 color = SuesColors.SecondaryText,
                             )
                         }
@@ -638,15 +734,35 @@ private fun CampusApp(
                 .padding(padding)
                 .navigationBarsPadding(),
         ) {
-            Box(Modifier.fillMaxSize()) {
-                when (page) {
+            AnimatedContent(
+                targetState = page,
+                modifier = Modifier.fillMaxSize(),
+                transitionSpec = {
+                    if (reduceMotion) {
+                        fadeIn(tween(200)) togetherWith fadeOut(tween(160))
+                    } else {
+                        (
+                            fadeIn(tween(400)) +
+                                slideInVertically(tween(400)) { height -> height / 40 }
+                            ) togetherWith (
+                            fadeOut(tween(160)) +
+                                slideOutVertically(tween(400)) { height -> -height / 40 }
+                            )
+                    }
+                },
+                label = "page-transition",
+            ) { visiblePage ->
+                when (visiblePage) {
                     Page.HOME -> HomeScreen(
                         viewModel = viewModel,
                         modifier = Modifier.fillMaxSize(),
                         layoutMode = layoutMode,
                         updateVersion = updateViewModel.state.release?.versionName,
                         onOpenWidget = { pageName = it.targetPage().name },
-                        onOpenUpdate = { pageName = Page.TOOLBOX.name },
+                        onOpenUpdate = {
+                            pageName = Page.TOOLBOX.name
+                            updateViewModel.openFromNotification()
+                        },
                         onConfigureRoom = { roomConfigVisible = true },
                         onAccessibilitySettings = { openAccessibilitySettings(context) },
                         onFinishLayout = { layoutMode = false },
@@ -748,26 +864,31 @@ private fun CampusApp(
                     )
                 }
             }
-            if (!persistentNavigation && navigationVisible) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.46f))
-                        .clickable { navigationVisible = false },
-                )
-            }
-            if (!persistentNavigation) {
-                if (navigationVisible) {
-                    Box(Modifier.align(Alignment.CenterStart)) {
-                        SideNavigation(
-                            selected = page,
-                            pages = visiblePages,
-                        ) {
-                            pageName = it.name
-                            navigationVisible = false
-                        }
-                    }
+            AnimatedContent(
+                targetState = !persistentNavigation && navigationVisible,
+                transitionSpec = {
+                    fadeIn(tween(FeedbackMotion.ScrimMs)) togetherWith
+                        fadeOut(tween(FeedbackMotion.DismissMs))
+                },
+                label = "navigation-scrim",
+            ) { visible ->
+                if (visible) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .clickable { navigationVisible = false },
+                    )
                 }
+            }
+            OverlaySideNavigation(
+                visible = !persistentNavigation && navigationVisible,
+                reduceMotion = reduceMotion,
+                selected = page,
+                pages = visiblePages,
+                modifier = Modifier.align(Alignment.CenterStart),
+            ) {
+                pageName = it.name
+                navigationVisible = false
             }
         }
         }
@@ -929,13 +1050,46 @@ private fun CampusApp(
 }
 
 @Composable
+private fun OverlaySideNavigation(
+    visible: Boolean,
+    reduceMotion: Boolean,
+    selected: Page,
+    pages: List<Page>,
+    modifier: Modifier = Modifier,
+    onSelect: (Page) -> Unit,
+) {
+    AnimatedVisibility(
+        visible = visible,
+        modifier = modifier,
+        enter = if (reduceMotion) {
+            fadeIn(tween(FeedbackMotion.DismissMs))
+        } else {
+            slideInHorizontally(tween(FeedbackMotion.StandardMs)) { -it } +
+                fadeIn(tween(FeedbackMotion.StandardMs))
+        },
+        exit = if (reduceMotion) {
+            fadeOut(tween(FeedbackMotion.DismissMs))
+        } else {
+            slideOutHorizontally(tween(FeedbackMotion.DismissMs)) { -it } +
+                fadeOut(tween(FeedbackMotion.DismissMs))
+        },
+    ) {
+        SideNavigation(
+            selected = selected,
+            pages = pages,
+            onSelect = onSelect,
+        )
+    }
+}
+
+@Composable
 private fun NavigationRowPreview(
     page: Page,
     viewModel: CampusViewModel,
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = SuesColors.SurfaceVariant),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
         modifier = Modifier.fillMaxSize(),
     ) {
         Row(
@@ -953,7 +1107,7 @@ private fun NavigationRowPreview(
                     maxLines = 1,
                 )
                 if (page == Page.DELIVERY) {
-                    Text("拖动排序中", color = SuesColors.Notice, fontSize = 8.sp)
+                        Text("拖动排序中", color = SuesColors.Notice, fontSize = 12.sp)
                 }
             }
             Box(
@@ -1073,17 +1227,28 @@ private fun LaundryPage(
                                 onClick = { selectedKindName = kind.name },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(42.dp),
+                                    .height(SuesDesignTokens.Touch.MinTarget),
                                 contentPadding = PaddingValues(horizontal = 2.dp),
-                            ) { Text(label, fontSize = 10.sp) }
+                                shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = SuesColors.Primary,
+                                    contentColor = SuesColors.OnPrimary,
+                                ),
+                            ) { Text(label, fontSize = 12.sp) }
                         } else {
                             OutlinedButton(
                                 onClick = { selectedKindName = kind.name },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(42.dp),
+                                    .height(SuesDesignTokens.Touch.MinTarget),
                                 contentPadding = PaddingValues(horizontal = 2.dp),
-                            ) { Text(label, fontSize = 10.sp) }
+                                shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
+                                border = BorderStroke(1.dp, SuesColors.CardOutline),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = SuesColors.SurfaceVariant,
+                                    contentColor = SuesColors.PrimaryText,
+                                ),
+                            ) { Text(label, fontSize = 12.sp) }
                         }
                     }
                 }
@@ -1177,12 +1342,14 @@ private fun LaundryHistoryCard(order: UjingUsageRecord) {
             )
             Text(
                 "${order.kind.label} · ${order.statusText}",
+                // v1.3：浅色下 accentSecondary 近白、在浅卡上不可读；
+                // 改用中性次级文字，仍与水的 emphasis 色形成区分。
                 color = if (order.kind == UjingUsageKind.WATER) {
                     SuesColors.Primary
                 } else {
-                    SuesColors.Secondary
+                    SuesColors.SecondaryText
                 },
-                fontSize = 10.sp,
+                fontSize = 12.sp,
             )
         }
         order.storeName?.let {
@@ -1215,9 +1382,13 @@ private fun PermissionTile(
     Column(
         modifier = modifier
             .heightIn(min = 84.dp)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(SuesDesignTokens.Radius.EntryTile))
             .background(SuesColors.CardAlt)
-            .border(1.dp, SuesColors.CardOutline, RoundedCornerShape(14.dp))
+            .border(
+                1.dp,
+                SuesColors.CardOutline,
+                RoundedCornerShape(SuesDesignTokens.Radius.EntryTile),
+            )
             .clickable(onClick = onClick)
             .padding(horizontal = 10.dp, vertical = 9.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -2135,10 +2306,30 @@ private fun ToolboxPage(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 56.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(
-                                        if (isDragging) SuesColors.NavItemDragging
-                                        else SuesColors.NavItem
+                                    .graphicsLayer {
+                                        scaleX = if (isDragging) 1.015f else 1f
+                                        scaleY = if (isDragging) 1.015f else 1f
+                                    }
+                                    .shadow(
+                                        elevation = if (isDragging) 6.dp else 0.dp,
+                                        shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
+                                        ambientColor = SuesColors.Scrim.copy(alpha = 0.16f),
+                                        spotColor = SuesColors.Scrim.copy(alpha = 0.12f),
+                                    )
+                                    .clip(RoundedCornerShape(SuesDesignTokens.Radius.Control))
+                                    .background(SuesColors.NavItem)
+                                    .then(
+                                        if (isDragging) {
+                                            Modifier.border(
+                                                width = 1.dp,
+                                                color = SuesColors.Primary.copy(alpha = 0.45f),
+                                                shape = RoundedCornerShape(
+                                                    SuesDesignTokens.Radius.Control
+                                                ),
+                                            )
+                                        } else {
+                                            Modifier
+                                        }
                                     )
                                     .longPressDraggableHandle(
                                         interactionSource = interactionSource,
@@ -2152,14 +2343,6 @@ private fun ToolboxPage(
                                                 HapticFeedbackType.TextHandleMove
                                             )
                                         },
-                                    )
-                                    .graphicsLayer {
-                                        scaleX = if (isDragging) 1.015f else 1f
-                                        scaleY = if (isDragging) 1.015f else 1f
-                                    }
-                                    .shadow(
-                                        elevation = if (isDragging) 12.dp else 0.dp,
-                                        shape = RoundedCornerShape(10.dp),
                                     )
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -3334,6 +3517,7 @@ private fun TimetableGrid(
     courses: List<CourseScheduleEntry>,
     onCourseClick: (CourseScheduleEntry) -> Unit,
 ) {
+    val reduceMotion = rememberReduceMotion()
     val weekdays = listOf("一", "二", "三", "四", "五", "六", "日")
     val rowHeight = 50.dp
     val headerHeight = 34.dp
@@ -3432,7 +3616,7 @@ private fun TimetableGrid(
                 ) {
                     AnimatedContent(
                         targetState = current,
-                        transitionSpec = { rotationCardTransform() },
+                        transitionSpec = { rotationCardTransform(reduceMotion) },
                         label = "timetable-course-rotation",
                     ) { visibleCourse ->
                         val color = courseColor(visibleCourse.course)
@@ -3446,10 +3630,16 @@ private fun TimetableGrid(
                             modifier = Modifier
                                 .fillMaxSize()
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(color.copy(alpha = 0.28f))
+                                .background(
+                                    androidx.compose.ui.graphics.lerp(
+                                        SuesColors.Surface,
+                                        color,
+                                        0.18f,
+                                    ),
+                                )
                                 .border(
                                     1.dp,
-                                    color.copy(alpha = 0.72f),
+                                    color.copy(alpha = 0.88f),
                                     RoundedCornerShape(8.dp),
                                 )
                                 .clickable { onCourseClick(visibleCourse) }
@@ -3467,7 +3657,7 @@ private fun TimetableGrid(
                                 Text(
                                     timeText,
                                     fontSize = 6.sp,
-                                    color = SuesColors.MutedText2,
+                                    color = SuesColors.TertiaryText,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis,
                                 )
@@ -3514,8 +3704,8 @@ private fun courseColor(course: String): Color {
     val colors = listOf(
         SuesColors.Primary,
         SuesColors.Success,
-        SuesColors.Secondary,
-        SuesColors.AccentPurple,
+        SuesColors.Notice,
+        SuesColors.Warning,
         SuesColors.AccentRed,
     )
     return colors[(course.hashCode() and Int.MAX_VALUE) % colors.size]
@@ -3576,18 +3766,24 @@ private fun SideNavigation(
     onSelect: (Page) -> Unit,
 ) {
     val homePage = pages.firstOrNull { it == Page.HOME }
+    // v1.3：侧栏宽度按屏幕断点收敛（240dp 过宽，挤占主内容区）。
+    // 在容器宽度处修正，不靠改文字或 padding 蒙混。
+    val sidebarWidth = SuesDesignTokens.Space.sidebarWidth(
+        LocalConfiguration.current.screenWidthDp,
+    )
     LazyColumn(
         modifier = Modifier
-            .width(112.dp)
+            .width(sidebarWidth)
             .fillMaxHeight()
             .background(
                 Brush.verticalGradient(
-                    listOf(SuesColors.SurfaceTop, SuesColors.CardAlt, SuesColors.Background)
+                    listOf(SuesColors.SurfaceTop, SuesColors.Surface),
                 )
             )
-            .padding(horizontal = 10.dp, vertical = 14.dp),
+            .border(1.dp, SuesColors.CardOutline)
+            .padding(horizontal = 12.dp, vertical = 16.dp),
         contentPadding = PaddingValues(bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         item(key = "navigation-header") {
             Column {
@@ -3603,16 +3799,16 @@ private fun SideNavigation(
                         Text(
                             "SUES",
                             color = SuesColors.PrimaryText,
-                            fontSize = 16.sp,
+                            fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                         )
-                        Text("校园速查", color = SuesColors.TertiaryText, fontSize = 8.sp)
+                        Text("校园速查", color = SuesColors.TertiaryText, fontSize = 12.sp)
                     }
                 }
                 Text(
-                    "首页固定 · 排序在工具箱",
+                    "排序在工具箱",
                     color = SuesColors.TertiaryText,
-                    fontSize = 7.sp,
+                    fontSize = 12.sp,
                     modifier = Modifier.padding(top = 6.dp),
                 )
                 Spacer(Modifier.height(10.dp))
@@ -3647,11 +3843,11 @@ private fun SideNavigation(
 
 @Composable
 private fun SideNavItem(label: String, active: Boolean, onClick: () -> Unit) {
-    val shape = RoundedCornerShape(12.dp)
-    Box(
+    val shape = RoundedCornerShape(SuesDesignTokens.Radius.SidebarItem)
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(44.dp)
+            .height(SuesDesignTokens.Touch.MinTarget)
             .clip(shape)
             .then(
                 if (active) {
@@ -3662,15 +3858,26 @@ private fun SideNavItem(label: String, active: Boolean, onClick: () -> Unit) {
                     Modifier
                 }
             )
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(
+            modifier = Modifier
+                .width(3.dp)
+                .height(18.dp)
+                .clip(RoundedCornerShape(SuesDesignTokens.Radius.AccentBar))
+                .background(if (active) SuesColors.Primary else Color.Transparent),
+        )
+        Spacer(Modifier.width(9.dp))
         Text(
             label,
             color = if (active) SuesColors.Primary else SuesColors.NavInactive,
-            fontSize = 12.sp,
+            fontSize = 14.sp,
             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+            // v1.3：188dp 起即可完整容纳最长 4 字标签，单行显示且不依赖省略号。
             maxLines = 1,
+            softWrap = false,
         )
     }
 }
@@ -3707,7 +3914,7 @@ private fun CardContent(card: CampusCard) {
                 Text("${category.label}  ${items.size} 笔", fontSize = 12.sp)
                 Text(
                     "${formatSigned(total)} 元",
-                    color = if (total.signum() >= 0) SuesColors.Success else SuesColors.Secondary,
+                    color = if (total.signum() >= 0) SuesColors.Success else SuesColors.PrimaryText,
                     fontSize = 12.sp,
                 )
             }
@@ -3918,23 +4125,29 @@ private fun CardBlock(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(20.dp)
+    val spec = com.sues.campusassistant.ui.theme.surfaceSpec(
+        com.sues.campusassistant.ui.theme.SurfaceKind.SECTION_CARD
+    )
     Box(
         modifier = modifier
             .fillMaxWidth()
             .shadow(
-                elevation = 6.dp,
-                shape = shape,
-                ambientColor = SuesColors.CardShadow,
-                spotColor = SuesColors.CardShadow,
+                elevation = spec.elevation,
+                shape = spec.shape,
+                ambientColor = spec.ambientColor,
+                spotColor = spec.spotColor,
             )
-            .clip(shape)
-            .background(SuesColors.CardBrush)
-            .border(1.dp, SuesColors.CardOutline, shape),
+            .clip(spec.shape)
+            .background(spec.brush)
+            .border(
+                1.dp,
+                spec.outlineColor.copy(alpha = spec.outlineAlpha),
+                spec.shape,
+            ),
     ) {
         Column(
-            modifier = Modifier.padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             content = content,
         )
     }

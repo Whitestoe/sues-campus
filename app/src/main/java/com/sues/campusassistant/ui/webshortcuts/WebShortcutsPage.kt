@@ -20,9 +20,10 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.requiredSize
@@ -51,16 +52,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
@@ -72,6 +76,9 @@ import com.sues.campusassistant.ui.appearance.LocalAppearanceSettings
 import com.sues.campusassistant.ui.appearance.copyPickedImage
 import com.sues.campusassistant.ui.theme.DialogDismissButton
 import com.sues.campusassistant.ui.theme.SuesColors
+import com.sues.campusassistant.ui.theme.SuesDesignTokens
+import com.sues.campusassistant.ui.theme.SurfaceKind
+import com.sues.campusassistant.ui.theme.surfaceSpec
 import com.sues.campusassistant.ui.theme.suesScreenBackground
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -143,8 +150,8 @@ fun WebShortcutsPage(
             .fillMaxSize()
             .suesScreenBackground(),
         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(key = "shortcut-header", span = { GridItemSpan(maxLineSpan) }) {
             ShortcutCard {
@@ -161,12 +168,12 @@ fun WebShortcutsPage(
                                 "常用校园应用与自定义网站；自定义网站可单独配置 VPN。"
                             },
                             color = SuesColors.SecondaryText,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                         )
                         Text(
                             "桌面小组件：长按桌面 → 小组件 → SUES 下一节课。",
                             color = SuesColors.TertiaryText,
-                            fontSize = 9.sp,
+                            fontSize = 12.sp,
                         )
                     }
                     TextButton(
@@ -212,7 +219,7 @@ fun WebShortcutsPage(
             Text(
                 "自定义网站",
                 color = SuesColors.SecondaryText,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
             )
         }
@@ -300,7 +307,7 @@ fun WebShortcutsPage(
                 Text(
                     "还没有网站，点击加号添加。",
                     color = SuesColors.TertiaryText,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                 )
             }
         }
@@ -361,22 +368,50 @@ fun WebShortcutsPage(
 
 @Composable
 private fun ShortcutCard(content: @Composable ColumnScope.() -> Unit) {
+    val spec = surfaceSpec(SurfaceKind.SECTION_CARD)
     Card(
         colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        shape = RoundedCornerShape(20.dp),
+        shape = spec.shape,
         modifier = Modifier
             .fillMaxWidth()
-            .background(SuesColors.CardBrush, RoundedCornerShape(20.dp)),
+            .shadow(
+                elevation = spec.elevation,
+                shape = spec.shape,
+                ambientColor = spec.ambientColor,
+                spotColor = spec.spotColor,
+            )
+            .background(spec.brush, spec.shape)
+            .border(
+                1.dp,
+                spec.outlineColor.copy(alpha = spec.outlineAlpha),
+                spec.shape,
+            ),
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
             content = content,
         )
     }
 }
 
-private val ShortcutIconSize = 58.dp
+private val ShortcutIconSize = 56.dp
+
+@Composable
+private fun entryTileHeight(width: Dp): Dp =
+    calculatedEntryTileHeight(width, LocalDensity.current.fontScale)
+
+@Composable
+private fun entryIconSize(width: Dp): Dp =
+    calculatedEntryIconSize(width, LocalDensity.current.fontScale)
+
+internal fun calculatedEntryTileHeight(width: Dp, fontScale: Float): Dp {
+    val fontExtra = ((fontScale - 1f).coerceAtLeast(0f) * 56f).dp
+    return maxOf(width / 0.82f, 136.dp) + fontExtra
+}
+
+internal fun calculatedEntryIconSize(width: Dp, fontScale: Float): Dp =
+    if (width < 120.dp || fontScale > 1.3f) 40.dp else ShortcutIconSize
 
 @Composable
 private fun ShortcutTile(
@@ -388,55 +423,69 @@ private fun ShortcutTile(
 ) {
     BoxWithConstraints(
         modifier = modifier
-            .fillMaxWidth()
-            .aspectRatio(0.82f),
+            .fillMaxWidth(),
     ) {
         val compact = maxWidth < 96.dp
+        val iconSize = entryIconSize(maxWidth)
+        val cardHeight = entryTileHeight(maxWidth)
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(16.dp))
-                .background(SuesColors.CardBrush, RoundedCornerShape(16.dp))
-                .border(1.dp, SuesColors.CardOutline, RoundedCornerShape(16.dp))
+                .fillMaxWidth()
+                .height(cardHeight)
+                .clip(RoundedCornerShape(SuesDesignTokens.Radius.EntryTile))
+                .background(
+                    SuesColors.EntryBrush,
+                    RoundedCornerShape(SuesDesignTokens.Radius.EntryTile),
+                )
+                .border(
+                    1.dp,
+                    SuesColors.EntryOutline,
+                    RoundedCornerShape(SuesDesignTokens.Radius.EntryTile),
+                )
                 .clickable(onClick = onClick)
-                .padding(8.dp),
+                .padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
         ) {
-            ShortcutIcon(shortcut, Modifier.requiredSize(ShortcutIconSize))
+            // 1. 图标区：固定尺寸（大字体时按比例缩小）
+            ShortcutIcon(shortcut, Modifier.requiredSize(iconSize))
             Spacer(Modifier.size(if (compact) 5.dp else 7.dp))
+            // 2. 名称区：吃掉剩余空间，最多两行，超出省略；不参与状态行布局
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
                 contentAlignment = Alignment.Center,
             ) {
-                Column(
+                Text(
+                    shortcut.name,
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center,
-                ) {
+                    color = SuesColors.PrimaryText,
+                    fontSize = SuesDesignTokens.Type.EntryName,
+                    lineHeight = 16.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                )
+            }
+            // 3. VPN 独立、不可压缩的底部状态行。heightIn(min=20dp) 在
+            //    大字体下自动撑高，weight 名称区相应收缩，标签永不被挤掉。
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = SuesDesignTokens.Type.TitleRowHeight),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (shortcut.requiresVpn) {
                     Text(
-                        shortcut.name,
-                        modifier = Modifier.fillMaxWidth(),
-                        fontSize = if (compact) 9.sp else 10.sp,
-                        lineHeight = if (compact) 11.sp else 12.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.Center,
+                        "需 VPN",
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(SuesColors.CardAlt)
+                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                        // v1.3：浅色下 accentSecondary 近白不可读，改用 accent
+                        color = SuesColors.Primary,
+                        fontSize = SuesDesignTokens.Type.EntryStatus,
                     )
-                    if (shortcut.requiresVpn) {
-                        Spacer(Modifier.size(3.dp))
-                        Text(
-                            "需 VPN",
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(50))
-                                .background(SuesColors.Background.copy(alpha = 0.62f))
-                                .padding(horizontal = 5.dp, vertical = 2.dp),
-                            color = SuesColors.Secondary,
-                            fontSize = 8.sp,
-                        )
-                    }
                 }
             }
         }
@@ -445,13 +494,21 @@ private fun ShortcutTile(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(5.dp)
-                    .size(26.dp)
+                    .size(SuesDesignTokens.Touch.MinTarget)
                     .clip(RoundedCornerShape(50))
-                    .background(SuesColors.Error.copy(alpha = 0.2f))
                     .clickable(onClick = onDelete),
                 contentAlignment = Alignment.Center,
             ) {
-                Text("×", color = SuesColors.Error, fontSize = 16.sp)
+                Box(
+                    modifier = Modifier
+                        .size(26.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(SuesColors.Error.copy(alpha = 0.2f))
+                        .border(1.dp, SuesColors.Error.copy(alpha = 0.7f), RoundedCornerShape(50)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text("×", color = SuesColors.Error, fontSize = 16.sp)
+                }
             }
         }
     }
@@ -459,33 +516,44 @@ private fun ShortcutTile(
 
 @Composable
 private fun AddShortcutTile(modifier: Modifier, onClick: () -> Unit) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .aspectRatio(0.82f)
-            .clip(RoundedCornerShape(16.dp))
-            .background(SuesColors.CardBrush, RoundedCornerShape(16.dp))
-            .border(1.dp, SuesColors.CardOutline, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Box(
+    BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+        val cardHeight = entryTileHeight(maxWidth)
+        val iconSize = entryIconSize(maxWidth)
+        Column(
             modifier = Modifier
-                .requiredSize(ShortcutIconSize)
-                .clip(RoundedCornerShape(14.dp))
-                .background(SuesColors.PrimaryContainer),
-            contentAlignment = Alignment.Center,
+                .fillMaxWidth()
+                .height(cardHeight)
+                .clip(RoundedCornerShape(SuesDesignTokens.Radius.EntryTile))
+                .background(
+                    SuesColors.EntryBrush,
+                    RoundedCornerShape(SuesDesignTokens.Radius.EntryTile),
+                )
+                .border(
+                    1.dp,
+                    SuesColors.EntryOutline,
+                    RoundedCornerShape(SuesDesignTokens.Radius.EntryTile),
+                )
+                .clickable(onClick = onClick),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
         ) {
-            Text(
-                "＋",
-                color = SuesColors.Primary,
-                fontSize = 26.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
+            Box(
+                modifier = Modifier
+                    .requiredSize(iconSize)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(SuesColors.PrimaryContainer),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    "＋",
+                    color = SuesColors.Primary,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.SemiBold,
+                )
+            }
+            Spacer(Modifier.size(7.dp))
+            Text("添加网站", color = SuesColors.Primary, fontSize = 13.sp)
         }
-        Spacer(Modifier.size(7.dp))
-        Text("添加网站", color = SuesColors.Primary, fontSize = 10.sp)
     }
 }
 
@@ -498,24 +566,33 @@ private fun QuickLaunchTile(
 ) {
     BoxWithConstraints(
         modifier = modifier
-            .fillMaxWidth()
-            .aspectRatio(0.82f),
+            .fillMaxWidth(),
     ) {
         val compact = maxWidth < 96.dp
+        val cardHeight = entryTileHeight(maxWidth)
+        val iconSize = entryIconSize(maxWidth)
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .clip(RoundedCornerShape(16.dp))
-                .background(SuesColors.CardBrush, RoundedCornerShape(16.dp))
-                .border(1.dp, SuesColors.CardOutline, RoundedCornerShape(16.dp))
+                .fillMaxWidth()
+                .height(cardHeight)
+                .clip(RoundedCornerShape(SuesDesignTokens.Radius.EntryTile))
+                .background(
+                    SuesColors.EntryBrush,
+                    RoundedCornerShape(SuesDesignTokens.Radius.EntryTile),
+                )
+                .border(
+                    1.dp,
+                    SuesColors.EntryOutline,
+                    RoundedCornerShape(SuesDesignTokens.Radius.EntryTile),
+                )
                 .clickable(onClick = onClick)
-                .padding(8.dp),
+                .padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
         ) {
             Box(
                 modifier = Modifier
-                    .requiredSize(ShortcutIconSize)
+                    .requiredSize(iconSize)
                     .clip(RoundedCornerShape(14.dp))
                     .background(SuesColors.PrimaryContainer),
                 contentAlignment = Alignment.Center,
@@ -537,8 +614,8 @@ private fun QuickLaunchTile(
                 Text(
                     name,
                     modifier = Modifier.fillMaxWidth(),
-                    fontSize = if (compact) 9.sp else 10.sp,
-                    lineHeight = if (compact) 11.sp else 12.sp,
+                    fontSize = 13.sp,
+                    lineHeight = 16.sp,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     textAlign = TextAlign.Center,
@@ -674,7 +751,7 @@ private fun WebShortcutDialog(
                         Text(
                             "不上传时显示网站名称第一个字。",
                             color = SuesColors.TertiaryText,
-                            fontSize = 9.sp,
+                            fontSize = 12.sp,
                         )
                     }
                 }
@@ -703,7 +780,7 @@ private fun WebShortcutDialog(
                         Text(
                             "校园网环境直接打开；无法直连时再跳转奇安信 VPN。",
                             color = SuesColors.SecondaryText,
-                            fontSize = 9.sp,
+                            fontSize = 12.sp,
                         )
                     }
                     Switch(

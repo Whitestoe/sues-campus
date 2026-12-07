@@ -4,11 +4,24 @@ import org.json.JSONObject
 
 enum class BackgroundMode { THEME, SOLID, IMAGE }
 
+enum class AppearanceMode {
+    SYSTEM,
+    LIGHT,
+    DARK;
+
+    fun resolveThemeMode(systemDark: Boolean): ThemeMode = when (this) {
+        SYSTEM -> if (systemDark) ThemeMode.DARK else ThemeMode.LIGHT
+        LIGHT -> ThemeMode.LIGHT
+        DARK -> ThemeMode.DARK
+    }
+}
+
 private fun Float.finiteOr(default: Float): Float = if (isFinite()) this else default
 
 data class AppearanceSettings(
     val schemaVersion: Int = 1,
     val themePreset: String = AppearancePalettes.AMOLED_BLACK,
+    val appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
     val customAccent: Long? = null,
     val backgroundMode: BackgroundMode = BackgroundMode.THEME,
     val solidColor: Long? = null,
@@ -32,6 +45,7 @@ data class AppearanceSettings(
         return copy(
             schemaVersion = 1,
             themePreset = preset,
+            appearanceMode = appearanceMode,
             customAccent = null,
             backgroundMode = safeMode,
             solidColor = null,
@@ -41,7 +55,7 @@ data class AppearanceSettings(
             imageOffsetY = 0f,
             dimAmount = 0.48f,
             blurRadius = blurRadius.finiteOr(0f).coerceIn(0f, 24f),
-            widgetOpacity = widgetOpacity.finiteOr(0.92f).coerceIn(0.65f, 1f),
+            widgetOpacity = widgetOpacity.finiteOr(0.92f).coerceIn(0.5f, 1f),
             widgetCategoryThemes = emptyMap(),
         )
     }
@@ -49,6 +63,7 @@ data class AppearanceSettings(
     fun toJson(): String = JSONObject()
         .put("schemaVersion", schemaVersion)
         .put("themePreset", themePreset)
+        .put("appearanceMode", appearanceMode.name)
         .putNullable("customAccent", customAccent)
         .put("backgroundMode", backgroundMode.name)
         .putNullable("solidColor", solidColor)
@@ -75,6 +90,11 @@ data class AppearanceSettings(
             }
             return AppearanceSettings(
                 themePreset = root.optString("themePreset", AppearancePalettes.AMOLED_BLACK),
+                appearanceMode = runCatching {
+                    AppearanceMode.valueOf(
+                        root.optString("appearanceMode", AppearanceMode.SYSTEM.name),
+                    )
+                }.getOrDefault(AppearanceMode.SYSTEM),
                 customAccent = root.optNullableLong("customAccent"),
                 backgroundMode = runCatching {
                     BackgroundMode.valueOf(root.optString("backgroundMode"))

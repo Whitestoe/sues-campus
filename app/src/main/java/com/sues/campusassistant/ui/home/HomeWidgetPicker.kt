@@ -44,6 +44,9 @@ import com.sues.campusassistant.ui.home.model.HomeWidgetRenderState
 import com.sues.campusassistant.ui.home.model.HomeWidgetSpan
 import com.sues.campusassistant.ui.home.model.isAvailable
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
+import com.sues.campusassistant.ui.theme.SuesDesignTokens
+import com.sues.campusassistant.ui.theme.SurfaceKind
+import com.sues.campusassistant.ui.theme.surfaceSpec
 
 @Composable
 fun HomeWidgetPicker(
@@ -53,6 +56,7 @@ fun HomeWidgetPicker(
     onDismiss: () -> Unit,
 ) {
     val palette = LocalAppearancePalette.current
+    val sheetSpec = surfaceSpec(SurfaceKind.SHEET)
     val previewState = HomeWidgetPreviewSamples.state(rememberHomeNowMillis())
     Dialog(
         onDismissRequest = onDismiss,
@@ -69,13 +73,21 @@ fun HomeWidgetPicker(
                     .fillMaxWidth()
                     .widthIn(max = 720.dp)
                     .fillMaxHeight(0.92f),
-                shape = RoundedCornerShape(24.dp),
-                color = palette.surface.copy(alpha = 0.985f),
+                shape = sheetSpec.shape,
+                color = androidx.compose.ui.graphics.Color.Transparent,
                 contentColor = palette.primaryText,
-                shadowElevation = 18.dp,
+                shadowElevation = sheetSpec.elevation,
                 tonalElevation = 0.dp,
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    sheetSpec.outlineColor.copy(alpha = sheetSpec.outlineAlpha),
+                ),
             ) {
-                Column(Modifier.fillMaxSize()) {
+                Column(
+                    Modifier
+                        .fillMaxSize()
+                        .background(sheetSpec.brush, sheetSpec.shape),
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -92,7 +104,7 @@ fun HomeWidgetPicker(
                             Text(
                                 "缩略图为示意数据，点击组件即可添加。",
                                 color = palette.secondaryText,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                             )
                         }
                         TextButton(onClick = onDismiss) {
@@ -213,7 +225,7 @@ private fun WidgetPickerItem(
                         .background(palette.surfaceRaised.copy(alpha = 0.94f), CircleShape)
                         .padding(horizontal = 9.dp, vertical = 4.dp),
                     color = palette.secondaryText,
-                    fontSize = 10.sp,
+                    fontSize = SuesDesignTokens.Type.WidgetTertiary,
                 )
             }
         }

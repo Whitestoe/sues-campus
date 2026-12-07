@@ -12,7 +12,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
@@ -67,7 +66,17 @@ fun AppearanceBackground(
                             translationY = settings.imageOffsetY * size.height * 0.25f
                         },
                 )
-                Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = settings.dimAmount)))
+                Box(
+                    Modifier
+                        .fillMaxSize()
+                        .background(
+                            if (palette.mode == ThemeMode.LIGHT) {
+                                palette.surfaceRaised.copy(alpha = 0.24f)
+                            } else {
+                                palette.scrim.copy(alpha = settings.dimAmount)
+                            },
+                        ),
+                )
             }
         }
         content()

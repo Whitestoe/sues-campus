@@ -3,6 +3,7 @@ import SwiftUI
 struct SectionCard<Content: View>: View {
     @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.homeWidgetCategory) private var category
+    @Environment(\.colorScheme) private var colorScheme
     let title: String?
     let badge: String?
     let badgeColor: Color?
@@ -25,61 +26,108 @@ struct SectionCard<Content: View>: View {
 
     var body: some View {
         let usesWidgetStyle = category != nil || usesWidgetSurface
-        let opacity = usesWidgetStyle ? appearance.effectiveWidgetOpacity : 1
-        let gradient = usesWidgetStyle ? LinearGradient(
-            colors: [AppTheme.surfaceTop, AppTheme.widgetSurface],
-            startPoint: .top,
-            endPoint: .bottom
-        ) : AppTheme.cardGradient
-        let stroke = usesWidgetStyle ? AppTheme.widgetOverlay : AppTheme.divider
-        VStack(alignment: .leading, spacing: 12) {
+        let mode = appearance.settings.appearanceMode.themeMode(
+            systemDark: colorScheme == .dark
+        )
+        let palette = AppPalette.resolve(appearance.settings, mode: mode)
+        let spec = surfaceSpec(
+            usesWidgetStyle ? .widget : .sectionCard,
+            appearance: appearance,
+            palette: palette,
+            mode: mode
+        )
+        VStack(
+            alignment: .leading,
+            spacing: usesWidgetStyle ? DesignTokens.Typography.innerGapNormal : 12
+        ) {
             if title != nil || badge != nil {
                 HStack {
                     if let title {
-                        Text(title)
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(AppTheme.textSecondary)
+                        HStack(spacing: 6) {
+                            RoundedRectangle(cornerRadius: DesignTokens.Radius.accentBar)
+                                .fill(AppTheme.accent(for: category))
+                                .frame(width: 3, height: 12)
+                            Text(title)
+                                .font(.system(
+                                    size: DesignTokens.Typography.widgetTitle,
+                                    weight: .semibold
+                                ))
+                                .foregroundStyle(AppTheme.textSecondary)
+                        }
                     }
                     Spacer()
                     if let badge {
                         Text(badge)
-                            .font(.caption2.weight(.semibold))
+                            .font(.system(
+                                size: DesignTokens.Typography.widgetBadge,
+                                weight: .semibold
+                            ))
                             .foregroundStyle(badgeColor ?? AppTheme.accent(for: category))
                     }
                 }
             }
             content
         }
-        .padding(15)
+        .padding(
+            usesWidgetStyle
+                ? DesignTokens.Typography.widgetPadding
+                : DesignTokens.Space.md
+        )
         .background {
-            RoundedRectangle(cornerRadius: 22)
-                .fill(gradient)
-                .opacity(opacity)
+            RoundedRectangle(cornerRadius: spec.cornerRadius)
+                .fill(
+                    LinearGradient(
+                        colors: spec.colors,
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                .opacity(spec.surfaceOpacity)
         }
         .overlay {
-            RoundedRectangle(cornerRadius: 22)
-                .stroke(stroke.opacity(opacity), lineWidth: 1)
+            RoundedRectangle(cornerRadius: spec.cornerRadius)
+                .stroke(spec.strokeColor.opacity(spec.strokeAlpha), lineWidth: 1)
         }
-        .shadow(color: .black.opacity(0.28), radius: 14, y: 7)
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(
+                    mode == .light
+                        ? Color.white.opacity(DesignTokens.Opacity.topHighlightLight)
+                        : Color.white.opacity(DesignTokens.Opacity.topHighlight)
+                )
+                .frame(height: 1)
+                .clipShape(RoundedRectangle(cornerRadius: spec.cornerRadius))
+        }
+        .shadow(
+            color: spec.shadowColor.opacity(spec.shadowAlpha),
+            radius: spec.shadowRadius,
+            y: spec.shadowY
+        )
     }
 }
 
 struct MetricText: View {
+    @ScaledMetric(relativeTo: .title) private var compactSize =
+        DesignTokens.Typography.widgetPrimaryCompact
+    @ScaledMetric(relativeTo: .largeTitle) private var wideSize =
+        DesignTokens.Typography.widgetPrimaryWide
     let value: String
     let caption: String
     var color: Color? = nil
+    var wide = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value)
-                .font(.system(size: 30, weight: .semibold, design: .serif))
+                .font(.system(size: wide ? wideSize : compactSize, weight: .semibold, design: .serif))
+                .monospacedDigit()
                 .foregroundStyle(color ?? AppTheme.textPrimary)
-                .lineLimit(1)
+                .lineLimit(DesignTokens.Typography.maxLinesPrimaryValue)
                 .minimumScaleFactor(0.7)
             Text(caption)
-                .font(.caption2)
+                .font(.system(size: DesignTokens.Typography.widgetUnit))
                 .foregroundStyle(AppTheme.textSecondary)
-                .lineLimit(1)
+                .lineLimit(2)
         }
     }
 }

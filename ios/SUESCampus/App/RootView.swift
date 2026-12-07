@@ -3,6 +3,7 @@ import SwiftUI
 struct RootView: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var appearance: AppearanceStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { proxy in
@@ -14,34 +15,41 @@ struct RootView: View {
                 if expanded && !editingHome {
                     HStack(spacing: 0) {
                         SidebarView()
-                            .frame(width: 218)
+                            // v1.3：常驻侧栏 240 -> 208pt，主内容区获得更多空间
+                            .frame(width: DesignTokens.Layout.sidebarPersistentPt)
                         VStack(spacing: 0) {
                             topBar(showMenu: false)
-                            content
+                            pageContent
                         }
                     }
                 } else {
                     VStack(spacing: 0) {
                         topBar(showMenu: !editingHome)
-                        content
+                        pageContent
                     }
 
                     if store.sidebarOpen && !editingHome {
-                        Color.black.opacity(0.52)
+                        Color.clear
+                            .contentShape(Rectangle())
                             .ignoresSafeArea()
                             .onTapGesture {
-                                withAnimation(.snappy) { store.sidebarOpen = false }
+                            withAnimation(reduceMotion ? nil : .snappy) {
+                                store.sidebarOpen = false
+                            }
                             }
                             .transition(.opacity)
 
                         SidebarView()
-                            .frame(width: min(278, proxy.size.width * 0.78))
-                            .transition(.move(edge: .leading))
+                            // v1.3：浮层由 278/0.78 屏宽收敛到 <=216pt 且 <=0.68 屏宽
+                            .frame(width: DesignTokens.Layout.sidebarOverlayWidth(
+                                totalWidth: proxy.size.width
+                            ))
+                            .transition(reduceMotion ? .opacity : .move(edge: .leading))
                             .zIndex(2)
                     }
                 }
             }
-            .animation(.snappy, value: store.sidebarOpen)
+            .animation(reduceMotion ? nil : .snappy, value: store.sidebarOpen)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .foregroundStyle(AppTheme.textPrimary)
             .tint(AppTheme.accent)
@@ -52,20 +60,28 @@ struct RootView: View {
         HStack(spacing: 12) {
             if showMenu {
                 Button {
-                    withAnimation(.snappy) { store.sidebarOpen.toggle() }
+                    withAnimation(reduceMotion ? nil : .snappy) {
+                        store.sidebarOpen.toggle()
+                    }
                 } label: {
                     Image(systemName: "line.3.horizontal")
                         .font(.system(size: 19, weight: .semibold))
-                        .frame(width: 38, height: 38)
-                        .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                        .frame(
+                            width: DesignTokens.Touch.minTarget,
+                            height: DesignTokens.Touch.minTarget
+                        )
+                        .background(
+                            AppTheme.surface,
+                            in: RoundedRectangle(cornerRadius: DesignTokens.Radius.control)
+                        )
                 }
             }
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(store.page.title)
-                    .font(.system(size: 19, weight: .semibold))
+                    .font(.system(size: DesignTokens.Typography.pageTitle, weight: .semibold))
                 Text("SUES 校园通")
-                    .font(.caption2)
+                    .font(.system(size: DesignTokens.Typography.pageSubtitle))
                     .foregroundStyle(AppTheme.textSecondary)
             }
 
@@ -90,13 +106,19 @@ struct RootView: View {
                 } label: {
                     Image(systemName: "arrow.clockwise")
                         .font(.system(size: 16, weight: .semibold))
-                        .frame(width: 38, height: 38)
-                        .background(AppTheme.surface, in: RoundedRectangle(cornerRadius: 12))
+                        .frame(
+                            width: DesignTokens.Touch.minTarget,
+                            height: DesignTokens.Touch.minTarget
+                        )
+                        .background(
+                            AppTheme.surface,
+                            in: RoundedRectangle(cornerRadius: DesignTokens.Radius.control)
+                        )
                 }
             }
         }
         .foregroundStyle(AppTheme.textPrimary)
-        .padding(.horizontal, 16)
+        .padding(.horizontal, DesignTokens.Space.md)
         .padding(.vertical, 10)
         .background(AppTheme.backgroundTop.opacity(0.94))
         .overlay(alignment: .bottom) {
@@ -126,6 +148,30 @@ struct RootView: View {
         case .account:
             AccountView()
         }
+    }
+
+    private var pageContent: some View {
+        ZStack {
+            content
+                .id(store.page)
+                .transition(
+                    reduceMotion
+                        ? .opacity
+                        : .asymmetric(
+                            insertion: .opacity.combined(with: .offset(y: 8)),
+                            removal: .opacity
+                        )
+                )
+        }
+        .animation(
+            reduceMotion
+                ? nil
+                : .timingCurve(
+                    0.2, 0, 0, 1,
+                    duration: DesignTokens.Motion.page
+                ),
+            value: store.page
+        )
     }
 }
 
@@ -160,6 +206,10 @@ private struct SidebarView: View {
                             store.navigate(item)
                         } label: {
                             HStack(spacing: 11) {
+                                Rectangle()
+                                    .fill(item == store.page ? AppTheme.accent : .clear)
+                                    .frame(width: 3, height: 18)
+                                    .clipShape(Capsule())
                                 Image(systemName: item.icon)
                                     .frame(width: 20)
                                 Text(item.title)
@@ -168,14 +218,18 @@ private struct SidebarView: View {
                             }
                             .foregroundStyle(item == store.page ? AppTheme.accent : AppTheme.textSecondary)
                             .padding(.horizontal, 12)
-                            .frame(height: 43)
+                            .frame(height: DesignTokens.Touch.minTarget)
                             .background(
-                                item == store.page ? AppTheme.accent.opacity(0.12) : .clear,
-                                in: RoundedRectangle(cornerRadius: 12)
+                                item == store.page
+                                    ? AppTheme.accent.opacity(DesignTokens.Opacity.stateSelected)
+                                    : .clear,
+                                in: RoundedRectangle(cornerRadius: DesignTokens.Radius.sidebarItem)
                             )
                             .overlay {
                                 if item == store.page {
-                                    RoundedRectangle(cornerRadius: 12)
+                                    RoundedRectangle(
+                                        cornerRadius: DesignTokens.Radius.sidebarItem
+                                    )
                                         .stroke(AppTheme.accent.opacity(0.35), lineWidth: 1)
                                 }
                             }
@@ -194,11 +248,17 @@ private struct SidebarView: View {
         .frame(maxHeight: .infinity)
         .background(
             LinearGradient(
-                colors: [AppTheme.backgroundTop, AppTheme.surface, AppTheme.background],
+                colors: [AppTheme.surfaceTop, AppTheme.surface],
                 startPoint: .top,
                 endPoint: .bottom
             )
             .ignoresSafeArea()
         )
+        .overlay(alignment: .trailing) {
+            Rectangle()
+                .fill(AppTheme.cardBorder)
+                .frame(width: 1)
+                .ignoresSafeArea()
+        }
     }
 }

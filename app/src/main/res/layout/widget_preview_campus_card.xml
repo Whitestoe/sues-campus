@@ -4,23 +4,23 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_preview_background"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:padding="12dp">
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/widget_preview_card_title"
-        android:textColor="#BED0DE"
-        android:textSize="11sp" />
+        android:textColor="@color/widget_preview_text_secondary"
+        android:textSize="13sp" />
 
     <TextView
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:maxLines="1"
+        android:maxLines="2"
         android:text="@string/widget_preview_card_balance"
-        android:textColor="#F3F8FC"
-        android:textSize="22sp"
+        android:textColor="@color/widget_preview_text_primary"
+        android:textSize="30sp"
         android:textStyle="bold" />
 
     <TextView
@@ -29,7 +29,25 @@
         android:layout_marginTop="5dp"
         android:maxLines="1"
         android:text="@string/widget_preview_card_transaction"
-        android:textColor="#73C2FF"
+        android:textColor="@color/widget_preview_accent"
+        android:textSize="12sp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:maxLines="2"
+        android:text="@string/widget_preview_card_detail"
+        android:textColor="@color/widget_preview_text_secondary"
+        android:textSize="12sp" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:maxLines="2"
+        android:text="@string/widget_preview_card_state"
+        android:textColor="@color/widget_preview_accent"
         android:textSize="12sp" />
 
 </LinearLayout>

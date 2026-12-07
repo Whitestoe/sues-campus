@@ -3,6 +3,7 @@ package com.sues.campusassistant.ui.appearance
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
@@ -10,16 +11,21 @@ import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -31,14 +37,18 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import com.sues.campusassistant.ui.theme.SuesDesignTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -54,9 +64,15 @@ class CropBackgroundActivity : ComponentActivity() {
             finish()
             return
         }
+        val appearanceSettings = AppearanceStore(this).read()
+        val systemDark = (
+            resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+            Configuration.UI_MODE_NIGHT_YES
+            )
+        val mode = appearanceSettings.appearanceMode.resolveThemeMode(systemDark)
         val palette = AppearancePalettes.find(
             intent?.getStringExtra(EXTRA_THEME_ID).orEmpty()
-        ).palette
+        ).palette(mode)
         val title = intent?.getStringExtra(EXTRA_TITLE) ?: "调整背景范围"
         val instruction = intent?.getStringExtra(EXTRA_INSTRUCTION)
             ?: "裁切框比例固定；拖动图片调整位置，双指缩放图片"
@@ -67,8 +83,8 @@ class CropBackgroundActivity : ComponentActivity() {
         window.statusBarColor = palette.backgroundTop.toArgb()
         window.navigationBarColor = palette.backgroundBottom.toArgb()
         WindowInsetsControllerCompat(window, window.decorView).apply {
-            isAppearanceLightStatusBars = false
-            isAppearanceLightNavigationBars = false
+            isAppearanceLightStatusBars = mode == ThemeMode.LIGHT
+            isAppearanceLightNavigationBars = mode == ThemeMode.LIGHT
         }
         setContent {
             Box(
@@ -185,40 +201,50 @@ private fun CropContent(
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(52.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            TextButton(
-                onClick = {
-                    if (!saving) (context as? Activity)?.finish()
-                },
+        CropPanel(palette) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(44.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("‹ 返回", color = palette.primaryText, fontSize = 14.sp)
+                TextButton(
+                    onClick = {
+                        if (!saving) (context as? Activity)?.finish()
+                    },
+                ) {
+                    Text("‹ 返回", color = palette.primaryText, fontSize = 14.sp)
+                }
+                Text(
+                    title,
+                    modifier = Modifier.weight(1f),
+                    color = palette.primaryText,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                )
+                Button(
+                    onClick = ::crop,
+                    enabled = cropState.isReady && !saving,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = palette.accent,
+                        contentColor = palette.onAccent,
+                        disabledContainerColor = palette.surfaceVariant,
+                        disabledContentColor = palette.tertiaryText,
+                    ),
+                ) {
+                    Text(if (saving) "处理中…" else "完成", fontSize = 12.sp)
+                }
             }
             Text(
-                title,
-                modifier = Modifier.weight(1f),
-                color = palette.primaryText,
-                fontSize = 18.sp,
+                instruction,
+                modifier = Modifier.fillMaxWidth(),
+                color = palette.secondaryText,
+                fontSize = 12.sp,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
-            Button(
-                onClick = ::crop,
-                enabled = cropState.isReady && !saving,
-            ) {
-                Text(if (saving) "处理中…" else "完成", fontSize = 12.sp)
-            }
         }
-        Text(
-            instruction,
-            modifier = Modifier.fillMaxWidth(),
-            color = palette.secondaryText,
-            fontSize = 10.sp,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
+        Spacer(Modifier.height(10.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -232,29 +258,59 @@ private fun CropContent(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text("缩放", color = palette.secondaryText, fontSize = 10.sp)
-            Slider(
-                value = cropState.scale,
-                onValueChange = cropState::updateScale,
-                valueRange = 1f..4f,
-                colors = SliderDefaults.colors(
-                    thumbColor = palette.accent,
-                    activeTrackColor = palette.accent,
-                    inactiveTrackColor = palette.outline,
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(horizontal = 10.dp),
-            )
-            Text("${(cropState.scale * 100).roundToInt()}%", color = palette.primaryText, fontSize = 10.sp)
+        Spacer(Modifier.height(8.dp))
+        CropPanel(palette) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("缩放", color = palette.secondaryText, fontSize = 12.sp)
+                Slider(
+                    value = cropState.scale,
+                    onValueChange = cropState::updateScale,
+                    valueRange = 1f..4f,
+                    colors = SliderDefaults.colors(
+                        thumbColor = palette.accent,
+                        activeTrackColor = palette.accent,
+                        inactiveTrackColor = palette.outline,
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 10.dp),
+                )
+                Text(
+                    "${(cropState.scale * 100).roundToInt()}%",
+                    color = palette.primaryText,
+                    fontSize = 12.sp,
+                )
+            }
         }
     }
+}
+
+@Composable
+private fun CropPanel(
+    palette: SemanticPalette,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(SuesDesignTokens.Radius.SectionCard)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(
+                Brush.verticalGradient(
+                    listOf(
+                        palette.surfaceRaised.copy(alpha = 0.94f),
+                        palette.surface.copy(alpha = 0.94f),
+                    )
+                )
+            )
+            .border(1.dp, palette.cardBorder, shape)
+            .padding(12.dp),
+        verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp),
+        content = content,
+    )
 }
 
 internal fun copyPickedImage(context: Context, source: Uri, prefix: String): Uri {

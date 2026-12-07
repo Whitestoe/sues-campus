@@ -29,6 +29,7 @@ struct ImageCropRequest: Identifiable {
 
 struct ImageCropView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let request: ImageCropRequest
     let onCropped: (UIImage) -> Void
 
@@ -62,9 +63,9 @@ struct ImageCropView: View {
                     .aspectRatio(request.aspectRatio, contentMode: .fit)
                     .frame(maxWidth: max(120, min(proxy.size.width - 32, 520)))
                     .frame(maxHeight: max(120, proxy.size.height - 112))
-                    .clipShape(RoundedRectangle(cornerRadius: 20))
+                    .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.card))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 20)
+                        RoundedRectangle(cornerRadius: DesignTokens.Radius.card)
                             .stroke(AppTheme.outline, lineWidth: 1)
                     }
 
@@ -165,7 +166,14 @@ struct ImageCropView: View {
                     )
                 )
                 .onTapGesture(count: 2) {
-                    withAnimation(.snappy) {
+                    withAnimation(
+                        reduceMotion
+                            ? nil
+                            : .timingCurve(
+                                0.2, 0, 0, 1,
+                                duration: DesignTokens.Motion.short
+                            )
+                    ) {
                         scale = 1
                         lastScale = 1
                         offset = .zero
@@ -180,7 +188,7 @@ struct ImageCropView: View {
             VStack {
                 Spacer()
                 Text("双击图片恢复居中")
-                    .font(.caption2)
+                    .font(.caption)
                     .foregroundStyle(.white.opacity(0.82))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 5)
@@ -207,7 +215,7 @@ struct ImageCropView: View {
             }
             .stroke(.white.opacity(0.52), lineWidth: 0.7)
             .overlay {
-                RoundedRectangle(cornerRadius: 20)
+                RoundedRectangle(cornerRadius: DesignTokens.Radius.card)
                     .stroke(AppTheme.accent.opacity(0.9), lineWidth: 2)
             }
         }

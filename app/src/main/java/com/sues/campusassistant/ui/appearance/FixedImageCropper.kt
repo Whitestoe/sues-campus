@@ -7,6 +7,7 @@ import android.graphics.Matrix
 import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -37,6 +38,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.exifinterface.media.ExifInterface
+import com.sues.campusassistant.ui.theme.SuesDesignTokens
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -181,8 +183,13 @@ fun FixedImageCropper(
             modifier = Modifier
                 .width(width)
                 .height(height)
-                .clip(RoundedCornerShape(20.dp))
+                .clip(RoundedCornerShape(SuesDesignTokens.Radius.Card))
                 .background(palette.surface)
+                .border(
+                    1.dp,
+                    palette.cardBorder,
+                    RoundedCornerShape(SuesDesignTokens.Radius.Card),
+                )
                 .onSizeChanged(state::updateViewport),
         ) {
             val bitmap = state.bitmap
@@ -244,7 +251,9 @@ private fun CropGrid(color: androidx.compose.ui.graphics.Color) {
         drawRoundRect(
             color = color.copy(alpha = 0.9f),
             style = androidx.compose.ui.graphics.drawscope.Stroke(width = 2.dp.toPx()),
-            cornerRadius = androidx.compose.ui.geometry.CornerRadius(20.dp.toPx()),
+            cornerRadius = androidx.compose.ui.geometry.CornerRadius(
+                SuesDesignTokens.Radius.Card.toPx(),
+            ),
         )
     }
 }

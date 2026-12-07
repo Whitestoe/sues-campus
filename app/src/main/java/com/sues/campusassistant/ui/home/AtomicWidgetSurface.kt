@@ -20,11 +20,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
+import com.sues.campusassistant.ui.theme.SurfaceKind
+import com.sues.campusassistant.ui.theme.surfaceSpec
 
 data class WidgetBadge(
     val text: String,
@@ -43,21 +46,40 @@ fun AtomicWidgetSurface(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val shape = RoundedCornerShape(HomeWidgetTokens.CardRadius)
+    val spec = surfaceSpec(SurfaceKind.WIDGET)
     Box(
         modifier = modifier
             .fillMaxSize()
             .shadow(
-                elevation = 8.dp,
-                shape = shape,
-                ambientColor = HomeWidgetTokens.ShadowColor,
-                spotColor = HomeWidgetTokens.ShadowColor,
+                elevation = spec.elevation,
+                shape = spec.shape,
+                ambientColor = spec.ambientColor,
+                spotColor = spec.spotColor,
             )
-            .clip(shape)
-            .background(HomeWidgetTokens.CardBrush)
-            .border(1.dp, HomeWidgetTokens.CardOutline, shape)
+            .clip(spec.shape)
+            .background(spec.brush)
+            .border(
+                width = 1.dp,
+                color = spec.outlineColor.copy(alpha = spec.outlineAlpha),
+                shape = spec.shape,
+            )
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
     ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(
+                            Color.Transparent,
+                            HomeWidgetTokens.topHighlightColor,
+                            Color.Transparent,
+                        )
+                    )
+                ),
+        )
         Column(
             modifier = Modifier
                 .fillMaxSize()

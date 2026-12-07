@@ -109,7 +109,7 @@ class WidgetContentFactoryTest {
         assertEquals("¥ 12.35", small.primary)
         assertTrue(small.secondary.contains("食堂"))
         assertTrue(small.secondary.contains("-3.20 元"))
-        assertTrue(small.detail.isEmpty())
+        assertEquals("本月 2 笔交易", small.detail)
         assertTrue(large.detail.contains("超市"))
     }
 

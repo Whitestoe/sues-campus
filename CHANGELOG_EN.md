@@ -4,6 +4,33 @@
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-08
+
+<!-- android-release-notes:start -->
+### Added
+
+- Light and dark variants for all six themes, with system-following or in-app display modes
+- Live-preview selection, compact and full-width layouts, free dragging, empty-area placement, and removal for home widgets
+- Image backgrounds, background blur, widget glass opacity, and fixed-ratio cropping for backgrounds and website icons
+- Desktop widget previews with consistent information hierarchy between in-app and home-screen widgets
+
+### Improved
+
+- A narrower sidebar that enters from left to right and exits to the left, preserving more room on small screens
+- Unified theme colors across button states, quick links, dialogs, the sidebar, and top-right actions
+- Graphite now uses neutral graphite tones without blue selection frames, buttons, update prompts, or action text
+- Consistent drag-lift feedback, widget rotation, page transitions, and reduced-motion support
+- Better text fitting, icon sizing, and widget content density across screen widths, landscape, and large fonts
+
+### Fixed
+
+- Home update prompts now open the update dialog directly after entering the toolbox
+- Expense category totals on the campus card are readable over light image backgrounds
+- Navigation reorder items no longer turn into dark blocks with excessive shadows
+- Dialog containers now follow the active theme
+- U净 selection buttons, quick links, and layout actions no longer retain blue accents
+<!-- android-release-notes:end -->
+
 ### iOS
 
 - Added the six-theme system, component glass opacity, background blur, and in-app background/icon cropping

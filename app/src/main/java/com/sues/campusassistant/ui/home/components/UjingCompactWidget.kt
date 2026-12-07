@@ -3,7 +3,6 @@ package com.sues.campusassistant.ui.home.components
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.sues.campusassistant.model.LaundryOrder
-import com.sues.campusassistant.model.UjingUsageKind
 import com.sues.campusassistant.model.UjingUsageRecord
 import com.sues.campusassistant.ui.home.AtomicWidgetSurface
 import com.sues.campusassistant.ui.home.HomeWidgetSelectors
@@ -21,10 +20,6 @@ fun UjingCompactWidget(
     onClick: (() -> Unit)?,
 ) {
     val running = order?.takeIf { it.running }
-    val monthRecords = remember(history, nowMillis) {
-        HomeWidgetSelectors.monthlyLaundryRecords(history, nowMillis)
-    }
-    val monthly = remember(monthRecords) { HomeWidgetSelectors.monthlyLaundrySpend(monthRecords) }
     val latest = remember(history) { HomeWidgetSelectors.latestLaundryRecord(history) }
     AtomicWidgetSurface(
         title = "U净",
@@ -44,10 +39,17 @@ fun UjingCompactWidget(
                         valueColor = HomeWidgetTokens.Success,
                     )
                 } else {
-                    WidgetPrimaryValue(
-                        value = "¥${HomeWidgetSelectors.money(monthly)}",
-                        caption = if (loggedIn) "本月花费" else "登录后查看",
-                    )
+                    if (latest != null) {
+                        WidgetPrimaryValue(
+                            value = latest.kind.label,
+                            caption = latest.title.ifBlank { "最近一次使用" },
+                        )
+                    } else {
+                        WidgetPrimaryValue(
+                            value = if (loggedIn) "无记录" else "未登录",
+                            caption = if (loggedIn) "最近一次使用" else "登录后查看 U净",
+                        )
+                    }
                 }
             },
             secondary = {
@@ -58,16 +60,23 @@ fun UjingCompactWidget(
                             .ifBlank { "${running.kind.label}订单" },
                         color = HomeWidgetTokens.Accent,
                     )
+                    val totalSeconds = (running.workMinutes * 60).coerceAtLeast(1)
+                    ProgressMeter(
+                        fraction = HomeWidgetSelectors
+                            .laundryRemainingSeconds(running, nowMillis)
+                            .toFloat() / totalSeconds,
+                        color = HomeWidgetTokens.Success,
+                    )
                 } else {
                     WidgetLine(
-                        "洗衣 ${HomeWidgetSelectors.monthlyLaundryCount(history, UjingUsageKind.WASH, nowMillis)}" +
-                            " · 烘干 ${HomeWidgetSelectors.monthlyLaundryCount(history, UjingUsageKind.DRY, nowMillis)}" +
-                            " · 饮水 ${HomeWidgetSelectors.monthlyLaundryCount(history, UjingUsageKind.WATER, nowMillis)}",
-                        color = HomeWidgetTokens.Accent,
+                        if (loggedIn) "最近 30 天 ${history.size} 条记录" else "登录后同步 U净记录",
+                        color = if (loggedIn) HomeWidgetTokens.Accent else HomeWidgetTokens.Notice,
                     )
                 }
                 WidgetLine(
-                    latest?.let { "${it.kind.label} · ${it.title}" } ?: "暂无 U净记录",
+                    latest?.let {
+                        "${it.kind.label} · ${it.createdAtLabel()}"
+                    } ?: "暂无 U净记录",
                     color = HomeWidgetTokens.TertiaryText,
                     tertiary = true,
                 )
@@ -75,3 +84,6 @@ fun UjingCompactWidget(
         )
     }
 }
+
+private fun UjingUsageRecord.createdAtLabel(): String =
+    com.sues.campusassistant.ui.home.formatMonthDayTime(createdAt)

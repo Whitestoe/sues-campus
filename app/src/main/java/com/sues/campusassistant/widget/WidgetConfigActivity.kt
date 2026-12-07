@@ -2,6 +2,7 @@ package com.sues.campusassistant.widget
 
 import android.appwidget.AppWidgetManager
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -48,6 +49,7 @@ import com.sues.campusassistant.ui.appearance.AppearancePalettes
 import com.sues.campusassistant.ui.appearance.AppearanceStore
 import com.sues.campusassistant.ui.appearance.LocalAppearancePalette
 import com.sues.campusassistant.ui.appearance.LocalAppearanceSettings
+import com.sues.campusassistant.ui.appearance.ThemeMode
 import com.sues.campusassistant.ui.home.HomeWidgetPreviewSamples
 import com.sues.campusassistant.ui.home.HomeWidgetRenderer
 import com.sues.campusassistant.ui.home.model.HomeWidgetId
@@ -79,7 +81,12 @@ class WidgetConfigActivity : ComponentActivity() {
         )
         setContent {
             var config by remember { mutableStateOf(initialConfig) }
-            val palette = AppearancePalettes.resolve(appSettings)
+            val systemDark = (
+                resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+                Configuration.UI_MODE_NIGHT_YES
+                )
+            val mode = appSettings.appearanceMode.resolveThemeMode(systemDark)
+            val palette = AppearancePalettes.resolve(appSettings, mode)
             CompositionLocalProvider(
                 LocalAppearanceSettings provides appSettings,
                 LocalAppearancePalette provides palette,
@@ -220,8 +227,17 @@ private fun DesktopWidgetPreview(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(24.dp))
-            .background(palette.surfaceRaised.copy(alpha = 0.72f))
-            .border(1.dp, palette.outline, RoundedCornerShape(24.dp))
+            .background(palette.surface)
+            .border(
+                1.dp,
+                // v1.3：预览与 runtime 桌面组件同步改为浅色不透明中性边框
+                if (palette.mode == ThemeMode.LIGHT) {
+                    palette.widgetBorder
+                } else {
+                    palette.widgetOverlay.copy(alpha = 0.12f)
+                },
+                RoundedCornerShape(24.dp),
+            )
             .padding(14.dp),
     ) {
         val widgetHeight = HomeWidgetTokens.heightForContentWidth(
@@ -253,12 +269,14 @@ private fun WidgetKindChoice(
     Column(
         modifier = modifier
             .height(62.dp)
-            .clip(RoundedCornerShape(15.dp))
+            .clip(RoundedCornerShape(com.sues.campusassistant.ui.theme.SuesDesignTokens.Radius.EntryTile))
             .background(if (selected) palette.primaryContainer else palette.surfaceRaised)
             .border(
                 width = if (selected) 2.dp else 1.dp,
                 color = if (selected) palette.accent else palette.outline,
-                shape = RoundedCornerShape(15.dp),
+                shape = RoundedCornerShape(
+                    com.sues.campusassistant.ui.theme.SuesDesignTokens.Radius.EntryTile
+                ),
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 10.dp),

@@ -10,7 +10,15 @@ struct SUESCampusApp: App {
             RootView()
                 .environmentObject(store)
                 .environmentObject(appearance)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(preferredColorScheme)
+        }
+    }
+
+    private var preferredColorScheme: ColorScheme? {
+        switch appearance.settings.appearanceMode {
+        case .SYSTEM: nil
+        case .LIGHT: .light
+        case .DARK: .dark
         }
     }
 }

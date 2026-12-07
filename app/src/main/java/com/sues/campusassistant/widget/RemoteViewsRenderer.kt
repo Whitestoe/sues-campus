@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.Bundle
 import android.view.View
 import android.widget.RemoteViews
@@ -16,6 +17,7 @@ import com.sues.campusassistant.data.LearningStore
 import com.sues.campusassistant.ui.appearance.AppearancePalettes
 import com.sues.campusassistant.ui.appearance.AppearanceStore
 import com.sues.campusassistant.ui.appearance.BackgroundMode
+import com.sues.campusassistant.ui.appearance.ThemeMode
 import java.time.LocalDateTime
 
 internal class RemoteViewsRenderer(
@@ -42,14 +44,14 @@ internal class RemoteViewsRenderer(
             nowMillis = System.currentTimeMillis(),
             large = large,
         )
-        val palette = config.themePreset?.let { AppearancePalettes.find(it).palette }
-            ?: AppearancePalettes.resolve(appSettings)
-        val mode = config.backgroundMode ?: appSettings.backgroundMode
-        val imageFile = if (mode == BackgroundMode.IMAGE) {
-            appearanceStore.persistedImage(appSettings, preview = true)
-        } else {
-            null
-        }
+        val systemDark = (
+            context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
+            Configuration.UI_MODE_NIGHT_YES
+            )
+        val themeMode = appSettings.appearanceMode.resolveThemeMode(systemDark)
+        val palette = config.themePreset?.let {
+            AppearancePalettes.find(it).palette(themeMode)
+        } ?: AppearancePalettes.resolve(appSettings, themeMode)
         val layout = if (large) R.layout.widget_campus_large else R.layout.widget_campus_small
         val views = RemoteViews(context.packageName, layout).apply {
             setImageViewBitmap(
@@ -58,11 +60,11 @@ internal class RemoteViewsRenderer(
                     width = if (large) 480 else 240,
                     height = 240,
                     palette = palette,
-                    mode = if (mode == BackgroundMode.IMAGE && imageFile == null) BackgroundMode.THEME else mode,
+                    mode = BackgroundMode.THEME,
                     solidColor = config.solidColor ?: appSettings.solidColor,
-                    opacity = appSettings.widgetOpacity,
-                    dimAmount = appSettings.dimAmount,
-                    imageFile = imageFile,
+                    opacity = 1f,
+                    dimAmount = 0f,
+                    imageFile = null,
                 ),
             )
             setTextViewText(R.id.widget_title, content.title)
@@ -71,6 +73,7 @@ internal class RemoteViewsRenderer(
             setTextViewText(R.id.widget_secondary, content.secondary)
             setTextViewText(R.id.widget_tertiary, content.tertiary)
             setTextViewText(R.id.widget_detail, content.detail)
+            setInt(R.id.widget_accent, "setBackgroundColor", palette.accent.toArgb())
             setTextColor(R.id.widget_title, palette.secondaryText.toArgb())
             setTextColor(R.id.widget_badge, palette.accent.toArgb())
             setTextColor(R.id.widget_primary, palette.primaryText.toArgb())

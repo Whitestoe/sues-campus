@@ -29,7 +29,7 @@ fun ExamCompactWidget(
         onClick = onClick,
     ) {
         if (next == null) {
-            WidgetEmptyHint("暂无待考考试，同步教务考试后显示最近安排")
+            WidgetEmptyHint("暂无待考考试\n同步教务后显示最近安排")
         } else {
             WidgetCompactLayout(
                 primary = {
@@ -40,11 +40,14 @@ fun ExamCompactWidget(
                         next.entry.course.ifBlank { "考试" },
                         color = HomeWidgetTokens.PrimaryText,
                         semibold = true,
+                        maxLines = 2,
                     )
-                    WidgetLine(
+                    TimeAnchorChip(
                         startAt?.let(::formatMonthDayTime).orEmpty(),
-                        color = HomeWidgetTokens.Accent,
                     )
+                    if (next.entry.location.isNotBlank()) {
+                        DenseStateLine("地点 ${next.entry.location}")
+                    }
                 },
             )
         }

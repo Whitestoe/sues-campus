@@ -40,11 +40,14 @@ fun NextClassCompactWidget(
                         next.entry.course,
                         color = HomeWidgetTokens.PrimaryText,
                         semibold = true,
+                        maxLines = 2,
                     )
-                    WidgetLine(
+                    TimeAnchorChip(
                         HomeWidgetSelectors.courseTimeLabel(next, nowMillis),
-                        color = HomeWidgetTokens.Accent,
                     )
+                    if (next.entry.room.isNotBlank()) {
+                        DenseStateLine("教室 ${next.entry.room}")
+                    }
                 },
             )
         }

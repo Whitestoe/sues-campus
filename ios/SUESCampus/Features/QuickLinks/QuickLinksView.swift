@@ -87,7 +87,7 @@ struct QuickLinksView: View {
                             .frame(maxWidth: .infinity)
                             .aspectRatio(0.82, contentMode: .fit)
                             .background(
-                                QuickLinkCardBackground(cornerRadius: 16)
+                                QuickLinkCardBackground()
                             )
                         }
                         .buttonStyle(.plain)
@@ -184,6 +184,7 @@ struct QuickLinksView: View {
 }
 
 private struct QuickLinkTile: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let item: QuickLink
     let image: UIImage?
     let editing: Bool
@@ -195,10 +196,11 @@ private struct QuickLinkTile: View {
         ZStack(alignment: .topTrailing) {
             Button(action: editing ? onEdit : onOpen) {
                 GeometryReader { proxy in
-                    let iconSize = min(max(proxy.size.width * 0.52, 46), 72)
+                    let iconSize = min(max(proxy.size.width * 0.42, 40), 56)
                     let compact = proxy.size.width < 96
+                    // v1.3 三段固定结构：图标固定 / 名称吃掉剩余空间最多两行 /
+                    // VPN 独立不可压缩状态行。长名称不再把标签挤出卡片。
                     VStack(spacing: compact ? 5 : 7) {
-                        Spacer(minLength: 0)
                         Group {
                             if let image {
                                 Image(uiImage: image)
@@ -217,62 +219,117 @@ private struct QuickLinkTile: View {
                         .clipShape(RoundedRectangle(cornerRadius: 14))
 
                         Text(item.name)
-                            .font(compact ? .caption2 : .caption)
+                            .font(.caption)
                             .foregroundStyle(AppTheme.textPrimary)
-                            .lineLimit(2)
-                            .minimumScaleFactor(0.78)
+                            .lineLimit(DesignTokens.Typography.maxLinesEntryName)
                             .multilineTextAlignment(.center)
-                        if item.requiresVpn {
-                            Text("需 VPN")
-                                .font(.system(size: 8, weight: .semibold))
-                                .foregroundStyle(AppTheme.textSecondary)
-                                .padding(.horizontal, 5)
-                                .padding(.vertical, 2)
-                                .background(AppTheme.background.opacity(0.62), in: Capsule())
+                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
+
+                        ZStack {
+                            if item.requiresVpn {
+                                Text("需 VPN")
+                                    .font(.system(
+                                        size: DesignTokens.Typography.entryStatus,
+                                        weight: .semibold
+                                    ))
+                                    .foregroundStyle(AppTheme.textSecondary)
+                                    .padding(.horizontal, 5)
+                                    .padding(.vertical, 2)
+                                    .background(AppTheme.background.opacity(0.62), in: Capsule())
+                            }
                         }
-                        Spacer(minLength: 0)
+                        .frame(
+                            maxWidth: .infinity,
+                            minHeight: DesignTokens.Typography.titleRowHeight
+                        )
+                        .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(8)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .aspectRatio(0.82, contentMode: .fit)
-                .background(QuickLinkCardBackground(cornerRadius: 16))
+                .frame(minHeight: minimumTileHeight)
+                .background(QuickLinkCardBackground())
             }
             .buttonStyle(.plain)
 
             if editing {
                 Button(action: onDelete) {
-                    Image(systemName: "xmark")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(AppTheme.danger)
-                        .frame(width: 24, height: 24)
-                        .background(.black.opacity(0.5), in: Circle())
+                    ZStack {
+                        Circle()
+                            .fill(AppTheme.danger.opacity(0.20))
+                            .frame(width: 26, height: 26)
+                            .overlay {
+                                Circle().stroke(AppTheme.danger.opacity(0.7), lineWidth: 1)
+                            }
+                        Image(systemName: "xmark")
+                            .font(.system(size: 11, weight: .bold))
+                            .foregroundStyle(AppTheme.danger)
+                    }
+                    .frame(
+                        width: DesignTokens.Touch.minTarget,
+                        height: DesignTokens.Touch.minTarget
+                    )
                 }
                 .buttonStyle(.plain)
                 .padding(5)
             }
         }
     }
+
+    private var minimumTileHeight: CGFloat {
+        switch dynamicTypeSize {
+        case .xSmall, .small, .medium, .large:
+            136
+        case .xLarge:
+            144
+        case .xxLarge:
+            152
+        case .xxxLarge:
+            160
+        case .accessibility1:
+            176
+        case .accessibility2:
+            184
+        case .accessibility3:
+            192
+        case .accessibility4:
+            200
+        case .accessibility5:
+            208
+        @unknown default:
+            160
+        }
+    }
 }
 
 private struct QuickLinkCardBackground: View {
     @EnvironmentObject private var appearance: AppearanceStore
-    let cornerRadius: CGFloat
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        let opacity = appearance.effectiveWidgetOpacity
-        RoundedRectangle(cornerRadius: cornerRadius)
+        let mode = appearance.settings.appearanceMode.themeMode(
+            systemDark: colorScheme == .dark
+        )
+        let palette = AppPalette.resolve(appearance.settings, mode: mode)
+        let spec = surfaceSpec(
+            .entryTile,
+            appearance: appearance,
+            palette: palette,
+            mode: mode
+        )
+        RoundedRectangle(cornerRadius: DesignTokens.Radius.entryTile)
             .fill(
                 LinearGradient(
-                    colors: [AppTheme.surfaceTop, AppTheme.widgetSurface],
+                    colors: spec.colors,
                     startPoint: .top,
                     endPoint: .bottom
                 )
             )
-            .opacity(opacity)
+            .opacity(spec.surfaceOpacity)
             .overlay {
-                RoundedRectangle(cornerRadius: cornerRadius)
-                    .stroke(AppTheme.widgetOverlay.opacity(opacity), lineWidth: 1)
+                RoundedRectangle(cornerRadius: DesignTokens.Radius.entryTile)
+                    .stroke(spec.strokeColor.opacity(spec.strokeAlpha), lineWidth: 1)
             }
     }
 }
