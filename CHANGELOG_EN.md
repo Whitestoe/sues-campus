@@ -2,8 +2,9 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
-## [Unreleased]
+## [1.2.2] - 2026-12-09
 
+<!-- android-release-notes:start -->
 ### Added
 
 - Added an in-app language setting (System default / 简体中文 / English) under Appearance settings
@@ -19,14 +20,24 @@
 - Fixed the academic sync page staying untappable after a failure until the timeout
 - Fixed learning notifications not triggering while the app is in English
 - Fixed the electricity query waiting five minutes when Perfect Campus is not installed
-- Fixed iOS demo data being persisted over real courses, scores, and campus card data
-- Fixed iOS periods 13-15 missing from the schedule and the next class picking a later course
 - Fixed the academic page closing on a load error and losing what the user had typed
 - Fixed the Chaoxing homework-entry scan hanging when a page never responds
 - Fixed electricity parsing for labels sharing a line with the value and room numbers with letters
 - Fixed notification-triggered Chaoxing sync canceling an in-flight sync
 - Fixed the crop-background screen still showing Chinese in English mode
-- Fixed iOS reporting a successful save when persistence failed, repeated notification prompts, and Ujing losing all data when one order request fails
+<!-- android-release-notes:end -->
+
+### iOS
+
+- Added the in-app language setting (Simplified Chinese / Traditional Chinese / English)
+- Fixed demo data being persisted over real courses, scores, and campus card data
+- Fixed periods 13-15 missing from the schedule and the next class picking a later course
+- Fixed reporting a successful save when persistence failed, repeated notification prompts, and Ujing losing all data when one order request fails
+- Fixed a crash on launch when a palette color was written incorrectly
+
+### Documentation
+
+- Updated the home-card, language-setting, and version references in the README and privacy notice
 
 ## [1.2.1] - 2026-12-09
 
