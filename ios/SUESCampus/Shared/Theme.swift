@@ -81,6 +81,7 @@ struct AppPalette {
     var background: RGBColor
     var surface: RGBColor
     var surfaceTop: RGBColor
+    var surfaceContainerLow: RGBColor
     var accent: RGBColor
     var accentSecondary: RGBColor
     var success: RGBColor
@@ -93,7 +94,6 @@ struct AppPalette {
     var divider: RGBColor
     var widgetSurface: RGBColor
     var widgetOverlay: RGBColor
-    var surfaceContainerLow: RGBColor
     var cardBorder: RGBColor
     var widgetBorder: RGBColor
 
