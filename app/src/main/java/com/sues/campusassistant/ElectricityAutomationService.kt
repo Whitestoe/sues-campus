@@ -82,7 +82,7 @@ class ElectricityAutomationService : AccessibilityService() {
             pendingAcademicMode = savedMode
             vpnStage = VpnStage.CONNECTING
             vpnDeadline = System.currentTimeMillis() + VPN_TIMEOUT_MS
-            AcademicSyncStatus.start("连接 VPN")
+            AcademicSyncStatus.start(this, L10n.str(R.string.str_0467))
             scheduleVpn()
         }
     }
@@ -101,7 +101,8 @@ class ElectricityAutomationService : AccessibilityService() {
     override fun onInterrupt() = Unit
 
     override fun onDestroy() {
-        handler.removeCallbacksAndMessages(null)
+        cancelAll()
+        AcademicSyncStatus.stop(this)
         if (instance === this) instance = null
         super.onDestroy()
     }
@@ -113,7 +114,7 @@ class ElectricityAutomationService : AccessibilityService() {
             return
         }
         if (System.currentTimeMillis() > deadline) {
-            ElectricityAutomationStore.writeStatus(this, "等待超时")
+            ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0468))
             finishFlow(returnToApp = true)
             return
         }
@@ -133,10 +134,10 @@ class ElectricityAutomationService : AccessibilityService() {
                 nodes.any { it.label == "剩余电量" || it.label == "电费查询结果" }
             ) {
                 stage = Stage.IDLE
-                handler.removeCallbacksAndMessages(null)
+                cancelFlow()
                 ElectricityAutomationStore.writeStatus(
                     this,
-                    "电费查询结果已打开，请填写金额并确认充值",
+                    L10n.str(R.string.str_0469),
                 )
                 return
             }
@@ -145,23 +146,23 @@ class ElectricityAutomationService : AccessibilityService() {
             Stage.WAIT_HOME -> {
                 val homeReady = nodes.any { it.label == "全部应用" } &&
                     nodes.any { it.label == "缴费" }
-                if (!homeReady) return
+                if (!homeReady) return schedule()
                 if (homeReadyAt == 0L) {
                     homeReadyAt = System.currentTimeMillis() + 800
-                    ElectricityAutomationStore.writeStatus(this, "等待完美校园首页数据加载")
-                    return
+                    ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0470))
+                    return schedule()
                 }
-                if (System.currentTimeMillis() < homeReadyAt) return
+                if (System.currentTimeMillis() < homeReadyAt) return schedule()
                 val directPay = nodes.firstOrNull {
                     it.label == "缴费" && it.viewId?.endsWith(":id/menuTitle") == true
                 }
                 if (directPay != null) {
                     activate(directPay)
                     lastTapAt = System.currentTimeMillis()
-                    ElectricityAutomationStore.writeStatus(this, "已从首页点击缴费")
+                    ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0471))
                     stage = Stage.WAIT_PAYMENT
-                } else if (tapFirst(nodes, "全部应用")) {
-                    ElectricityAutomationStore.writeStatus(this, "已进入全部应用")
+                } else if (tapFirst(nodes, ALL_APPS_LABEL)) {
+                    ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0473))
                     stage = Stage.WAIT_ALL_APPS
                 }
             }
@@ -173,13 +174,13 @@ class ElectricityAutomationService : AccessibilityService() {
                 if (allAppsPage && pay != null) {
                     activate(pay)
                     lastTapAt = System.currentTimeMillis()
-                    ElectricityAutomationStore.writeStatus(this, "已点击缴费")
+                    ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0474))
                     stage = Stage.WAIT_PAYMENT
                 }
             }
             Stage.WAIT_PAYMENT -> {
                 if (nodes.any { it.label.contains("数据未加载") }) {
-                    ElectricityAutomationStore.writeStatus(this, "完美校园数据未加载，请重试")
+                    ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0475))
                     finishFlow(returnToApp = true)
                     return
                 }
@@ -188,7 +189,7 @@ class ElectricityAutomationService : AccessibilityService() {
                     nodes.any { it.label.startsWith("缴费房间") } &&
                     nodes.any { it.label.startsWith("电控校区") }
                 ) {
-                    ElectricityAutomationStore.writeStatus(this, "正在选择寝室")
+                    ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0476))
                     selectingReadyAt = System.currentTimeMillis() + 500
                     awaitingPicker = false
                     stage = Stage.SELECTING_ROOM
@@ -201,7 +202,7 @@ class ElectricityAutomationService : AccessibilityService() {
                         resources.displayMetrics.widthPixels * 0.11f,
                         resources.displayMetrics.heightPixels * 0.375f,
                     )
-                    ElectricityAutomationStore.writeStatus(this, "使用首页缴费坐标")
+                    ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0477))
                     lastTapAt = System.currentTimeMillis()
                 }
             }
@@ -215,10 +216,10 @@ class ElectricityAutomationService : AccessibilityService() {
 
     private fun selectRoom(nodes: List<UiNode>) {
         if (System.currentTimeMillis() < selectingReadyAt) return
-        val labels = listOf("电控校区", "缴费校区", "缴费区域", "缴费楼栋", "缴费楼层", "缴费房间")
+        val labels = ROOM_LABELS
         val path = ElectricityAutomationStore.readRoomPath(this)
         if (path.size != labels.size || path.any(String::isBlank)) {
-            ElectricityAutomationStore.writeStatus(this, "请先在校园通中设置寝室路径")
+            ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0484))
             finishFlow(returnToApp = true)
             return
         }
@@ -254,8 +255,8 @@ class ElectricityAutomationService : AccessibilityService() {
         val next = nodes.firstOrNull { it.label == "下一步" } ?: return
         ElectricityAutomationStore.writeStatus(
             this,
-            if (action == ElectricityAutomationAction.RECHARGE) "已提交寝室，等待充值页面"
-            else "已提交寝室，等待余电结果",
+            if (action == ElectricityAutomationAction.RECHARGE) getString(R.string.str_0641)
+            else L10n.str(R.string.str_0485),
         )
         tap(next)
         stage = Stage.WAIT_RESULT
@@ -302,7 +303,7 @@ class ElectricityAutomationService : AccessibilityService() {
                 lastTapAt = System.currentTimeMillis()
                 ElectricityAutomationStore.writeStatus(
                     this,
-                    "已选择第 ${index + 1} 项寝室信息",
+                    getString(R.string.str_0642, index + 1),
                 )
             }
             return
@@ -312,7 +313,7 @@ class ElectricityAutomationService : AccessibilityService() {
         pendingOptionBounds = null
         pickerScrollAttempts++
         if (pickerScrollAttempts > MAX_PICKER_SCROLLS) {
-            ElectricityAutomationStore.writeStatus(this, "未找到${label}选项，请检查寝室设置")
+            ElectricityAutomationStore.writeStatus(this, getString(R.string.str_0643, label))
             finishFlow(returnToApp = true)
             return
         }
@@ -331,7 +332,7 @@ class ElectricityAutomationService : AccessibilityService() {
         }
         if (bounds != null) {
             if (scroller != null && scrollForward(scroller.node)) {
-                ElectricityAutomationStore.writeStatus(this, "正在快速滚动寝室列表")
+                ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0486))
                 lastScrollAt = System.currentTimeMillis()
             } else {
                 swipeUpInside(bounds, scroller?.node)
@@ -346,7 +347,7 @@ class ElectricityAutomationService : AccessibilityService() {
             System.currentTimeMillis(),
         ) ?: return false
         ElectricityAutomationStore.writeResult(this, result)
-        ElectricityAutomationStore.writeStatus(this, "余电读取成功：${result.remaining}")
+        ElectricityAutomationStore.writeStatus(this, getString(R.string.str_0644, result.remaining))
         finishFlow(returnToApp = true)
         return true
     }
@@ -461,15 +462,15 @@ class ElectricityAutomationService : AccessibilityService() {
             object : GestureResultCallback() {
                 override fun onCompleted(gestureDescription: GestureDescription?) {
                     lastScrollAt = System.currentTimeMillis()
-                    ElectricityAutomationStore.writeStatus(this@ElectricityAutomationService, "寝室列表已滚动")
+                    ElectricityAutomationStore.writeStatus(this@ElectricityAutomationService, L10n.str(R.string.str_0487))
                 }
 
                 override fun onCancelled(gestureDescription: GestureDescription?) {
                     lastScrollAt = System.currentTimeMillis()
                     if (scroller != null && scrollForward(scroller)) {
-                        ElectricityAutomationStore.writeStatus(this@ElectricityAutomationService, "使用系统滚动")
+                        ElectricityAutomationStore.writeStatus(this@ElectricityAutomationService, L10n.str(R.string.str_0488))
                     } else {
-                        ElectricityAutomationStore.writeStatus(this@ElectricityAutomationService, "滚动手势被系统取消")
+                        ElectricityAutomationStore.writeStatus(this@ElectricityAutomationService, L10n.str(R.string.str_0489))
                     }
                 }
             },
@@ -477,13 +478,13 @@ class ElectricityAutomationService : AccessibilityService() {
         )
         if (!dispatched) {
             if (scroller != null && scrollForward(scroller)) {
-                ElectricityAutomationStore.writeStatus(this, "使用系统滚动")
+                ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0490))
             } else {
-                ElectricityAutomationStore.writeStatus(this, "无法滚动寝室列表")
+                ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0491))
             }
         } else {
             lastScrollAt = System.currentTimeMillis() + 680
-            ElectricityAutomationStore.writeStatus(this, "正在滑动寝室列表")
+            ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0492))
         }
     }
 
@@ -510,12 +511,12 @@ class ElectricityAutomationService : AccessibilityService() {
         val launch = packageManager.getLaunchIntentForPackage(VPN_PACKAGE) ?: return false
         pendingAcademicMode = mode
         ElectricityAutomationStore.writePendingVpnMode(this, mode?.name.orEmpty())
-        ElectricityAutomationStore.writeStatus(this, "正在启动奇安信 VPN")
+        ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0493))
         vpnStage = VpnStage.CONNECTING
         vpnDeadline = System.currentTimeMillis() + VPN_TIMEOUT_MS
         vpnAgreementClickedAt = 0L
         vpnConnectClickedAt = 0L
-        AcademicSyncStatus.start("连接 VPN")
+        AcademicSyncStatus.start(this, L10n.str(R.string.str_0494))
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         startActivity(launch)
         scheduleVpn()
@@ -538,7 +539,7 @@ class ElectricityAutomationService : AccessibilityService() {
             return
         }
         if (System.currentTimeMillis() > vpnDeadline) {
-            failVpnOperation("自动连接 VPN 超时，请手动连接")
+            failVpnOperation(L10n.str(R.string.str_0495))
             return
         }
         val root = rootInActiveWindow
@@ -572,7 +573,7 @@ class ElectricityAutomationService : AccessibilityService() {
                 tapNode(connect)
                 vpnConnectClickedAt = System.currentTimeMillis()
             }
-            ElectricityAutomationStore.writeStatus(this, "正在连接 VPN")
+            ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0496))
         }
         scheduleVpn()
     }
@@ -583,7 +584,7 @@ class ElectricityAutomationService : AccessibilityService() {
             return
         }
         if (System.currentTimeMillis() > vpnDeadline) {
-            failVpnOperation("自动断开 VPN 超时，请在系统设置中强行停止")
+            failVpnOperation(L10n.str(R.string.str_0497))
             return
         }
         val root = rootInActiveWindow
@@ -617,7 +618,7 @@ class ElectricityAutomationService : AccessibilityService() {
         vpnDeadline = System.currentTimeMillis() + VPN_TIMEOUT_MS
         vpnDisconnectStopClickedAt = 0L
         vpnDisconnectConfirmClickedAt = 0L
-        AcademicSyncStatus.start("断开 VPN")
+        AcademicSyncStatus.start(this, L10n.str(R.string.str_0498))
         startActivity(
             Intent(
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -638,7 +639,7 @@ class ElectricityAutomationService : AccessibilityService() {
         )
         if (mode == null) {
             ElectricityAutomationStore.writePendingVpnMode(this, "")
-            AcademicSyncStatus.stop()
+            AcademicSyncStatus.stop(this)
         }
         handler.removeCallbacks(vpnRunnable)
         performGlobalAction(GLOBAL_ACTION_BACK)
@@ -647,8 +648,8 @@ class ElectricityAutomationService : AccessibilityService() {
     private fun completeVpnDisconnection() {
         vpnStage = VpnStage.IDLE
         handler.removeCallbacks(vpnRunnable)
-        AcademicSyncStatus.stop()
-        ElectricityAutomationStore.writeStatus(this, "VPN 已断开")
+        AcademicSyncStatus.stop(this)
+        ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0499))
         performGlobalAction(GLOBAL_ACTION_BACK)
     }
 
@@ -658,7 +659,7 @@ class ElectricityAutomationService : AccessibilityService() {
         ElectricityAutomationStore.writePendingVpnMode(this, "")
         ElectricityAutomationStore.writeStatus(this, message)
         handler.removeCallbacks(vpnRunnable)
-        AcademicSyncStatus.stop()
+        AcademicSyncStatus.stop(this)
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         performGlobalAction(GLOBAL_ACTION_BACK)
     }
@@ -685,11 +686,11 @@ class ElectricityAutomationService : AccessibilityService() {
             stage = Stage.RETURN_TO_APP
             nextReturnAt = 0L
             returnDeadline = System.currentTimeMillis() + RETURN_TIMEOUT_MS
-            ElectricityAutomationStore.writeStatus(this, "正在返回校园通")
+            ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0500))
             schedule()
         } else {
             stage = Stage.IDLE
-            handler.removeCallbacksAndMessages(null)
+            cancelFlow()
         }
     }
 
@@ -698,8 +699,8 @@ class ElectricityAutomationService : AccessibilityService() {
         val activePackage = activePackageName()
         if (activePackage == packageName) {
             stage = Stage.IDLE
-            handler.removeCallbacksAndMessages(null)
-            ElectricityAutomationStore.writeStatus(this, "已返回校园通")
+            cancelFlow()
+            ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0501))
             return
         }
         if (now < nextReturnAt) {
@@ -708,10 +709,10 @@ class ElectricityAutomationService : AccessibilityService() {
         }
         if (now >= returnDeadline) {
             stage = Stage.IDLE
-            handler.removeCallbacksAndMessages(null)
+            cancelFlow()
             ElectricityAutomationStore.writeStatus(
                 this,
-                "余电已更新；未自动切回，请手动打开校园通",
+                L10n.str(R.string.str_0502),
             )
             return
         }
@@ -742,8 +743,19 @@ class ElectricityAutomationService : AccessibilityService() {
                     Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED
             )
 
+    private fun cancelFlow() {
+        handler.removeCallbacks(evaluateRunnable)
+    }
+
+    // 只取消两个任务，绝不能用 removeCallbacksAndMessages(null)：它会把并行中的 VPN 自唤醒任务一起清掉，
+    // 导致 vpnStage 永远停在 CONNECTING 且无法自恢复。
+    private fun cancelAll() {
+        handler.removeCallbacks(evaluateRunnable)
+        handler.removeCallbacks(vpnRunnable)
+    }
+
     private fun startFlow(requestedAction: ElectricityAutomationAction) {
-        handler.removeCallbacksAndMessages(null)
+        cancelAll()
         action = requestedAction
         stage = Stage.WAIT_HOME
         deadline = System.currentTimeMillis() + FLOW_TIMEOUT_MS
@@ -757,7 +769,7 @@ class ElectricityAutomationService : AccessibilityService() {
         activePickerIndex = -1
         pickerScrollAttempts = 0
         homeReadyAt = 0L
-        ElectricityAutomationStore.writeStatus(this, "等待完美校园首页；如未登录请先登录")
+        ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0503))
         packageManager.getLaunchIntentForPackage(PERFECT_CAMPUS_PACKAGE)?.let {
             it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
             startActivity(it)
@@ -774,6 +786,10 @@ class ElectricityAutomationService : AccessibilityService() {
         private const val VPN_TIMEOUT_MS = 30_000L
         private const val MAX_PICKER_SCROLLS = 15
         private var instance: ElectricityAutomationService? = null
+
+        /** 完美校园的控件文案固定为中文，不随应用语言变化，不能走 L10n。 */
+        private const val ALL_APPS_LABEL = "全部应用"
+        private val ROOM_LABELS = listOf("电控校区", "缴费校区", "缴费区域", "缴费楼栋", "缴费楼层", "缴费房间")
 
         fun requestElectricityFlow(
             action: ElectricityAutomationAction = ElectricityAutomationAction.QUERY,

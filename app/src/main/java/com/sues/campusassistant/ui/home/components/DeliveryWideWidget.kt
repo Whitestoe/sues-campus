@@ -1,5 +1,8 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.ui.res.stringResource
+import com.sues.campusassistant.R
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.sues.campusassistant.model.ExpressParcel
@@ -20,10 +23,11 @@ fun DeliveryWideWidget(
         HomeWidgetSelectors.expressSections(parcels, nowMillis)
     }
     AtomicWidgetSurface(
-        title = "校园快递",
+        title = stringResource(R.string.str_0194),
         badge = WidgetBadge(
-            text = "${sections.pending.size} 待取",
-            color = if (sections.pending.isEmpty()) HomeWidgetTokens.Success
+            // 空状态用中性色；有待取件才用警告色（警告色已按主题校准，不再是固定橙）。
+            text = stringResource(R.string.widget_parcels_pending, sections.pending.size),
+            color = if (sections.pending.isEmpty()) HomeWidgetTokens.TertiaryText
             else HomeWidgetTokens.Warning,
         ),
         onClick = onClick,
@@ -35,18 +39,18 @@ fun DeliveryWideWidget(
                 primary = {
                     WidgetPrimaryValue(
                         value = "${sections.pending.size}",
-                        caption = "待取快递",
+                        caption = stringResource(R.string.str_0195),
                         wide = true,
                     )
                     WidgetLine(
-                        "已完成 ${sections.completed.size}",
+                        stringResource(R.string.widget_parcels_completed, sections.completed.size),
                         color = HomeWidgetTokens.TertiaryText,
                         tertiary = true,
                     )
                 },
                 secondary = {
                     if (sections.pending.isEmpty()) {
-                        WidgetLine("暂无待取通知", color = HomeWidgetTokens.TertiaryText)
+                        WidgetLine(stringResource(R.string.str_0196), color = HomeWidgetTokens.TertiaryText)
                     } else {
                         sections.pending.take(2).forEach { parcel ->
                             WidgetLine(

@@ -24,7 +24,7 @@ class WidgetConfigStore(context: Context) {
     }
 
     fun clear() {
-        preferences.edit().clear().commit()
+        preferences.edit().clear().apply()
     }
 
     private fun key(appWidgetId: Int) = "widget-$appWidgetId"

@@ -102,6 +102,10 @@ struct HomeView: View {
             .padding(pagePadding)
             .padding(.bottom, 24)
             }
+            .refreshable {
+                await store.refreshCampusCard()
+                await store.refreshUjing()
+            }
         }
         .appScreen()
         .safeAreaInset(edge: .bottom, spacing: 0) {
@@ -240,6 +244,9 @@ struct HomeView: View {
                 .homeWidgetCategory(widget.category)
                 .frame(height: height)
                 .contentShape(Rectangle())
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityHint("打开对应页面")
                 .onTapGesture {
                     guard !store.homeEditing else { return }
                     store.navigate(targetPage(for: widget))
@@ -257,7 +264,7 @@ struct HomeView: View {
                             .fill(AppTheme.danger)
                             .frame(width: 24, height: 24)
                         Image(systemName: "xmark")
-                            .font(.system(size: 10, weight: .bold))
+                            .font(.caption2.weight(.bold))
                             .foregroundStyle(.white)
                     }
                 }
@@ -686,7 +693,7 @@ private struct LearningCompactHomeWidget: View {
                             : "\(countdown.unit)后\(selected.kind == .homework ? "截止" : "到期")"
                     )
                     Text(selected.title)
-                        .font(.system(size: 13, weight: .semibold))
+                        .font(.footnote.weight(.semibold))
                         .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(2)
                     Text(selected.course)

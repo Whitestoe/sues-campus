@@ -28,6 +28,8 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
+import com.sues.campusassistant.L10n
+import com.sues.campusassistant.R
 
 private const val RELEASES_URL =
     "https://api.github.com/repos/Whitestoe/sues-campus/releases?per_page=100"
@@ -193,7 +195,7 @@ internal object AndroidReleaseParser {
             .take(6)
             .joinToString("\n")
             .take(600)
-            .ifBlank { "暂无更新说明" }
+            .ifBlank { L10n.str(R.string.str_0546) }
     }
 
 }
@@ -301,7 +303,7 @@ class AndroidUpdateViewModel(application: Application) : AndroidViewModel(applic
                                 downloading = false,
                                 progress = null,
                                 error = info.outputData.getString(KEY_UPDATE_ERROR)
-                                    ?: "更新包下载失败",
+                                    ?: L10n.str(R.string.str_0547),
                             )
                         }
                     }
@@ -310,7 +312,7 @@ class AndroidUpdateViewModel(application: Application) : AndroidViewModel(applic
                             state = state.copy(
                                 downloading = false,
                                 progress = null,
-                                statusMessage = "更新下载已取消",
+                                statusMessage = L10n.str(R.string.str_0548),
                             )
                         }
                     }
@@ -357,7 +359,7 @@ class AndroidUpdateViewModel(application: Application) : AndroidViewModel(applic
                     release = release,
                     visible = true,
                     statusMessage = if (release == null) {
-                        "当前已是最新版本 $currentVersionName"
+                        L10n.str(R.string.str_0728, currentVersionName)
                     } else {
                         null
                     },
@@ -368,7 +370,7 @@ class AndroidUpdateViewModel(application: Application) : AndroidViewModel(applic
                 checkedThisSession = false
                 state = AndroidUpdateUiState(
                     visible = true,
-                    error = "检查更新失败，请检查网络后重试",
+                    error = L10n.str(R.string.str_0549),
                 )
             }
         }
@@ -417,7 +419,7 @@ class AndroidUpdateViewModel(application: Application) : AndroidViewModel(applic
         state = state.copy(
             downloading = false,
             progress = null,
-            statusMessage = "更新下载已取消",
+            statusMessage = L10n.str(R.string.str_0550),
         )
     }
 
@@ -476,7 +478,7 @@ internal class AndroidUpdateClient(context: Context) {
         }
         val body = freshBody
             ?: preferences.getString("last_release_json", null)
-            ?: throw IOException("GitHub Release 检查失败，且没有可用缓存")
+            ?: throw IOException(L10n.str(R.string.str_0551))
         AndroidReleaseParser.latest(body, currentVersion)
     }
 
@@ -495,7 +497,7 @@ internal class AndroidUpdateClient(context: Context) {
                         throw IOException("GitHub Release 检查失败：HTTP ${response.code}")
                     }
                     return response.body?.string()
-                        ?: throw IOException("GitHub Release 返回空响应")
+                        ?: throw IOException(L10n.str(R.string.str_0552))
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -506,7 +508,7 @@ internal class AndroidUpdateClient(context: Context) {
                 }
             }
         }
-        throw lastError ?: IOException("GitHub Release 检查失败")
+        throw lastError ?: IOException(L10n.str(R.string.str_0553))
     }
 
     suspend fun download(
@@ -514,12 +516,12 @@ internal class AndroidUpdateClient(context: Context) {
         onProgress: suspend (Int?) -> Unit,
     ): File = withContext(Dispatchers.IO) {
         val sources = buildDownloadSources(release.apkUrl)
-        if (sources.isEmpty()) error("更新地址不是受信任的 GitHub Release")
+        if (sources.isEmpty()) error(L10n.str(R.string.str_0554))
 
         val updateDir = File(appContext.filesDir, "updates").apply { mkdirs() }
-        if (!updateDir.isDirectory) error("无法创建更新缓存目录")
+        if (!updateDir.isDirectory) error(L10n.str(R.string.str_0555))
         if (updateDir.usableSpace < release.assetSize + 8L * 1024L * 1024L) {
-            error("设备存储空间不足")
+            error(L10n.str(R.string.str_0556))
         }
 
         val destination = File(updateDir, release.apkName)

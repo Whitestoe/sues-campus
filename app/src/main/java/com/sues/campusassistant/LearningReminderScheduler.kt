@@ -43,8 +43,8 @@ object LearningReminderScheduler {
                 now = now,
                 requestCodeBase = HOMEWORK_BASE,
                 limit = HOMEWORK_MAX - HOMEWORK_BASE,
-                title = "学习通作业提醒",
-                eventLabel = "截止",
+                title = L10n.str(R.string.str_0536),
+                eventLabel = L10n.str(R.string.str_0537),
             )
         }
         if (AcademicReminderScheduler.isExamEnabled(context)) {
@@ -54,8 +54,8 @@ object LearningReminderScheduler {
                 now = now,
                 requestCodeBase = EXAM_BASE,
                 limit = EXAM_MAX - EXAM_BASE,
-                title = "学习通考试提醒",
-                eventLabel = "开始",
+                title = L10n.str(R.string.str_0538),
+                eventLabel = L10n.str(R.string.str_0539),
             )
         }
     }
@@ -63,7 +63,7 @@ object LearningReminderScheduler {
     fun clear(context: Context) {
         AcademicReminderScheduler.cancelRange(context, HOMEWORK_BASE, HOMEWORK_MAX)
         AcademicReminderScheduler.cancelRange(context, EXAM_BASE, EXAM_MAX)
-        preferences(context).edit().clear().commit()
+        preferences(context).edit().clear().apply()
     }
 
     private fun scheduleItems(

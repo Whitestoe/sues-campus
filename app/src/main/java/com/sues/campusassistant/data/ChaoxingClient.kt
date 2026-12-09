@@ -1,5 +1,6 @@
 package com.sues.campusassistant.data
 
+import android.util.Log
 import android.webkit.CookieManager
 import com.sues.campusassistant.model.LearningItem
 import com.sues.campusassistant.model.LearningItemKind
@@ -53,11 +54,11 @@ class ChaoxingClient {
         activeCourses.forEachIndexed { index, course ->
             val prefix = "[${index + 1}/${activeCourses.size}] ${course.name}"
             onProgress("$prefix · 作业")
-            items += perCourse { fetchHomework(course, homeworkUrls[course.identityKey()]) }
+            items += perCourse(course.name) { fetchHomework(course, homeworkUrls[course.identityKey()]) }
             onProgress("$prefix · 考试")
-            items += perCourse { fetchExams(course) }
+            items += perCourse(course.name) { fetchExams(course) }
             onProgress("$prefix · 签到")
-            items += perCourse { fetchSignIns(course) }
+            items += perCourse(course.name) { fetchSignIns(course) }
         }
         return LearningSnapshot(
             displayName = displayName,
@@ -127,7 +128,9 @@ class ChaoxingClient {
                 throw error
             } catch (error: ChaoxingVerificationRequiredException) {
                 throw error
-            } catch (_: Exception) {
+            } catch (error: Exception) {
+                // 候选 URL 逐个兜底：换下一个入口，同时记录原因便于排查解析规则失效。
+                Log.w("ChaoxingClient", "作业列表入口不可用：$url", error)
                 continue
             }
             val items = ChaoxingParser.parseHomework(
@@ -266,14 +269,16 @@ class ChaoxingClient {
         }
     }
 
-    private inline fun perCourse(block: () -> List<LearningItem>): List<LearningItem> =
+    private inline fun perCourse(courseName: String, block: () -> List<LearningItem>): List<LearningItem> =
         try {
             block()
         } catch (error: ChaoxingSessionExpiredException) {
             throw error
         } catch (error: ChaoxingVerificationRequiredException) {
             throw error
-        } catch (_: Exception) {
+        } catch (error: Exception) {
+            // 单门课程的解析失败不应拖垮整轮同步，但要留下可诊断的日志。
+            Log.w("ChaoxingClient", "课程「$courseName」拉取失败，已跳过", error)
             emptyList()
         }
 

@@ -9,7 +9,7 @@ iOS versions are defined in `ios/project.yml`:
 - `MARKETING_VERSION`: user-visible version;
 - `CURRENT_PROJECT_VERSION`: build number.
 
-Until real-device testing is complete, the app remains a `0.1.0` test build and
+Until real-device testing is complete, the app stays in the `0.x` test stage and
 must not be described as stable.
 
 ## Build

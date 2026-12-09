@@ -34,7 +34,7 @@ class NavigationOrderStore(context: Context) {
         DEFAULT_ORDER.associateWith(::isVisible)
 
     fun clear() {
-        preferences.edit().clear().commit()
+        preferences.edit().clear().apply()
     }
 
     companion object {

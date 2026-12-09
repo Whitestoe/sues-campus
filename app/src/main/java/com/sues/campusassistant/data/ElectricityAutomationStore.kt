@@ -107,7 +107,7 @@ object ElectricityAutomationStore {
     }
 
     fun clear(context: Context) {
-        preferences(context).edit().clear().commit()
+        preferences(context).edit().clear().apply()
     }
 
     private fun preferences(context: Context) =

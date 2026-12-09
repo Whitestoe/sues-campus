@@ -1,7 +1,11 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.ui.res.stringResource
+import com.sues.campusassistant.R
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import com.sues.campusassistant.model.ExamItem
 import com.sues.campusassistant.ui.home.AtomicWidgetSurface
 import com.sues.campusassistant.ui.home.HomeWidgetSelectors
@@ -22,22 +26,29 @@ fun ExamCompactWidget(
     }
     val next = upcoming.firstOrNull()
     val startAt = next?.let(HomeWidgetSelectors::examStartMillis)
-    val (value, unit) = countdownParts(startAt, nowMillis)
+    val (value, unit) = countdownParts(startAt, nowMillis, res = LocalContext.current.resources)
     AtomicWidgetSurface(
-        title = "考试安排",
-        badge = WidgetBadge("${upcoming.size} 场待考", color = HomeWidgetTokens.Warning),
+        title = stringResource(R.string.str_0209),
+        badge = WidgetBadge(
+            stringResource(R.string.widget_exams_upcoming, upcoming.size),
+            color = HomeWidgetTokens.Warning,
+        ),
         onClick = onClick,
     ) {
         if (next == null) {
-            WidgetEmptyHint("暂无待考考试\n同步教务后显示最近安排")
+            WidgetEmptyHint(stringResource(R.string.str_0210))
         } else {
             WidgetCompactLayout(
                 primary = {
-                    WidgetPrimaryValue(value = value, caption = "${unit}后开考")
+                    WidgetPrimaryValue(
+                        value = value,
+                        caption = if (unit.isBlank()) value
+                        else stringResource(R.string.widget_starts_in, unit),
+                    )
                 },
                 secondary = {
                     WidgetLine(
-                        next.entry.course.ifBlank { "考试" },
+                        next.entry.course.ifBlank { stringResource(R.string.str_0211) },
                         color = HomeWidgetTokens.PrimaryText,
                         semibold = true,
                         maxLines = 2,
@@ -46,7 +57,9 @@ fun ExamCompactWidget(
                         startAt?.let(::formatMonthDayTime).orEmpty(),
                     )
                     if (next.entry.location.isNotBlank()) {
-                        DenseStateLine("地点 ${next.entry.location}")
+                        DenseStateLine(
+                            stringResource(R.string.widget_location, next.entry.location),
+                        )
                     }
                 },
             )

@@ -9,7 +9,7 @@ iOS 版本号定义在 `ios/project.yml`：
 - `MARKETING_VERSION`：用户可见版本；
 - `CURRENT_PROJECT_VERSION`：构建号。
 
-在未完成真机验证前，应用继续标记为 `0.1.0` 测试版本，不得描述为稳定版。
+在未完成真机验证前，应用保持 `0.x` 测试阶段，不得描述为稳定版。
 
 ## 构建
 

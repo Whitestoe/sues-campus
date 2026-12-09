@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
 import com.sues.campusassistant.ui.theme.SurfaceKind
 import com.sues.campusassistant.ui.theme.surfaceSpec
@@ -47,6 +48,8 @@ fun AtomicWidgetSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val spec = surfaceSpec(SurfaceKind.WIDGET)
+    // 标题行高度跟随系统字号，避免大字号时标题被固定高度裁掉半行。
+    val fontScale = LocalDensity.current.fontScale.coerceIn(1f, 2f)
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -63,7 +66,7 @@ fun AtomicWidgetSurface(
                 color = spec.outlineColor.copy(alpha = spec.outlineAlpha),
                 shape = spec.shape,
             )
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = "打开卡片", onClick = onClick) else Modifier),
     ) {
         Box(
             modifier = Modifier
@@ -88,7 +91,7 @@ fun AtomicWidgetSurface(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(HomeWidgetTokens.HeaderHeight),
+                    .height(HomeWidgetTokens.HeaderHeight * fontScale),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Box(
@@ -106,6 +109,7 @@ fun AtomicWidgetSurface(
                     fontSize = HomeWidgetTokens.TitleSize,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
                 if (badge != null) {
                     Text(

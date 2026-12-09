@@ -1,5 +1,8 @@
 package com.sues.campusassistant.ui.home
 
+import androidx.compose.ui.res.stringResource
+import com.sues.campusassistant.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -96,19 +99,19 @@ fun HomeWidgetPicker(
                     ) {
                         Column(Modifier.weight(1f)) {
                             Text(
-                                "添加首页模块",
+                                stringResource(R.string.str_0161),
                                 color = palette.primaryText,
                                 fontSize = 19.sp,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                "缩略图为示意数据，点击组件即可添加。",
+                                stringResource(R.string.str_0162),
                                 color = palette.secondaryText,
-                                fontSize = 12.sp,
+                                fontSize = SuesDesignTokens.Type.PageSubtitle,
                             )
                         }
                         TextButton(onClick = onDismiss) {
-                            Text("关闭", color = palette.accent, fontSize = 12.sp)
+                            Text(stringResource(R.string.str_0029), color = palette.accent, fontSize = SuesDesignTokens.Type.PageSubtitle)
                         }
                     }
                     LazyVerticalGrid(
@@ -212,14 +215,14 @@ private fun WidgetPickerItem(
                     Text(
                         "✓",
                         color = palette.success,
-                        fontSize = 12.sp,
+                        fontSize = SuesDesignTokens.Type.PageSubtitle,
                         fontWeight = FontWeight.Bold,
                     )
                 }
             }
             if (!available) {
                 Text(
-                    "未启用",
+                    stringResource(R.string.str_0163),
                     modifier = Modifier
                         .align(Alignment.Center)
                         .background(palette.surfaceRaised.copy(alpha = 0.94f), CircleShape)

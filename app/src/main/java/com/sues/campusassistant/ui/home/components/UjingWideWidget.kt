@@ -1,5 +1,8 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.ui.res.stringResource
+import com.sues.campusassistant.R
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.sues.campusassistant.model.LaundryOrder
@@ -27,9 +30,9 @@ fun UjingWideWidget(
     val monthly = remember(monthRecords) { HomeWidgetSelectors.monthlyLaundrySpend(monthRecords) }
     val latest = remember(history) { HomeWidgetSelectors.latestLaundryRecord(history) }
     AtomicWidgetSurface(
-        title = "U净",
+        title = stringResource(R.string.str_0124),
         badge = WidgetBadge(
-            text = if (running != null) "运行中" else if (loggedIn) "本月" else "未登录",
+            text = if (running != null) stringResource(R.string.str_0613) else if (loggedIn) stringResource(R.string.str_0614) else stringResource(R.string.str_0615),
             color = if (running != null) HomeWidgetTokens.Success else HomeWidgetTokens.Accent,
         ),
         onClick = onClick,
@@ -40,14 +43,14 @@ fun UjingWideWidget(
                     val remaining = HomeWidgetSelectors.laundryRemainingSeconds(running, nowMillis)
                     WidgetPrimaryValue(
                         value = formatLaundryCountdown(remaining),
-                        caption = "预计剩余 · ${running.kind.label}",
+                        caption = stringResource(R.string.str_0616, running.kind.label),
                         wide = true,
                         valueColor = HomeWidgetTokens.Success,
                     )
                 } else {
                     WidgetPrimaryValue(
                         value = "¥${HomeWidgetSelectors.money(monthly)}",
-                        caption = if (loggedIn) "本月花费" else "登录后查看",
+                        caption = if (loggedIn) stringResource(R.string.str_0239) else stringResource(R.string.str_0240),
                         wide = true,
                     )
                 }
@@ -55,11 +58,12 @@ fun UjingWideWidget(
                     if (running != null) {
                         listOfNotNull(running.storeName, running.deviceNo)
                             .joinToString(" · ")
-                            .ifBlank { "${running.kind.label}订单" }
+                            .ifBlank { stringResource(R.string.str_0617, running.kind.label) }
                     } else {
-                        "最近 30 天 ${history.size} 条记录"
+                        stringResource(R.string.str_0618, history.size)
                     },
                     color = HomeWidgetTokens.Accent,
+                    maxLines = 2,
                 )
             },
             secondary = {
@@ -67,12 +71,12 @@ fun UjingWideWidget(
                     val total = HomeWidgetSelectors.monthlyLaundryKindTotal(history, kind, nowMillis)
                     val count = HomeWidgetSelectors.monthlyLaundryCount(history, kind, nowMillis)
                     WidgetLine(
-                        "${kind.label} $count 次 · ¥${HomeWidgetSelectors.money(total)}",
+                        stringResource(R.string.str_0624, kind.label, count, HomeWidgetSelectors.money(total)),
                         color = HomeWidgetTokens.SecondaryText,
                     )
                 }
                 WidgetLine(
-                    latest?.let { "最近：${it.kind.label} · ${it.title}" } ?: "暂无 U净记录",
+                    latest?.let { stringResource(R.string.str_0625, it.kind.label, it.title) } ?: stringResource(R.string.str_0238),
                     color = HomeWidgetTokens.TertiaryText,
                     tertiary = true,
                 )

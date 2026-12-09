@@ -49,6 +49,7 @@ AGENT_HANDOFF.md
 .agents/
 .codex/
 tools/
+.tools/
 
 # Internal design, handoff, promotion, and deployment-only materials
 RESEARCH_REPORT.md

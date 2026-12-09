@@ -31,6 +31,10 @@ struct AccountView: View {
                         }
                         .appProminentButton()
                         .tint(AppTheme.accent)
+                        .disabled(
+                            username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                                password.isEmpty
+                        )
                         Spacer()
                         Button("打开教务登录") {
                             showingAcademicSync = true

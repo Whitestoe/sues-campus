@@ -122,7 +122,7 @@ enum DesignTokens {
         static let sidebarOverlayMaxPt: CGFloat = 148
         static let sidebarOverlayWidthRatio: CGFloat = 0.52
 
-        // 浮层不超过 216pt，且不超过屏宽 68%；常驻侧栏固定 208pt
+        // 浮层不超过 148pt，且不超过屏宽 52%；常驻侧栏固定 140pt
         static func sidebarOverlayWidth(totalWidth: CGFloat) -> CGFloat {
             min(sidebarOverlayMaxPt, totalWidth * sidebarOverlayWidthRatio)
         }

@@ -55,7 +55,7 @@ object AcademicReminderScheduler {
     fun clear(context: Context) {
         cancelRange(context, COURSE_BASE, COURSE_MAX)
         cancelRange(context, EXAM_BASE, EXAM_MAX)
-        preferences(context).edit().clear().commit()
+        preferences(context).edit().clear().apply()
     }
 
     private fun scheduleCourses(context: Context, snapshot: AcademicSnapshot?) {
@@ -82,7 +82,7 @@ object AcademicReminderScheduler {
                 context = context,
                 requestCode = requestCode,
                 triggerAt = trigger,
-                title = "课程提醒",
+                title = L10n.str(R.string.str_0531),
                 body = body,
             )
         }
@@ -106,9 +106,9 @@ object AcademicReminderScheduler {
                     context = context,
                     requestCode = requestCode,
                     triggerAt = trigger,
-                    title = "考试提醒",
+                    title = L10n.str(R.string.str_0532),
                     body = buildString {
-                        append(occurrence.entry.course.ifBlank { "考试" })
+                        append(occurrence.entry.course.ifBlank { L10n.str(R.string.str_0533) })
                         append("\n${occurrence.entry.time}")
                         if (occurrence.entry.location.isNotBlank()) {
                             append(" · ${occurrence.entry.location}")
@@ -170,10 +170,10 @@ object AcademicReminderScheduler {
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "校园事项提醒",
+                L10n.str(R.string.str_0534),
                 NotificationManager.IMPORTANCE_HIGH,
             ).apply {
-                description = "课程前 15 分钟，考试与学习通事项前 2 小时提醒"
+                description = L10n.str(R.string.str_0535)
             }
         )
     }

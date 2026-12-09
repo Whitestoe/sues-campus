@@ -4,27 +4,28 @@ struct LearningView: View {
     @EnvironmentObject private var store: AppStore
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
-            ScrollView {
-                VStack(spacing: 12) {
-                    PageHeader(title: "学习通事项", subtitle: "作业、考试和签到 · 独立网页会话")
-                    ForEach(sortedItems) { item in
-                        SectionCard(
-                            title: item.course,
-                            badge: item.kind.rawValue,
-                            badgeColor: item.active ? AppTheme.accent : AppTheme.textTertiary
-                        ) {
-                            HStack(alignment: .top) {
-                                VStack(alignment: .leading, spacing: 6) {
-                                    Text(item.title)
-                                        .font(.callout.weight(.medium))
-                                    Text(item.status)
-                                        .font(.caption)
-                                        .foregroundStyle(AppTheme.textSecondary)
-                                    if let dueAt = item.dueAt {
-                                        Text("\(deadlinePrefix(item.kind)) \(Formatters.dateTime.string(from: dueAt))")
-                                            .font(.caption.weight(.semibold))
-                                            .foregroundStyle(AppTheme.textPrimary)
+        ScrollView {
+            VStack(spacing: 12) {
+                PageHeader(title: "学习通事项", subtitle: "作业、考试和签到 · 独立网页会话")
+                ForEach(sortedItems) { item in
+                    SectionCard(
+                        title: item.course,
+                        badge: item.kind.rawValue,
+                        badgeColor: item.active ? AppTheme.accent : AppTheme.textTertiary
+                    ) {
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text(item.title)
+                                    .font(.callout.weight(.medium))
+                                Text(item.status)
+                                    .font(.caption)
+                                    .foregroundStyle(AppTheme.textSecondary)
+                                if let dueAt = item.dueAt {
+                                    Text("\(deadlinePrefix(item.kind)) \(Formatters.dateTime.string(from: dueAt))")
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(AppTheme.textPrimary)
+                                    // 只让倒计时每秒刷新，避免整页列表跟着重建。
+                                    TimelineView(.periodic(from: .now, by: 1)) { context in
                                         let countdown = Formatters.countdownParts(
                                             dueAt,
                                             now: context.date,
@@ -43,18 +44,18 @@ struct LearningView: View {
                                             )
                                     }
                                 }
-                                Spacer()
                             }
+                            Spacer()
                         }
                     }
-                    if store.snapshot.learning.isEmpty {
-                        EmptyHint(text: "暂无学习通事项")
-                    }
                 }
-                .padding(16)
+                if store.snapshot.learning.isEmpty {
+                    EmptyHint(text: "暂无学习通事项")
+                }
             }
-            .appScreen()
+            .padding(16)
         }
+        .appScreen()
         .refreshable {
             await store.refreshLearning()
         }

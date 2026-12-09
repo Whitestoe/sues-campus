@@ -35,6 +35,6 @@ object LearningMonitorStore {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .clear()
-            .commit()
+            .apply()
     }
 }

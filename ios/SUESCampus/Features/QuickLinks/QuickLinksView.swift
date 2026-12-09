@@ -78,7 +78,7 @@ struct QuickLinksView: View {
                         } label: {
                             VStack(spacing: 8) {
                                 Text("＋")
-                                    .font(.system(size: 34, weight: .light))
+                                    .font(.largeTitle.weight(.light))
                                     .foregroundStyle(AppTheme.accent)
                                 Text("添加网站")
                                     .font(.caption)
@@ -263,7 +263,7 @@ private struct QuickLinkTile: View {
                                 Circle().stroke(AppTheme.danger.opacity(0.7), lineWidth: 1)
                             }
                         Image(systemName: "xmark")
-                            .font(.system(size: 11, weight: .bold))
+                            .font(.caption2.weight(.bold))
                             .foregroundStyle(AppTheme.danger)
                     }
                     .frame(
@@ -427,6 +427,8 @@ private struct QuickLinkEditorView: View {
                     }
                 }
             }
+            .scrollContentBackground(.hidden)
+            .background(AppTheme.background)
             .appScreen(standalone: true)
             .navigationTitle(existing == nil ? "添加便捷入口" : "编辑便捷入口")
             .navigationBarTitleDisplayMode(.inline)

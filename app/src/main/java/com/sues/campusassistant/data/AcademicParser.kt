@@ -1,5 +1,6 @@
 package com.sues.campusassistant.data
 
+import com.sues.campusassistant.model.AcademicTerm
 import com.sues.campusassistant.model.CourseCatalogEntry
 import com.sues.campusassistant.model.CourseScheduleEntry
 import com.sues.campusassistant.model.ExamItem
@@ -18,6 +19,10 @@ data class ParsedCourses(
     val semesterStartDate: String,
     val courseDetails: List<CourseCatalogEntry> = emptyList(),
     val studentInternalId: String = "",
+    /** 本次抓取归属的学期 id；空表示教务页面未给出。 */
+    val termId: String = "",
+    /** 教务系统给出的全部学期。 */
+    val terms: List<AcademicTerm> = emptyList(),
 )
 
 data class ParsedExams(
@@ -72,8 +77,11 @@ object AcademicParser {
                     ?.optJSONObject("dateTimePlacePersonText")
                     ?.optString("text")
                     .orEmpty()
+                // 一次抓取会带回多个学期的课，每条 lesson 自带学期名。
+                val lessonSemester = lesson.optString("semester").trim()
+                    .ifBlank { semester }
                 splitScheduleLines(scheduleText).forEach { line ->
-                    parseCourseLine(line, course, courseCode, teacher, semester)?.let(::add)
+                    parseCourseLine(line, course, courseCode, teacher, lessonSemester)?.let(::add)
                 }
             }
         }.distinctBy {
@@ -102,7 +110,29 @@ object AcademicParser {
             semesterStartDate = semesterStartDate,
             courseDetails = courseDetails,
             studentInternalId = studentInternalId,
+            termId = root.optString("termId").trim(),
+            terms = parseTerms(root.optJSONArray("semesters")),
         )
+    }
+
+    /** 学期列表来自教务页面的学期下拉框，顺序即教务给出的新到旧。 */
+    private fun parseTerms(array: JSONArray?): List<AcademicTerm> {
+        if (array == null) return emptyList()
+        return buildList {
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                val id = item.optString("id").trim()
+                val name = item.optString("name").trim()
+                if (id.isBlank() || name.isBlank()) continue
+                add(
+                    AcademicTerm(
+                        id = id,
+                        name = name,
+                        startDate = item.optString("startDate").trim(),
+                    )
+                )
+            }
+        }
     }
 
     fun parseExams(rawRows: String): ParsedExams {
@@ -401,7 +431,7 @@ object AcademicParser {
         val cellPattern = Regex("""<td\b[^>]*>(.*?)</td>""", RegexOption.DOT_MATCHES_ALL)
         val entries = rowPattern.findAll(html).mapNotNull { match ->
             val finished = match.groupValues[1].equals("true", ignoreCase = true)
-            if (finished) return@mapNotNull null
+            // 已结束的考试同样保留：考试页需要展示历史记录，提醒侧会自行过滤。
             val cells = cellPattern.findAll(match.groupValues[2])
                 .map { cleanHtml(it.groupValues[1]) }
                 .toList()

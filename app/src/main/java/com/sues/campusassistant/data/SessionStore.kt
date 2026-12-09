@@ -75,7 +75,7 @@ class SessionStore(private val context: Context) {
     }
 
     fun clearDeviceId() {
-        preferences.edit().clear().commit()
+        preferences.edit().clear().apply()
     }
 
     fun deviceId(): String {

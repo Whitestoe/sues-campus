@@ -4,6 +4,39 @@
 
 ## [Unreleased]
 
+## [1.2.1] - 2026-12-09
+
+<!-- android-release-notes:start -->
+### Added
+
+- English UI: the app now follows the system language and switches between Chinese and English across the home screen, toolbox, academic pages, campus card, settings, and notifications
+
+### Improved
+
+- Home cards refresh immediately after sign-in state, feature toggles, room binding, or accessibility changes instead of waiting for the next poll
+- Desktop widgets gain two-column and information-rich large layouts with colors and copy aligned with in-app widgets
+
+### Fixed
+
+- Desktop widgets no longer disappear after an upgrade or become impossible to add again
+- Academic sync no longer fails outright when QiAnXin VPN is connected but the campus network is not ready; it now rechecks availability and explains the state
+- Learning SMS reminders and dorm electricity automation no longer miss Chinese on-screen labels in the English UI
+- "Already up to date" in the update check no longer falls back to Chinese
+<!-- android-release-notes:end -->
+
+### iOS
+
+- Added historical-semester schedules, with archived terms available to view and switch between
+- Exams are grouped by semester and grades can be filtered by semester
+- Fixed sync staying on "Syncing" after an academic page failed to load
+- Fixed old reminders still firing after notification permission was denied
+- Semester parameters in academic sync are now URL-encoded correctly
+
+### Docs
+
+- Updated version numbers and download links in the README, iOS install, and iOS release documents
+- Added release notes for 1.2.1 and iOS 0.2.0
+
 ## [1.2.0] - 2026-12-08
 
 <!-- android-release-notes:start -->

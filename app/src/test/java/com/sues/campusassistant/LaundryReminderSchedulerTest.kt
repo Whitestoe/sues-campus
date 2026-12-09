@@ -28,10 +28,9 @@ class LaundryReminderSchedulerTest {
 
     @Test
     fun `按设备类型区分洗衣和烘干完成提醒`() {
-        assertEquals("洗衣已完成", order(deviceTypeId = 1).completionTitle)
-        assertEquals("烘干已完成", order(deviceTypeId = 3).completionTitle)
-        assertEquals("烘干已完成", order(deviceTypeName = "大容量烘干").completionTitle)
-        assertEquals("U净订单已完成", order().completionTitle)
+        assertEquals(UjingUsageKind.WASH, order(deviceTypeId = 1).kind)
+        assertEquals(UjingUsageKind.DRY, order(deviceTypeId = 3).kind)
+        assertEquals(UjingUsageKind.DRY, order(deviceTypeName = "大容量烘干").kind)
         assertEquals(UjingUsageKind.OTHER, order().kind)
     }
 

@@ -57,7 +57,6 @@ class UjingResponseParserTest {
         assertEquals(3, order?.deviceTypeId)
         assertEquals("大容量烘干", order?.deviceTypeName)
         assertEquals(UjingUsageKind.DRY, order?.kind)
-        assertEquals("烘干已完成", order?.completionTitle)
         assertEquals(1_000L, order?.fetchedAt)
     }
 

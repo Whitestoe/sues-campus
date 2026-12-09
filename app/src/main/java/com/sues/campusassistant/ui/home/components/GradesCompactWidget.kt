@@ -1,5 +1,8 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.ui.res.stringResource
+import com.sues.campusassistant.R
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.sues.campusassistant.data.AcademicMetrics
@@ -19,8 +22,8 @@ fun GradesCompactWidget(
     val gpa = remember(scores) { formatGpa(AcademicMetrics.gpa(scores)) }
     val credits = remember(scores) { formatCredit(AcademicMetrics.credits(scores)) }
     AtomicWidgetSurface(
-        title = "成绩",
-        badge = WidgetBadge("本学期"),
+        title = stringResource(R.string.str_0213),
+        badge = WidgetBadge(stringResource(R.string.str_0214)),
         onClick = onClick,
     ) {
         WidgetCompactLayout(
@@ -28,8 +31,14 @@ fun GradesCompactWidget(
                 WidgetPrimaryValue(value = gpa, caption = "GPA")
             },
             secondary = {
-                WidgetLine("${scores.size} 门课程", color = HomeWidgetTokens.PrimaryText)
-                WidgetLine("$credits 学分", color = HomeWidgetTokens.Accent)
+                WidgetLine(
+                    stringResource(R.string.widget_courses_count, scores.size),
+                    color = HomeWidgetTokens.PrimaryText,
+                )
+                WidgetLine(
+                    stringResource(R.string.widget_credits, credits),
+                    color = HomeWidgetTokens.Accent,
+                )
             },
         )
     }

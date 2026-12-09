@@ -60,8 +60,18 @@ class AcademicReminderBootReceiver : BroadcastReceiver() {
         ) {
             return
         }
-        AcademicReminderScheduler.refresh(context, AcademicStoreProvider.read(context))
-        LearningReminderScheduler.refresh(context, LearningStore(context).read())
-        CampusAppWidgets.updateAll(context)
+        // 开机广播有 ~10s 处理上限；读存储 + 重排闹钟 + 刷新小组件都是磁盘/跨进程工作，
+        // 放到后台线程执行并延迟 finish，避免主线程超时被系统判定 ANR。
+        val pendingResult = goAsync()
+        val appContext = context.applicationContext
+        Thread {
+            try {
+                AcademicReminderScheduler.refresh(appContext, AcademicStoreProvider.read(appContext))
+                LearningReminderScheduler.refresh(appContext, LearningStore(appContext).read())
+                CampusAppWidgets.updateAll(appContext)
+            } finally {
+                pendingResult.finish()
+            }
+        }.start()
     }
 }

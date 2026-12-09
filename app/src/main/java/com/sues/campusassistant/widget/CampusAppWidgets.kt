@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetProvider
 import android.content.ComponentName
 import android.content.Context
 import android.os.Bundle
+import android.util.Log
 import com.sues.campusassistant.NextClassWidgetProvider
 
 object CampusAppWidgets {
@@ -21,6 +22,13 @@ object CampusAppWidgets {
         }
     }
 
+    fun update(context: Context, appWidgetId: Int) {
+        val manager = AppWidgetManager.getInstance(context)
+        val info = manager.getAppWidgetInfo(appWidgetId) ?: return
+        val spec = providers.firstOrNull { it.providerClass.name == info.provider.className } ?: return
+        update(context, spec.providerClass, spec.defaultKind, intArrayOf(appWidgetId))
+    }
+
     internal fun update(
         context: Context,
         providerClass: Class<out AppWidgetProvider>,
@@ -33,7 +41,20 @@ object CampusAppWidgets {
         if (ids.isEmpty()) return
         val renderer = RemoteViewsRenderer(context, defaultKind)
         ids.forEach { id ->
-            renderer.render(manager, id, options ?: manager.getAppWidgetOptions(id))
+            runCatching {
+                renderer.render(manager, id, options ?: manager.getAppWidgetOptions(id))
+            }.onFailure { error ->
+                Log.e("CampusAppWidgets", "widget #$id ($defaultKind) render failed", error)
+                // 失败也推一张兜底卡片，避免桌面停在空白占位且没有任何提示。
+                runCatching {
+                    manager.updateAppWidget(
+                        id,
+                        RemoteViewsRenderer.placeholder(context, defaultKind),
+                    )
+                }.onFailure { fallbackError ->
+                    Log.e("CampusAppWidgets", "widget #$id placeholder failed", fallbackError)
+                }
+            }
         }
     }
 

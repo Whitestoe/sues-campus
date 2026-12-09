@@ -167,12 +167,15 @@ class AcademicParserTest {
         )
 
         assertTrue(parsed.loaded)
-        assertEquals(1, parsed.entries.size)
+        // 教务 HTML 导出包含历史考试；考试页需要展示已结束记录，提醒侧自行过滤。
+        assertEquals(2, parsed.entries.size)
         assertEquals("计算机组成与结构", parsed.entries[0].course)
         assertEquals("2026-12-08 12:15~14:15", parsed.entries[0].time)
         assertEquals("松江校区 教学楼C楼 C222多 R8", parsed.entries[0].location)
         assertEquals("期末", parsed.entries[0].type)
         assertEquals("未结束", parsed.entries[0].status)
+        assertEquals("算法与数据结构", parsed.entries[1].course)
+        assertEquals("已结束", parsed.entries[1].status)
     }
 
     @Test

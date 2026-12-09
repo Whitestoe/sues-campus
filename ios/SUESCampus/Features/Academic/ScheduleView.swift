@@ -5,6 +5,7 @@ struct ScheduleView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scope: CourseScheduleScope = .currentWeek
     @State private var selectedCourse: CourseEntry?
+    @State private var selectedTermId = ""
 
     private let periods = [
         "08:15", "08:55", "09:55", "10:35", "11:15",
@@ -16,8 +17,25 @@ struct ScheduleView: View {
         store.snapshot.currentWeek
     }
 
+    private var historyTerms: [AcademicTermSnapshot] {
+        store.academicHistory.sorted { $0.startDate > $1.startDate }
+    }
+
+    private var activeHistoryTerm: AcademicTermSnapshot? {
+        guard !selectedTermId.isEmpty else { return nil }
+        return store.academicHistory.first { $0.id == selectedTermId }
+    }
+
+    private var isHistoryTerm: Bool {
+        activeHistoryTerm != nil
+    }
+
+    private var effectiveScope: CourseScheduleScope {
+        isHistoryTerm ? .wholeSemester : scope
+    }
+
     private var semesterCourses: [CourseEntry] {
-        store.snapshot.courses
+        activeHistoryTerm?.courses ?? store.snapshot.courses
     }
 
     private var currentWeekCourses: [CourseEntry] {
@@ -25,7 +43,7 @@ struct ScheduleView: View {
     }
 
     private var visibleCourses: [CourseEntry] {
-        scope == .wholeSemester ? semesterCourses : currentWeekCourses
+        effectiveScope == .wholeSemester ? semesterCourses : currentWeekCourses
     }
 
     private var blocks: [CourseTimetableBlock] {
@@ -37,7 +55,11 @@ struct ScheduleView: View {
             scheduleHeader
             ScrollView([.horizontal, .vertical]) {
                 if visibleCourses.isEmpty {
-                    EmptyHint(text: scope == .wholeSemester ? "本学期没有课程" : "本周没有课程")
+                    EmptyHint(
+                        text: isHistoryTerm
+                            ? "该学期没有课程"
+                            : (scope == .wholeSemester ? "本学期没有课程" : "本周没有课程")
+                    )
                         .padding(24)
                 } else {
                     VStack(spacing: 1) {
@@ -66,7 +88,6 @@ struct ScheduleView: View {
             }
         }
         .appScreen()
-        .navigationTitle("课程表")
         .sheet(item: $selectedCourse) { course in
             ScheduleCourseDetailView(course: course)
                 .presentationDetents([.medium, .large])
@@ -75,12 +96,28 @@ struct ScheduleView: View {
 
     private var scheduleHeader: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Picker("课表范围", selection: $scope) {
-                ForEach(CourseScheduleScope.allCases) { item in
-                    Text(item.title).tag(item)
+            if !historyTerms.isEmpty {
+                Picker("学期", selection: $selectedTermId) {
+                    Text("当前学期").tag("")
+                    ForEach(historyTerms) { term in
+                        Text(term.name).tag(term.id)
+                    }
                 }
+                .pickerStyle(.menu)
             }
-            .pickerStyle(.segmented)
+
+            if isHistoryTerm {
+                Text("历史学期 · 整学期课程")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
+            } else {
+                Picker("课表范围", selection: $scope) {
+                    ForEach(CourseScheduleScope.allCases) { item in
+                        Text(item.title).tag(item)
+                    }
+                }
+                .pickerStyle(.segmented)
+            }
 
             HStack {
                 Text(summaryText)
@@ -218,6 +255,9 @@ struct ScheduleView: View {
     }
 
     private var summaryText: String {
+        if let term = activeHistoryTerm {
+            return "\(term.name) · 全学期课程"
+        }
         if scope == .wholeSemester {
             return "全学期课程"
         }
@@ -228,6 +268,9 @@ struct ScheduleView: View {
     }
 
     private var hintText: String {
+        if isHistoryTerm {
+            return "历史学期只读展示；点击课程查看周次、教室和教师。"
+        }
         if scope == .wholeSemester {
             return "重叠课程每 4 秒轮换；点击当前课程查看周次、教室和教师。"
         }
@@ -239,14 +282,26 @@ struct ScheduleView: View {
     }
 
     private var mondayOfCurrentWeek: Date {
+        Self.monday(of: Date())
+    }
+
+    private var referenceMonday: Date {
+        if let term = activeHistoryTerm {
+            return Self.monday(of: term.startDate)
+        }
+        return mondayOfCurrentWeek
+    }
+
+    private static func monday(of date: Date) -> Date {
         let calendar = Calendar.current
-        let today = calendar.startOfDay(for: Date())
-        let weekday = calendar.component(.weekday, from: today)
+        let day = calendar.startOfDay(for: date)
+        let weekday = calendar.component(.weekday, from: day)
         let offset = weekday == 1 ? -6 : 2 - weekday
-        return calendar.date(byAdding: .day, value: offset, to: today) ?? today
+        return calendar.date(byAdding: .day, value: offset, to: day) ?? day
     }
 
     private var currentWeekday: Int {
+        guard !isHistoryTerm else { return 0 }
         let weekday = Calendar.current.component(.weekday, from: Date())
         return weekday == 1 ? 7 : weekday - 1
     }
@@ -255,7 +310,7 @@ struct ScheduleView: View {
         let date = Calendar.current.date(
             byAdding: .day,
             value: weekday - 1,
-            to: mondayOfCurrentWeek
+            to: referenceMonday
         ) ?? Date()
         let formatter = DateFormatter()
         formatter.dateFormat = "M/d"

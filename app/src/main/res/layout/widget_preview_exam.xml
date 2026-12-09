@@ -17,7 +17,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
-        android:maxLines="2"
+        android:maxLines="1"
         android:text="@string/widget_preview_exam_course"
         android:textColor="@color/widget_preview_text_primary"
         android:textSize="30sp"
@@ -29,24 +29,6 @@
         android:layout_marginTop="5dp"
         android:maxLines="1"
         android:text="@string/widget_preview_exam_time"
-        android:textColor="@color/widget_preview_accent"
-        android:textSize="12sp" />
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:maxLines="2"
-        android:text="@string/widget_preview_exam_detail"
-        android:textColor="@color/widget_preview_text_secondary"
-        android:textSize="12sp" />
-
-    <TextView
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:maxLines="2"
-        android:text="@string/widget_preview_exam_state"
         android:textColor="@color/widget_preview_accent"
         android:textSize="12sp" />
 

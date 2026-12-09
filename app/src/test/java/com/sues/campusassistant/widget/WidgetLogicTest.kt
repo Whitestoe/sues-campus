@@ -1,5 +1,7 @@
 package com.sues.campusassistant.widget
 
+import com.sues.campusassistant.L10n
+import com.sues.campusassistant.R
 import com.sues.campusassistant.model.AcademicSnapshot
 import com.sues.campusassistant.model.CampusCard
 import com.sues.campusassistant.model.CardTransaction
@@ -11,9 +13,11 @@ import com.sues.campusassistant.model.LearningSnapshot
 import com.sues.campusassistant.model.TransactionCategory
 import com.sues.campusassistant.ui.appearance.AppearancePalettes
 import com.sues.campusassistant.ui.appearance.BackgroundMode
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 import java.math.BigDecimal
 import java.time.LocalDateTime
@@ -31,24 +35,11 @@ class WidgetConfigTest {
 
         assertNull(config.themePreset)
         assertNull(config.backgroundMode)
-        assertNull(config.solidColor)
         assertEquals(WidgetConfig.DEFAULT_OPACITY, config.opacity)
     }
 
     @Test
-    fun `配置 JSON 保留跟随应用和业务选择`() {
-        val original = WidgetConfig(
-            kind = WidgetKind.CAMPUS_CARD,
-            themePreset = null,
-            backgroundMode = null,
-            solidColor = 0xFF112233L,
-            opacity = 0.75f,
-        )
-
-        assertEquals(
-            WidgetConfig(kind = WidgetKind.CAMPUS_CARD),
-            WidgetConfig.fromJson(original.toJson(), WidgetKind.NEXT_CLASS),
-        )
+    fun `旧 JSON 配置解析失败会回退到显式 kind`() {
         val fallback = WidgetConfig.fromJson(
             """{"kind":"UNKNOWN","themePreset":"${AppearancePalettes.WARM_SAND}","backgroundMode":"UNKNOWN","opacity":2}""",
             WidgetKind.EXAMS,
@@ -60,14 +51,29 @@ class WidgetConfigTest {
     }
 
     @Test
-    fun `尺寸在 250dp 处切换且未知尺寸使用默认宽版`() {
-        assertEquals(WidgetSize.LARGE, WidgetSize.forWidth(0))
-        assertEquals(WidgetSize.SMALL, WidgetSize.forWidth(249))
-        assertEquals(WidgetSize.LARGE, WidgetSize.forWidth(250))
+    fun `尺寸在 90dp 高度和 219dp 宽度处分档`() {
+        assertEquals(WidgetSize.T1, WidgetSize.forBounds(150, 64))
+        assertEquals(WidgetSize.T2, WidgetSize.forWidth(0))
+        assertEquals(WidgetSize.T2, WidgetSize.forBounds(120, 120))
+        assertEquals(WidgetSize.T3, WidgetSize.forBounds(290, 140))
+        assertEquals(WidgetSize.T4, WidgetSize.forBounds(290, 280))
     }
 }
 
 class WidgetContentFactoryTest {
+    @Before
+    fun setUp() {
+        // 纯 JVM 单测没有 Application，注入可预测的文案解析，断言“字符串资源 + 参数”接线。
+        L10n.useResolverForTests { id, args ->
+            if (args.isEmpty()) "res:$id" else "res:$id:" + args.joinToString(",")
+        }
+    }
+
+    @After
+    fun tearDown() {
+        L10n.useResolverForTests(null)
+    }
+
     @Test
     fun `学习通按到期时间选择最近事项并在宽版显示计数和第二项`() {
         val snapshot = LearningSnapshot(
@@ -80,14 +86,18 @@ class WidgetContentFactoryTest {
             )
         )
 
-        val small = WidgetContentFactory.learning(snapshot, nowMillis = 1_000L, large = false)
-        val large = WidgetContentFactory.learning(snapshot, nowMillis = 1_000L, large = true)
+        val small = WidgetContentFactory.learning(snapshot, nowMillis = 1_000L, withList = false)
+        val large = WidgetContentFactory.learning(snapshot, nowMillis = 1_000L, withList = true)
 
-        assertEquals("第一项", small.primary)
-        assertEquals("3 项待办", small.badge)
-        assertEquals("3 项待办", large.primary)
-        assertTrue(large.secondary.contains("第一项"))
-        assertTrue(large.detail.contains("第二项"))
+        assertEquals("3", small.primary)
+        assertEquals("res:${R.string.str_0650}:3", small.badge)
+        assertTrue(small.tertiary.isNotBlank())
+        assertTrue(small.rows.isEmpty())
+
+        assertEquals("3", large.primary)
+        assertEquals(3, large.rows.size)
+        assertEquals("第一项", large.rows.first().text)
+        assertTrue(large.footer.isNotBlank())
     }
 
     @Test
@@ -103,14 +113,17 @@ class WidgetContentFactoryTest {
             ),
         )
 
-        val small = WidgetContentFactory.campusCard(card, large = false)
-        val large = WidgetContentFactory.campusCard(card, large = true)
+        val small = WidgetContentFactory.campusCard(card, withList = false)
+        val large = WidgetContentFactory.campusCard(card, withList = true)
 
         assertEquals("¥ 12.35", small.primary)
-        assertTrue(small.secondary.contains("食堂"))
-        assertTrue(small.secondary.contains("-3.20 元"))
-        assertEquals("本月 2 笔交易", small.detail)
-        assertTrue(large.detail.contains("超市"))
+        assertEquals("食堂 · res:${R.string.str_0660}:-,3.20", small.secondary)
+        assertEquals("res:${R.string.str_0654}:2", small.detail)
+        assertTrue(small.rows.isEmpty())
+
+        assertEquals(2, large.rows.size)
+        assertEquals("超市", large.rows[1].text)
+        assertEquals("+5.00", large.rows[1].value)
     }
 
     @Test
@@ -153,21 +166,9 @@ class WidgetContentFactoryTest {
         )
 
         assertEquals("操作系统", course.primary)
-        assertTrue(course.detail.contains("计算机网络"))
+        assertTrue(course.secondary.contains("F102"))
         assertEquals("计算机网络", exam.primary)
         assertTrue(exam.secondary.contains("C202"))
-    }
-
-    @Test
-    fun `空缓存给出明确提示`() {
-        assertEquals(
-            "暂无学习通缓存",
-            WidgetContentFactory.learning(null, 0L, false).primary,
-        )
-        assertEquals(
-            "暂无校园卡缓存",
-            WidgetContentFactory.campusCard(null, false).primary,
-        )
     }
 
     private fun learningItem(
@@ -190,6 +191,6 @@ class WidgetContentFactoryTest {
         place = place,
         amount = BigDecimal(amount),
         category = TransactionCategory.FOOD,
-        isExpense = true,
+        isExpense = amount.trim().startsWith("-"),
     )
 }

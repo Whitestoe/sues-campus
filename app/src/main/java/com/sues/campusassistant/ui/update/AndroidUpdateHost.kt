@@ -1,5 +1,8 @@
 package com.sues.campusassistant.ui.update
 
+import androidx.compose.ui.res.stringResource
+import com.sues.campusassistant.R
+
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -48,7 +51,7 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
             if (context.packageManager.canRequestPackageInstalls()) {
                 launchInstaller(context, file)
             } else {
-                Toast.makeText(context, "仍未允许安装未知应用", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, context.getString(R.string.str_0164), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -65,9 +68,9 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
         title = {
             Text(
                 when {
-                    state.checking -> "正在检查更新"
+                    state.checking -> stringResource(R.string.str_0165)
                     release != null -> "发现新版本 ${release.versionName}"
-                    else -> "检查更新"
+                    else -> stringResource(R.string.str_0166)
                 }
             )
         },
@@ -78,7 +81,7 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
                         "当前版本 ${viewModel.currentVersionName} → " +
                             "新版本 ${release.versionName}"
                     )
-                    Text("更新内容")
+                    Text(stringResource(R.string.str_0167))
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -94,21 +97,21 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
                         )
                     }
                     Text(
-                        "更新包从本项目 GitHub Release 下载，必要时使用固定镜像；" +
-                            "安装前校验 SHA-256 和 APK 签名。"
+                        stringResource(R.string.str_0168) +
+                            stringResource(R.string.str_0169)
                     )
                 }
                 when {
                     state.checking -> {
-                        Text("正在读取 GitHub Release…")
+                        Text(stringResource(R.string.str_0170))
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                     state.downloading -> {
                         Text(
                             state.progress?.let { "正在下载：$it%" }
-                                ?: "正在连接更新源…"
+                                ?: stringResource(R.string.str_0172)
                         )
-                        Text("可点击“后台下载”关闭本窗口，通知栏会继续显示下载进度。")
+                        Text(stringResource(R.string.str_0173))
                         state.progress?.let { progress ->
                             LinearProgressIndicator(
                                 progress = { progress / 100f },
@@ -117,7 +120,7 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
                         } ?: LinearProgressIndicator(Modifier.fillMaxWidth())
                     }
                     state.readyFile != null -> {
-                        Text("下载和校验已完成。安装时 Android 仍会要求你确认，并检查新旧 APK 签名一致。")
+                        Text(stringResource(R.string.str_0174))
                     }
                     state.error != null -> {
                         Text(state.error)
@@ -126,7 +129,7 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
                         Text(state.statusMessage)
                     }
                     else -> {
-                        Text("当前版本升级后，GitHub Release 检查最多每 24 小时执行一次。")
+                        Text(stringResource(R.string.str_0175))
                     }
                 }
             }
@@ -134,10 +137,10 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
         confirmButton = {
             when {
                 state.checking -> {
-                    TextButton(onClick = {}, enabled = false) { Text("检查中…") }
+                    TextButton(onClick = {}, enabled = false) { Text(stringResource(R.string.str_0176)) }
                 }
                 state.downloading -> {
-                    DialogDismissButton("取消下载", onClick = viewModel::cancelDownload)
+                    DialogDismissButton(stringResource(R.string.str_0177), onClick = viewModel::cancelDownload)
                 }
                 state.readyFile != null -> {
                     Button(
@@ -154,7 +157,7 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
                                 )
                             }
                         }
-                    ) { Text("安装更新") }
+                    ) { Text(stringResource(R.string.str_0178)) }
                 }
                 state.error != null -> {
                     Button(
@@ -162,22 +165,22 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
                             if (state.release == null) viewModel.checkManually()
                             else viewModel.download()
                         }
-                    ) { Text("重试") }
+                    ) { Text(stringResource(R.string.str_0179)) }
                 }
                 state.statusMessage != null -> {
                     Unit
                 }
                 else -> {
-                    Button(onClick = viewModel::download) { Text("下载更新") }
+                    Button(onClick = viewModel::download) { Text(stringResource(R.string.str_0180)) }
                 }
             }
         },
         dismissButton = {
             DialogDismissButton(
                 text = when {
-                    state.downloading -> "后台下载"
+                    state.downloading -> stringResource(R.string.str_0181)
                     release == null -> "关闭"
-                    else -> "稍后"
+                    else -> stringResource(R.string.str_0182)
                 },
                 onClick = viewModel::hideDialog,
             )
@@ -190,7 +193,7 @@ private fun launchInstaller(context: Context, file: File) {
         file.delete()
         Toast.makeText(
             context,
-            "更新包签名校验失败，已删除下载文件",
+            context.getString(R.string.str_0183),
             Toast.LENGTH_LONG,
         ).show()
         return
@@ -208,7 +211,7 @@ private fun launchInstaller(context: Context, file: File) {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }.onFailure {
-        Toast.makeText(context, "无法启动系统安装器", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.str_0184), Toast.LENGTH_SHORT).show()
     }
 }
 

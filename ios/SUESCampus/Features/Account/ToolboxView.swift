@@ -6,6 +6,7 @@ struct ToolboxView: View {
     @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.scenePhase) private var scenePhase
     @State private var message = ""
+    @State private var messageIsError = false
     @State private var showingAppearance = false
     @State private var notificationsAllowed = false
     @State private var knownNotificationPermission: Bool?
@@ -59,8 +60,10 @@ struct ToolboxView: View {
                             if granted {
                                 await NotificationScheduler.schedule(snapshot: store.snapshot)
                                 message = "已重新安排本地提醒"
+                                messageIsError = false
                             } else {
                                 message = "请在系统设置中允许通知"
+                                messageIsError = true
                             }
                         }
                     } label: {
@@ -84,6 +87,7 @@ struct ToolboxView: View {
                     Button("载入演示数据") {
                         store.restoreDemo()
                         message = "已载入演示数据"
+                        messageIsError = false
                     }
                     .buttonStyle(.bordered)
                     .tint(AppTheme.gold)
@@ -96,6 +100,7 @@ struct ToolboxView: View {
                         Text("• 跨 App 无障碍点击")
                         Text("• 自动连接或操作奇安信 VPN")
                         Text("• 小程序后台数据读取")
+                        Text("• 学习通短信监听（iOS 只能手动粘贴 Cookie）")
                         Text("• WidgetKit 桌面组件（免费签名路径）")
                     }
                     .font(.caption)
@@ -121,7 +126,7 @@ struct ToolboxView: View {
                 if !message.isEmpty {
                     Text(message)
                         .font(.caption.weight(.medium))
-                        .foregroundStyle(AppTheme.success)
+                        .foregroundStyle(messageIsError ? AppTheme.warning : AppTheme.success)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -135,7 +140,9 @@ struct ToolboxView: View {
                 .presentationDetents([.medium, .large])
         }
         .onChange(of: store.statusMessage) { _, value in
-            if !value.isEmpty { message = value }
+            guard !value.isEmpty else { return }
+            message = value
+            messageIsError = Self.isFailureMessage(value)
         }
         .task {
             await refreshNotificationPermission()
@@ -152,9 +159,11 @@ struct ToolboxView: View {
         if let previous = knownNotificationPermission, previous != granted {
             if granted {
                 message = "通知权限已恢复，请重新安排提醒"
+                messageIsError = false
             } else {
                 NotificationScheduler.cancelAll()
                 message = "通知权限已关闭，事项提醒已停止"
+                messageIsError = true
             }
         }
         knownNotificationPermission = granted
@@ -193,9 +202,15 @@ struct ToolboxView: View {
         ]
         guard let url = components?.url else {
             message = "无法生成反馈链接"
+            messageIsError = true
             return
         }
         UIApplication.shared.open(url)
+    }
+
+    private static func isFailureMessage(_ text: String) -> Bool {
+        let markers = ["失败", "不可用", "请先", "异常", "超时", "错误", "无法", "未"]
+        return markers.contains { text.contains($0) }
     }
 }
 

@@ -23,11 +23,11 @@ object ExpressFeatureStore {
         preferences(context).getBoolean(KEY_ENABLED, false)
 
     fun writeEnabled(context: Context, enabled: Boolean) {
-        preferences(context).edit().putBoolean(KEY_ENABLED, enabled).commit()
+        preferences(context).edit().putBoolean(KEY_ENABLED, enabled).apply()
     }
 
     fun clear(context: Context) {
-        preferences(context).edit().clear().commit()
+        preferences(context).edit().clear().apply()
     }
 
     private fun preferences(context: Context) =
@@ -49,16 +49,19 @@ class ExpressSmsStore(context: Context) {
         buildList {
             for (index in 0 until array.length()) {
                 val row = array.optJSONObject(index) ?: continue
+                // 单条坏记录只跳过自己，不能让整张取件列表被清空。
+                val id = row.optString("id")
+                if (id.isBlank()) continue
                 add(
                     ExpressParcel(
-                        id = row.getString("id"),
-                        courier = row.getString("courier"),
+                        id = id,
+                        courier = row.optString("courier"),
                         shelfCode = row.optString("shelfCode").ifBlank {
                             row.optString("pickupCode")
                         },
-                        location = row.getString("location"),
+                        location = row.optString("location"),
                         deadline = row.optString("deadline"),
-                        receivedAt = row.getLong("receivedAt"),
+                        receivedAt = row.optLong("receivedAt"),
                         source = row.optString("source"),
                         picked = row.optBoolean("picked", false),
                     )

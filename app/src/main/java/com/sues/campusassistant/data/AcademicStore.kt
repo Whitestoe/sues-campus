@@ -2,6 +2,7 @@ package com.sues.campusassistant.data
 
 import android.content.Context
 import com.sues.campusassistant.model.AcademicSnapshot
+import com.sues.campusassistant.model.AcademicTerm
 import com.sues.campusassistant.model.CourseCatalogEntry
 import com.sues.campusassistant.model.CourseScheduleEntry
 import com.sues.campusassistant.model.ExamItem
@@ -21,8 +22,8 @@ class AcademicStore(context: Context) {
             AcademicSnapshot(
                 semester = root.optString("semester"),
                 currentWeek = root.optInt("currentWeek"),
-                courses = root.getJSONArray("courses").mapObjects(::courseFromJson),
-                exams = root.getJSONArray("exams").mapObjects(::examFromJson),
+                courses = root.optJSONArray("courses")?.mapObjects(::courseFromJson).orEmpty(),
+                exams = root.optJSONArray("exams")?.mapObjects(::examFromJson).orEmpty(),
                 fetchedAt = root.optLong("fetchedAt"),
                 semesterStartDate = root.optString("semesterStartDate"),
                 student = root.optJSONObject("student")?.let(::studentFromJson),
@@ -30,6 +31,26 @@ class AcademicStore(context: Context) {
                 courseDetails = root.optJSONArray("courseDetails")
                     ?.mapObjects(::courseDetailFromJson)
                     .orEmpty(),
+                terms = root.optJSONArray("terms")?.mapObjects(::termFromJson).orEmpty(),
+                coursesByTerm = root.optJSONObject("coursesByTerm").let { map ->
+                    if (map == null) {
+                        emptyMap()
+                    } else {
+                        map.keys().asSequence().associateWith { key ->
+                            map.optJSONArray(key)?.mapObjects(::courseFromJson).orEmpty()
+                        }
+                    }
+                },
+                currentTermId = root.optString("currentTermId"),
+                examsByTerm = root.optJSONObject("examsByTerm").let { map ->
+                    if (map == null) {
+                        emptyMap()
+                    } else {
+                        map.keys().asSequence().associateWith { key ->
+                            map.optJSONArray(key)?.mapObjects(::examFromJson).orEmpty()
+                        }
+                    }
+                },
             )
         }.getOrNull()
     }
@@ -54,16 +75,40 @@ class AcademicStore(context: Context) {
                 snapshot.courseDetails.forEach { put(courseDetailToJson(it)) }
             })
             .put("fetchedAt", snapshot.fetchedAt)
-        preferences.edit().putString(KEY_SNAPSHOT, root.toString()).commit()
+            .put("terms", JSONArray().apply {
+                snapshot.terms.forEach { put(termToJson(it)) }
+            })
+            .put("coursesByTerm", JSONObject().apply {
+                snapshot.coursesByTerm.forEach { (termId, entries) ->
+                    put(termId, JSONArray().apply { entries.forEach { put(courseToJson(it)) } })
+                }
+            })
+            .put("currentTermId", snapshot.currentTermId)
+            .put("examsByTerm", JSONObject().apply {
+                snapshot.examsByTerm.forEach { (termId, entries) ->
+                    put(termId, JSONArray().apply { entries.forEach { put(examToJson(it)) } })
+                }
+            })
+        preferences.edit().putString(KEY_SNAPSHOT, root.toString()).apply()
     }
 
     @Synchronized
     fun clear() {
-        preferences.edit().clear().commit()
+        preferences.edit().clear().apply()
     }
 
-    private fun courseToJson(value: CourseScheduleEntry) = JSONObject()
-        .put("course", value.course)
+    private fun termToJson(value: AcademicTerm) = JSONObject()
+        .put("id", value.id)
+        .put("name", value.name)
+        .put("startDate", value.startDate)
+
+    private fun termFromJson(value: JSONObject) = AcademicTerm(
+        id = value.optString("id"),
+        name = value.optString("name"),
+        startDate = value.optString("startDate"),
+    )
+
+    private fun courseToJson(value: CourseScheduleEntry) = JSONObject()        .put("course", value.course)
         .put("teacher", value.teacher)
         .put("semester", value.semester)
         .put("weeks", value.weeks)

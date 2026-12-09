@@ -22,7 +22,7 @@ class CourseTimetableLayoutTest {
     }
 
     @Test
-    fun mergesOverlappingRangesAndKeepsAdjacentRangesSeparate() {
+    fun overlappingRangesKeepTheirOwnSpanAndSitInSeparateLanes() {
         val courses = listOf(
             course("课程 A", periods = "1-2"),
             course("课程 B", periods = "2-3"),
@@ -31,13 +31,19 @@ class CourseTimetableLayoutTest {
 
         val blocks = CourseTimetableLayout.blocks(courses)
 
-        assertEquals(2, blocks.size)
-        assertEquals(1, blocks[0].startPeriod)
-        assertEquals(3, blocks[0].endPeriod)
-        assertEquals(listOf("课程 A", "课程 B"), blocks[0].entries.map { it.course })
-        assertEquals(4, blocks[1].startPeriod)
-        assertEquals(5, blocks[1].endPeriod)
-        assertEquals(listOf("课程 C"), blocks[1].entries.map { it.course })
+        // A 与 B 只在第 2 节重叠：各自保持原时段，分到两条并行轨道，短课不再被拉长。
+        assertEquals(3, blocks.size)
+        val a = blocks.single { it.entries.single().course == "课程 A" }
+        val b = blocks.single { it.entries.single().course == "课程 B" }
+        val c = blocks.single { it.entries.single().course == "课程 C" }
+        assertEquals(1, a.startPeriod)
+        assertEquals(2, a.endPeriod)
+        assertEquals(2, b.startPeriod)
+        assertEquals(3, b.endPeriod)
+        assertEquals(0, a.lane)
+        assertEquals(1, b.lane)
+        assertEquals(0, c.lane)
+        assertEquals(2, a.laneCount)
     }
 
     @Test
@@ -71,7 +77,7 @@ class CourseTimetableLayoutTest {
     }
 
     @Test
-    fun differentCourseCodesRemainSeparateEvenWhenNamesMatch() {
+    fun differentCourseCodesSitInSeparateLanesEvenWhenNamesMatch() {
         val blocks = CourseTimetableLayout.blocks(
             listOf(
                 course("同名课程", courseCode = "CS001"),
@@ -79,11 +85,9 @@ class CourseTimetableLayoutTest {
             )
         )
 
-        assertEquals(1, blocks.size)
-        assertEquals(
-            listOf("CS001", "CS002"),
-            blocks.single().entries.map(CourseScheduleEntry::courseCode),
-        )
+        assertEquals(2, blocks.size)
+        assertEquals(listOf("CS001", "CS002"), blocks.map { it.entries.single().courseCode })
+        assertEquals(2, blocks.first().laneCount)
     }
 
     private fun course(

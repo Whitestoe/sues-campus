@@ -19,7 +19,8 @@ class HomeLayoutStore(private val context: Context) {
         val raw = preferences.getString(KEY_LAYOUT, null)
         if (raw != null) {
             val items = runCatching { parse(raw) }.getOrDefault(emptyList())
-            return normalize(items)
+            // 布局数据损坏时回退到默认布局，而不是让首页整屏空白。
+            return normalize(items).ifEmpty { DEFAULT }
         }
         val v2 = preferences.getString(KEY_LAYOUT_V2, null)
         if (v2 != null) {
@@ -46,7 +47,7 @@ class HomeLayoutStore(private val context: Context) {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .clear()
-            .commit()
+            .apply()
     }
 
     companion object {

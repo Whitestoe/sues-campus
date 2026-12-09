@@ -40,7 +40,9 @@ object HomeWidgetTokens {
             width < 190.dp -> 212.dp
             else -> 196.dp
         }
-        val extraForFontScale = ((fontScale - 1f).coerceAtLeast(0f) * 72f).dp
+        // 卡片里的字号全部是 sp，1.5~2.0 号字体时每号至少多出 110dp 才放得下
+        // 主数值 + 标题 + 两行次要信息，取 120dp 留一点余量。
+        val extraForFontScale = ((fontScale - 1f).coerceAtLeast(0f) * 120f).dp
         return base + extraForFontScale
     }
 

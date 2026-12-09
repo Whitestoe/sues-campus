@@ -7,6 +7,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
+import android.content.res.Resources
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import com.sues.campusassistant.ui.appearance.AppearancePalettes
@@ -17,6 +18,8 @@ import java.io.File
 import kotlin.math.roundToInt
 
 internal object WidgetBackgroundRenderer {
+    private val density by lazy { Resources.getSystem().displayMetrics.density }
+
     fun render(
         width: Int,
         height: Int,
@@ -41,7 +44,7 @@ internal object WidgetBackgroundRenderer {
             (opacity.coerceIn(0f, 1f) * 255).roundToInt(),
         )
         when (mode) {
-            BackgroundMode.THEME -> drawTheme(canvas, width, height, palette)
+            BackgroundMode.THEME -> drawTheme(canvas, width, height, palette, radius)
             BackgroundMode.SOLID -> canvas.drawColor(
                 AppearancePalettes.solidColor(
                     solidColor?.let(::Color) ?: palette.widgetSurface,
@@ -51,7 +54,7 @@ internal object WidgetBackgroundRenderer {
             BackgroundMode.IMAGE -> {
                 val bitmap = imageFile?.let(::decodeSampled)
                 if (bitmap == null) {
-                    drawTheme(canvas, width, height, palette)
+                    drawTheme(canvas, width, height, palette, radius)
                 } else {
                     drawCropped(canvas, bitmap, width, height)
                     bitmap.recycle()
@@ -63,7 +66,13 @@ internal object WidgetBackgroundRenderer {
         return output
     }
 
-    private fun drawTheme(canvas: Canvas, width: Int, height: Int, palette: SemanticPalette) {
+    private fun drawTheme(
+        canvas: Canvas,
+        width: Int,
+        height: Int,
+        palette: SemanticPalette,
+        cornerRadius: Float,
+    ) {
         canvas.drawColor(palette.surface.toArgb())
         // v1.3：桌面组件为实色不透明，浅色下同样需要肉眼可见的边界；
         // 改用不透明中性 widgetBorder，不再用彩色 overlay @ 0.14。
@@ -72,12 +81,14 @@ internal object WidgetBackgroundRenderer {
         } else {
             palette.widgetOverlay.copy(alpha = 0.12f)
         }
+        val strokeWidth = 1f * density
         val outline = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 2f
+            this.strokeWidth = strokeWidth
             color = outlineColor.toArgb()
         }
-        val inset = 1f
+        val inset = strokeWidth / 2f
+        val outlineRadius = (cornerRadius - inset).coerceAtLeast(0f)
         canvas.drawRoundRect(
             RectF(
                 inset,
@@ -85,8 +96,8 @@ internal object WidgetBackgroundRenderer {
                 width.toFloat() - inset,
                 height.toFloat() - inset,
             ),
-            24f,
-            24f,
+            outlineRadius,
+            outlineRadius,
             outline,
         )
     }

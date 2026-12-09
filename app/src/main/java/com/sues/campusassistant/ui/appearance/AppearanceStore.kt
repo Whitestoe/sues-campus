@@ -15,7 +15,7 @@ class AppearanceStore(private val context: Context) {
     }
 
     fun clear() {
-        preferences.edit().clear().commit()
+        preferences.edit().clear().apply()
         directory().deleteRecursively()
     }
 

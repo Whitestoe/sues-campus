@@ -136,7 +136,7 @@ final class QuickLinkStore: ObservableObject {
         let base = FileManager.default.urls(
             for: .applicationSupportDirectory,
             in: .userDomainMask
-        ).first!
+        ).first ?? FileManager.default.temporaryDirectory
         return base.appendingPathComponent(directoryName, isDirectory: true)
     }
 

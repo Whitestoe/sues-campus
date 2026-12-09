@@ -3,7 +3,9 @@ package com.sues.campusassistant
 import android.annotation.SuppressLint
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.core.app.NotificationCompat
@@ -74,9 +76,10 @@ class LearningBackgroundWorker(
             NOTIFICATION_ID,
             NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("学习通有新事项")
+                .setContentTitle(L10n.str(R.string.str_0504))
                 .setContentText(preview)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(preview))
+                .setContentIntent(openAppIntent(context))
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .build(),
@@ -91,11 +94,25 @@ class LearningBackgroundWorker(
             NOTIFICATION_ID + 1,
             NotificationCompat.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_notification)
-                .setContentTitle("学习通登录已失效")
-                .setContentText("后台更新已暂停，请打开校园通重新登录学习通")
+                .setContentTitle(L10n.str(R.string.str_0505))
+                .setContentText(L10n.str(R.string.str_0506))
+                .setContentIntent(openAppIntent(context))
                 .setAutoCancel(true)
                 .setPriority(NotificationCompat.PRIORITY_DEFAULT)
                 .build(),
+        )
+    }
+
+    /** 点击通知回到 App；Android 12+ 必须显式声明可变性。 */
+    private fun openAppIntent(context: Context): PendingIntent {
+        val intent = Intent(context, MainActivity::class.java).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        }
+        return PendingIntent.getActivity(
+            context,
+            0,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
     }
 
@@ -104,7 +121,7 @@ class LearningBackgroundWorker(
         manager.createNotificationChannel(
             NotificationChannel(
                 CHANNEL_ID,
-                "学习通后台更新",
+                L10n.str(R.string.str_0507),
                 NotificationManager.IMPORTANCE_DEFAULT,
             )
         )

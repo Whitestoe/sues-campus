@@ -18,6 +18,7 @@ import com.sues.campusassistant.MainActivity
 import com.sues.campusassistant.R
 import java.io.IOException
 import kotlinx.coroutines.CancellationException
+import com.sues.campusassistant.L10n
 
 internal const val ANDROID_UPDATE_WORK_NAME = "android-app-update-download"
 internal const val KEY_UPDATE_VERSION = "update_version"
@@ -38,7 +39,7 @@ class AndroidUpdateDownloadWorker(
 ) : CoroutineWorker(appContext, workerParams) {
     override suspend fun doWork(): Result {
         val release = releaseFrom(inputData) ?: return Result.failure(
-            workDataOf(KEY_UPDATE_ERROR to "更新信息不完整")
+            workDataOf(KEY_UPDATE_ERROR to L10n.str(R.string.str_0540))
         )
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         createChannel()
@@ -75,7 +76,7 @@ class AndroidUpdateDownloadWorker(
         } catch (error: CancellationException) {
             throw error
         } catch (error: Throwable) {
-            val message = error.message ?: "更新包下载失败"
+            val message = error.message ?: L10n.str(R.string.str_0541)
             if (error is IOException && runAttemptCount + 1 < MAX_WORK_ATTEMPTS) {
                 manager.notify(
                     ANDROID_UPDATE_PROGRESS_NOTIFICATION_ID,
@@ -97,10 +98,10 @@ class AndroidUpdateDownloadWorker(
         manager.createNotificationChannel(
             NotificationChannel(
                 ANDROID_UPDATE_CHANNEL_ID,
-                "应用更新下载",
+                L10n.str(R.string.str_0542),
                 NotificationManager.IMPORTANCE_LOW,
             ).apply {
-                description = "显示校园通更新包下载进度"
+                description = L10n.str(R.string.str_0543)
                 setShowBadge(false)
             }
         )
@@ -138,7 +139,7 @@ class AndroidUpdateDownloadWorker(
         NotificationCompat.Builder(applicationContext, ANDROID_UPDATE_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle("校园通 ${release.versionName} 等待重试")
-            .setContentText("网络中断，将在后台从断点继续下载")
+            .setContentText(L10n.str(R.string.str_0544))
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setSilent(true)
@@ -153,7 +154,7 @@ class AndroidUpdateDownloadWorker(
     ) = NotificationCompat.Builder(applicationContext, ANDROID_UPDATE_CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_notification)
         .setContentTitle(if (success) "校园通 ${release.versionName} 已下载" else "更新下载失败")
-        .setContentText(if (success) "返回应用完成安装" else message)
+        .setContentText(if (success) L10n.str(R.string.str_0545) else message)
         .setContentIntent(openAppPendingIntent())
         .setAutoCancel(true)
         .build()

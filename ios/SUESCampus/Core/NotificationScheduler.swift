@@ -29,8 +29,13 @@ enum NotificationScheduler {
     }
 
     static func schedule(snapshot: AppSnapshot) async {
+        guard await authorizationGranted() else {
+            // 权限被拒绝或撤销后，旧请求不会消失；留着会让用户重新授权时
+            // 收到与当前课表/考试不一致的过期提醒，这里一并清空待发请求。
+            UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
+            return
+        }
         let center = UNUserNotificationCenter.current()
-        center.removeAllPendingNotificationRequests()
 
         var requests: [UNNotificationRequest] = []
         if let (course, start) = snapshot.nextCourse() {
@@ -76,8 +81,30 @@ enum NotificationScheduler {
             ))
         }
 
+        // 先把能加的成功加入，再清理本轮没有生成的旧请求：
+        // 逐条 add 失败（权限被撤销、超过 64 条上限）时不会把已有提醒全部清空。
+        var failed = 0
         for request in requests {
-            try? await center.add(request)
+            do {
+                try await center.add(request)
+            } catch {
+                failed += 1
+                NSLog(
+                    "通知排期失败 %@: %@",
+                    request.identifier,
+                    error.localizedDescription
+                )
+            }
+        }
+        if failed > 0 {
+            NSLog("通知排期：\(failed)/\(requests.count) 条失败")
+        }
+
+        let keep = Set(requests.map(\.identifier))
+        let pending = await center.pendingNotificationRequests()
+        let stale = pending.map(\.identifier).filter { !keep.contains($0) }
+        if !stale.isEmpty {
+            center.removePendingNotificationRequests(withIdentifiers: stale)
         }
     }
 

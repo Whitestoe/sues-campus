@@ -1,5 +1,8 @@
 package com.sues.campusassistant.ui.appearance
 
+import androidx.compose.ui.res.stringResource
+import com.sues.campusassistant.R
+
 import android.app.Activity
 import android.net.Uri
 import android.widget.Toast
@@ -21,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -117,7 +121,7 @@ fun AppearancePage(
                 }
                 preparingImage = false
                 if (localUri == null) {
-                    Toast.makeText(context, "无法读取所选图片", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.str_0090), Toast.LENGTH_SHORT).show()
                 } else {
                     imageCropper.launch(
                         CropBackgroundActivity.intent(
@@ -149,7 +153,9 @@ fun AppearancePage(
         LocalAppearanceSettings provides draft,
     ) {
         LazyColumn(
-            modifier = modifier.fillMaxSize(),
+            modifier = modifier
+                .fillMaxSize()
+                .statusBarsPadding(),
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -160,10 +166,10 @@ fun AppearancePage(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         TextButton(onClick = onBack) {
-                            Text("‹ 返回", color = palette.accent, fontSize = 14.sp)
+                            Text(stringResource(R.string.str_0091), color = palette.accent, fontSize = 14.sp)
                         }
                         Text(
-                            "外观",
+                            stringResource(R.string.str_0092),
                             modifier = Modifier.weight(1f),
                             color = palette.primaryText,
                             fontSize = 20.sp,
@@ -177,9 +183,9 @@ fun AppearancePage(
                             enabled = !busy,
                         ) {
                             Text(
-                                "恢复默认",
+                                stringResource(R.string.str_0093),
                                 color = if (busy) palette.tertiaryText else palette.accent,
-                                fontSize = 12.sp,
+                                fontSize = SuesDesignTokens.Type.PageSubtitle,
                             )
                         }
                     }
@@ -192,10 +198,10 @@ fun AppearancePage(
                     }
                     if (message.isNotBlank() || busy) {
                         Text(
-                            message.ifBlank { "正在处理图片…" },
+                            message.ifBlank { stringResource(R.string.str_0094) },
                             modifier = Modifier.padding(start = 8.dp, top = 4.dp),
                             color = palette.secondaryText,
-                            fontSize = 12.sp,
+                            fontSize = SuesDesignTokens.Type.PageSubtitle,
                         )
                     }
                 }
@@ -204,16 +210,16 @@ fun AppearancePage(
             item(key = "preview") {
                 BoxWithConstraints(Modifier.fillMaxWidth()) {
                     val widgetWidth = ((maxWidth - 30.dp) / 2).coerceAtLeast(0.dp)
+                    // 预览框只用来示意配色，高度按内容上限收一下，别占掉大半屏。
                     val widgetHeight = HomeWidgetTokens.heightForContentWidth(
                         widgetWidth,
                         LocalDensity.current.fontScale,
-                    )
+                    ).coerceIn(120.dp, 152.dp)
                     AppearanceBackground(
                         settings = draft,
                         palette = palette,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(widgetHeight + 48.dp)
                             .clip(RoundedCornerShape(SuesDesignTokens.Radius.Card))
                             .border(
                                 1.dp,
@@ -223,10 +229,9 @@ fun AppearancePage(
                     ) {
                         Column(Modifier.padding(10.dp)) {
                             Text(
-                                "主题预览",
-                                modifier = Modifier.height(20.dp),
+                                stringResource(R.string.str_0095),
                                 color = palette.primaryText,
-                                fontSize = 12.sp,
+                                fontSize = SuesDesignTokens.Type.PageSubtitle,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Spacer(Modifier.height(8.dp))
@@ -257,7 +262,7 @@ fun AppearancePage(
             }
 
             item(key = "theme") {
-                SettingsCard(title = "主题", palette = palette) {
+                SettingsCard(title = stringResource(R.string.str_0096), palette = palette) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -284,14 +289,14 @@ fun AppearancePage(
                         }
                     }
                     Text(
-                        "左右滑动查看更多；首页和桌面组件统一跟随主题。",
+                        stringResource(R.string.str_0097),
                         color = palette.tertiaryText,
-                        fontSize = 12.sp,
+                        fontSize = SuesDesignTokens.Type.PageSubtitle,
                     )
                     Text(
-                        "明暗模式",
+                        stringResource(R.string.str_0098),
                         color = palette.secondaryText,
-                        fontSize = 12.sp,
+                        fontSize = SuesDesignTokens.Type.PageSubtitle,
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -300,9 +305,9 @@ fun AppearancePage(
                         AppearanceMode.entries.forEach { appearanceMode ->
                             val selected = draft.appearanceMode == appearanceMode
                             val label = when (appearanceMode) {
-                                AppearanceMode.SYSTEM -> "跟随系统"
-                                AppearanceMode.LIGHT -> "浅色"
-                                AppearanceMode.DARK -> "深色"
+                                AppearanceMode.SYSTEM -> stringResource(R.string.str_0099)
+                                AppearanceMode.LIGHT -> stringResource(R.string.str_0100)
+                                AppearanceMode.DARK -> stringResource(R.string.str_0101)
                             }
                             if (selected) {
                                 Button(
@@ -322,7 +327,7 @@ fun AppearancePage(
                                 ) {
                                     Text(
                                         label,
-                                        fontSize = 12.sp,
+                                        fontSize = SuesDesignTokens.Type.PageSubtitle,
                                         maxLines = 1,
                                         softWrap = false,
                                         textAlign = TextAlign.Center,
@@ -350,7 +355,7 @@ fun AppearancePage(
                                 ) {
                                     Text(
                                         label,
-                                        fontSize = 12.sp,
+                                        fontSize = SuesDesignTokens.Type.PageSubtitle,
                                         maxLines = 1,
                                         softWrap = false,
                                         textAlign = TextAlign.Center,
@@ -363,11 +368,11 @@ fun AppearancePage(
             }
 
             item(key = "background") {
-                SettingsCard(title = "图片背景", palette = palette) {
+                SettingsCard(title = stringResource(R.string.str_0102), palette = palette) {
                     Text(
-                        "选择照片后可自由裁切；图片只保存在本机。",
+                        stringResource(R.string.str_0103),
                         color = palette.secondaryText,
-                        fontSize = 12.sp,
+                        fontSize = SuesDesignTokens.Type.PageSubtitle,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
@@ -378,7 +383,7 @@ fun AppearancePage(
                         ) {
                             Text(
                                 if (draft.imagePath == AppearanceFiles.BACKGROUND) "更换图片" else "选择图片",
-                                fontSize = 12.sp,
+                                fontSize = SuesDesignTokens.Type.PageSubtitle,
                             )
                         }
                         if (draft.imagePath == AppearanceFiles.BACKGROUND) {
@@ -386,38 +391,38 @@ fun AppearancePage(
                                 onClick = onRemoveImage,
                                 enabled = !busy && !preparingImage,
                             ) {
-                                Text("删除图片", fontSize = 12.sp)
+                                Text(stringResource(R.string.str_0104), fontSize = SuesDesignTokens.Type.PageSubtitle)
                             }
                         }
                     }
                     Text(
                         if (preparingImage) {
-                            "正在准备图片…"
+                            stringResource(R.string.str_0105)
                         } else if (
                             draft.backgroundMode == BackgroundMode.IMAGE &&
                             draft.imagePath == AppearanceFiles.BACKGROUND
                         ) {
-                            "当前使用自定义图片"
+                            stringResource(R.string.str_0106)
                         } else {
-                            "当前使用主题背景"
+                            stringResource(R.string.str_0107)
                         },
                         color = palette.tertiaryText,
-                        fontSize = 12.sp,
+                        fontSize = SuesDesignTokens.Type.PageSubtitle,
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "背景模糊",
+                            stringResource(R.string.str_0108),
                             modifier = Modifier.weight(1f),
                             color = palette.secondaryText,
-                            fontSize = 12.sp,
+                            fontSize = SuesDesignTokens.Type.PageSubtitle,
                         )
                         Text(
                             "${draft.blurRadius.roundToInt()} dp",
                             color = palette.primaryText,
-                            fontSize = 12.sp,
+                            fontSize = SuesDesignTokens.Type.PageSubtitle,
                         )
                     }
                     Slider(
@@ -436,32 +441,32 @@ fun AppearancePage(
                     )
                     Text(
                         if (draft.backgroundMode == BackgroundMode.IMAGE) {
-                            "0 为清晰，数值越高背景越柔和；仅在 Android 12 及以上生效。"
+                            stringResource(R.string.str_0109)
                         } else {
-                            "添加图片背景后可调节模糊度。"
+                            stringResource(R.string.str_0110)
                         },
                         color = palette.tertiaryText,
-                        fontSize = 12.sp,
+                        fontSize = SuesDesignTokens.Type.PageSubtitle,
                     )
                 }
             }
 
             item(key = "component-glass") {
-                SettingsCard(title = "组件玻璃", palette = palette) {
+                SettingsCard(title = stringResource(R.string.str_0111), palette = palette) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
-                            "透明度",
+                            stringResource(R.string.str_0112),
                             modifier = Modifier.weight(1f),
                             color = palette.secondaryText,
-                            fontSize = 12.sp,
+                            fontSize = SuesDesignTokens.Type.PageSubtitle,
                         )
                         Text(
                             "${(draft.widgetOpacity * 100).roundToInt()}%",
                             color = palette.primaryText,
-                            fontSize = 12.sp,
+                            fontSize = SuesDesignTokens.Type.PageSubtitle,
                         )
                     }
                     Slider(
@@ -479,9 +484,9 @@ fun AppearancePage(
                         ),
                     )
                     Text(
-                        "数值越低组件越通透，最低可设置为 50%。",
+                        stringResource(R.string.str_0113),
                         color = palette.tertiaryText,
-                        fontSize = 12.sp,
+                        fontSize = SuesDesignTokens.Type.PageSubtitle,
                     )
                 }
             }
@@ -604,7 +609,7 @@ private fun ThemePresetOption(
             Text(
                 label,
                 color = palette.primaryText,
-                fontSize = 12.sp,
+                fontSize = SuesDesignTokens.Type.PageSubtitle,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,

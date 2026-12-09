@@ -43,6 +43,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -85,10 +86,10 @@ class AcademicWebActivity : ComponentActivity() {
     private val syncTimeoutTask = Runnable {
         if (!completed) {
             completed = true
-            AcademicSyncStatus.stop()
+            AcademicSyncStatus.stop(this)
             Toast.makeText(
                 this,
-                "教务刷新超时，请连接 VPN 后重试",
+                getString(R.string.str_0694),
                 Toast.LENGTH_LONG,
             ).show()
             finish()
@@ -100,9 +101,14 @@ class AcademicWebActivity : ComponentActivity() {
             ?: AcademicSyncMode.COURSES
     }
 
+    /** 非空表示本次只抓这个学期的考试（历史学期查看）。 */
+    private val requestedTermId: String by lazy {
+        intent.getStringExtra(EXTRA_TERM_ID).orEmpty()
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        AcademicSyncStatus.start(syncMode.label)
+        AcademicSyncStatus.start(this, syncMode.label)
         if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true)
         }
@@ -116,8 +122,8 @@ class AcademicWebActivity : ComponentActivity() {
     @Composable
     private fun AcademicScreen() {
         var progress by remember { mutableIntStateOf(0) }
-        var title by remember { mutableStateOf("同步课表与考试") }
-        var status by remember { mutableStateOf("正在打开教务系统") }
+        var title by remember { mutableStateOf(getString(R.string.str_0695)) }
+        var status by remember { mutableStateOf(getString(R.string.str_0696)) }
         var showBrowser by remember { mutableStateOf(false) }
         requestBrowser = { reason ->
             syncTimeoutHandler.removeCallbacks(syncTimeoutTask)
@@ -181,7 +187,7 @@ class AcademicWebActivity : ComponentActivity() {
                             }
                         },
                         navigationIcon = {
-                            TextButton(onClick = ::finish) { Text("返回") }
+                            TextButton(onClick = ::finish) { Text(stringResource(R.string.str_0697)) }
                         },
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = Color(0xFF071320),
@@ -218,7 +224,7 @@ class AcademicWebActivity : ComponentActivity() {
             setBackgroundColor(android.graphics.Color.WHITE)
             setLayerType(View.LAYER_TYPE_SOFTWARE, null)
             CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, newProgress: Int) {
                     onProgress(newProgress)
@@ -253,7 +259,7 @@ class AcademicWebActivity : ComponentActivity() {
                 override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                     if (completed) return
                     val path = Uri.parse(url).path.orEmpty()
-                    onStatus("正在打开 ${path.ifBlank { "教务页面" }}")
+                    onStatus(getString(R.string.str_0698, path.ifBlank { getString(R.string.str_0725) }))
                     if (
                         syncMode != AcademicSyncMode.COURSES &&
                         path.contains("/student/for-std/exam-arrange/info/")
@@ -271,10 +277,10 @@ class AcademicWebActivity : ComponentActivity() {
                     error: android.webkit.WebResourceError,
                 ) {
                     if (request.isForMainFrame) {
-                        onStatus("页面加载失败，请检查校园网或 VPN")
+                        onStatus(getString(R.string.str_0699))
                         Toast.makeText(
                             this@AcademicWebActivity,
-                            "页面加载失败，请检查校园网或 VPN",
+                            getString(R.string.str_0699),
                             Toast.LENGTH_LONG,
                         ).show()
                         finish()
@@ -302,7 +308,7 @@ class AcademicWebActivity : ComponentActivity() {
                     extractExams(view, onStatus)
                 }
             path.endsWith("/student/for-std/exam-arrange") ->
-                onStatus("正在打开考试详情")
+                onStatus(getString(R.string.str_0700))
             path.contains("/student/home") -> openTargetPage(view, onStatus)
         }
     }
@@ -317,12 +323,12 @@ class AcademicWebActivity : ComponentActivity() {
 
     private fun autoLogin(view: WebView, onStatus: (String) -> Unit) {
         if (loginAttempted) {
-            requestBrowser("自动登录未成功，请手动登录")
+            requestBrowser(getString(R.string.str_0701))
             return
         }
         val credential = academicCredentials.read()
         if (credential == null) {
-            requestBrowser("请先手动登录；保存账号后可自动登录")
+            requestBrowser(getString(R.string.str_0702))
             return
         }
         loginAttempted = true
@@ -335,7 +341,7 @@ class AcademicWebActivity : ComponentActivity() {
         credential: AcademicCredential,
         attempt: Int,
     ) {
-        onStatus("正在填写已保存的教务账号")
+        onStatus(getString(R.string.str_0703))
         val username = JSONObject.quote(credential.username)
         val password = JSONObject.quote(credential.password)
         view.evaluateJavascript(
@@ -387,20 +393,20 @@ class AcademicWebActivity : ComponentActivity() {
             """.trimIndent(),
         ) { result ->
             when (decodeJavascriptResult(result)) {
-                "SUBMITTED" -> onStatus("账号已填写，等待登录")
+                "SUBMITTED" -> onStatus(getString(R.string.str_0704))
                 "NO_FORM" -> {
                     if (attempt < 5) {
-                        onStatus("等待教务登录框加载")
+                        onStatus(getString(R.string.str_0705))
                         view.postDelayed(
                             { fillLoginForm(view, onStatus, credential, attempt + 1) },
                             800,
                         )
                     } else {
-                        requestBrowser("未识别登录框，请手动登录")
+                        requestBrowser(getString(R.string.str_0706))
                     }
                 }
-                "NO_SUBMIT" -> requestBrowser("未识别登录按钮，请手动登录")
-                else -> requestBrowser("自动登录未完成，请手动登录")
+                "NO_SUBMIT" -> requestBrowser(getString(R.string.str_0707))
+                else -> requestBrowser(getString(R.string.str_0708))
             }
         }
     }
@@ -408,21 +414,26 @@ class AcademicWebActivity : ComponentActivity() {
     private fun openCoursePage(view: WebView, onStatus: (String) -> Unit) {
         if (coursePageStarted) return
         coursePageStarted = true
-        onStatus("登录成功，正在读取课程表")
+        onStatus(getString(R.string.str_0709))
         view.postDelayed({ view.loadUrl(COURSE_URL) }, 500)
     }
 
     private fun openExamPage(view: WebView, onStatus: (String) -> Unit) {
         if (examPageStarted) return
         examPageStarted = true
-        onStatus("登录成功，正在读取考试")
-        view.postDelayed({ view.loadUrl(EXAM_URL) }, 250)
+        onStatus(getString(R.string.str_0710))
+        val url = if (requestedTermId.isBlank()) {
+            EXAM_URL
+        } else {
+            "$EXAM_URL?semester=$requestedTermId"
+        }
+        view.postDelayed({ view.loadUrl(url) }, 250)
     }
 
     private fun extractCourses(view: WebView, onStatus: (String) -> Unit) {
         if (courseExtractionStarted) return
         courseExtractionStarted = true
-        onStatus("正在读取课程表")
+        onStatus(getString(R.string.str_0711))
         view.evaluateJavascript(SEMESTER_IDS_SCRIPT) { result ->
             semesterIds = runCatching {
                 val value = decodeJavascriptResult(result).orEmpty()
@@ -431,15 +442,15 @@ class AcademicWebActivity : ComponentActivity() {
                     .filter(String::isNotBlank)
             }.getOrDefault(emptyList())
         }
-        view.evaluateJavascript(COURSE_SCRIPT) { }
-        awaitJavascriptValue(view, "__suesCourseData") { encoded ->
+        view.evaluateJavascript(courseScript()) { }
+        awaitJavascriptValue(view, "__suesCourseData", remaining = 400, intervalMs = 100) { encoded ->
             val raw = decodeBase64Text(encoded)
             if (raw.isNullOrBlank()) {
-                fail(onStatus, "课程表接口未返回数据")
+                fail(onStatus, getString(R.string.str_0712))
                 return@awaitJavascriptValue
             }
             val parsed = runCatching { AcademicParser.parseCourses(raw) }.getOrElse {
-                fail(onStatus, "课程表数据格式无法识别")
+                fail(onStatus, getString(R.string.str_0713))
                 return@awaitJavascriptValue
             }
             val previous = academicStore.read()
@@ -469,16 +480,28 @@ class AcademicWebActivity : ComponentActivity() {
                         student = previous?.student,
                         scores = previous?.scores.orEmpty(),
                         courseDetails = previous?.courseDetails.orEmpty(),
+                        terms = filtered.terms.ifEmpty { previous?.terms.orEmpty() },
+                        coursesByTerm = previous?.coursesByTerm.orEmpty(),
+                        currentTermId = previous?.currentTermId.orEmpty()
+                            .ifBlank { filtered.termId },
                     )
                 )
-                fetchStudentAndScores(view, onStatus, "成绩信息已更新")
+                fetchStudentAndScores(view, onStatus, getString(R.string.str_0714))
                 return@awaitJavascriptValue
             }
+            val termId = filtered.termId
+            // 一次刷新带回多个学期的课：按学期名分组，各自入库，当前学期同时作为默认展示。
+            val terms = filtered.terms
+            val grouped = filtered.entries.groupBy { entry ->
+                terms.firstOrNull { it.name == entry.semester }?.id.orEmpty()
+            }.filterKeys(String::isNotBlank)
+            val currentCourses = grouped[termId] ?: filtered.entries
+            val coursesByTerm = previous?.coursesByTerm.orEmpty() + grouped
             academicStore.write(
                 AcademicSnapshot(
                     semester = filtered.semester.ifBlank { previous?.semester.orEmpty() },
                     currentWeek = currentWeek,
-                    courses = filtered.entries,
+                    courses = currentCourses,
                     exams = previous?.exams.orEmpty(),
                     fetchedAt = System.currentTimeMillis(),
                     semesterStartDate = filtered.semesterStartDate.ifBlank {
@@ -489,15 +512,18 @@ class AcademicWebActivity : ComponentActivity() {
                     },
                     student = previous?.student,
                     scores = previous?.scores.orEmpty(),
+                    terms = terms.ifEmpty { previous?.terms.orEmpty() },
+                    coursesByTerm = coursesByTerm,
+                    currentTermId = termId.ifBlank { previous?.currentTermId.orEmpty() },
                 )
             )
             if (syncMode == AcademicSyncMode.ALL) {
-                onStatus("课程表已更新，正在读取考试")
+                onStatus(getString(R.string.str_0715))
                 view.postDelayed({ openExamPage(view, onStatus) }, 200)
                 return@awaitJavascriptValue
             }
             completed = true
-            val message = "课程表已更新"
+            val message = getString(R.string.str_0716)
             NextClassWidgetProvider.updateAll(this)
             onStatus(message)
             Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
@@ -508,7 +534,7 @@ class AcademicWebActivity : ComponentActivity() {
     private fun extractExams(view: WebView, onStatus: (String) -> Unit) {
         if (examExtractionStarted) return
         examExtractionStarted = true
-        onStatus("正在读取考试安排")
+        onStatus(getString(R.string.str_0717))
         view.evaluateJavascript(EXAM_SCRIPT) { }
         awaitJavascriptValue(
             view,
@@ -518,7 +544,7 @@ class AcademicWebActivity : ComponentActivity() {
         ) { encoded ->
             val html = decodeBase64Text(encoded)
             if (html.isNullOrBlank()) {
-                fail(onStatus, "考试页面未返回数据")
+                fail(onStatus, getString(R.string.str_0718))
                 return@awaitJavascriptValue
             }
             saveExamHtml(view, html, onStatus)
@@ -527,22 +553,41 @@ class AcademicWebActivity : ComponentActivity() {
 
     private fun saveExamHtml(view: WebView, html: String, onStatus: (String) -> Unit) {
         val parsed = runCatching { AcademicParser.parseExamHtml(html) }.getOrElse {
-            fail(onStatus, "考试数据格式无法识别")
+            fail(onStatus, getString(R.string.str_0719))
             return
         }
         if (!parsed.loaded) {
-            fail(onStatus, "未找到考试表格")
+            fail(onStatus, getString(R.string.str_0720))
             return
         }
         val previous = academicStore.read()
         val courses = parsedCourses
+        // 按学期落库：教务考试页可能忽略 semester 参数，因此历史学期若解析结果
+        // 与当前学期完全一致，就当作"该学期没有单独数据"，不覆盖写。
+        val termKey = requestedTermId.ifBlank { previous?.currentTermId.orEmpty() }
+        val currentExams = previous?.exams.orEmpty()
+        val looksLikeCurrentTerm = termKey.isNotBlank() &&
+            previous?.currentTermId.orEmpty().isNotBlank() &&
+            termKey != previous?.currentTermId &&
+            parsed.entries.isNotEmpty() &&
+            parsed.entries.map { it.course + it.time + it.location + it.type } ==
+            currentExams.map { it.course + it.time + it.location + it.type }
+        val examsByTerm = previous?.examsByTerm.orEmpty().toMutableMap().apply {
+            if (termKey.isNotBlank() && !looksLikeCurrentTerm) {
+                put(termKey, parsed.entries)
+            }
+        }
         val snapshot = AcademicSnapshot(
             semester = courses?.semester.orEmpty()
                 .ifBlank { previous?.semester.orEmpty() },
             currentWeek = courses?.currentWeek?.takeIf { it > 0 }
                 ?: previous?.currentWeek ?: 0,
             courses = courses?.entries ?: previous?.courses.orEmpty(),
-            exams = parsed.entries,
+            exams = if (requestedTermId.isBlank() || requestedTermId == previous?.currentTermId) {
+                parsed.entries
+            } else {
+                previous?.exams.orEmpty()
+            },
             fetchedAt = System.currentTimeMillis(),
             semesterStartDate = courses?.semesterStartDate.orEmpty().ifBlank {
                 previous?.semesterStartDate.orEmpty()
@@ -550,17 +595,21 @@ class AcademicWebActivity : ComponentActivity() {
             student = previous?.student,
             scores = previous?.scores.orEmpty(),
             courseDetails = previous?.courseDetails.orEmpty(),
+            terms = previous?.terms.orEmpty(),
+            coursesByTerm = previous?.coursesByTerm.orEmpty(),
+            currentTermId = previous?.currentTermId.orEmpty(),
+            examsByTerm = examsByTerm,
         )
         academicStore.write(snapshot)
         completed = true
         if (syncMode == AcademicSyncMode.ALL && studentInternalId.isNotBlank()) {
-            fetchStudentAndScores(view, onStatus, "教务信息已更新")
+            fetchStudentAndScores(view, onStatus, getString(R.string.str_0721))
             return
         }
         val message = if (syncMode == AcademicSyncMode.ALL) {
-            "教务信息已更新"
+            getString(R.string.str_0721)
         } else {
-            "考试信息已更新"
+            getString(R.string.str_0722)
         }
         finishAcademicUpdate(view, onStatus, message)
     }
@@ -570,7 +619,7 @@ class AcademicWebActivity : ComponentActivity() {
         onStatus: (String) -> Unit,
         successMessage: String,
     ) {
-        onStatus("正在读取学生信息和成绩")
+        onStatus(getString(R.string.str_0723))
         val ids = JSONArray(semesterIds).toString()
         val script = PROFILE_SCORES_SCRIPT
             .replace("__STUDENT_ID__", JSONObject.quote(studentInternalId))
@@ -642,7 +691,7 @@ class AcademicWebActivity : ComponentActivity() {
     }
 
     private fun fail(onStatus: (String) -> Unit, message: String) {
-        onStatus("$message，可返回后重试")
+        onStatus(getString(R.string.str_0724, message))
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
     }
 
@@ -690,7 +739,7 @@ class AcademicWebActivity : ComponentActivity() {
 
     override fun onDestroy() {
         syncTimeoutHandler.removeCallbacks(syncTimeoutTask)
-        AcademicSyncStatus.stop()
+        AcademicSyncStatus.stop(this)
         webView?.apply {
             stopLoading()
             destroy()
@@ -700,7 +749,7 @@ class AcademicWebActivity : ComponentActivity() {
     }
 
     companion object {
-        private const val SYNC_TIMEOUT_MS = 30_000L
+        private const val SYNC_TIMEOUT_MS = 60_000L
         private const val LOGIN_URL = "https://jxfw.sues.edu.cn/student/login"
         private const val COURSE_URL = "https://jxfw.sues.edu.cn/student/for-std/course-table"
         private const val EXAM_URL = "https://jxfw.sues.edu.cn/student/for-std/exam-arrange"
@@ -780,69 +829,114 @@ class AcademicWebActivity : ComponentActivity() {
             'STARTED';
         """.trimIndent()
 
-        private val COURSE_SCRIPT = """
+        /**
+         * 抓课表。一次执行把所有学期的课都拉回来：沿用已捕获的 get-data 地址，
+         * 只替换 semesterId 参数逐学期取一遍，所以不需要用户逐学期手动同步。
+         */
+        private fun courseScript(): String = """
             window.__suesCourseData = '';
             (async () => {
-              for (let attempt = 0; attempt < 30; attempt++) {
-                const resource = performance.getEntriesByType('resource')
-                  .map(entry => entry.name)
-                  .filter(name => name.includes('/student/for-std/course-table/get-data'))
-                  .pop();
-                if (resource) {
-                  const response = await fetch(resource, { credentials: 'include' });
-                  if (!response.ok) {
-                    window.__suesCourseData = 'ERROR';
-                    return;
-                  }
-                  const data = await response.json();
-                  if (!Array.isArray(data.lessons)) {
-                    window.__suesCourseData = 'ERROR';
-                    return;
-                  }
-                  let semesterId = data.lessons[0]?.semester?.id || '';
-                  if (!semesterId) {
-                    const select = document.getElementById('add-drop-take-semesters');
-                    semesterId = select?.querySelector('option[value]:not([value="all"])')?.value || '';
-                  }
-                  let courseData = null;
-                  if (semesterId) {
-                    try {
-                      const detailResponse = await fetch(
-                        '/student/for-std/course-table/semester/' +
-                        encodeURIComponent(semesterId) + '/print-data?' +
-                        'vpn-12-o2-jxfw.sues.edu.cn' +
-                        '&semesterId=' + encodeURIComponent(semesterId) +
-                        '&hasExperiment=true',
-                        { credentials: 'include' }
-                      );
-                      if (detailResponse.ok) courseData = await detailResponse.json();
-                    } catch (_) {}
-                  }
-                  const compact = {
-                    currentWeek: data.currentWeek,
-                    semester: data.lessons[0]?.semester?.nameZh || '',
-                    startDate: data.lessons[0]?.semester?.startDate || '',
-                    courseData,
-                    lessons: data.lessons.map(lesson => ({
-                      course: {
-                        nameZh: lesson.course?.nameZh || '',
-                        code: lesson.course?.code || ''
-                      },
-                      teacherAssignmentString: lesson.teacherAssignmentString || '',
-                      scheduleText: {
-                        dateTimePlacePersonText: {
-                          text: lesson.scheduleText?.dateTimePlacePersonText?.text || ''
-                        }
-                      }
-                    }))
-                  };
-                  window.__suesCourseData =
-                    btoa(unescape(encodeURIComponent(JSON.stringify(compact))));
-                  return;
-                }
-                await new Promise(resolve => setTimeout(resolve, 500));
+              const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
+              const lastUrl = () => performance.getEntriesByType('resource')
+                .map(entry => entry.name)
+                .filter(name => name.includes('/student/for-std/course-table/get-data'))
+                .pop();
+              const readJson = async (url) => {
+                const response = await fetch(url, { credentials: 'include' });
+                if (!response.ok) return null;
+                return await response.json();
+              };
+              const termOptions = () => {
+                const select = document.getElementById('add-drop-take-semesters');
+                if (!select) return [];
+                return Array.from(select.querySelectorAll('option'))
+                  .filter(option => option.value && option.value !== 'all')
+                  .map(option => ({
+                    id: option.value,
+                    name: (option.textContent || '').trim()
+                  }));
+              };
+              let url = '';
+              for (let attempt = 0; attempt < 30 && !url; attempt++) {
+                url = lastUrl() || '';
+                if (!url) await sleep(500);
               }
-              window.__suesCourseData = 'ERROR';
+              if (!url) {
+                window.__suesCourseData = 'ERROR';
+                return;
+              }
+              let data = await readJson(url);
+              if (!data || !Array.isArray(data.lessons)) {
+                window.__suesCourseData = 'ERROR';
+                return;
+              }
+              const currentTermId = data.lessons[0]?.semester?.id || '';
+              const terms = termOptions();
+              const withSemester = (base, id) => {
+                try {
+                  const parsed = new URL(base);
+                  parsed.searchParams.set('semesterId', id);
+                  return parsed.toString();
+                } catch (_) {
+                  return base + '&semesterId=' + encodeURIComponent(id);
+                }
+              };
+              const lessons = data.lessons.map(lesson =>
+                Object.assign({}, lesson, {
+                  semesterName: data.lessons[0]?.semester?.nameZh || ''
+                })
+              );
+              // 一次刷新把全部学期都拉回来：同一接口只换 semesterId，不要求用户逐学期同步。
+              for (const term of terms) {
+                if (term.id === currentTermId) continue;
+                try {
+                  const other = await readJson(withSemester(url, term.id));
+                  if (!other || !Array.isArray(other.lessons) || !other.lessons.length) {
+                    continue;
+                  }
+                  const name = other.lessons[0]?.semester?.nameZh || term.name;
+                  other.lessons.forEach(lesson => lessons.push(
+                    Object.assign({}, lesson, { semesterName: name })
+                  ));
+                } catch (_) {}
+              }
+              let courseData = null;
+              if (currentTermId) {
+                try {
+                  const detailResponse = await fetch(
+                    '/student/for-std/course-table/semester/' +
+                    encodeURIComponent(currentTermId) + '/print-data?' +
+                    'vpn-12-o2-jxfw.sues.edu.cn' +
+                    '&semesterId=' + encodeURIComponent(currentTermId) +
+                    '&hasExperiment=true',
+                    { credentials: 'include' }
+                  );
+                  if (detailResponse.ok) courseData = await detailResponse.json();
+                } catch (_) {}
+              }
+              const compact = {
+                currentWeek: data.currentWeek,
+                termId: currentTermId,
+                semesters: terms,
+                semester: data.lessons[0]?.semester?.nameZh || '',
+                startDate: data.lessons[0]?.semester?.startDate || '',
+                courseData,
+                lessons: lessons.map(lesson => ({
+                  semester: lesson.semesterName || '',
+                  course: {
+                    nameZh: lesson.course?.nameZh || '',
+                    code: lesson.course?.code || ''
+                  },
+                  teacherAssignmentString: lesson.teacherAssignmentString || '',
+                  scheduleText: {
+                    dateTimePlacePersonText: {
+                      text: lesson.scheduleText?.dateTimePlacePersonText?.text || ''
+                    }
+                  }
+                }))
+              };
+              window.__suesCourseData =
+                btoa(unescape(encodeURIComponent(JSON.stringify(compact))));
             })().catch(() => { window.__suesCourseData = 'ERROR'; });
             'STARTED';
         """.trimIndent()
@@ -879,6 +973,11 @@ class AcademicWebActivity : ComponentActivity() {
         fun intent(context: Context, mode: AcademicSyncMode): Intent =
             intent(context).putExtra(EXTRA_MODE, mode.name)
 
+        /** 指定学期抓取考试；termId 为空时就是教务默认的当前学期。 */
+        fun intent(context: Context, mode: AcademicSyncMode, termId: String): Intent =
+            intent(context, mode).putExtra(EXTRA_TERM_ID, termId)
+
         private const val EXTRA_MODE = "academic-sync-mode"
+        private const val EXTRA_TERM_ID = "academic-term-id"
     }
 }

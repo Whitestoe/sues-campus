@@ -1,5 +1,8 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.ui.res.stringResource
+import com.sues.campusassistant.R
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.sues.campusassistant.model.LaundryOrder
@@ -22,9 +25,9 @@ fun UjingCompactWidget(
     val running = order?.takeIf { it.running }
     val latest = remember(history) { HomeWidgetSelectors.latestLaundryRecord(history) }
     AtomicWidgetSurface(
-        title = "U净",
+        title = stringResource(R.string.str_0124),
         badge = WidgetBadge(
-            text = if (running != null) "运行中" else if (loggedIn) "本月" else "未登录",
+            text = if (running != null) stringResource(R.string.str_0613) else if (loggedIn) stringResource(R.string.str_0614) else stringResource(R.string.str_0615),
             color = if (running != null) HomeWidgetTokens.Success else HomeWidgetTokens.Accent,
         ),
         onClick = onClick,
@@ -35,19 +38,19 @@ fun UjingCompactWidget(
                     val remaining = HomeWidgetSelectors.laundryRemainingSeconds(running, nowMillis)
                     WidgetPrimaryValue(
                         value = formatLaundryCountdown(remaining),
-                        caption = "预计剩余 · ${running.kind.label}",
+                        caption = stringResource(R.string.str_0616, running.kind.label),
                         valueColor = HomeWidgetTokens.Success,
                     )
                 } else {
                     if (latest != null) {
                         WidgetPrimaryValue(
                             value = latest.kind.label,
-                            caption = latest.title.ifBlank { "最近一次使用" },
+                            caption = latest.title.ifBlank { stringResource(R.string.str_0233) },
                         )
                     } else {
                         WidgetPrimaryValue(
-                            value = if (loggedIn) "无记录" else "未登录",
-                            caption = if (loggedIn) "最近一次使用" else "登录后查看 U净",
+                            value = if (loggedIn) stringResource(R.string.str_0234) else stringResource(R.string.str_0235),
+                            caption = if (loggedIn) stringResource(R.string.str_0233) else stringResource(R.string.str_0236),
                         )
                     }
                 }
@@ -57,7 +60,7 @@ fun UjingCompactWidget(
                     WidgetLine(
                         listOfNotNull(running.storeName, running.deviceNo)
                             .joinToString(" · ")
-                            .ifBlank { "${running.kind.label}订单" },
+                            .ifBlank { stringResource(R.string.str_0617, running.kind.label) },
                         color = HomeWidgetTokens.Accent,
                     )
                     val totalSeconds = (running.workMinutes * 60).coerceAtLeast(1)
@@ -69,14 +72,15 @@ fun UjingCompactWidget(
                     )
                 } else {
                     WidgetLine(
-                        if (loggedIn) "最近 30 天 ${history.size} 条记录" else "登录后同步 U净记录",
+                        if (loggedIn) stringResource(R.string.str_0618, history.size) else stringResource(R.string.str_0237),
+                        maxLines = 2,
                         color = if (loggedIn) HomeWidgetTokens.Accent else HomeWidgetTokens.Notice,
                     )
                 }
                 WidgetLine(
                     latest?.let {
                         "${it.kind.label} · ${it.createdAtLabel()}"
-                    } ?: "暂无 U净记录",
+                    } ?: stringResource(R.string.str_0238),
                     color = HomeWidgetTokens.TertiaryText,
                     tertiary = true,
                 )

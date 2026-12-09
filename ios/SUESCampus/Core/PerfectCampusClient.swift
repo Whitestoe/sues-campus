@@ -20,15 +20,17 @@ struct PendingCampusLogin {
     var privateKey: SecKey
 }
 
-enum PerfectCampusError: LocalizedError {
+enum PerfectCampusError: LocalizedError, Equatable {
     case invalidResponse
     case crypto
+    case unauthorized
     case failed(String)
 
     var errorDescription: String? {
         switch self {
         case .invalidResponse: "完美校园返回了无法识别的数据"
         case .crypto: "完美校园加密会话建立失败"
+        case .unauthorized: "完美校园登录状态已失效，请重新登录"
         case .failed(let message): message
         }
     }
@@ -258,7 +260,13 @@ struct PerfectCampusClient {
             forHTTPHeaderField: "Referer"
         )
         let (data, response) = try await session.data(for: request)
-        guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
+        guard let http = response as? HTTPURLResponse else {
+            throw PerfectCampusError.invalidResponse
+        }
+        guard (200..<300).contains(http.statusCode) else {
+            if http.statusCode == 401 || http.statusCode == 403 {
+                throw PerfectCampusError.unauthorized
+            }
             throw PerfectCampusError.failed("校园卡服务暂不可用")
         }
         return try jsonObject(data)

@@ -33,7 +33,7 @@ class CampusCardStore(context: Context) {
             String(cipher.doFinal(bytes.copyOfRange(16, bytes.size)), Charsets.UTF_8)
         )
         CampusCard(
-            balance = BigDecimal(root.getString("balance")),
+                    balance = root.optString("balance").toBigDecimalOrNull() ?: BigDecimal.ZERO,
             cardNumber = root.optString("cardNumber").takeIf(String::isNotBlank),
             expiresOn = root.optString("expiresOn").takeIf(String::isNotBlank),
             transactions = root.optJSONArray("transactions").mapTransactions(),

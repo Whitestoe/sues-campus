@@ -1,5 +1,7 @@
 package com.sues.campusassistant.ui.home
 
+import android.content.res.Resources
+import com.sues.campusassistant.R
 import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.Duration
@@ -14,31 +16,58 @@ import java.util.Locale
 internal fun localDateTimeOf(nowMillis: Long): LocalDateTime =
     Instant.ofEpochMilli(nowMillis).atZone(ZoneId.systemDefault()).toLocalDateTime()
 
-internal fun relativeDateLabel(date: LocalDate, today: LocalDate): String = when {
-    date == today -> "今天"
-    date == today.plusDays(1) -> "明天"
-    else -> {
-        val weekday = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")[
-            date.dayOfWeek.value - 1
-        ]
-        "$weekday ${date.monthValue}-${date.dayOfMonth}"
+/**
+ * 相对日期。传 [res] 时按当前语言输出，不传时保留中文口径（单元测试直接验证这套输出）。
+ */
+internal fun relativeDateLabel(
+    date: LocalDate,
+    today: LocalDate,
+    res: Resources? = null,
+): String {
+    if (res != null) {
+        if (date == today) return res.getString(R.string.widget_today)
+        if (date == today.plusDays(1)) return res.getString(R.string.widget_tomorrow)
+        val weekdays = res.getStringArray(R.array.widget_weekdays)
+        val weekday = weekdays[date.dayOfWeek.value - 1]
+        return res.getString(R.string.widget_month_day, weekday, date.monthValue, date.dayOfMonth)
+    }
+    return when {
+        date == today -> "今天"
+        date == today.plusDays(1) -> "明天"
+        else -> {
+            val weekday = listOf("周一", "周二", "周三", "周四", "周五", "周六", "周日")[
+                date.dayOfWeek.value - 1
+            ]
+            "$weekday ${date.monthValue}-${date.dayOfMonth}"
+        }
     }
 }
 
 internal fun remainingTimeLabel(
     eventAt: Long?,
     now: LocalDateTime,
-    pastLabel: String = "已结束",
+    pastLabel: String? = null,
+    res: Resources? = null,
 ): String {
-    if (eventAt == null || eventAt <= 0L) return "时间待确认"
+    val past = pastLabel ?: res?.getString(R.string.widget_past) ?: "已结束"
+    if (eventAt == null || eventAt <= 0L) {
+        return res?.getString(R.string.widget_time_unknown) ?: "时间待确认"
+    }
     val target = Instant.ofEpochMilli(eventAt)
         .atZone(ZoneId.systemDefault())
         .toLocalDateTime()
     val minutes = Duration.between(now, target).toMinutes()
-    if (minutes <= 0) return pastLabel
+    if (minutes <= 0) return past
     val days = minutes / (24 * 60)
     val hours = minutes % (24 * 60) / 60
     val remainingMinutes = minutes % 60
+    if (res != null) {
+        return when {
+            days > 0 -> res.getString(R.string.widget_remaining_days, days, hours)
+            hours > 0 -> res.getString(R.string.widget_remaining_hours, hours, remainingMinutes)
+            else -> res.getString(R.string.widget_remaining_minutes, remainingMinutes)
+        }
+    }
     return when {
         days > 0 -> "剩余 ${days}天${hours}小时"
         hours > 0 -> "剩余 ${hours}小时${remainingMinutes}分钟"
@@ -49,8 +78,9 @@ internal fun remainingTimeLabel(
 internal fun remainingTimeLabel(
     eventAt: Long?,
     nowMillis: Long,
-    pastLabel: String = "已结束",
-): String = remainingTimeLabel(eventAt, localDateTimeOf(nowMillis), pastLabel)
+    pastLabel: String? = null,
+    res: Resources? = null,
+): String = remainingTimeLabel(eventAt, localDateTimeOf(nowMillis), pastLabel, res)
 
 internal fun formatGpa(value: Double): String =
     if (value > 0.0) String.format(Locale.CHINA, "%.3f", value) else "—"
@@ -76,14 +106,25 @@ internal fun formatLaundryCountdown(seconds: Int): String {
 internal fun countdownParts(
     eventAt: Long?,
     nowMillis: Long,
-    pastLabel: String = "已结束",
+    pastLabel: String? = null,
+    res: Resources? = null,
 ): Pair<String, String> {
-    if (eventAt == null || eventAt <= 0L) return "—" to "时间待确认"
+    val past = pastLabel ?: res?.getString(R.string.widget_past) ?: "已结束"
+    if (eventAt == null || eventAt <= 0L) {
+        return "—" to (res?.getString(R.string.widget_time_unknown) ?: "时间待确认")
+    }
     val minutes = Duration.between(localDateTimeOf(nowMillis), localDateTimeOf(eventAt)).toMinutes()
-    if (minutes <= 0) return pastLabel to ""
+    if (minutes <= 0) return past to ""
     val days = minutes / (24 * 60)
     val hours = minutes % (24 * 60) / 60
     val rest = minutes % 60
+    if (res != null) {
+        return when {
+            days > 0 -> "$days" to res.getString(R.string.widget_countdown_days, hours)
+            hours > 0 -> "$hours" to res.getString(R.string.widget_countdown_hours, rest)
+            else -> "$rest" to res.getString(R.string.widget_countdown_minutes)
+        }
+    }
     return when {
         days > 0 -> "$days" to "天${hours}小时"
         hours > 0 -> "$hours" to "小时${rest}分"

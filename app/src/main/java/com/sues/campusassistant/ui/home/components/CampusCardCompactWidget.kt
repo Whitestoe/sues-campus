@@ -1,5 +1,8 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.ui.res.stringResource
+import com.sues.campusassistant.R
+
 import androidx.compose.runtime.Composable
 import com.sues.campusassistant.model.CampusCard
 import com.sues.campusassistant.ui.home.AtomicWidgetSurface
@@ -15,9 +18,9 @@ fun CampusCardCompactWidget(
     onClick: (() -> Unit)?,
 ) {
     AtomicWidgetSurface(
-        title = "校园卡",
+        title = stringResource(R.string.str_0185),
         badge = WidgetBadge(
-            text = if (needsLogin) "需登录" else "本月",
+            text = if (needsLogin) stringResource(R.string.str_0186) else stringResource(R.string.str_0187),
             color = if (needsLogin) HomeWidgetTokens.Notice else HomeWidgetTokens.Accent,
         ),
         onClick = onClick,
@@ -26,16 +29,20 @@ fun CampusCardCompactWidget(
             primary = {
                 WidgetPrimaryValue(
                     value = card?.balance?.let(HomeWidgetSelectors::money) ?: "—",
-                    caption = if (needsLogin) "余额 · 元（登录后更新）" else "余额 · 元",
+                    caption = if (needsLogin) stringResource(R.string.str_0188) else stringResource(R.string.str_0189),
                 )
             },
             secondary = {
                 WidgetLine(
-                    "本月 ${card?.transactions?.size ?: 0} 笔交易",
+                    stringResource(
+                        R.string.widget_campus_month_transactions,
+                        card?.transactions?.size ?: 0,
+                    ),
                     color = HomeWidgetTokens.PrimaryText,
+                    maxLines = 2,
                 )
                 DenseStateLine(
-                    if (needsLogin) "登录后同步余额和交易" else "校园卡数据已同步",
+                    if (needsLogin) stringResource(R.string.str_0190) else stringResource(R.string.str_0191),
                     color = if (needsLogin) HomeWidgetTokens.Notice else HomeWidgetTokens.Success,
                 )
             },

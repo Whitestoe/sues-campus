@@ -194,7 +194,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         private set
     var busy by mutableStateOf(false)
         private set
-    var message by mutableStateOf(if (session == null) "尚未连接完美校园" else "")
+    var message by mutableStateOf(if (session == null) L10n.str(R.string.str_0662) else "")
         private set
     var appearance by mutableStateOf(appearanceStore.read())
         private set
@@ -225,7 +225,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
                     val pending = pendingLogin ?: client.beginLogin(deviceId).also { pendingLogin = it }
                     client.sendCode(pending, phone.trim())
                 }
-                message = "验证码已发送"
+                message = L10n.str(R.string.str_0398)
             } catch (error: Exception) {
                 message = friendly(error)
             } finally {
@@ -251,7 +251,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
 
     fun refresh() {
         if (session == null) {
-            message = "请先连接完美校园"
+            message = L10n.str(R.string.str_0399)
             return
         }
         viewModelScope.launch {
@@ -323,12 +323,12 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
                 LearningMonitorStore.setEnabled(context, true)
                 learningMonitorPendingEnable = false
                 learningMonitorEnabled = true
-                message = "学习通新事项监听测试已开启，可能失败"
+                message = L10n.str(R.string.str_0400)
             } else {
                 LearningMonitorStore.setEnabled(context, false)
                 learningMonitorPendingEnable = false
                 learningMonitorEnabled = false
-                message = "学习通监听未开启：需要短信权限和通知使用权"
+                message = L10n.str(R.string.str_0401)
             }
         } else {
             val persistedEnabled = LearningMonitorStore.isEnabled(context)
@@ -339,7 +339,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
                 LearningMonitorStore.setEnabled(context, false)
                 LearningBackgroundScheduler.cancel(context)
                 learningMonitorEnabled = false
-                message = "学习通监听已关闭：短信权限或通知使用权已失效"
+                message = L10n.str(R.string.str_0402)
             } else {
                 learningMonitorEnabled = persistedEnabled
             }
@@ -349,9 +349,9 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
                 (previousAccessibility && !accessibilityEnabled) ||
                 (electricityWasEnabled && !accessibilityEnabled)
             ) {
-                add("无障碍服务已关闭，宿舍余电功能已停用")
+                add(L10n.str(R.string.str_0403))
             } else if (!previousAccessibility && accessibilityEnabled) {
-                add("无障碍服务已恢复，请按需重新开启宿舍余电")
+                add(L10n.str(R.string.str_0404))
             }
             if (
                 (previousSms && !learningMonitorSmsGranted) ||
@@ -360,32 +360,32 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
                         !learningMonitorSmsGranted
                     )
             ) {
-                add("短信权限已关闭，校园快递和学习通短信监听已停用")
+                add(L10n.str(R.string.str_0405))
             } else if (!previousSms && learningMonitorSmsGranted) {
-                add("短信权限已恢复，请按需重新开启相关监听")
+                add(L10n.str(R.string.str_0406))
             }
             if (
                 (previousNotificationAccess && !learningNotificationAccessGranted) ||
                 (previousLearningMonitorEnabled && !learningNotificationAccessGranted)
             ) {
-                add("通知使用权已关闭，学习通通知监听已停用")
+                add(L10n.str(R.string.str_0407))
             } else if (!previousNotificationAccess && learningNotificationAccessGranted) {
-                add("通知使用权已恢复，请按需重新开启学习通监听")
+                add(L10n.str(R.string.str_0408))
             }
             if (!appNotificationsAllowed && remindersWereEnabled) {
-                add("校园通通知权限已关闭，所有事项提醒已停用")
+                add(L10n.str(R.string.str_0409))
             } else if (!previousAppNotifications && appNotificationsAllowed) {
-                add("校园通通知权限已恢复，请按需重新开启事项提醒")
+                add(L10n.str(R.string.str_0410))
             }
             if (previousInstallUnknownApps && !installUnknownAppsAllowed) {
-                add("安装未知应用权限已关闭，自动更新暂时无法安装")
+                add(L10n.str(R.string.str_0411))
             } else if (!previousInstallUnknownApps && installUnknownAppsAllowed) {
-                add("安装未知应用权限已恢复")
+                add(L10n.str(R.string.str_0412))
             }
             if (previousExactAlarm && !exactAlarmAllowed) {
-                add("精确提醒权限已关闭，提醒可能延迟")
+                add(L10n.str(R.string.str_0413))
             } else if (!previousExactAlarm && exactAlarmAllowed) {
-                add("精确提醒权限已恢复")
+                add(L10n.str(R.string.str_0414))
             }
         }
         if (permissionChanges.isNotEmpty()) {
@@ -399,8 +399,8 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         }
         if (ElectricityAutomationStore.consumeCompleted(context)) {
             needsReloginAfterElectricity = true
-            message = "余电已更新；官方完美校园登录可能使校园卡会话失效"
-            automationStatus = "余电查询已完成"
+            message = L10n.str(R.string.str_0415)
+            automationStatus = L10n.str(R.string.str_0416)
             ElectricityAutomationStore.writeStatus(context, automationStatus)
         } else {
             automationStatus = ElectricityAutomationStore.readStatus(context)
@@ -412,8 +412,8 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         if (!accessibilityEnabled) return false
         if (!roomPath.all(String::isNotBlank)) return false
         if (!ElectricityAutomationService.requestElectricityFlow()) return false
-        message = "已打开完美校园；如未登录请先登录，之后会自动查询余电"
-        automationStatus = "等待完美校园首页；如未登录请先登录"
+        message = L10n.str(R.string.str_0417)
+        automationStatus = L10n.str(R.string.str_0418)
         return true
     }
 
@@ -425,8 +425,8 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
                 ElectricityAutomationAction.RECHARGE
             )
         ) return false
-        message = "正在进入电费查询结果，之后请自行填写金额并确认充值"
-        automationStatus = "正在准备电费充值页面"
+        message = L10n.str(R.string.str_0419)
+        automationStatus = L10n.str(R.string.str_0420)
         return true
     }
 
@@ -439,36 +439,36 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
             ElectricityAutomationStore.writeStatus(getApplication(), "")
         }
         message = if (enabled) {
-            "宿舍余电功能已开启"
+            L10n.str(R.string.str_0421)
         } else {
-            "宿舍余电功能已关闭，首页不再显示"
+            L10n.str(R.string.str_0422)
         }
     }
 
     fun saveRoomPath(values: List<String>) {
         if (values.size != ElectricityAutomationStore.roomPathLabels.size || values.any(String::isBlank)) {
-            message = "请完整填写六项寝室路径"
+            message = L10n.str(R.string.str_0423)
             return
         }
         ElectricityAutomationStore.writeRoomPath(getApplication(), values)
         roomPath = values
-        message = "寝室路径已保存"
+        message = L10n.str(R.string.str_0424)
     }
 
     fun saveAcademicCredentials(username: String, password: String) {
         val actualUsername = username.trim()
         if (actualUsername.isBlank() || password.isBlank()) {
-            message = "请填写完整的教务账号和密码"
+            message = L10n.str(R.string.str_0425)
             return
         }
         runCatching { academicCredentials.write(actualUsername, password) }
             .onSuccess {
                 academicUsername = actualUsername
                 hasAcademicCredentials = true
-                message = "教务账号已加密保存在本机"
+                message = L10n.str(R.string.str_0426)
             }
             .onFailure {
-                message = "教务账号保存失败，请重试"
+                message = L10n.str(R.string.str_0427)
             }
     }
 
@@ -484,7 +484,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         learningHomeworkRemindersEnabled = false
         learningMonitorEnabled = false
         NextClassWidgetProvider.updateAll(context)
-        message = "已退出学习通并清除本机缓存"
+        message = L10n.str(R.string.str_0428)
     }
 
     fun updateCourseReminders(enabled: Boolean) {
@@ -495,9 +495,9 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         )
         courseRemindersEnabled = enabled
         message = if (enabled && academicSnapshot == null) {
-            "课程提醒已开启，更新教务信息后生效"
+            L10n.str(R.string.str_0429)
         } else {
-            if (enabled) "课程提醒已开启" else "课程提醒已关闭"
+            if (enabled) L10n.str(R.string.str_0430) else L10n.str(R.string.str_0431)
         }
     }
 
@@ -510,9 +510,9 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         examRemindersEnabled = enabled
         LearningReminderScheduler.refresh(getApplication(), learningSnapshot)
         message = if (enabled && academicSnapshot == null && learningSnapshot == null) {
-            "考试提醒已开启，更新教务或学习通信息后生效"
+            L10n.str(R.string.str_0432)
         } else {
-            if (enabled) "考试提醒已开启" else "考试提醒已关闭"
+            if (enabled) L10n.str(R.string.str_0433) else L10n.str(R.string.str_0434)
         }
     }
 
@@ -524,9 +524,9 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         )
         learningHomeworkRemindersEnabled = enabled
         message = when {
-            enabled && learningSnapshot == null -> "学习通作业提醒已开启，更新学习通信息后生效"
-            enabled -> "学习通作业提醒已开启"
-            else -> "学习通作业提醒已关闭"
+            enabled && learningSnapshot == null -> L10n.str(R.string.str_0663)
+            enabled -> L10n.str(R.string.str_0435)
+            else -> L10n.str(R.string.str_0436)
         }
     }
 
@@ -547,14 +547,14 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
             learningMonitorPendingEnable = true
             learningMonitorEnabled = false
             LearningBackgroundScheduler.cancel(context)
-            message = "通知使用权未开启，学习通监听尚未生效"
+            message = L10n.str(R.string.str_0437)
             return LearningMonitorEnableResult.NEEDS_NOTIFICATION_ACCESS
         }
         LearningMonitorStore.setPendingEnable(context, false)
         LearningMonitorStore.setEnabled(context, true)
         learningMonitorPendingEnable = false
         learningMonitorEnabled = true
-        message = "学习通新事项监听测试已开启，可能失败"
+        message = L10n.str(R.string.str_0438)
         return LearningMonitorEnableResult.ENABLED
     }
 
@@ -569,7 +569,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         learningMonitorPendingEnable = false
         learningMonitorEnabled = false
         LearningBackgroundScheduler.cancel(context)
-        message = "学习通新事项监听测试已关闭"
+        message = L10n.str(R.string.str_0439)
     }
 
     fun refreshPermissions() {
@@ -583,19 +583,19 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     fun updateLaundryReminder(enabled: Boolean) {
         LaundryReminderScheduler.setEnabled(getApplication(), enabled, laundryOrder)
         laundryReminderEnabled = enabled
-        message = if (enabled) "U净洗衣完成提醒已开启" else "U净洗衣完成提醒已关闭"
+        message = if (enabled) L10n.str(R.string.str_0440) else L10n.str(R.string.str_0441)
     }
 
     fun updateExpressFeature(enabled: Boolean) {
         val context = getApplication<Application>()
         if (enabled && !hasExpressSmsPermission(context)) {
-            expressMessage = "需要短信读取权限才能开启校园快递测试功能"
+            expressMessage = L10n.str(R.string.str_0442)
             return
         }
         ExpressFeatureStore.writeEnabled(context, enabled)
         expressFeatureEnabled = enabled
         expressSmsPermissionGranted = hasExpressSmsPermission(context)
-        expressMessage = if (enabled) "校园快递测试功能已开启" else "校园快递测试功能已关闭"
+        expressMessage = if (enabled) L10n.str(R.string.str_0443) else L10n.str(R.string.str_0444)
         if (enabled) refreshExpress()
     }
 
@@ -603,7 +603,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         val context = getApplication<Application>()
         if (!expressFeatureEnabled || expressBusy) return
         if (!hasExpressSmsPermission(context)) {
-            expressMessage = "短信权限已失效，请重新开启校园快递测试功能"
+            expressMessage = L10n.str(R.string.str_0445)
             return
         }
         viewModelScope.launch {
@@ -614,15 +614,15 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
                     ExpressSmsImporter.importAll(context, expressStore)
                 }
                 expressMessage = if (expressParcels.isEmpty()) {
-                    "没有找到含学校货架号的取件短信"
+                    L10n.str(R.string.str_0446)
                 } else {
-                    "已更新 ${expressParcels.size} 条校园取件通知"
+                    L10n.str(R.string.str_0664, expressParcels.size)
                 }
             } catch (_: SecurityException) {
                 expressSmsPermissionGranted = false
-                expressMessage = "短信权限已失效，请重新授权"
+                expressMessage = L10n.str(R.string.str_0447)
             } catch (error: Exception) {
-                expressMessage = error.message ?: "读取取件短信失败"
+                expressMessage = error.message ?: L10n.str(R.string.str_0448)
             } finally {
                 expressBusy = false
             }
@@ -646,7 +646,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
             try {
                 withContext(Dispatchers.IO) { ujingClient.sendCode(actualPhone) }
                 laundryCodeSent = true
-                laundryMessage = "U净验证码已发送"
+                laundryMessage = L10n.str(R.string.str_0449)
             } catch (error: Exception) {
                 laundryMessage = friendly(error)
             } finally {
@@ -688,7 +688,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         if (laundryBusy) return
         val current = ujingState
         if (current == null) {
-            if (!silent) laundryMessage = "请先在账户页登录 U净"
+            if (!silent) laundryMessage = L10n.str(R.string.str_0450)
             return
         }
         viewModelScope.launch {
@@ -706,7 +706,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
 
     fun logoutLaundry() {
         if (laundryBusy) {
-            laundryMessage = "请等待当前洗衣状态更新完成"
+            laundryMessage = L10n.str(R.string.str_0451)
             return
         }
         ujingStore.clear()
@@ -718,7 +718,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         laundryBusy = false
         laundryCodeSent = false
         LaundryReminderScheduler.cancel(getApplication())
-        laundryMessage = "已退出 U净并清除本机洗衣数据"
+        laundryMessage = L10n.str(R.string.str_0452)
     }
 
     fun clearLaundryMessage() {
@@ -769,7 +769,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         electricityReading = null
         needsReloginAfterElectricity = false
         NextClassWidgetProvider.updateAll(getApplication())
-        message = "已清除本机完美校园登录"
+        message = L10n.str(R.string.str_0453)
     }
 
     fun updateAppearance(value: AppearanceSettings) {
@@ -783,27 +783,31 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             appearanceBusy = true
             appearanceMessage = ""
-            val result = backgroundImageProcessor.import(uri)
-            if (result.isSuccess) {
-                updateAppearance(
-                    appearance.copy(
-                        backgroundMode = BackgroundMode.IMAGE,
-                        imagePath = AppearanceFiles.BACKGROUND,
-                        imageScale = 1.05f,
-                        imageOffsetX = 0f,
-                        imageOffsetY = 0f,
-                        widgetOpacity = if (appearance.backgroundMode == BackgroundMode.IMAGE) {
-                            appearance.widgetOpacity
-                        } else {
-                            0.78f
-                        },
+            try {
+                // 读流 + BitmapFactory 解码 + 缩放 + 落盘都可能在数百毫秒以上，不能占主线程。
+                val result = withContext(Dispatchers.IO) { backgroundImageProcessor.import(uri) }
+                if (result.isSuccess) {
+                    updateAppearance(
+                        appearance.copy(
+                            backgroundMode = BackgroundMode.IMAGE,
+                            imagePath = AppearanceFiles.BACKGROUND,
+                            imageScale = 1.05f,
+                            imageOffsetX = 0f,
+                            imageOffsetY = 0f,
+                            widgetOpacity = if (appearance.backgroundMode == BackgroundMode.IMAGE) {
+                                appearance.widgetOpacity
+                            } else {
+                                0.78f
+                            },
+                        )
                     )
-                )
-                appearanceMessage = "背景图片已保存"
-            } else {
-                appearanceMessage = result.exceptionOrNull()?.message ?: "图片导入失败"
+                    appearanceMessage = L10n.str(R.string.str_0454)
+                } else {
+                    appearanceMessage = result.exceptionOrNull()?.message ?: L10n.str(R.string.str_0455)
+                }
+            } finally {
+                appearanceBusy = false
             }
-            appearanceBusy = false
         }
     }
 
@@ -827,16 +831,16 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         ).normalized()
         appearanceStore.write(appearance)
         appearanceMessage = if (keepImage) {
-            "已恢复默认外观，图片背景已保留"
+            L10n.str(R.string.str_0456)
         } else {
-            "已恢复默认外观"
+            L10n.str(R.string.str_0457)
         }
         NextClassWidgetProvider.updateAll(getApplication())
     }
 
     fun clearAllLocalData(): Boolean {
         if (busy || laundryBusy || AcademicSyncStatus.running) {
-            message = "请等待当前操作结束后再清空本地数据"
+            message = L10n.str(R.string.str_0458)
             return false
         }
         val context = getApplication<Application>()
@@ -906,7 +910,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         appearanceBusy = false
         appearanceMessage = ""
         NextClassWidgetProvider.updateAll(context)
-        message = "本地数据已清空"
+        message = L10n.str(R.string.str_0459)
         return true
     }
 
@@ -982,11 +986,11 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
             }
             if (!silent) {
                 laundryMessage = if (order == null) {
-                    "暂无进行中的 U净订单"
+                    L10n.str(R.string.str_0460)
                 } else if (order.running) {
-                    "U净订单运行中"
+                    L10n.str(R.string.str_0461)
                 } else {
-                    "订单状态：${order.statusRemark.ifBlank { "等待启动" }}"
+                    L10n.str(R.string.str_0665, order.statusRemark.ifBlank { L10n.str(R.string.str_0666) })
                 }
             }
         } catch (error: UjingException) {
@@ -1023,32 +1027,49 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
             }
             if (card != null) {
                 message = if (error.isAuthFailure()) {
-                    "完美校园登录已失效，正在显示上次缓存"
+                    L10n.str(R.string.str_0462)
                 } else {
-                    "校园卡更新失败，正在显示上次缓存"
+                    L10n.str(R.string.str_0463)
                 }
                 return
             }
             if (error.isAuthFailure()) {
-                message = "完美校园登录已失效，请重新登录"
+                message = L10n.str(R.string.str_0464)
                 return
             }
             throw error
         }
-        message = "校园卡数据已更新"
+        message = L10n.str(R.string.str_0667)
     }
 
     private fun Throwable.isAuthFailure(): Boolean {
-        if (this !is CampusException) return false
-        val text = message.orEmpty().lowercase()
-        return "token" in text || "登录" in text || "session" in text
+        val failure = this as? CampusException ?: return false
+        if (failure.code == 401 || failure.code == 403) return true
+        // 业务层失效时对方通常返回 HTTP 200 + 中文提示；这里只匹配明确的失效措辞，
+        // 避免把"sessionId 获取失败""token 刷新"这类普通文案误判为登录失效。
+        val text = failure.message.orEmpty()
+        return AUTH_FAILURE_MARKERS.any { it in text }
+    }
+
+    private companion object {
+        private val AUTH_FAILURE_MARKERS = listOf(
+            "登录已失效",
+            "登录失效",
+            "登录过期",
+            "登录已过期",
+            "未登录",
+            "请重新登录",
+            "会话失效",
+            "token失效",
+            "token 失效",
+        )
     }
 
     private fun friendly(error: Throwable): String = when (error) {
         is UjingException -> error.message
         is CampusException -> error.message.orEmpty()
-        is IOException -> "网络连接失败，请检查网络后重试"
-        else -> error.message ?: "操作暂未完成"
+        is IOException -> L10n.str(R.string.str_0465)
+        else -> error.message ?: L10n.str(R.string.str_0466)
     }
 
     private fun maskPhone(phone: String): String =

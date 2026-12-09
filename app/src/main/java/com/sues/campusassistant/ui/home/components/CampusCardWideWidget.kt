@@ -1,5 +1,8 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.ui.res.stringResource
+import com.sues.campusassistant.R
+
 import androidx.compose.runtime.Composable
 import com.sues.campusassistant.model.CampusCard
 import com.sues.campusassistant.ui.home.AtomicWidgetSurface
@@ -16,9 +19,9 @@ fun CampusCardWideWidget(
     onClick: (() -> Unit)?,
 ) {
     AtomicWidgetSurface(
-        title = "校园卡",
+        title = stringResource(R.string.str_0185),
         badge = WidgetBadge(
-            text = if (needsLogin) "需登录" else "本月",
+            text = if (needsLogin) stringResource(R.string.str_0186) else stringResource(R.string.str_0187),
             color = if (needsLogin) HomeWidgetTokens.Notice else HomeWidgetTokens.Accent,
         ),
         onClick = onClick,
@@ -28,14 +31,17 @@ fun CampusCardWideWidget(
             primary = {
                 WidgetPrimaryValue(
                     value = card?.balance?.let(HomeWidgetSelectors::money) ?: "—",
-                    caption = if (needsLogin) "余额 · 元（登录后更新）" else "余额 · 元",
+                    caption = if (needsLogin) stringResource(R.string.str_0188) else stringResource(R.string.str_0189),
                     wide = true,
                 )
-                WidgetLine("本月 ${transactions.size} 笔", color = HomeWidgetTokens.Accent)
+                WidgetLine(
+                    stringResource(R.string.widget_campus_month_count, transactions.size),
+                    color = HomeWidgetTokens.Accent,
+                )
             },
             secondary = {
                 if (transactions.isEmpty()) {
-                    WidgetLine("暂无最近交易", color = HomeWidgetTokens.TertiaryText)
+                    WidgetLine(stringResource(R.string.str_0192), color = HomeWidgetTokens.TertiaryText)
                 } else {
                     transactions.take(2).forEach { transaction ->
                         WidgetLine(
@@ -43,8 +49,11 @@ fun CampusCardWideWidget(
                             color = HomeWidgetTokens.PrimaryText,
                         )
                         WidgetLine(
-                            "${if (transaction.isExpense) "支出" else "收入"} " +
-                                (transaction.amount?.let { "${formatSigned(it)} 元" } ?: "金额未识别"),
+                            (if (transaction.isExpense) stringResource(R.string.widget_expense)
+                            else stringResource(R.string.widget_income)) + " " +
+                                (transaction.amount?.let {
+                                    stringResource(R.string.widget_amount_cny, formatSigned(it))
+                                } ?: stringResource(R.string.str_0193)),
                             color = if (transaction.isExpense) HomeWidgetTokens.Warning
                             else HomeWidgetTokens.Success,
                         )

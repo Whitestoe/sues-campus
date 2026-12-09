@@ -63,7 +63,7 @@ fun widgetTheme(
         error = palette.error,
         notice = palette.notice,
         hairline = palette.hairline,
-        topHighlight = palette.hairline.copy(
+        topHighlight = Color.White.copy(
             alpha = if (isLight) {
                 SuesDesignTokens.Opacity.TopHighlightLight
             } else {

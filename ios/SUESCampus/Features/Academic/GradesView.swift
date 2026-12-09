@@ -2,19 +2,27 @@ import SwiftUI
 
 struct GradesView: View {
     @EnvironmentObject private var store: AppStore
-    @State private var expandedSemester: String?
+    @State private var selectedTermId = ""
 
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
-                PageHeader(
-                    title: "本学期成绩",
-                    subtitle: "GPA \(String(format: "%.3f", store.snapshot.gpa)) · \(String(format: "%.1f", store.snapshot.evaluatedCredits)) 学分"
-                )
-                ForEach(Array(scoreGroups.keys.sorted(by: >)), id: \.self) { semester in
+                PageHeader(title: "成绩", subtitle: subtitleText)
+
+                if termOptions.count > 1 {
+                    Picker("学期", selection: $selectedTermId) {
+                        Text("全部学期").tag("")
+                        ForEach(termOptions, id: \.self) { term in
+                            Text(term).tag(term)
+                        }
+                    }
+                    .pickerStyle(.menu)
+                }
+
+                ForEach(visibleSemesters, id: \.self) { semester in
                     SectionCard(
                         title: semester,
-                        badge: semester == store.snapshot.scores.first?.semester ? "本学期" : nil
+                        badge: semester == store.snapshot.semester ? "本学期" : nil
                     ) {
                         ForEach(scoreGroups[semester, default: []]) { score in
                             HStack {
@@ -34,10 +42,22 @@ struct GradesView: View {
                                 Divider().overlay(AppTheme.divider)
                             }
                         }
+                        if let gpa = semesterGPA[semester] {
+                            Divider().overlay(AppTheme.divider)
+                            HStack {
+                                Text("学期 GPA")
+                                Spacer()
+                                Text(String(format: "%.3f", gpa))
+                            }
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(AppTheme.textSecondary)
+                        }
                     }
                 }
                 if store.snapshot.scores.isEmpty {
                     EmptyHint(text: "暂无成绩")
+                } else if visibleSemesters.isEmpty {
+                    EmptyHint(text: "该学期暂无成绩")
                 }
             }
             .padding(16)
@@ -45,7 +65,46 @@ struct GradesView: View {
         .appScreen()
     }
 
+    /// 学期按新到旧排列；GPA 徽标只挂在“当前学期”上，不再用数组第一条猜。
+    private var semesters: [String] {
+        scoreGroups.keys.sorted(by: >)
+    }
+
+    private var termOptions: [String] {
+        Array(Set(semesters + store.academicHistory.map(\.name))).sorted(by: >)
+    }
+
+    private var visibleSemesters: [String] {
+        guard !selectedTermId.isEmpty else { return semesters }
+        return semesters.filter { $0 == selectedTermId }
+    }
+
+    private var subtitleText: String {
+        if !selectedTermId.isEmpty {
+            guard let gpa = semesterGPA[selectedTermId] else {
+                return selectedTermId
+            }
+            let credits = (scoreGroups[selectedTermId] ?? [])
+                .filter(\.evaluated)
+                .reduce(0) { $0 + $1.credit }
+            return "\(selectedTermId) · GPA \(String(format: "%.3f", gpa)) · \(String(format: "%.1f", credits)) 学分"
+        }
+        return "累计 GPA \(String(format: "%.3f", store.snapshot.gpa)) · \(String(format: "%.1f", store.snapshot.evaluatedCredits)) 学分"
+    }
+
     private var scoreGroups: [String: [ScoreEntry]] {
         Dictionary(grouping: store.snapshot.scores, by: \.semester)
+    }
+
+    private var semesterGPA: [String: Double] {
+        var result: [String: Double] = [:]
+        for (semester, scores) in scoreGroups {
+            let evaluated = scores.filter(\.evaluated)
+            let credits = evaluated.reduce(0) { $0 + $1.credit }
+            guard credits > 0 else { continue }
+            let weighted = evaluated.reduce(0) { $0 + $1.gradePoint * $1.credit }
+            result[semester] = weighted / credits
+        }
+        return result
     }
 }

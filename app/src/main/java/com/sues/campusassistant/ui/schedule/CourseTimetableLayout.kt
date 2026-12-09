@@ -8,6 +8,10 @@ data class TimetableBlock(
     val startPeriod: Int,
     val endPeriod: Int,
     val entries: List<CourseScheduleEntry>,
+    /** 同一天里第几条并行的课程列；只有时间真正重叠才会 >0。 */
+    val lane: Int = 0,
+    /** 当天同时并行的课程列数，用来把格子按列等分。 */
+    val laneCount: Int = 1,
 )
 
 object CourseTimetableLayout {
@@ -23,35 +27,57 @@ object CourseTimetableLayout {
         return courses.mapNotNull(::timedBlock)
             .groupBy(TimedBlock::day)
             .flatMap { (_, dayEntries) ->
-                val sorted = dayEntries.sortedWith(
-                    compareBy<TimedBlock>(TimedBlock::startPeriod)
-                        .thenBy(TimedBlock::endPeriod)
-                        .thenBy { it.entries.single().course }
-                )
-                val merged = mutableListOf<TimedBlock>()
-                sorted.forEach { next ->
-                    val current = merged.lastOrNull()
-                    if (current == null || next.startPeriod > current.endPeriod) {
-                        merged += next
-                    } else {
-                        merged[merged.lastIndex] = current.copy(
-                            endPeriod = maxOf(current.endPeriod, next.endPeriod),
-                            entries = current.entries + next.entries,
+                // 先合并「同一时段 + 同一门课」的记录（例如同一门课换了教室），
+                // 再按开始时间贪心分列：能塞进已有的列就并进去，塞不下才新开一列。
+                // 这样时间只有部分重叠时，短课保持自己的时段，不会被拉长到最长那门课的结束时间。
+                val prepared = dayEntries
+                    .groupBy { block ->
+                        Triple(block.startPeriod, block.endPeriod, block.identityKey())
+                    }
+                    .map { (key, group) ->
+                        TimedBlock(
+                            day = dayEntries.first().day,
+                            startPeriod = key.first,
+                            endPeriod = key.second,
+                            entries = group.flatMap(TimedBlock::entries),
+                        )
+                    }
+                val lanes = mutableListOf<MutableList<TimedBlock>>()
+                prepared
+                    .sortedWith(
+                        compareBy<TimedBlock>(TimedBlock::startPeriod)
+                            .thenBy { it.endPeriod }
+                            .thenBy { it.entries.first().course },
+                    )
+                    .forEach { next ->
+                        val fit = lanes.indexOfFirst { lane ->
+                            lane.none { it.startPeriod <= next.endPeriod && next.startPeriod <= it.endPeriod }
+                        }
+                        if (fit >= 0) {
+                            lanes[fit] += next
+                        } else {
+                            lanes += mutableListOf(next)
+                        }
+                    }
+                val laneCount = lanes.size.coerceAtLeast(1)
+                lanes.flatMapIndexed { lane, laneBlocks ->
+                    laneBlocks.map { block ->
+                        TimetableBlock(
+                            day = block.day,
+                            startPeriod = block.startPeriod,
+                            endPeriod = block.endPeriod,
+                            entries = collapseSameCourse(block.entries),
+                            lane = lane,
+                            laneCount = laneCount,
                         )
                     }
                 }
-                merged.map { block ->
-                    TimetableBlock(
-                        day = block.day,
-                        startPeriod = block.startPeriod,
-                        endPeriod = block.endPeriod,
-                        entries = collapseSameCourse(block.entries),
-                    )
-                }
             }
-            .sortedWith(compareBy<TimetableBlock>(TimetableBlock::day).thenBy {
-                it.startPeriod
-            })
+            .sortedWith(
+                compareBy<TimetableBlock>(TimetableBlock::day)
+                    .thenBy { it.startPeriod }
+                    .thenBy { it.lane },
+            )
     }
 
     private fun collapseSameCourse(entries: List<CourseScheduleEntry>): List<CourseScheduleEntry> {
@@ -108,5 +134,17 @@ object CourseTimetableLayout {
         val startPeriod: Int,
         val endPeriod: Int,
         val entries: List<CourseScheduleEntry>,
-    )
+    ) {
+        /** 同一门课的判定键：优先用课程代码，没有代码时退化成课程名等字段。 */
+        fun identityKey(): String {
+            val entry = entries.first()
+            val code = entry.courseCode.trim()
+            return if (code.isNotBlank()) {
+                "code:$code"
+            } else {
+                listOf("missing", entry.course, entry.teacher, entry.weeks, entry.periods, entry.room)
+                    .joinToString("|")
+            }
+        }
+    }
 }

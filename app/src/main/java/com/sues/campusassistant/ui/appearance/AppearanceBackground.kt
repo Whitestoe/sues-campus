@@ -6,7 +6,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -56,8 +55,9 @@ fun AppearanceBackground(
                     bitmap = image,
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
+                    // matchParentSize：图片只跟随父容器尺寸，不能反过来把 wrapContent 的预览框撑高。
                     modifier = Modifier
-                        .fillMaxSize()
+                        .matchParentSize()
                         .then(blurModifier)
                         .graphicsLayer {
                             scaleX = settings.imageScale
@@ -68,7 +68,7 @@ fun AppearanceBackground(
                 )
                 Box(
                     Modifier
-                        .fillMaxSize()
+                        .matchParentSize()
                         .background(
                             if (palette.mode == ThemeMode.LIGHT) {
                                 palette.surfaceRaised.copy(alpha = 0.24f)

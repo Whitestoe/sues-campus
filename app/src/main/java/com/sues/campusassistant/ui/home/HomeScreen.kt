@@ -1,5 +1,8 @@
 package com.sues.campusassistant.ui.home
 
+import androidx.compose.ui.res.stringResource
+import com.sues.campusassistant.R
+
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
@@ -72,11 +75,11 @@ import com.sues.campusassistant.ui.home.model.HomeWidgetPlacement
 import com.sues.campusassistant.ui.home.model.HomeWidgetRenderMode
 import com.sues.campusassistant.ui.home.model.HomeWidgetRenderState
 import com.sues.campusassistant.ui.home.model.HomeWidgetSpan
-import com.sues.campusassistant.ui.home.model.isAvailable
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
 import com.sues.campusassistant.ui.motion.FeedbackMotion
 import com.sues.campusassistant.ui.theme.SuesColors
 import com.sues.campusassistant.ui.theme.suesScreenBackground
+import com.sues.campusassistant.ui.theme.SuesDesignTokens
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 
@@ -101,23 +104,44 @@ fun HomeScreen(
     var pickerVisible by remember { mutableStateOf(false) }
     var ordered by remember(viewModel.homeModules) { mutableStateOf(viewModel.homeModules) }
     val haptic = LocalHapticFeedback.current
-    val nowMillis = rememberHomeNowMillis()
-    val renderState = HomeWidgetRenderState(
-        nowMillis = nowMillis,
-        academic = viewModel.academicSnapshot,
-        card = viewModel.card,
-        learning = viewModel.learningSnapshot,
-        electricity = viewModel.electricityReading,
-        laundryOrder = viewModel.laundryOrder,
-        laundryHistory = viewModel.laundryHistory,
-        laundryLoggedIn = viewModel.laundryLoggedIn,
-        expressParcels = viewModel.expressParcels,
-        expressFeatureEnabled = viewModel.expressFeatureEnabled,
-        electricityFeatureEnabled = viewModel.electricityFeatureEnabled,
-        cardNeedsLogin = viewModel.cardNeedsLogin,
-        roomPath = viewModel.roomPath,
-        accessibilityEnabled = viewModel.accessibilityEnabled,
-    )
+    // 洗衣订单在跑时保留秒级刷新（卡片要显示 mm:ss），其余时间降到 60 秒，避免整页每秒重组。
+    val tickingSecond = viewModel.laundryOrder?.let {
+        HomeWidgetSelectors.laundryRemainingSeconds(it, System.currentTimeMillis()) in 1..7_200
+    } == true
+    val nowMillis = rememberHomeNowMillis(if (tickingSecond) 1_000L else 60_000L)
+    val renderState = remember(
+        nowMillis,
+        viewModel.academicSnapshot,
+        viewModel.card,
+        viewModel.learningSnapshot,
+        viewModel.electricityReading,
+        viewModel.laundryOrder,
+        viewModel.laundryHistory,
+        viewModel.laundryLoggedIn,
+        viewModel.expressParcels,
+        viewModel.expressFeatureEnabled,
+        viewModel.electricityFeatureEnabled,
+        viewModel.cardNeedsLogin,
+        viewModel.roomPath,
+        viewModel.accessibilityEnabled,
+    ) {
+        HomeWidgetRenderState(
+            nowMillis = nowMillis,
+            academic = viewModel.academicSnapshot,
+            card = viewModel.card,
+            learning = viewModel.learningSnapshot,
+            electricity = viewModel.electricityReading,
+            laundryOrder = viewModel.laundryOrder,
+            laundryHistory = viewModel.laundryHistory,
+            laundryLoggedIn = viewModel.laundryLoggedIn,
+            expressParcels = viewModel.expressParcels,
+            expressFeatureEnabled = viewModel.expressFeatureEnabled,
+            electricityFeatureEnabled = viewModel.electricityFeatureEnabled,
+            cardNeedsLogin = viewModel.cardNeedsLogin,
+            roomPath = viewModel.roomPath,
+            accessibilityEnabled = viewModel.accessibilityEnabled,
+        )
+    }
     val actions = HomeWidgetActions(
         onOpen = onOpenWidget,
         onConfigureRoom = onConfigureRoom,
@@ -127,7 +151,7 @@ fun HomeScreen(
                 !viewModel.roomPath.all(String::isNotBlank) -> onConfigureRoom()
                 !viewModel.accessibilityEnabled -> accessibilityPromptVisible = true
                 !viewModel.startElectricityAutomation() ->
-                    Toast.makeText(context, "自动查询服务尚未就绪", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.str_0146), Toast.LENGTH_SHORT).show()
             }
         },
         onRechargeElectricity = {
@@ -135,17 +159,14 @@ fun HomeScreen(
                 !viewModel.roomPath.all(String::isNotBlank) -> onConfigureRoom()
                 !viewModel.accessibilityEnabled -> accessibilityPromptVisible = true
                 !viewModel.startElectricityRecharge() ->
-                    Toast.makeText(context, "自动充值服务尚未就绪", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.str_0147), Toast.LENGTH_SHORT).show()
             }
         },
     )
-    val visibleItems = ordered.filter {
-        it.widgetId.isAvailable(
-            electricityEnabled = viewModel.electricityFeatureEnabled,
-            deliveryEnabled = viewModel.expressFeatureEnabled,
-        )
-    }
-    val hiddenItems = ordered.filterNot(visibleItems::contains)
+    // 已放置的模块一律渲染：余电/快递在工具箱里关闭时，卡片由组件自身显示「已关闭」，
+    // 而不是从首页消失，免得用户以为布局被重置（isAvailable 只用于「能否添加」）。
+    val visibleItems = ordered
+    val hiddenItems = emptyList<HomeWidgetPlacement>()
     val gridState = rememberLazyGridState()
     val density = LocalDensity.current
     val itemBounds = remember { mutableStateMapOf<String, Rect>() }
@@ -330,10 +351,10 @@ fun HomeScreen(
                             modifier = Modifier.padding(HomeWidgetTokens.CardPadding),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Text("首页还没有模块", fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.str_0148), fontWeight = FontWeight.SemiBold)
                             Text(
-                                if (layoutMode) "点击屏幕下方的“添加模块”开始配置。"
-                                else "点击右上角“布局”，再添加需要的模块。",
+                                if (layoutMode) stringResource(R.string.str_0149)
+                                else stringResource(R.string.str_0150),
                                 color = HomeWidgetTokens.SecondaryText,
                                 fontSize = HomeWidgetTokens.SecondarySize,
                             )
@@ -408,7 +429,7 @@ fun HomeScreen(
                                 ) {
                                     Column(Modifier.weight(1f)) {
                                         Text(
-                                            "发现新版本",
+                                            stringResource(R.string.str_0151),
                                             color = HomeWidgetTokens.SecondaryText,
                                             fontSize = HomeWidgetTokens.TertiarySize,
                                         )
@@ -420,7 +441,7 @@ fun HomeScreen(
                                         )
                                     }
                                     Text(
-                                        "查看更新详情 ›",
+                                        stringResource(R.string.str_0152),
                                         color = HomeWidgetTokens.Accent,
                                         fontSize = HomeWidgetTokens.SecondarySize,
                                     )
@@ -451,15 +472,15 @@ fun HomeScreen(
                                         )
                                         .border(
                                             width = if (dropActive) 3.dp else 2.dp,
-                                            color = if (dropActive) HomeWidgetTokens.PlaceholderBorder
+                                            color = if (dropActive) HomeWidgetTokens.Accent
                                             else HomeWidgetTokens.PlaceholderIdleBorder,
                                             shape = RoundedCornerShape(HomeWidgetTokens.CardRadius),
                                         ),
                                     contentAlignment = Alignment.Center,
                                 ) {
                                     Text(
-                                        if (dropActive) "松手放置" else "拖动到这里",
-                                        color = if (dropActive) HomeWidgetTokens.PlaceholderBorder
+                                        if (dropActive) stringResource(R.string.str_0153) else stringResource(R.string.str_0154),
+                                        color = if (dropActive) HomeWidgetTokens.Accent
                                         else HomeWidgetTokens.TertiaryText,
                                         fontSize = HomeWidgetTokens.TertiarySize,
                                         fontWeight = FontWeight.SemiBold,
@@ -537,7 +558,7 @@ fun HomeScreen(
                     Text(
                         viewModel.automationStatus,
                         color = HomeWidgetTokens.Success,
-                        fontSize = 9.sp,
+                        fontSize = SuesDesignTokens.Type.WidgetTertiary,
                         modifier = Modifier.padding(bottom = 4.dp),
                     )
                 }
@@ -611,7 +632,7 @@ fun HomeScreen(
                             contentColor = SuesColors.PrimaryText,
                         ),
                     ) {
-                        Text("＋ 添加模块", fontWeight = FontWeight.Medium, maxLines = 1)
+                        Text(stringResource(R.string.str_0155), fontWeight = FontWeight.Medium, maxLines = 1)
                     }
                     Button(
                         onClick = onFinishLayout,
@@ -624,7 +645,7 @@ fun HomeScreen(
                             contentColor = SuesColors.OnPrimary,
                         ),
                     ) {
-                        Text("完成布局", fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(stringResource(R.string.str_0156), fontWeight = FontWeight.SemiBold, maxLines = 1)
                     }
                 }
             }
@@ -641,10 +662,10 @@ fun HomeScreen(
     if (accessibilityPromptVisible) {
         AlertDialog(
             onDismissRequest = { accessibilityPromptVisible = false },
-            title = { Text("需要开启无障碍服务") },
+            title = { Text(stringResource(R.string.str_0157)) },
             text = {
                 Text(
-                    "需开启“SUES 校园通自动操作”。若开关灰显，请先在应用信息中允许受限设置。"
+                    stringResource(R.string.str_0158)
                 )
             },
             confirmButton = {
@@ -653,7 +674,7 @@ fun HomeScreen(
                         accessibilityPromptVisible = false
                         onAccessibilitySettings()
                     },
-                ) { Text("无障碍设置") }
+                ) { Text(stringResource(R.string.str_0159)) }
             },
             dismissButton = {
                 TextButton(
@@ -666,7 +687,7 @@ fun HomeScreen(
                             ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         )
                     }
-                ) { Text("应用信息") }
+                ) { Text(stringResource(R.string.str_0160)) }
             },
         )
     }

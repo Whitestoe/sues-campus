@@ -1,5 +1,7 @@
 package com.sues.campusassistant.widget
 
+import androidx.compose.ui.res.stringResource
+
 import android.appwidget.AppWidgetManager
 import android.content.Intent
 import android.content.res.Configuration
@@ -75,9 +77,10 @@ class WidgetConfigActivity : ComponentActivity() {
         val configStore = WidgetConfigStore(this)
         val initialConfig = configStore.read(appWidgetId, providerKind(appWidgetId))
         val appSettings = AppearanceStore(this).read()
-        val initialSize = WidgetSize.forWidth(
-            appWidgetManager.getAppWidgetOptions(appWidgetId)
-                .getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
+        val initialOptions = appWidgetManager.getAppWidgetOptions(appWidgetId)
+        val initialSize = WidgetSize.forBounds(
+            initialOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH),
+            initialOptions.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT),
         )
         setContent {
             var config by remember { mutableStateOf(initialConfig) }
@@ -123,7 +126,7 @@ class WidgetConfigActivity : ComponentActivity() {
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                "选择展示内容，主题与背景自动跟随校园通。",
+                                stringResource(R.string.str_0605),
                                 color = palette.secondaryText,
                                 style = MaterialTheme.typography.bodySmall,
                             )
@@ -135,10 +138,11 @@ class WidgetConfigActivity : ComponentActivity() {
                             ) {
                                 DesktopWidgetPreview(
                                     kind = config.kind,
-                                    large = initialSize == WidgetSize.LARGE,
+                                    large = initialSize == WidgetSize.T3 ||
+                                        initialSize == WidgetSize.T4,
                                 )
                                 Text(
-                                    "展示内容",
+                                    stringResource(R.string.str_0606),
                                     color = palette.primaryText,
                                     style = MaterialTheme.typography.titleSmall,
                                     fontWeight = FontWeight.SemiBold,
@@ -184,6 +188,7 @@ class WidgetConfigActivity : ComponentActivity() {
                                             opacity = WidgetConfig.DEFAULT_OPACITY,
                                         )
                                         configStore.write(appWidgetId, simplified)
+                                        CampusAppWidgets.update(this@WidgetConfigActivity, appWidgetId)
                                         CampusAppWidgets.updateAll(this@WidgetConfigActivity)
                                         setResult(
                                             RESULT_OK,
@@ -289,7 +294,7 @@ private fun WidgetKindChoice(
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
         Text(
-            if (selected) "当前展示" else "点击切换",
+            if (selected) stringResource(R.string.str_0607) else stringResource(R.string.str_0608),
             color = if (selected) palette.accent else palette.tertiaryText,
             style = MaterialTheme.typography.labelSmall,
         )

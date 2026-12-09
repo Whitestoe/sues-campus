@@ -9,6 +9,7 @@ final class AppStore: ObservableObject {
     @Published var homeEditing = false
     @Published var snapshot: AppSnapshot
     @Published var homeWidgets: [HomeWidgetKind]
+    @Published var academicHistory: [AcademicTermSnapshot]
     @Published var isDemoData: Bool
     @Published var statusMessage = ""
     @Published var ujingBusy = false
@@ -44,6 +45,7 @@ final class AppStore: ObservableObject {
         let stored = Self.load(AppSnapshot.self, key: "ios-app-snapshot-v1")
         snapshot = stored ?? .demo
         isDemoData = stored == nil
+        academicHistory = AcademicHistoryStore.load()
         let storedWidgets = UserDefaults.standard.stringArray(forKey: "ios-home-widgets-v1") ?? []
         let parsed = storedWidgets.compactMap(HomeWidgetKind.init(rawValue:))
         homeWidgets = parsed.isEmpty ? [
@@ -154,11 +156,31 @@ final class AppStore: ObservableObject {
     }
 
     func applyAcademic(_ result: AcademicSyncResult) {
-        snapshot.semester = result.semester
-        snapshot.semesterStart = result.semesterStart
-        snapshot.courses = result.courses
-        snapshot.exams = result.exams
-        snapshot.scores = result.scores
+        // 教务页面偶尔解析失败会返回空数组；空结果不得覆盖已有缓存，
+        // 否则一次教务改版或半途失败就会清空历史成绩和考试。
+        if result.courses.isEmpty, result.exams.isEmpty, result.scores.isEmpty {
+            statusMessage = "教务数据解析为空，已保留原有内容"
+            return
+        }
+        if !result.semester.isEmpty {
+            snapshot.semester = result.semester
+        }
+        if result.semesterStart > .distantPast {
+            snapshot.semesterStart = result.semesterStart
+        }
+        if !result.courses.isEmpty {
+            snapshot.courses = result.courses
+        }
+        if !result.exams.isEmpty {
+            snapshot.exams = result.exams
+        }
+        if !result.scores.isEmpty {
+            snapshot.scores = result.scores
+        }
+        if !result.history.isEmpty {
+            academicHistory = result.history
+            AcademicHistoryStore.save(academicHistory)
+        }
         persistSnapshot()
         isDemoData = false
         statusMessage = "教务信息已更新"
@@ -185,7 +207,9 @@ final class AppStore: ObservableObject {
             let tasks = try await chaoxingClient.fetch(cookieHeader: cookies)
             applyLearning(tasks)
         } catch {
-            learningLoggedIn = false
+            if Self.isUnauthorized(error) {
+                learningLoggedIn = false
+            }
             learningStatus = error.localizedDescription
         }
     }
@@ -221,9 +245,14 @@ final class AppStore: ObservableObject {
                 phone: phone.trimmingCharacters(in: .whitespacesAndNewlines),
                 code: code.trimmingCharacters(in: .whitespacesAndNewlines)
             )
+            guard saveUjingSession(session) else {
+                ujingSession = nil
+                ujingLoggedIn = false
+                ujingStatus = "登录成功但会话保存失败，请重试"
+                return
+            }
             ujingSession = session
             ujingLoggedIn = true
-            saveUjingSession(session)
             ujingStatus = "U净登录成功"
             await refreshUjing()
         } catch {
@@ -253,8 +282,7 @@ final class AppStore: ObservableObject {
             ujingStatus = "U净已更新"
             await NotificationScheduler.schedule(snapshot: snapshot)
         } catch {
-            if error.localizedDescription.contains("登录") ||
-                error.localizedDescription.contains("401") {
+            if Self.isUnauthorized(error) {
                 ujingLoggedIn = false
             }
             ujingStatus = error.localizedDescription
@@ -306,10 +334,16 @@ final class AppStore: ObservableObject {
                 phone: phone.trimmingCharacters(in: .whitespacesAndNewlines),
                 code: code.trimmingCharacters(in: .whitespacesAndNewlines)
             )
+            guard savePerfectSession(session) else {
+                perfectSession = nil
+                campusLoggedIn = false
+                pendingCampusLogin = nil
+                campusStatus = "登录成功但会话保存失败，请重试"
+                return
+            }
             perfectSession = session
             campusLoggedIn = true
             pendingCampusLogin = nil
-            savePerfectSession(session)
             campusStatus = "完美校园登录成功"
             await refreshCampusCard()
         } catch {
@@ -331,8 +365,20 @@ final class AppStore: ObservableObject {
             isDemoData = false
             campusStatus = "校园卡已更新"
         } catch {
+            if Self.isUnauthorized(error) {
+                perfectSession = nil
+                campusLoggedIn = false
+                secureStore.remove("perfect-campus.session")
+            }
             campusStatus = error.localizedDescription
         }
+    }
+
+    private static func isUnauthorized(_ error: Error) -> Bool {
+        if let ujing = error as? UjingClientError, ujing == .unauthorized { return true }
+        if let campus = error as? PerfectCampusError, campus == .unauthorized { return true }
+        if let chaoxing = error as? ChaoxingError, case .signedOut = chaoxing { return true }
+        return false
     }
 
     func logoutPerfectCampus() {
@@ -347,6 +393,8 @@ final class AppStore: ObservableObject {
 
     func clearAllData() {
         snapshot = .empty
+        academicHistory = []
+        AcademicHistoryStore.clear()
         homeWidgets = [.nextClassWide]
         homeEditing = false
         UserDefaults.standard.removeObject(forKey: snapshotKey)
@@ -380,10 +428,11 @@ final class AppStore: ObservableObject {
     }
 
     func restoreDemo() {
+        // 演示数据只在本会话内展示，不写盘：避免覆盖用户的真实课表、成绩和校园卡，
+        // 重启后仍能回到原来的真实数据（isDemoData 由加载逻辑重新判断）。
         snapshot = .demo
         isDemoData = true
-        saveSnapshot()
-        statusMessage = "已载入演示数据"
+        statusMessage = "已载入演示数据，重启 App 后恢复真实数据"
     }
 
     func saveAcademicCredentials(username: String, password: String) {
@@ -418,10 +467,16 @@ final class AppStore: ObservableObject {
         return try? JSONDecoder().decode(UjingSession.self, from: data)
     }
 
-    private func saveUjingSession(_ session: UjingSession) {
+    private func saveUjingSession(_ session: UjingSession) -> Bool {
         guard let data = try? JSONEncoder().encode(session),
-              let text = String(data: data, encoding: .utf8) else { return }
-        try? secureStore.set(text, for: "ujing.session")
+              let text = String(data: data, encoding: .utf8) else { return false }
+        do {
+            try secureStore.set(text, for: "ujing.session")
+            return true
+        } catch {
+            ujingStatus = "会话保存失败：\(error.localizedDescription)"
+            return false
+        }
     }
 
     private static func loadPerfectSession(
@@ -432,10 +487,16 @@ final class AppStore: ObservableObject {
         return try? JSONDecoder().decode(PerfectCampusSession.self, from: data)
     }
 
-    private func savePerfectSession(_ session: PerfectCampusSession) {
+    private func savePerfectSession(_ session: PerfectCampusSession) -> Bool {
         guard let data = try? JSONEncoder().encode(session),
-              let text = String(data: data, encoding: .utf8) else { return }
-        try? secureStore.set(text, for: "perfect-campus.session")
+              let text = String(data: data, encoding: .utf8) else { return false }
+        do {
+            try secureStore.set(text, for: "perfect-campus.session")
+            return true
+        } catch {
+            campusStatus = "会话保存失败：\(error.localizedDescription)"
+            return false
+        }
     }
 
     private static func load<T: Decodable>(_ type: T.Type, key: String) -> T? {

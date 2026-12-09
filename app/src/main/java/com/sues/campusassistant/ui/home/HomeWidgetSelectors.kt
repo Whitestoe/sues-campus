@@ -1,6 +1,8 @@
 package com.sues.campusassistant.ui.home
 
+import android.content.res.Resources
 import com.sues.campusassistant.LaundryReminderScheduler
+import com.sues.campusassistant.R
 import com.sues.campusassistant.data.AcademicRules
 import com.sues.campusassistant.data.AcademicSchedule
 import com.sues.campusassistant.data.ClassTimeTable
@@ -34,19 +36,27 @@ object HomeWidgetSelectors {
     fun courseStartMillis(course: CourseOccurrence): Long =
         course.startsAt.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()
 
-    fun courseWeekLabel(snapshot: AcademicSnapshot, nowMillis: Long): String {
+    fun courseWeekLabel(
+        snapshot: AcademicSnapshot,
+        nowMillis: Long,
+        res: Resources? = null,
+    ): String {
         val week = AcademicRules.currentWeek(
             snapshot.semesterStartDate,
             snapshot.currentWeek,
             localDateTimeOf(nowMillis).toLocalDate(),
         )
-        return "第 $week 周"
+        return res?.getString(R.string.widget_week, week) ?: "第 $week 周"
     }
 
-    fun courseTimeLabel(course: CourseOccurrence, nowMillis: Long): String {
+    fun courseTimeLabel(
+        course: CourseOccurrence,
+        nowMillis: Long,
+        res: Resources? = null,
+    ): String {
         val classTime = ClassTimeTable.forPeriods(course.entry.periods, course.entry.room)
         return listOfNotNull(
-            relativeDateLabel(course.date, localDateTimeOf(nowMillis).toLocalDate()),
+            relativeDateLabel(course.date, localDateTimeOf(nowMillis).toLocalDate(), res),
             classTime?.let { "${it.start}–${it.end}" },
             course.entry.periods,
         ).joinToString(" · ")
@@ -177,9 +187,17 @@ object HomeWidgetSelectors {
 
     fun money(value: BigDecimal): String = value.setScale(2, RoundingMode.HALF_UP).toPlainString()
 
-    fun lastUpdatedLabel(fetchedAt: Long, nowMillis: Long): String {
-        if (fetchedAt <= 0L) return "尚未更新"
+    fun lastUpdatedLabel(fetchedAt: Long, nowMillis: Long, res: Resources? = null): String {
         val minutes = ((nowMillis - fetchedAt).coerceAtLeast(0)) / 60_000
+        if (res != null) {
+            if (fetchedAt <= 0L) return res.getString(R.string.widget_not_updated)
+            return when {
+                minutes < 1 -> res.getString(R.string.widget_updated_just_now)
+                minutes < 60 -> res.getString(R.string.widget_updated_minutes_ago, minutes)
+                else -> res.getString(R.string.widget_updated_at, formatMonthDayTime(fetchedAt))
+            }
+        }
+        if (fetchedAt <= 0L) return "尚未更新"
         return when {
             minutes < 1 -> "刚刚更新"
             minutes < 60 -> "$minutes 分钟前更新"

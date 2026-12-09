@@ -1,5 +1,9 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.sues.campusassistant.R
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -9,6 +13,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import com.sues.campusassistant.model.LearningItem
 import com.sues.campusassistant.model.LearningItemKind
@@ -49,31 +54,32 @@ fun LearningCompactWidget(
     val exams = HomeWidgetSelectors.learningExamCount(items, nowMillis)
     val pending = homework + signIns + exams
     val reduceMotion = rememberReduceMotion()
+    val res = LocalContext.current.resources
     AnimatedContent(
         targetState = selected,
         transitionSpec = { rotationCardTransform(reduceMotion) },
         label = "learning-widget-rotation",
     ) { visible ->
         val pastLabel = when (visible?.kind) {
-            LearningItemKind.HOMEWORK -> "已截止"
-            LearningItemKind.SIGN_IN -> "签到已结束"
-            LearningItemKind.EXAM -> "考试已开始"
-            null -> "已结束"
+            LearningItemKind.HOMEWORK -> stringResource(R.string.str_0217)
+            LearningItemKind.SIGN_IN -> stringResource(R.string.str_0218)
+            LearningItemKind.EXAM -> stringResource(R.string.str_0219)
+            null -> stringResource(R.string.str_0220)
         }
-        val (value, unit) = countdownParts(visible?.eventAt, nowMillis, pastLabel)
+        val (value, unit) = countdownParts(visible?.eventAt, nowMillis, pastLabel, res)
         val deadlinePrefix = when (visible?.kind) {
-            LearningItemKind.HOMEWORK -> "截止"
-            LearningItemKind.SIGN_IN -> "结束"
-            LearningItemKind.EXAM -> "开始"
-            null -> "时间"
+            LearningItemKind.HOMEWORK -> stringResource(R.string.str_0221)
+            LearningItemKind.SIGN_IN -> stringResource(R.string.str_0222)
+            LearningItemKind.EXAM -> stringResource(R.string.str_0223)
+            null -> stringResource(R.string.str_0068)
         }
         AtomicWidgetSurface(
-            title = "学习通",
-            badge = WidgetBadge(visible?.kind?.label ?: "待办 $pending"),
+            title = stringResource(R.string.str_0224),
+            badge = WidgetBadge(visible?.kind?.label ?: stringResource(R.string.str_0619, pending)),
             onClick = onClick,
         ) {
             if (visible == null) {
-                WidgetEmptyHint("暂无即将到期事项")
+                WidgetEmptyHint(stringResource(R.string.str_0226))
             } else {
                 WidgetCompactLayout(
                     primary = {
@@ -81,11 +87,11 @@ fun LearningCompactWidget(
                             value = value,
                             caption = when (visible.kind) {
                                 LearningItemKind.HOMEWORK ->
-                                    if (unit.isBlank()) "作业截止" else "${unit}后截止"
+                                    if (unit.isBlank()) stringResource(R.string.str_0227) else stringResource(R.string.str_0620, value, unit)
                                 LearningItemKind.SIGN_IN ->
-                                    if (unit.isBlank()) "签到剩余" else "${unit}后结束"
+                                    if (unit.isBlank()) stringResource(R.string.str_0228) else stringResource(R.string.str_0621, value, unit)
                                 LearningItemKind.EXAM ->
-                                    if (unit.isBlank()) "考试开始" else "${unit}后开考"
+                                    if (unit.isBlank()) stringResource(R.string.str_0229) else stringResource(R.string.str_0622, value, unit)
                             },
                             valueColor = HomeWidgetTokens.Warning,
                         )
@@ -94,26 +100,14 @@ fun LearningCompactWidget(
                             color = HomeWidgetTokens.PrimaryText,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.SemiBold,
-                            maxLines = 2,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     },
                     secondary = {
                         WidgetLine(
                             visible.course,
                             color = HomeWidgetTokens.SecondaryText,
-                            maxLines = 2,
-                        )
-                        WidgetLine(
-                            when (visible.kind) {
-                                LearningItemKind.HOMEWORK ->
-                                    if (unit.isBlank()) "作业截止" else "后截止"
-                                LearningItemKind.SIGN_IN ->
-                                    if (unit.isBlank()) "签到剩余" else "后结束"
-                                LearningItemKind.EXAM ->
-                                    if (unit.isBlank()) "考试开始" else "后开考"
-                            },
-                            color = HomeWidgetTokens.Accent,
-                            tertiary = true,
                             maxLines = 1,
                         )
                         visible.eventAt?.let { eventAt ->

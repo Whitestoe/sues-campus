@@ -1,5 +1,7 @@
 package com.sues.campusassistant.model
 
+import com.sues.campusassistant.L10n
+import com.sues.campusassistant.R
 import java.math.BigDecimal
 
 data class PerfectCampusSession(
@@ -12,12 +14,24 @@ data class PerfectCampusSession(
     val savedAt: Long,
 )
 
-enum class TransactionCategory(val label: String) {
-    FOOD("饮食"),
-    WATER("水费"),
-    ELECTRICITY("充值电费"),
-    RECHARGE("充值"),
-    OTHER("其他"),
+enum class TransactionCategory {
+    FOOD,
+    WATER,
+    ELECTRICITY,
+    RECHARGE,
+    OTHER,
+    ;
+
+    val label: String
+        get() = L10n.str(
+            when (this) {
+                FOOD -> R.string.cat_food
+                WATER -> R.string.cat_water
+                ELECTRICITY -> R.string.str_0609
+                RECHARGE -> R.string.cat_recharge
+                OTHER -> R.string.cat_other
+            },
+        )
 }
 
 data class CardTransaction(
@@ -114,6 +128,13 @@ data class CourseCatalogEntry(
     val extraHours: Double? = null,
 )
 
+/** 教务系统里可选的一个学期：id 用于请求，name 用于展示，startDate 决定周次。 */
+data class AcademicTerm(
+    val id: String,
+    val name: String,
+    val startDate: String = "",
+)
+
 data class AcademicSnapshot(
     val semester: String,
     val currentWeek: Int,
@@ -124,12 +145,30 @@ data class AcademicSnapshot(
     val student: StudentProfile? = null,
     val scores: List<ScoreRecord> = emptyList(),
     val courseDetails: List<CourseCatalogEntry> = emptyList(),
+    /** 教务系统提供的全部学期，按新到旧排列。 */
+    val terms: List<AcademicTerm> = emptyList(),
+    /** 已同步过的历史学期课表，key 为 [AcademicTerm.id]。 */
+    val coursesByTerm: Map<String, List<CourseScheduleEntry>> = emptyMap(),
+    /** 教务系统认定的"当前学期"，课表页默认展示它。 */
+    val currentTermId: String = "",
+    /** 已同步过的历史学期考试，key 为 [AcademicTerm.id]。 */
+    val examsByTerm: Map<String, List<ExamItem>> = emptyMap(),
 )
 
-enum class LearningItemKind(val label: String) {
-    HOMEWORK("作业"),
-    EXAM("考试"),
-    SIGN_IN("签到"),
+enum class LearningItemKind {
+    HOMEWORK,
+    EXAM,
+    SIGN_IN,
+    ;
+
+    val label: String
+        get() = L10n.str(
+            when (this) {
+                HOMEWORK -> R.string.kind_learning_homework
+                EXAM -> R.string.kind_learning_exam
+                SIGN_IN -> R.string.kind_learning_signin
+            },
+        )
 }
 
 data class LearningItem(
@@ -184,11 +223,13 @@ data class LaundryOrder(
             }
         }
     val completionTitle: String
-        get() = when (kind) {
-            UjingUsageKind.DRY -> "烘干已完成"
-            UjingUsageKind.WASH -> "洗衣已完成"
-            else -> "U净订单已完成"
-        }
+        get() = L10n.str(
+            when (kind) {
+                UjingUsageKind.DRY -> R.string.str_0610
+                UjingUsageKind.WASH -> R.string.str_0611
+                else -> R.string.str_0612
+            },
+        )
 
     private companion object {
         val WASHER_DEVICE_TYPES = setOf(1, 2, 4, 8, 9, 11, 12)
@@ -196,11 +237,22 @@ data class LaundryOrder(
     }
 }
 
-enum class UjingUsageKind(val label: String) {
-    WASH("洗衣"),
-    DRY("烘干"),
-    WATER("饮水"),
-    OTHER("U净"),
+enum class UjingUsageKind {
+    WASH,
+    DRY,
+    WATER,
+    OTHER,
+    ;
+
+    val label: String
+        get() = L10n.str(
+            when (this) {
+                WASH -> R.string.kind_ujing_wash
+                DRY -> R.string.kind_ujing_dry
+                WATER -> R.string.kind_ujing_water
+                OTHER -> R.string.kind_ujing_other
+            },
+        )
 }
 
 data class UjingUsageRecord(

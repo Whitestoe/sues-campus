@@ -1,5 +1,6 @@
 package com.sues.campusassistant.data
 
+import android.util.Log
 import com.sues.campusassistant.model.LaundryOrder
 import com.sues.campusassistant.model.UjingUsageKind
 import com.sues.campusassistant.model.UjingUsageRecord
@@ -17,6 +18,9 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.ExecutionException
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
 class UjingClient {
@@ -27,6 +31,14 @@ class UjingClient {
         .retryOnConnectionFailure(true)
         .build()
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
+
+    /**
+     * 订单详情接口是逐单查询，串行 60 条在弱网下要十秒以上。
+     * 用 4 个线程并发拉取，既压缩等待时间，也不至于把服务端打爆。
+     */
+    private val detailExecutor: ExecutorService = Executors.newFixedThreadPool(4) { runnable ->
+        Thread(runnable, "ujing-detail").apply { isDaemon = true }
+    }
 
     fun sendCode(phone: String) {
         val request = Request.Builder()
@@ -146,19 +158,39 @@ class UjingClient {
             records += batch.filter { it.createdAt >= cutoff }
             if (batch.size < HISTORY_PAGE_SIZE || batch.any { it.createdAt < cutoff }) break
         }
-        return records.distinctBy(UjingUsageRecord::id)
+        val targets = records.distinctBy(UjingUsageRecord::id)
             .sortedByDescending(UjingUsageRecord::createdAt)
             .take(MAX_DETAIL_RECORDS)
-            .map { record ->
-                val orderId = record.id.removePrefix("W")
-                val amount = try {
-                    fetchWasherAmount(session, orderId)
-                } catch (error: UjingException) {
-                    if (error.authorizationFailure) throw error
-                    null
+        val startedAt = System.currentTimeMillis()
+        val futures = targets.map { record ->
+            detailExecutor.submit(
+                java.util.concurrent.Callable<BigDecimal?> {
+                    val orderId = record.id.removePrefix("W")
+                    try {
+                        fetchWasherAmount(session, orderId)
+                    } catch (error: UjingException) {
+                        if (error.authorizationFailure) throw error
+                        null
+                    }
                 }
-                record.copy(amount = amount, amountUnit = "元")
+            )
+        }
+        val amounts = futures.map { future ->
+            try {
+                future.get()
+            } catch (error: ExecutionException) {
+                val cause = error.cause
+                if (cause is UjingException && cause.authorizationFailure) throw cause
+                null
             }
+        }
+        Log.i(
+            "UjingTiming",
+            "washt detail ${targets.size} orders in ${System.currentTimeMillis() - startedAt}ms",
+        )
+        return targets.mapIndexed { index, record ->
+            record.copy(amount = amounts[index], amountUnit = "元")
+        }
     }
 
     fun fetchWaterHistory(

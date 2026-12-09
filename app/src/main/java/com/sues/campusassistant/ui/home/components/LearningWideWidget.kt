@@ -1,5 +1,9 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.sues.campusassistant.R
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.sues.campusassistant.model.LearningItem
@@ -24,26 +28,27 @@ fun LearningWideWidget(
     val homework = HomeWidgetSelectors.learningHomeworkCount(items, nowMillis)
     val signIns = HomeWidgetSelectors.learningSignInCount(items, nowMillis)
     val exams = HomeWidgetSelectors.learningExamCount(items, nowMillis)
+    val res = LocalContext.current.resources
     val pastLabel = when (next?.kind) {
-        LearningItemKind.HOMEWORK -> "已截止"
-        LearningItemKind.SIGN_IN -> "签到已结束"
-        LearningItemKind.EXAM -> "考试已开始"
-        null -> "已结束"
+        LearningItemKind.HOMEWORK -> stringResource(R.string.str_0217)
+        LearningItemKind.SIGN_IN -> stringResource(R.string.str_0218)
+        LearningItemKind.EXAM -> stringResource(R.string.str_0219)
+        null -> stringResource(R.string.str_0220)
     }
-    val (value, unit) = countdownParts(next?.eventAt, nowMillis, pastLabel)
+    val (value, unit) = countdownParts(next?.eventAt, nowMillis, pastLabel, res)
     val deadlinePrefix = when (next?.kind) {
-        LearningItemKind.HOMEWORK -> "截止"
-        LearningItemKind.SIGN_IN -> "结束"
-        LearningItemKind.EXAM -> "开始"
-        null -> "时间"
+        LearningItemKind.HOMEWORK -> stringResource(R.string.str_0221)
+        LearningItemKind.SIGN_IN -> stringResource(R.string.str_0222)
+        LearningItemKind.EXAM -> stringResource(R.string.str_0223)
+        null -> stringResource(R.string.str_0068)
     }
     AtomicWidgetSurface(
-        title = "学习通",
+        title = stringResource(R.string.str_0224),
         badge = WidgetBadge("待办 ${homework + signIns + exams}"),
         onClick = onClick,
     ) {
         if (next == null) {
-            WidgetEmptyHint("暂无即将到期事项")
+            WidgetEmptyHint(stringResource(R.string.str_0226))
         } else {
             WidgetWideLayout(
                 primary = {
@@ -51,11 +56,11 @@ fun LearningWideWidget(
                         value = value,
                         caption = when (next.kind) {
                             LearningItemKind.HOMEWORK ->
-                                if (unit.isBlank()) "作业截止" else "${unit}后截止"
+                                if (unit.isBlank()) stringResource(R.string.str_0227) else stringResource(R.string.str_0620, value, unit)
                             LearningItemKind.SIGN_IN ->
-                                if (unit.isBlank()) "签到剩余" else "${unit}后结束"
+                                if (unit.isBlank()) stringResource(R.string.str_0228) else stringResource(R.string.str_0621, value, unit)
                             LearningItemKind.EXAM ->
-                                if (unit.isBlank()) "考试开始" else "${unit}后开考"
+                                if (unit.isBlank()) stringResource(R.string.str_0229) else stringResource(R.string.str_0622, value, unit)
                         },
                         wide = true,
                     )
@@ -76,20 +81,20 @@ fun LearningWideWidget(
                     }
                     next.eventAt?.let {
                         WidgetLine(
-                            remainingTimeLabel(it, nowMillis, pastLabel),
+                            remainingTimeLabel(it, nowMillis, pastLabel, res),
                             color = HomeWidgetTokens.Warning,
                             maxLines = 1,
                         )
                     }
                     upcoming.getOrNull(1)?.let { second ->
                         WidgetLine(
-                            "随后：${second.title}",
+                            stringResource(R.string.str_0623, second.title),
                             color = HomeWidgetTokens.TertiaryText,
                             tertiary = true,
                             maxLines = 1,
                         )
                         WidgetLine(
-                            remainingTimeLabel(second.eventAt, nowMillis, "已到期"),
+                            remainingTimeLabel(second.eventAt, nowMillis, stringResource(R.string.str_0230), res),
                             color = HomeWidgetTokens.TertiaryText,
                             tertiary = true,
                             maxLines = 1,

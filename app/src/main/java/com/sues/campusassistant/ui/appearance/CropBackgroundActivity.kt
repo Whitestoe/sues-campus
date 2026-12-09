@@ -233,14 +233,14 @@ private fun CropContent(
                         disabledContentColor = palette.tertiaryText,
                     ),
                 ) {
-                    Text(if (saving) "处理中…" else "完成", fontSize = 12.sp)
+                    Text(if (saving) "处理中…" else "完成", fontSize = SuesDesignTokens.Type.PageSubtitle)
                 }
             }
             Text(
                 instruction,
                 modifier = Modifier.fillMaxWidth(),
                 color = palette.secondaryText,
-                fontSize = 12.sp,
+                fontSize = SuesDesignTokens.Type.PageSubtitle,
                 textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             )
         }
@@ -264,7 +264,7 @@ private fun CropContent(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("缩放", color = palette.secondaryText, fontSize = 12.sp)
+                Text("缩放", color = palette.secondaryText, fontSize = SuesDesignTokens.Type.PageSubtitle)
                 Slider(
                     value = cropState.scale,
                     onValueChange = cropState::updateScale,
@@ -281,7 +281,7 @@ private fun CropContent(
                 Text(
                     "${(cropState.scale * 100).roundToInt()}%",
                     color = palette.primaryText,
-                    fontSize = 12.sp,
+                    fontSize = SuesDesignTokens.Type.PageSubtitle,
                 )
             }
         }

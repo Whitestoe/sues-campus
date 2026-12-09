@@ -1,5 +1,8 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.ui.res.stringResource
+import com.sues.campusassistant.R
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -7,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,7 +26,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextOverflow
@@ -46,7 +49,6 @@ internal fun WidgetPrimaryValue(
             fontSize = if (wide) HomeWidgetTokens.PrimaryWideValueSize
             else HomeWidgetTokens.PrimaryValueSize,
             style = TextStyle(
-                fontFamily = FontFamily.Serif,
                 fontFeatureSettings = "tnum",
             ),
             maxLines = SuesDesignTokens.Type.MaxLinesPrimaryValue,
@@ -162,7 +164,11 @@ internal fun WidgetWideLayout(
             modifier = Modifier
                 .weight(HomeWidgetTokens.WidePrimaryFraction)
                 .fillMaxHeight(),
-            verticalArrangement = Arrangement.SpaceBetween,
+            // 顶部起排：左右两列基线一致，卡片变化时信息始终从同一条线开始。
+            verticalArrangement = Arrangement.spacedBy(
+                HomeWidgetTokens.GridGap / 3,
+                Alignment.Top,
+            ),
             content = primary,
         )
         Column(
@@ -171,7 +177,7 @@ internal fun WidgetWideLayout(
                 .fillMaxHeight(),
             verticalArrangement = Arrangement.spacedBy(
                 HomeWidgetTokens.GridGap / 2,
-                Alignment.CenterVertically,
+                Alignment.Top,
             ),
             content = secondary,
         )
@@ -184,17 +190,18 @@ internal fun WidgetCompactLayout(
     primary: @Composable ColumnScope.() -> Unit,
     secondary: @Composable ColumnScope.() -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxSize()) {
-        // 先为底部时间信息保留空间；标题过长时只压缩主信息区，避免截止时间被裁掉。
-        Column(
-            modifier = Modifier.weight(1f),
-            content = primary,
-        )
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(HomeWidgetTokens.GridGap / 3),
-            content = secondary,
-        )
+    // 整块内容垂直+水平居中：卡片被拉高或撑宽时，信息不会挤在左上角留出大片空白；
+    // 也不再用「主信息贴顶、次要信息贴底」的两段式，避免卡片变矮时两块内容互相重叠。
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        verticalArrangement = Arrangement.spacedBy(
+            HomeWidgetTokens.GridGap / 3,
+            Alignment.Top,
+        ),
+        horizontalAlignment = Alignment.Start,
+    ) {
+        primary()
+        secondary()
     }
 }
 
@@ -237,5 +244,5 @@ internal fun RowScope.WidgetActionButton(
 /** 组件在工具箱未开启时的正常业务状态，预览中同样如此展示。 */
 @Composable
 internal fun WidgetFeatureDisabled() {
-    WidgetEmptyHint("需在工具箱开启")
+    WidgetEmptyHint(stringResource(R.string.str_0604))
 }

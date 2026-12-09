@@ -132,6 +132,30 @@ struct AppPalette {
         )
     }
 
+    // v1.4：语义状态色按主题单独校准（对齐 Android SuesColors.themedStatus）：
+    // 先向 accent 混 12% 保留本主题色相，再按 surface 对比度 4.5:1 提亮或加深，
+    // 避免六套深色主题共用同一组绿/黄/红。
+    var themedSuccess: RGBColor { themed(success) }
+    var themedWarning: RGBColor { themed(warning) }
+    var themedDanger: RGBColor { themed(danger) }
+
+    private func themed(_ base: RGBColor) -> RGBColor {
+        contrastAdjusted(base.mixed(with: accent, amount: 0.12), minimum: 4.5)
+    }
+
+    private func contrastAdjusted(_ color: RGBColor, minimum: Double) -> RGBColor {
+        guard color.contrast(with: surface) < minimum else { return color }
+        let target = isLight
+            ? RGBColor(red: 0, green: 0, blue: 0)
+            : RGBColor(red: 1, green: 1, blue: 1)
+        var result = color
+        for step in 1...12 {
+            result = color.mixed(with: target, amount: Double(step) * 0.07)
+            if result.contrast(with: surface) >= minimum { break }
+        }
+        return result
+    }
+
     static let deepBlue = AppPalette(
         backgroundTop: rgb("101218"), background: rgb("0C0D12"), surface: rgb("161822"), surfaceTop: rgb("212331"),
         surfaceContainerLow: rgb("1B1D28"), accent: rgb("7E9BFC"), accentSecondary: rgb("D0D8F0"), success: rgb("83D8B0"),
@@ -295,9 +319,9 @@ enum AppTheme {
             return (mode == .light ? light.accent : dark.accentSecondary).uiColor
         })
     }
-    static var success: Color { adaptive(\.success) }
-    static var warning: Color { adaptive(\.warning) }
-    static var danger: Color { adaptive(\.danger) }
+    static var success: Color { adaptive(\.themedSuccess) }
+    static var warning: Color { adaptive(\.themedWarning) }
+    static var danger: Color { adaptive(\.themedDanger) }
     static var textPrimary: Color { adaptive(\.textPrimary) }
     static var textSecondary: Color { adaptive(\.textSecondary) }
     static var textTertiary: Color { adaptive(\.textTertiary) }

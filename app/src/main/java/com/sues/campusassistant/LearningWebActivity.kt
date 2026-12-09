@@ -88,7 +88,7 @@ class LearningWebActivity : ComponentActivity() {
                 textSize = 14f
                 gravity = Gravity.CENTER
                 setPadding(0, 20, 0, 0)
-                text = "正在检查学习通登录状态"
+                text = L10n.str(R.string.str_0522)
             }
             addView(statusText)
         }
@@ -132,7 +132,7 @@ class LearningWebActivity : ComponentActivity() {
         if (hasSessionCookie()) {
             validateAndSync()
         } else {
-            showLogin("请在学习通页面登录；登录成功后将自动读取信息")
+            showLogin(L10n.str(R.string.str_0523))
         }
     }
 
@@ -151,7 +151,7 @@ class LearningWebActivity : ComponentActivity() {
         val allowed = uri.scheme == "https" &&
             (host == "chaoxing.com" || host.endsWith(".chaoxing.com"))
         if (!allowed) {
-            Toast.makeText(this, "已阻止非学习通页面", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, L10n.str(R.string.str_0524), Toast.LENGTH_SHORT).show()
         }
         return !allowed
     }
@@ -164,7 +164,7 @@ class LearningWebActivity : ComponentActivity() {
         scope.launch {
             try {
                 val client = ChaoxingClient()
-                statusText.text = "验证学习通登录状态"
+                statusText.text = L10n.str(R.string.str_0525)
                 val courses = withContext(Dispatchers.IO) {
                     client.fetchDisplayName()
                     client.fetchCurrentCourses()
@@ -240,7 +240,7 @@ class LearningWebActivity : ComponentActivity() {
                     pageHandled = true
                     if (url.orEmpty().contains("passport2.chaoxing.com")) {
                         handleSyncError(
-                            ChaoxingSessionExpiredException("学习通登录已失效，请重新登录")
+                            ChaoxingSessionExpiredException(L10n.str(R.string.str_0526))
                         )
                         return
                     }
@@ -332,7 +332,7 @@ class LearningWebActivity : ComponentActivity() {
         }
         CookieManager.getInstance().flush()
         NextClassWidgetProvider.updateAll(this@LearningWebActivity)
-        Toast.makeText(this@LearningWebActivity, "学习通信息已更新", Toast.LENGTH_SHORT).show()
+        Toast.makeText(this@LearningWebActivity, L10n.str(R.string.str_0527), Toast.LENGTH_SHORT).show()
         setResult(RESULT_OK)
         finish()
     }
@@ -342,7 +342,7 @@ class LearningWebActivity : ComponentActivity() {
             syncing = false
             webView.webViewClient = loginWebViewClient
             CookieManager.getInstance().flush()
-            showLogin(error.message ?: "学习通登录已失效，请重新登录")
+            showLogin(error.message ?: L10n.str(R.string.str_0528))
             return
         }
         if (error is ChaoxingVerificationRequiredException) {
@@ -353,7 +353,7 @@ class LearningWebActivity : ComponentActivity() {
             webView.visibility = View.VISIBLE
             Toast.makeText(
                 this@LearningWebActivity,
-                "学习通要求完成安全验证，完成后会自动继续更新",
+                L10n.str(R.string.str_0529),
                 Toast.LENGTH_LONG,
             ).show()
             webView.loadUrl(error.verifyUrl)
@@ -366,7 +366,7 @@ class LearningWebActivity : ComponentActivity() {
         if (webView.url == null) webView.loadUrl(LOGIN_URL)
         Toast.makeText(
             this@LearningWebActivity,
-            error.message ?: "学习通同步失败",
+            error.message ?: L10n.str(R.string.str_0530),
             Toast.LENGTH_LONG,
         ).show()
     }

@@ -1,9 +1,13 @@
 package com.sues.campusassistant.ui.webshortcuts
 
+import androidx.compose.ui.res.stringResource
+import com.sues.campusassistant.R
+
 import android.app.Activity
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.SystemClock
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -122,9 +126,19 @@ fun WebShortcutsPage(
 
     LaunchedEffect(vpnConnected, pendingVpnShortcut?.id) {
         val pending = pendingVpnShortcut ?: return@LaunchedEffect
-        if (vpnConnected) {
+        if (!vpnConnected) return@LaunchedEffect
+        // VPN transport 就绪只代表隧道建立，校园网路由和门户登录可能尚未完成。
+        // 必须等校内入口真正可达后再跳转，否则外部浏览器会停在打不开的页面。
+        if (awaitCampusReachable()) {
             openWebsite(context, pending.url)
             pendingVpnShortcut = null
+        } else {
+            pendingVpnShortcut = null
+            Toast.makeText(
+                context,
+                context.getString(R.string.str_0727),
+                Toast.LENGTH_LONG,
+            ).show()
         }
     }
     LaunchedEffect(pendingVpnShortcut?.id) {
@@ -132,7 +146,7 @@ fun WebShortcutsPage(
         delay(30_000)
         if (!com.sues.campusassistant.data.VpnStatus.isConnected(context)) {
             pendingVpnShortcut = null
-            Toast.makeText(context, "VPN 连接超时，未打开网站", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, context.getString(R.string.str_0114), Toast.LENGTH_LONG).show()
         }
     }
     LaunchedEffect(reorderState.isAnyItemDragging, orderDirty) {
@@ -160,20 +174,20 @@ fun WebShortcutsPage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("便捷入口", fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.str_0115), fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
                         Text(
                             if (managementMode) {
-                                "点击图标编辑，长按图标拖动排序，点击右上角 × 删除。"
+                                stringResource(R.string.str_0116)
                             } else {
-                                "常用校园应用与自定义网站；自定义网站可单独配置 VPN。"
+                                stringResource(R.string.str_0117)
                             },
                             color = SuesColors.SecondaryText,
-                            fontSize = 12.sp,
+                            fontSize = SuesDesignTokens.Type.PageSubtitle,
                         )
                         Text(
-                            "桌面小组件：长按桌面 → 小组件 → SUES 下一节课。",
+                            stringResource(R.string.str_0118),
                             color = SuesColors.TertiaryText,
-                            fontSize = 12.sp,
+                            fontSize = SuesDesignTokens.Type.PageSubtitle,
                         )
                     }
                     TextButton(
@@ -186,22 +200,22 @@ fun WebShortcutsPage(
                         },
                         enabled = shortcuts.isNotEmpty() || managementMode,
                     ) {
-                        Text(if (managementMode) "完成" else "管理")
+                        Text(if (managementMode) stringResource(R.string.str_0119) else stringResource(R.string.str_0120))
                     }
                 }
             }
         }
         item(key = "builtin-perfect-campus") {
             QuickLaunchTile(
-                name = "完美校园",
-                symbol = "完",
+                name = stringResource(R.string.str_0121),
+                symbol = stringResource(R.string.str_0122),
                 modifier = Modifier,
                 onClick = onOpenPerfectCampus,
             )
         }
         item(key = "builtin-vpn") {
             QuickLaunchTile(
-                name = "奇安信 VPN",
+                name = stringResource(R.string.str_0123),
                 symbol = "V",
                 modifier = Modifier,
                 onClick = onOpenVpn,
@@ -209,7 +223,7 @@ fun WebShortcutsPage(
         }
         item(key = "builtin-ujing") {
             QuickLaunchTile(
-                name = "U净",
+                name = stringResource(R.string.str_0124),
                 symbol = "U",
                 modifier = Modifier,
                 onClick = onOpenUjing,
@@ -217,9 +231,9 @@ fun WebShortcutsPage(
         }
         item(key = "custom-shortcuts-title", span = { GridItemSpan(maxLineSpan) }) {
             Text(
-                "自定义网站",
+                stringResource(R.string.str_0125),
                 color = SuesColors.SecondaryText,
-                fontSize = 12.sp,
+                fontSize = SuesDesignTokens.Type.PageSubtitle,
                 fontWeight = FontWeight.SemiBold,
             )
         }
@@ -255,25 +269,35 @@ fun WebShortcutsPage(
                         if (managementMode) {
                             editingShortcut = shortcut
                         } else {
-                            if (shortcut.requiresVpn && !vpnConnected) {
+                            if (shortcut.requiresVpn) {
                                 if (checkingShortcutId == null) {
                                     checkingShortcutId = shortcut.id
                                     Toast.makeText(
                                         context,
-                                        "正在检测校园网",
+                                        context.getString(R.string.str_0126),
                                         Toast.LENGTH_SHORT,
                                     ).show()
                                     scope.launch {
-                                        val campusAvailable = CampusNetworkProbe.isAvailable()
+                                        val reachable = CampusNetworkProbe.isAvailable()
                                         checkingShortcutId = null
-                                        if (campusAvailable) {
+                                        if (reachable) {
                                             pendingVpnShortcut = null
                                             openWebsite(context, shortcut.url)
-                                        } else {
-                                            pendingVpnShortcut = shortcut
+                                            return@launch
+                                        }
+                                        // 已连 VPN 也要继续等环境就绪：transport 建立不等于
+                                        // 校园网路由和门户登录完成，直接跳转只会打开失败页面。
+                                        pendingVpnShortcut = shortcut
+                                        if (com.sues.campusassistant.data.VpnStatus.isConnected(context)) {
                                             Toast.makeText(
                                                 context,
-                                                "当前无法直连，正在连接 VPN",
+                                                context.getString(R.string.str_0726),
+                                                Toast.LENGTH_SHORT,
+                                            ).show()
+                                        } else {
+                                            Toast.makeText(
+                                                context,
+                                                context.getString(R.string.str_0127),
                                                 Toast.LENGTH_SHORT,
                                             ).show()
                                             onConnectVpn()
@@ -305,9 +329,9 @@ fun WebShortcutsPage(
         if (shortcuts.isEmpty()) {
             item(key = "shortcut-empty", span = { GridItemSpan(maxLineSpan) }) {
                 Text(
-                    "还没有网站，点击加号添加。",
+                    stringResource(R.string.str_0128),
                     color = SuesColors.TertiaryText,
-                    fontSize = 12.sp,
+                    fontSize = SuesDesignTokens.Type.PageSubtitle,
                 )
             }
         }
@@ -333,7 +357,7 @@ fun WebShortcutsPage(
                     store.deleteIcon(existing?.iconPath)
                 }
                 if (iconUri != null && iconPath == null) {
-                    Toast.makeText(context, "图标读取失败，将使用文字图标", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.str_0129), Toast.LENGTH_SHORT).show()
                 }
                 val updated = WebShortcut(
                     id = shortcutId,
@@ -477,7 +501,7 @@ private fun ShortcutTile(
             ) {
                 if (shortcut.requiresVpn) {
                     Text(
-                        "需 VPN",
+                        stringResource(R.string.str_0130),
                         modifier = Modifier
                             .clip(RoundedCornerShape(50))
                             .background(SuesColors.CardAlt)
@@ -552,7 +576,7 @@ private fun AddShortcutTile(modifier: Modifier, onClick: () -> Unit) {
                 )
             }
             Spacer(Modifier.size(7.dp))
-            Text("添加网站", color = SuesColors.Primary, fontSize = 13.sp)
+            Text(stringResource(R.string.str_0131), color = SuesColors.Primary, fontSize = 13.sp)
         }
     }
 }
@@ -694,15 +718,15 @@ private fun WebShortcutDialog(
                 }
                 preparingIcon = false
                 if (localUri == null) {
-                    Toast.makeText(context, "无法读取所选图标", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, context.getString(R.string.str_0132), Toast.LENGTH_SHORT).show()
                 } else {
                     iconCropper.launch(
                         CropBackgroundActivity.intent(
                             context = context,
                             inputUri = localUri,
                             themeId = themeId,
-                            title = "裁剪网站图标",
-                            instruction = "拖动边框选择方形图标区域，双指可缩放图片",
+                            title = context.getString(R.string.str_0133),
+                            instruction = context.getString(R.string.str_0134),
                             aspectRatioX = 1,
                             aspectRatioY = 1,
                             outputName = "cropped-shortcut-icon.png",
@@ -736,7 +760,7 @@ private fun WebShortcutDialog(
                             enabled = !saving && !preparingIcon,
                         ) {
                             Text(
-                                if (preparingIcon) "正在准备图标…" else "选择并裁切图标",
+                                if (preparingIcon) stringResource(R.string.str_0135) else stringResource(R.string.str_0136),
                             )
                         }
                         if (iconUri != null || (initial?.iconPath != null && !removeIcon)) {
@@ -746,26 +770,26 @@ private fun WebShortcutDialog(
                                     removeIcon = true
                                 },
                                 enabled = !saving && !preparingIcon,
-                            ) { Text("移除图标") }
+                            ) { Text(stringResource(R.string.str_0137)) }
                         }
                         Text(
-                            "不上传时显示网站名称第一个字。",
+                            stringResource(R.string.str_0138),
                             color = SuesColors.TertiaryText,
-                            fontSize = 12.sp,
+                            fontSize = SuesDesignTokens.Type.PageSubtitle,
                         )
                     }
                 }
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it.take(30) },
-                    label = { Text("网站名称") },
+                    label = { Text(stringResource(R.string.str_0139)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = url,
                     onValueChange = { url = it.take(500) },
-                    label = { Text("网站地址") },
+                    label = { Text(stringResource(R.string.str_0140)) },
                     placeholder = { Text("https://example.com") },
                     isError = url.isNotBlank() && normalizedUrl == null,
                     singleLine = true,
@@ -776,11 +800,11 @@ private fun WebShortcutDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
-                        Text("需要校园网或 VPN", fontSize = 13.sp)
+                        Text(stringResource(R.string.str_0141), fontSize = 13.sp)
                         Text(
-                            "校园网环境直接打开；无法直连时再跳转奇安信 VPN。",
+                            stringResource(R.string.str_0142),
                             color = SuesColors.SecondaryText,
-                            fontSize = 12.sp,
+                            fontSize = SuesDesignTokens.Type.PageSubtitle,
                         )
                     }
                     Switch(
@@ -804,11 +828,11 @@ private fun WebShortcutDialog(
                     !preparingIcon &&
                     name.isNotBlank() &&
                     normalizedUrl != null,
-            ) { Text(if (saving) "保存中…" else "保存") }
+            ) { Text(if (saving) stringResource(R.string.str_0143) else stringResource(R.string.str_0020)) }
         },
         dismissButton = {
             DialogDismissButton(
-                text = "取消",
+                text = stringResource(R.string.str_0011),
                 enabled = !saving,
                 onClick = {
                     if (!saving) {
@@ -878,10 +902,25 @@ private fun normalizeWebsiteUrl(value: String): String? {
     }
 }
 
+/**
+ * 轮询校内入口，直到 VPN 隧道真正可用或超时。
+ *
+ * 自定义网站通过外部浏览器打开，一旦放出去就无法在应用内重试，因此必须先确认
+ * 校园网已经可达，不能只看 [com.sues.campusassistant.data.VpnStatus.isConnected]。
+ */
+private suspend fun awaitCampusReachable(timeoutMs: Long = 20_000L): Boolean {
+    val deadline = SystemClock.elapsedRealtime() + timeoutMs
+    while (SystemClock.elapsedRealtime() < deadline) {
+        if (CampusNetworkProbe.isAvailable()) return true
+        delay(700)
+    }
+    return CampusNetworkProbe.isAvailable()
+}
+
 private fun openWebsite(context: android.content.Context, url: String) {
     val normalized = normalizeWebsiteUrl(url)
     if (normalized == null) {
-        Toast.makeText(context, "网站地址无效", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.str_0144), Toast.LENGTH_SHORT).show()
         return
     }
     runCatching {
@@ -890,6 +929,6 @@ private fun openWebsite(context: android.content.Context, url: String) {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
     }.onFailure {
-        Toast.makeText(context, "没有可用于打开网站的浏览器", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, context.getString(R.string.str_0145), Toast.LENGTH_SHORT).show()
     }
 }

@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 struct UjingSession: Codable {
@@ -11,13 +12,15 @@ struct UjingResult {
     var history: [LaundryRecord]
 }
 
-enum UjingClientError: LocalizedError {
+enum UjingClientError: LocalizedError, Equatable {
     case invalidResponse
+    case unauthorized
     case failed(String)
 
     var errorDescription: String? {
         switch self {
         case .invalidResponse: "U净返回了无法识别的数据"
+        case .unauthorized: "U净登录状态已失效，请重新登录"
         case .failed(let message): message
         }
     }
@@ -178,10 +181,14 @@ struct UjingClient {
             throw UjingClientError.invalidResponse
         }
         guard (200..<300).contains(http.statusCode) else {
+            if http.statusCode == 401 || http.statusCode == 403 {
+                throw UjingClientError.unauthorized
+            }
             throw UjingClientError.failed(nonEmpty(root["message"]) ?? nonEmpty(root["reason"]) ?? "HTTP \(http.statusCode)")
         }
         let code = int(in: root, key: "code")
         if code != 0 && code != 200 {
+            if code == 401 { throw UjingClientError.unauthorized }
             throw UjingClientError.failed(nonEmpty(root["message"]) ?? nonEmpty(root["reason"]) ?? fallback)
         }
         return root
@@ -251,15 +258,19 @@ struct UjingClient {
         return formatter.date(from: value)
     }
 
+    /// 用订单号/设备号的 SHA-256 前 16 字节生成稳定 UUID。
+    /// 原实现遇到非 ASCII/超长输入会回落到随机 UUID，导致每次刷新记录都换 id，
+    /// SwiftUI diff 与本地通知去重都会失效。
     private func stableUUID(_ value: String) -> UUID {
-        var hex = value.utf8.reduce(into: "00000000000000000000000000000000") { result, byte in
-            result = String(result.dropFirst(2)) + String(format: "%02x", byte)
-        }
-        hex.insert("-", at: hex.index(hex.startIndex, offsetBy: 8))
-        hex.insert("-", at: hex.index(hex.startIndex, offsetBy: 13))
-        hex.insert("-", at: hex.index(hex.startIndex, offsetBy: 18))
-        hex.insert("-", at: hex.index(hex.startIndex, offsetBy: 23))
-        return UUID(uuidString: hex) ?? UUID()
+        var bytes = Array(SHA256.hash(data: Data(value.utf8)).prefix(16))
+        bytes[6] = (bytes[6] & 0x0F) | 0x50
+        bytes[8] = (bytes[8] & 0x3F) | 0x80
+        return UUID(uuid: (
+            bytes[0], bytes[1], bytes[2], bytes[3],
+            bytes[4], bytes[5], bytes[6], bytes[7],
+            bytes[8], bytes[9], bytes[10], bytes[11],
+            bytes[12], bytes[13], bytes[14], bytes[15]
+        ))
     }
 
     private func dictionary(_ value: Any?) -> [String: Any]? {

@@ -9,6 +9,8 @@ struct AcademicSyncResult {
     var scores: [ScoreEntry]
     var semesterIds: [String] = []
     var studentInternalId: String = ""
+    var semesterId: String = ""
+    var history: [AcademicTermSnapshot] = []
 }
 
 enum AcademicParserError: LocalizedError {
@@ -36,6 +38,7 @@ enum AcademicParser {
         let currentWeek = int(root["currentWeek"])
         let semesterIds = (root["semesterIds"] as? [String]) ?? []
         let studentInternalId = string(root["studentInternalId"])
+        let semesterId = string(root["termId"])
         var courses: [CourseEntry] = []
 
         for lesson in lessons {
@@ -70,8 +73,116 @@ enum AcademicParser {
             exams: [],
             scores: [],
             semesterIds: semesterIds,
-            studentInternalId: studentInternalId
+            studentInternalId: studentInternalId,
+            semesterId: semesterId
         )
+    }
+
+    /// 解析历史学期脚本的返回：每个学期一段 `print-data` 原始 JSON。
+    static func parseHistory(base64: String) throws -> [AcademicTermSnapshot] {
+        guard let data = Data(base64Encoded: base64),
+              let root = try JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let rawTerms = root["terms"] as? [[String: Any]] else {
+            throw AcademicParserError.invalidData
+        }
+        var snapshots: [AcademicTermSnapshot] = []
+        for raw in rawTerms {
+            let termId = string(raw["id"])
+            guard !termId.isEmpty else { continue }
+            let name = string(raw["name"])
+            let start = parseStartDate(string(raw["startDate"])) ?? Date()
+            let printData = raw["printData"] as? [String: Any] ?? [:]
+            let courses = parsePrintDataCourses(printData)
+            guard !courses.isEmpty else { continue }
+            snapshots.append(
+                AcademicTermSnapshot(
+                    id: termId,
+                    name: name.isEmpty ? termId : name,
+                    startDate: start,
+                    courses: courses,
+                    exams: []
+                )
+            )
+        }
+        return snapshots
+    }
+
+    /// `print-data` 的 activities 是结构化数据，不依赖 scheduleText 文本解析，
+    /// 历史学期的课程用它比逐行解析更稳（参考 MySUES 的 parseCourseData）。
+    static func parsePrintDataCourses(_ root: [String: Any]) -> [CourseEntry] {
+        let vms = root["studentTableVms"] as? [[String: Any]] ?? []
+        var courses: [CourseEntry] = []
+        for vm in vms {
+            let activities = vm["activities"] as? [[String: Any]] ?? []
+            for activity in activities {
+                let name = string(activity["courseName"])
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !name.isEmpty else { continue }
+                let weekday = int(activity["weekday"])
+                guard (1...7).contains(weekday) else { continue }
+                let startUnit = max(1, int(activity["startUnit"]))
+                let endUnit = max(startUnit, int(activity["endUnit"]))
+                let weekIndexes = (activity["weekIndexes"] as? [Any] ?? [])
+                    .compactMap { Int(string($0)) }
+                    .sorted()
+                guard !weekIndexes.isEmpty else { continue }
+                let teacher = (activity["teachers"] as? [Any] ?? [])
+                    .map { string($0).trimmingCharacters(in: .whitespaces) }
+                    .filter { !$0.isEmpty }
+                    .joined(separator: "、")
+                let room = string(activity["room"])
+                let course = activity["course"] as? [String: Any]
+                let code = string(course?["code"])
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                let time = classTime(periods: "\(startUnit)-\(endUnit)节", room: room)
+                courses.append(
+                    CourseEntry(
+                        name: name,
+                        teacher: teacher,
+                        room: room,
+                        weekday: weekday,
+                        startPeriod: startUnit,
+                        endPeriod: endUnit,
+                        weeks: weeksText(weekIndexes),
+                        startTime: time.0,
+                        endTime: time.1,
+                        courseCode: code.isEmpty ? nil : code
+                    )
+                )
+            }
+        }
+        return uniqueCourses(courses)
+    }
+
+    /// 把 weekIndexes 折成 `1-16周` / `1-15单周` 这类文本；
+    /// 不连续也不等差的周次退化为逗号列表，避免被 `occurs(inWeek:)` 误读成整段。
+    private static func weeksText(_ values: [Int]) -> String {
+        let weeks = Array(Set(values)).sorted()
+        guard let first = weeks.first, let last = weeks.last else { return "" }
+        if weeks.count == 1 { return "\(first)周" }
+
+        let step = weeks[1] - first
+        let uniform = zip(weeks, weeks.dropFirst()).allSatisfy { $1 - $0 == step }
+        if uniform, step == 1 { return "\(first)-\(last)周" }
+        if uniform, step == 2 {
+            if weeks.allSatisfy({ $0 % 2 == 1 }) { return "\(first)-\(last)单周" }
+            if weeks.allSatisfy({ $0 % 2 == 0 }) { return "\(first)-\(last)双周" }
+        }
+
+        var parts: [String] = []
+        var runStart = first
+        var previous = first
+        for value in weeks.dropFirst() {
+            if value == previous + 1 {
+                previous = value
+                continue
+            }
+            parts.append(runStart == previous ? "\(runStart)" : "\(runStart)-\(previous)")
+            runStart = value
+            previous = value
+        }
+        parts.append(runStart == previous ? "\(runStart)" : "\(runStart)-\(previous)")
+        return parts.joined(separator: ",") + "周"
     }
 
     static func parseScores(base64: String) throws -> [ScoreEntry] {

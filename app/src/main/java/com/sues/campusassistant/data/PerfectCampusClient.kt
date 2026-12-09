@@ -29,7 +29,12 @@ data class PendingLogin(
     val appKey: String,
 )
 
-class CampusException(message: String) : Exception(message)
+/**
+ * 完美校园业务异常。
+ * [code] 保留 HTTP 状态码（网络层失败时非空），调用方据此区分「登录失效」与普通错误，
+ * 不再依赖对方随时可能改动的中文提示文案。
+ */
+class CampusException(message: String, val code: Int? = null) : Exception(message)
 
 class PerfectCampusClient {
     private val http = OkHttpClient.Builder()
@@ -124,178 +129,6 @@ class PerfectCampusClient {
         return card.copy(transactions = transactions)
     }
 
-    fun probeCloudPaymentSession(session: PerfectCampusSession): String {
-        val url = CLOUD_PAYMENT_BASE.toHttpUrl().newBuilder()
-            .addQueryParameter("customerId", session.schoolCustomerId.orEmpty())
-            .addQueryParameter("systemType", "android")
-            .addQueryParameter("UAinfo", "wanxiao")
-            .addQueryParameter("versioncode", "10558101")
-            .addQueryParameter("token", session.sessionId)
-            .build()
-        val client = OkHttpClient.Builder()
-            .followRedirects(false)
-            .connectTimeout(15, TimeUnit.SECONDS)
-            .readTimeout(20, TimeUnit.SECONDS)
-            .build()
-        client.newCall(
-            Request.Builder()
-                .url(url)
-                .header("User-Agent", WEB_USER_AGENT)
-                .header("X-Requested-With", "com.newcapec.mobile.ncp")
-                .get()
-                .build()
-        ).execute().use { response ->
-            val cookieNames = response.headers("Set-Cookie")
-                .map { it.substringBefore('=') }
-                .distinct()
-                .joinToString(",")
-            val cookieValues = response.headers("Set-Cookie")
-                .map { it.substringBefore(';') }
-                .toMutableList()
-            val location = response.header("Location").orEmpty()
-            val sessionCookie = response.headers("Set-Cookie")
-                .firstOrNull { it.startsWith("SESSION=") }
-                ?.substringBefore(';')
-                .orEmpty()
-            if (response.code !in 300..399 || location.isBlank() || sessionCookie.isBlank()) {
-                return "status=${response.code} cookies=$cookieNames locationPresent=${location.isNotBlank()}"
-            }
-            val nextUrl = url.resolve(location) ?: return "resolve=false"
-            val page = client.newCall(
-                Request.Builder()
-                    .url(nextUrl)
-                    .header("Cookie", sessionCookie)
-                    .header("User-Agent", WEB_USER_AGENT)
-                    .header("X-Requested-With", "com.newcapec.mobile.ncp")
-                    .get()
-                    .build()
-            ).execute().use {
-                cookieValues += it.headers("Set-Cookie").map { cookie -> cookie.substringBefore(';') }
-                it.body?.string().orEmpty()
-            }
-            val cookieHeader = cookieValues.distinct().joinToString("; ")
-            val title = Regex("""<title[^>]*>(.*?)</title>""", RegexOption.IGNORE_CASE)
-                .find(page)
-                ?.groupValues
-                ?.getOrNull(1)
-                .orEmpty()
-                .trim()
-            val payIds = Regex("""payProId[=/](\d+)""", RegexOption.IGNORE_CASE)
-                .findAll(page)
-                .map { it.groupValues[1] }
-                .distinct()
-                .take(10)
-                .joinToString(",")
-            val schoolCodes = Regex("""schoolcode[=/](\d+)""", RegexOption.IGNORE_CASE)
-                .findAll(page)
-                .map { it.groupValues[1] }
-                .distinct()
-                .take(10)
-                .joinToString(",")
-            val links = Regex("""href=["']([^"']+)""", RegexOption.IGNORE_CASE)
-                .findAll(page)
-                .map { it.groupValues[1] }
-                .distinct()
-                .take(20)
-                .joinToString(" | ")
-            val plain = page
-                .replace(Regex("""<script[\s\S]*?</script>""", RegexOption.IGNORE_CASE), " ")
-                .replace(Regex("""<style[\s\S]*?</style>""", RegexOption.IGNORE_CASE), " ")
-                .replace(Regex("""<[^>]+>"""), " ")
-                .replace(Regex("""\s+"""), " ")
-                .trim()
-                .take(2200)
-            val scripts = Regex("""<script[^>]*>([\s\S]*?)</script>""", RegexOption.IGNORE_CASE)
-                .findAll(page)
-                .map { it.groupValues[1].replace(Regex("""\s+"""), " ").trim() }
-                .filter(String::isNotBlank)
-                .joinToString(" || ")
-                .take(3500)
-            val scriptSources = Regex("""<script[^>]+src=["']([^"']+)""", RegexOption.IGNORE_CASE)
-                .findAll(page)
-                .map { it.groupValues[1] }
-                .distinct()
-                .joinToString(" | ")
-            val inputs = Regex("""<input\b[^>]*>""", RegexOption.IGNORE_CASE)
-                .findAll(page)
-                .map { it.value }
-                .filter {
-                    Regex("""(?:id|name)=["'](?:customer|school|pay|user|account)""", RegexOption.IGNORE_CASE)
-                        .containsMatchIn(it)
-                }
-                .take(30)
-                .joinToString(" | ")
-            val projects = client.newCall(
-                Request.Builder()
-                    .url(CLOUD_PAYMENT_PROJECTS)
-                    .header("Cookie", cookieHeader)
-                    .header("User-Agent", WEB_USER_AGENT)
-                    .header("X-Requested-With", "XMLHttpRequest")
-                    .header("Accept", "application/json")
-                    .header(
-                        "Referer",
-                        "https://h5cloud.17wanxiao.com:18443/CloudPayment/bill/type.do",
-                    )
-                    .get()
-                    .build()
-            ).execute().use { it.body?.string().orEmpty() }
-            val campusResponse = client.newCall(
-                Request.Builder()
-                    .url(CLOUD_PAYMENT_CAMPUS)
-                    .header("Cookie", cookieHeader)
-                    .header("User-Agent", WEB_USER_AGENT)
-                    .header("X-Requested-With", "XMLHttpRequest")
-                    .header("Accept", "application/json")
-                    .header(
-                        "Referer",
-                        "https://h5cloud.17wanxiao.com:18443/CloudPayment/bill/type.do",
-                    )
-                    .get()
-                    .build()
-            ).execute().use { it.body?.string().orEmpty() }
-            val roomProbeUrl = CLOUD_PAYMENT_ROOMS.toHttpUrl().newBuilder()
-                .addQueryParameter("payProId", "1104")
-                .addQueryParameter("schoolcode", session.schoolCustomerId.orEmpty())
-                .addQueryParameter("optype", "2")
-                .addQueryParameter("areaid", "1")
-                .addQueryParameter("buildid", "0")
-                .addQueryParameter("unitid", "0")
-                .addQueryParameter("levelid", "0")
-                .addQueryParameter("businesstype", "2")
-                .build()
-            val roomProbe = client.newCall(
-                Request.Builder()
-                    .url(roomProbeUrl)
-                    .header("Cookie", cookieHeader)
-                    .header("User-Agent", WEB_USER_AGENT)
-                    .header("X-Requested-With", "XMLHttpRequest")
-                    .header("Accept", "application/json")
-                    .header(
-                        "Referer",
-                        "https://h5cloud.17wanxiao.com:18443/CloudPayment/bill/type.do",
-                    )
-                    .get()
-                    .build()
-            ).execute().use { it.body?.string().orEmpty() }
-            val projectText = runCatching {
-                val root = JSONObject(projects)
-                val list = root.optJSONArray("payprolist") ?: JSONArray()
-                (0 until list.length()).mapNotNull(list::optJSONObject)
-                    .take(20)
-                    .joinToString(",") { item ->
-                        val keys = listOf(
-                            "id", "payproname", "txcode", "interurl", "schoolcode",
-                            "amtflag", "payamt", "subid",
-                        )
-                        keys.joinToString(";") { key ->
-                            "$key=${item.opt(key)?.toString().orEmpty()}"
-                        }
-                    }
-            }.getOrDefault("parseError=${projects.take(300)}")
-            return "status=302 locationPath=${nextUrl.encodedPath} page=${page.length} title=$title payIds=$payIds schoolcodes=$schoolCodes inputs=$inputs projects=$projectText campus=$campusResponse rooms=$roomProbe links=$links scriptSrcs=$scriptSources text=$plain scripts=$scripts"
-        }
-    }
-
     private fun session(
         pending: PendingLogin,
         phone: String,
@@ -372,7 +205,7 @@ class PerfectCampusClient {
         http.newCall(request).execute().use { response ->
             val text = response.body?.string().orEmpty()
             if (!response.isSuccessful) {
-                throw CampusException("完美校园服务暂不可用（HTTP ${response.code}）")
+                throw CampusException("完美校园服务暂不可用（HTTP ${response.code}）", response.code)
             }
             if (text.isBlank()) throw CampusException("完美校园返回了空响应")
             return text
@@ -412,14 +245,6 @@ class PerfectCampusClient {
     companion object {
         private const val LOGIN_BASE = "https://app.17wanxiao.com/campus/cam_iface46/"
         private const val CARD_URL = "https://server.17wanxiao.com/YKT_Interface/xyk"
-        private const val CLOUD_PAYMENT_BASE =
-            "https://h5cloud.17wanxiao.com:18443/CloudPayment/user/pay.do"
-        private const val CLOUD_PAYMENT_PROJECTS =
-            "https://h5cloud.17wanxiao.com:18443/CloudPayment/bill/querySelfPayList.do"
-        private const val CLOUD_PAYMENT_CAMPUS =
-            "https://h5cloud.17wanxiao.com:18443/CloudPayment/bill/getCampus.do"
-        private const val CLOUD_PAYMENT_ROOMS =
-            "https://h5cloud.17wanxiao.com:18443/CloudPayment/user/getRoom.do"
         private const val TRIPLE_DES_IV = "66666666"
         private const val USER_AGENT = "Dalvik/2.1.0 (Linux; U; Android 14; SUES Campus)"
         private const val WEB_USER_AGENT =

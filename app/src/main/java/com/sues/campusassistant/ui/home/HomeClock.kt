@@ -12,11 +12,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 
 /**
- * 首页级共享壁钟：每 60 秒校准一次，回到前台立即校准。
- * 首页正文与添加面板都使用它，组件内部不再各自创建计时协程。
+ * 首页级共享壁钟：默认 60 秒校准一次，回到前台立即校准。
+ * 只有需要秒级倒计时（例如运行中的洗衣订单）时才传 1 秒，避免首页每秒全量重组。
  */
 @Composable
-fun rememberHomeNowMillis(intervalMillis: Long = 1_000): Long {
+fun rememberHomeNowMillis(intervalMillis: Long = 60_000L): Long {
     var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {

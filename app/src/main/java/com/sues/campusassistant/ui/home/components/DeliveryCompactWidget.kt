@@ -1,5 +1,8 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.ui.res.stringResource
+import com.sues.campusassistant.R
+
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import com.sues.campusassistant.model.ExpressParcel
@@ -21,10 +24,12 @@ fun DeliveryCompactWidget(
     }
     val latest = sections.pending.firstOrNull()
     AtomicWidgetSurface(
-        title = "校园快递",
+        title = stringResource(R.string.str_0194),
         badge = WidgetBadge(
-            text = "${sections.pending.size} 待取",
-            color = if (sections.pending.isEmpty()) HomeWidgetTokens.Success
+            // 「0 待取」只是一条中性状态，用绿色会让空状态看起来像“已完成/成功”；
+            // 只有真的有待取件时才用警告色，且警告色本身已经跟随主题重新校准。
+            text = stringResource(R.string.widget_parcels_pending, sections.pending.size),
+            color = if (sections.pending.isEmpty()) HomeWidgetTokens.TertiaryText
             else HomeWidgetTokens.Warning,
         ),
         onClick = onClick,
@@ -34,7 +39,7 @@ fun DeliveryCompactWidget(
         } else {
             WidgetCompactLayout(
                 primary = {
-                    WidgetPrimaryValue(value = "${sections.pending.size}", caption = "待取快递")
+                    WidgetPrimaryValue(value = "${sections.pending.size}", caption = stringResource(R.string.str_0195))
                 },
                 secondary = {
                     if (latest != null) {
@@ -44,7 +49,7 @@ fun DeliveryCompactWidget(
                             color = HomeWidgetTokens.Accent,
                         )
                     } else {
-                        WidgetLine("暂无待取通知", color = HomeWidgetTokens.TertiaryText)
+                        WidgetLine(stringResource(R.string.str_0196), color = HomeWidgetTokens.TertiaryText)
                     }
                 },
             )

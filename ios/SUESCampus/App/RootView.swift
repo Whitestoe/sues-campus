@@ -65,7 +65,7 @@ struct RootView: View {
                     }
                 } label: {
                     Image(systemName: "line.3.horizontal")
-                        .font(.system(size: 19, weight: .semibold))
+                        .font(.title3.weight(.semibold))
                         .frame(
                             width: DesignTokens.Touch.minTarget,
                             height: DesignTokens.Touch.minTarget
@@ -79,9 +79,9 @@ struct RootView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(store.page.title)
-                    .font(.system(size: DesignTokens.Typography.pageTitle, weight: .semibold))
+                    .font(.title3.weight(.semibold))
                 Text("SUES 校园通")
-                    .font(.system(size: DesignTokens.Typography.pageSubtitle))
+                    .font(.caption)
                     .foregroundStyle(AppTheme.textSecondary)
             }
 
@@ -99,13 +99,17 @@ struct RootView: View {
             if store.page != .home || !store.homeEditing {
                 Button {
                     Task {
-                        _ = await NotificationScheduler.requestPermission()
+                        let granted = await NotificationScheduler.requestPermission()
+                        await store.refreshCampusCard()
+                        await store.refreshUjing()
                         await NotificationScheduler.schedule(snapshot: store.snapshot)
-                        store.statusMessage = "提醒已重新安排"
+                        store.statusMessage = granted
+                            ? "已刷新数据并重新安排提醒"
+                            : "已刷新数据，但通知权限未开启，提醒不会触发"
                     }
                 } label: {
                     Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.callout.weight(.semibold))
                         .frame(
                             width: DesignTokens.Touch.minTarget,
                             height: DesignTokens.Touch.minTarget
@@ -187,7 +191,7 @@ private struct SidebarView: View {
                     .clipShape(Capsule())
                 VStack(alignment: .leading, spacing: 1) {
                     Text("SUES")
-                        .font(.system(size: 20, weight: .bold))
+                        .font(.title3.weight(.bold))
                     Text("校园速查")
                         .font(.caption2)
                         .foregroundStyle(AppTheme.textTertiary)
@@ -213,7 +217,7 @@ private struct SidebarView: View {
                                 Image(systemName: item.icon)
                                     .frame(width: 20)
                                 Text(item.title)
-                                    .font(.system(size: 14, weight: item == store.page ? .semibold : .regular))
+                                    .font(.subheadline.weight(item == store.page ? .semibold : .regular))
                                 Spacer()
                             }
                             .foregroundStyle(item == store.page ? AppTheme.accent : AppTheme.textSecondary)

@@ -1,5 +1,8 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.ui.res.stringResource
+import com.sues.campusassistant.R
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
@@ -21,10 +24,18 @@ fun ElectricityWideWidget(
     onRecharge: (() -> Unit)?,
 ) {
     AtomicWidgetSurface(
-        title = "宿舍余电",
+        title = stringResource(R.string.str_0197),
         badge = WidgetBadge(
-            text = if (accessibilityEnabled) "可查询" else "需无障碍",
-            color = if (accessibilityEnabled) HomeWidgetTokens.Success else HomeWidgetTokens.Notice,
+            text = when {
+                !featureEnabled -> stringResource(R.string.str_0198)
+                accessibilityEnabled -> stringResource(R.string.str_0199)
+                else -> stringResource(R.string.str_0200)
+            },
+            color = if (featureEnabled && accessibilityEnabled) {
+                HomeWidgetTokens.Success
+            } else {
+                HomeWidgetTokens.Notice
+            },
         ),
         onClick = null,
     ) {
@@ -35,13 +46,13 @@ fun ElectricityWideWidget(
                 primary = {
                     WidgetPrimaryValue(
                         value = reading?.remaining ?: "—",
-                        caption = "剩余电量",
+                        caption = stringResource(R.string.str_0201),
                         wide = true,
                     )
                     WidgetLine(
                         text = reading?.let {
                             HomeWidgetSelectors.lastUpdatedLabel(it.fetchedAt, nowMillis)
-                        } ?: "尚未查询",
+                        } ?: stringResource(R.string.str_0205),
                         color = HomeWidgetTokens.TertiaryText,
                         tertiary = true,
                     )
@@ -49,7 +60,7 @@ fun ElectricityWideWidget(
                 secondary = {
                     WidgetLine(
                         roomPath.filter(String::isNotBlank).joinToString(" / ")
-                            .ifBlank { reading?.roomName ?: "未设置寝室路径" },
+                            .ifBlank { reading?.roomName ?: stringResource(R.string.str_0206) },
                         color = HomeWidgetTokens.SecondaryText,
                         maxLines = 2,
                     )
@@ -57,12 +68,12 @@ fun ElectricityWideWidget(
                         horizontalArrangement = Arrangement.spacedBy(HomeWidgetTokens.GridGap / 2),
                     ) {
                         WidgetActionButton(
-                            text = "查询",
+                            text = stringResource(R.string.str_0207),
                             enabled = onQuery != null,
                             onClick = { onQuery?.invoke() },
                         )
                         WidgetActionButton(
-                            text = "充值",
+                            text = stringResource(R.string.str_0208),
                             enabled = onRecharge != null,
                             onClick = { onRecharge?.invoke() },
                             outlined = true,
