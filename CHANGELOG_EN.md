@@ -27,7 +27,7 @@
 - Fixed the crop-background screen still showing Chinese in English mode
 <!-- android-release-notes:end -->
 
-### iOS
+### iOS (0.2.1)
 
 - Added the in-app language setting (Simplified Chinese / Traditional Chinese / English)
 - Fixed demo data being persisted over real courses, scores, and campus card data

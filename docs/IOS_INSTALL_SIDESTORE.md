@@ -29,8 +29,8 @@
 2. 选择 **LiveContainer + SideStore**，按官方页面完成首次安装。
 3. 首次安装通常需要一台电脑、Wi-Fi 和用户自己的 Apple ID；完成后不再需要每次
    连接电脑。
-4. 打开本项目的 [iOS 0.2.0 Release][sues-ios-release]，
-   下载 `SUESCampus-0.2.0-unsigned.ipa`。
+4. 打开本项目的 [iOS 0.2.1 Release][sues-ios-release]，
+   下载 `SUESCampus-0.2.1-unsigned.ipa`。
 5. 在 LiveContainer 中点击右上角加号导入该 IPA，然后启动。
 6. 在 LiveContainer 的项目专属设置中开启 **Fix Local Notifications**；如果文件
    选择器异常，再开启 **Fix File Picker**。
@@ -73,4 +73,4 @@ Agent、写入对话或提交到仓库。
 [lc-project]: https://github.com/LiveContainer/LiveContainer
 [lc-ipa]: https://github.com/LiveContainer/LiveContainer/releases/latest/download/LiveContainer+SideStore.ipa
 [sidestore-prerequisites]: https://docs.sidestore.io/docs/installation/prerequisites
-[sues-ios-release]: https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.2.0
+[sues-ios-release]: https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.2.1
