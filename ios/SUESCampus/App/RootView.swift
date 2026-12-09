@@ -99,7 +99,7 @@ struct RootView: View {
             if store.page != .home || !store.homeEditing {
                 Button {
                     Task {
-                        let granted = await NotificationScheduler.requestPermission()
+                        let granted = await NotificationScheduler.requestPermissionIfNeeded()
                         await store.refreshCampusCard()
                         await store.refreshUjing()
                         await NotificationScheduler.schedule(snapshot: store.snapshot)

@@ -37,10 +37,15 @@ object L10n {
     }
 }
 
-/** 自定义 Application：只负责尽早拿到进程级 Context，供 L10n 使用。 */
+/** 自定义 Application：尽早拿到进程级 Context，供 L10n 使用；并套用应用内语言。 */
 class CampusApplication : android.app.Application() {
+    override fun attachBaseContext(base: Context) {
+        super.attachBaseContext(LanguageSettings.wrap(base))
+    }
+
     override fun onCreate() {
         super.onCreate()
+        LanguageSettings.applyTo(this)
         L10n.init(this)
     }
 }

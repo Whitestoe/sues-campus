@@ -4,6 +4,30 @@
 
 ## [Unreleased]
 
+### Added
+
+- Added an in-app language setting (System default / 简体中文 / English) under Appearance settings
+
+### Removed
+
+- Removed the Android home-screen widgets, the widget settings screen, and their entry hints
+
+### Fixed
+
+- Fixed the feedback category buttons being hard to tell apart when selected in the graphite theme
+- Fixed the academic login page not showing image captchas
+- Fixed the academic sync page staying untappable after a failure until the timeout
+- Fixed learning notifications not triggering while the app is in English
+- Fixed the electricity query waiting five minutes when Perfect Campus is not installed
+- Fixed iOS demo data being persisted over real courses, scores, and campus card data
+- Fixed iOS periods 13-15 missing from the schedule and the next class picking a later course
+- Fixed the academic page closing on a load error and losing what the user had typed
+- Fixed the Chaoxing homework-entry scan hanging when a page never responds
+- Fixed electricity parsing for labels sharing a line with the value and room numbers with letters
+- Fixed notification-triggered Chaoxing sync canceling an in-flight sync
+- Fixed the crop-background screen still showing Chinese in English mode
+- Fixed iOS reporting a successful save when persistence failed, repeated notification prompts, and Ujing losing all data when one order request fails
+
 ## [1.2.1] - 2026-12-09
 
 <!-- android-release-notes:start -->

@@ -19,6 +19,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.annotation.StringRes
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
@@ -61,11 +62,11 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
 
-enum class AcademicSyncMode(val label: String) {
-    COURSES("课表"),
-    EXAMS("考试"),
-    GRADES("成绩"),
-    ALL("教务"),
+enum class AcademicSyncMode(@StringRes val labelRes: Int) {
+    COURSES(R.string.str_0242),
+    EXAMS(R.string.str_0211),
+    GRADES(R.string.str_0213),
+    ALL(R.string.str_0738),
 }
 
 class AcademicWebActivity : ComponentActivity() {
@@ -106,9 +107,14 @@ class AcademicWebActivity : ComponentActivity() {
         intent.getStringExtra(EXTRA_TERM_ID).orEmpty()
     }
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LanguageSettings.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        LanguageSettings.applyTo(this)
         super.onCreate(savedInstanceState)
-        AcademicSyncStatus.start(this, syncMode.label)
+        AcademicSyncStatus.start(this, L10n.str(syncMode.labelRes))
         if ((applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true)
         }
@@ -217,14 +223,15 @@ class AcademicWebActivity : ComponentActivity() {
         WebView(context).apply {
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
-            settings.blockNetworkImage = true
+            // 登录页可能有图形验证码，不能屏蔽图片，否则自动/手动登录都会失败。
+            settings.blockNetworkImage = false
             settings.allowFileAccess = false
             settings.allowContentAccess = false
             settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
             setBackgroundColor(android.graphics.Color.WHITE)
             setLayerType(View.LAYER_TYPE_SOFTWARE, null)
             CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, false)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, newProgress: Int) {
                     onProgress(newProgress)
@@ -283,7 +290,8 @@ class AcademicWebActivity : ComponentActivity() {
                             getString(R.string.str_0699),
                             Toast.LENGTH_LONG,
                         ).show()
-                        finish()
+                        // 手动模式下错误页仍要可操作，不能直接结束把用户刚填的内容丢掉。
+                        requestBrowser(getString(R.string.str_0699))
                     }
                 }
 
@@ -524,7 +532,6 @@ class AcademicWebActivity : ComponentActivity() {
             }
             completed = true
             val message = getString(R.string.str_0716)
-            NextClassWidgetProvider.updateAll(this)
             onStatus(message)
             Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
             view.postDelayed({ finish() }, 700)
@@ -656,7 +663,6 @@ class AcademicWebActivity : ComponentActivity() {
         onStatus: (String) -> Unit,
         message: String,
     ) {
-        NextClassWidgetProvider.updateAll(this)
         onStatus(message)
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
         view.postDelayed({ finish() }, 250)
@@ -693,6 +699,8 @@ class AcademicWebActivity : ComponentActivity() {
     private fun fail(onStatus: (String) -> Unit, message: String) {
         onStatus(getString(R.string.str_0724, message))
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
+        // 失败后不能让整页停留在不可点击状态：交还 WebView，让用户手动接管。
+        requestBrowser(message)
     }
 
     private fun installViewportFix(view: WebView) {

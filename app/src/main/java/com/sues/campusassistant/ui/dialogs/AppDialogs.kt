@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -17,6 +18,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -28,7 +30,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -48,8 +52,12 @@ internal fun FeedbackDialog(onDismiss: () -> Unit) {
             context.packageManager.getPackageInfo(context.packageName, 0).versionName
         }.getOrNull().orEmpty()
     }
-    val defaultCategory = stringResource(R.string.str_0001)
-    var category by remember { mutableStateOf(defaultCategory) }
+    val categoryOptions = listOf(
+        stringResource(R.string.str_0729),
+        stringResource(R.string.str_0730),
+        stringResource(R.string.str_0731),
+    )
+    var category by remember { mutableStateOf(categoryOptions.first()) }
     var details by remember { mutableStateOf("") }
 
     AlertDialog(
@@ -58,17 +66,23 @@ internal fun FeedbackDialog(onDismiss: () -> Unit) {
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("问题反馈", "功能建议", "数据错误").forEach { value ->
-                        OutlinedButton(
+                    categoryOptions.forEach { value ->
+                        val selected = category == value
+                        Button(
                             onClick = { category = value },
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(horizontal = 4.dp, vertical = 6.dp),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (selected) SuesColors.Primary else Color.Transparent,
+                                contentColor = if (selected) SuesColors.OnPrimary else SuesColors.SecondaryText,
+                            ),
+                            elevation = ButtonDefaults.buttonElevation(defaultElevation = 0.dp),
+                            border = BorderStroke(1.dp, if (selected) SuesColors.Primary else SuesColors.Outline),
                         ) {
                             Text(
                                 value,
                                 fontSize = 10.sp,
-                                color = if (category == value) SuesColors.Primary
-                                else SuesColors.SecondaryText,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             )
                         }
                     }

@@ -28,6 +28,20 @@ enum NotificationScheduler {
         }
     }
 
+    /// 只在系统尚未询问时弹窗；已拒绝时直接返回，避免每次刷新都重复请求。
+    static func requestPermissionIfNeeded() async -> Bool {
+        let status = await withCheckedContinuation {
+            (continuation: CheckedContinuation<UNAuthorizationStatus, Never>) in
+            UNUserNotificationCenter.current().getNotificationSettings {
+                continuation.resume(returning: $0.authorizationStatus)
+            }
+        }
+        if status == .notDetermined {
+            return await requestPermission()
+        }
+        return [.authorized, .provisional, .ephemeral].contains(status)
+    }
+
     static func schedule(snapshot: AppSnapshot) async {
         guard await authorizationGranted() else {
             // 权限被拒绝或撤销后，旧请求不会消失；留着会让用户重新授权时

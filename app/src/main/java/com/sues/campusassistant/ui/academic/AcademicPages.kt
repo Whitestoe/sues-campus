@@ -187,7 +187,6 @@ import com.sues.campusassistant.ui.theme.SuesDesignTokens
 import com.sues.campusassistant.ui.theme.suesScreenBackground
 import com.sues.campusassistant.ui.update.AndroidUpdateHost
 import com.sues.campusassistant.ui.webshortcuts.WebShortcutsPage
-import com.sues.campusassistant.widget.CampusAppWidgets
 import com.sues.campusassistant.data.VpnStatus
 import com.sues.campusassistant.model.AcademicSnapshot
 import com.sues.campusassistant.model.AcademicTerm

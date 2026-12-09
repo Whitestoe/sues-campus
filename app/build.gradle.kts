@@ -31,6 +31,20 @@ android {
         releaseKeyPassword,
     ).all { !it.isNullOrBlank() }
 
+    // 缺签名变量时 AGP 会静默产出 app-release-unsigned.apk，这里直接失败，
+    // 避免把未签名包当成正式产物发布。
+    val buildingRelease = gradle.startParameter.taskNames.any { task ->
+        val name = task.substringAfterLast(':')
+        (name.startsWith("assemble") || name.startsWith("bundle") || name.startsWith("package")) &&
+            name.contains("Release", ignoreCase = true)
+    }
+    if (buildingRelease && !hasReleaseSigning) {
+        throw GradleException(
+            "发布构建缺少签名环境变量：ANDROID_KEYSTORE_PATH、ANDROID_KEYSTORE_PASSWORD、" +
+                "ANDROID_KEY_ALIAS、ANDROID_KEY_PASSWORD",
+        )
+    }
+
     signingConfigs {
         if (hasReleaseSigning) {
             create("release") {

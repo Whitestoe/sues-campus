@@ -412,10 +412,13 @@ extension AppSnapshot {
             let weekday = calendar.component(.weekday, from: date)
             let mondayWeekday = weekday == 1 ? 7 : weekday - 1
             let week = courseWeek(on: date)
+            var earliest: (CourseEntry, Date)?
             for course in courses where course.weekday == mondayWeekday && course.occurs(inWeek: week) {
-                guard let start = Self.combine(date: date, time: course.startTime) else { continue }
-                if start >= now { return (course, start) }
+                guard let start = Self.combine(date: date, time: course.startTime), start >= now else { continue }
+                if let current = earliest, start >= current.1 { continue }
+                earliest = (course, start)
             }
+            if let earliest { return earliest }
         }
         return nil
     }

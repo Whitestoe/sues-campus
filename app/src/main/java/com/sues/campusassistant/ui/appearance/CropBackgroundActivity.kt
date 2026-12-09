@@ -48,6 +48,9 @@ import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
+import com.sues.campusassistant.L10n
+import com.sues.campusassistant.LanguageSettings
+import com.sues.campusassistant.R
 import com.sues.campusassistant.ui.theme.SuesDesignTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -57,7 +60,12 @@ import java.io.FileOutputStream
 import kotlin.math.roundToInt
 
 class CropBackgroundActivity : ComponentActivity() {
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LanguageSettings.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        LanguageSettings.applyTo(this)
         super.onCreate(savedInstanceState)
         val inputUri = intent?.data
         if (inputUri == null) {
@@ -73,9 +81,9 @@ class CropBackgroundActivity : ComponentActivity() {
         val palette = AppearancePalettes.find(
             intent?.getStringExtra(EXTRA_THEME_ID).orEmpty()
         ).palette(mode)
-        val title = intent?.getStringExtra(EXTRA_TITLE) ?: "调整背景范围"
+        val title = intent?.getStringExtra(EXTRA_TITLE) ?: L10n.str(R.string.str_0737)
         val instruction = intent?.getStringExtra(EXTRA_INSTRUCTION)
-            ?: "裁切框比例固定；拖动图片调整位置，双指缩放图片"
+            ?: L10n.str(R.string.str_0739)
         val aspectRatioX = intent?.getIntExtra(EXTRA_ASPECT_RATIO_X, 1) ?: 1
         val aspectRatioY = intent?.getIntExtra(EXTRA_ASPECT_RATIO_Y, 1) ?: 1
         val outputName = intent?.getStringExtra(EXTRA_OUTPUT_NAME) ?: "cropped-background.png"
@@ -121,7 +129,11 @@ class CropBackgroundActivity : ComponentActivity() {
                 }.getOrNull()
             }
             if (output == null) {
-                Toast.makeText(this@CropBackgroundActivity, "保存裁切图片失败", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    this@CropBackgroundActivity,
+                    L10n.str(R.string.str_0740),
+                    Toast.LENGTH_SHORT,
+                ).show()
                 return@launch
             }
             bitmap.recycle()
@@ -150,8 +162,8 @@ class CropBackgroundActivity : ComponentActivity() {
             context: Context,
             inputUri: Uri,
             themeId: String,
-            title: String = "调整背景范围",
-            instruction: String = "裁切框比例固定；拖动图片调整位置，双指缩放图片",
+            title: String = L10n.str(R.string.str_0737),
+            instruction: String = L10n.str(R.string.str_0739),
             aspectRatioX: Int = 1,
             aspectRatioY: Int = 1,
             outputName: String = "cropped-background.png",
@@ -188,7 +200,7 @@ private fun CropContent(
         val bitmap = cropState.crop()
         if (bitmap == null) {
             saving = false
-            Toast.makeText(context, "裁切失败，请重试", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, L10n.str(R.string.str_0741), Toast.LENGTH_SHORT).show()
         } else {
             onCropped(bitmap)
         }
@@ -213,7 +225,7 @@ private fun CropContent(
                         if (!saving) (context as? Activity)?.finish()
                     },
                 ) {
-                    Text("‹ 返回", color = palette.primaryText, fontSize = 14.sp)
+                    Text(L10n.str(R.string.str_0742), color = palette.primaryText, fontSize = 14.sp)
                 }
                 Text(
                     title,
@@ -233,7 +245,10 @@ private fun CropContent(
                         disabledContentColor = palette.tertiaryText,
                     ),
                 ) {
-                    Text(if (saving) "处理中…" else "完成", fontSize = SuesDesignTokens.Type.PageSubtitle)
+                    Text(
+                        if (saving) L10n.str(R.string.str_0743) else L10n.str(R.string.str_0744),
+                        fontSize = SuesDesignTokens.Type.PageSubtitle,
+                    )
                 }
             }
             Text(
@@ -264,7 +279,11 @@ private fun CropContent(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("缩放", color = palette.secondaryText, fontSize = SuesDesignTokens.Type.PageSubtitle)
+                Text(
+                    L10n.str(R.string.str_0745),
+                    color = palette.secondaryText,
+                    fontSize = SuesDesignTokens.Type.PageSubtitle,
+                )
                 Slider(
                     value = cropState.scale,
                     onValueChange = cropState::updateScale,

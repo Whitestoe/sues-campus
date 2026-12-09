@@ -73,7 +73,8 @@ struct RGBColor {
 }
 
 private func rgb(_ hex: String) -> RGBColor {
-    RGBColor(hex: hex)!
+    // 调色板常量均为合法 6 位十六进制；万一写错也不要让整个界面崩溃。
+    RGBColor(hex: hex) ?? RGBColor(red: 0, green: 0, blue: 0)
 }
 
 struct AppPalette {

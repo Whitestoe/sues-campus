@@ -184,11 +184,6 @@ fun WebShortcutsPage(
                             color = SuesColors.SecondaryText,
                             fontSize = SuesDesignTokens.Type.PageSubtitle,
                         )
-                        Text(
-                            stringResource(R.string.str_0118),
-                            color = SuesColors.TertiaryText,
-                            fontSize = SuesDesignTokens.Type.PageSubtitle,
-                        )
                     }
                     TextButton(
                         onClick = {

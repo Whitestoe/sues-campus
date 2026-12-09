@@ -75,8 +75,18 @@ struct UjingClient {
         async let running = fetchRunning(session: auth)
         async let orders = fetchHistory(session: auth)
         async let water = fetchWaterHistory(session: auth)
-        let (runningResult, orderRecords, waterRecords) = try await (running, orders, water)
-        return UjingResult(running: runningResult, history: orderRecords + waterRecords)
+        // 运行中的订单失败不应让历史记录一起消失。
+        let runningResult: LaundryOrder?
+        do {
+            runningResult = try await running
+        } catch {
+            runningResult = nil
+        }
+        let (orderRecords, waterRecords) = try await (orders, water)
+        return UjingResult(
+            running: runningResult,
+            history: orderRecords + waterRecords
+        )
     }
 
     private func fetchRunning(session auth: UjingSession) async throws -> LaundryOrder? {

@@ -308,10 +308,11 @@ final class AppearanceStore: ObservableObject {
     }
 
     private static var imageDirectory: URL {
-        FileManager.default.urls(
+        let base = FileManager.default.urls(
             for: .applicationSupportDirectory,
             in: .userDomainMask
-        )[0].appendingPathComponent(AppearanceFiles.directory, isDirectory: true)
+        ).first ?? FileManager.default.temporaryDirectory
+        return base.appendingPathComponent(AppearanceFiles.directory, isDirectory: true)
     }
 
     private static var backgroundFileURL: URL {

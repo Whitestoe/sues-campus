@@ -28,7 +28,7 @@ Data remains in the app sandbox or the platform's secure storage:
   developer-controlled server.
 - Courses, grades, exams, Chaoxing tasks, campus-card summaries, and U净 orders:
   cached locally for display and offline use.
-- Home-widget layout, navigation order, reminder settings, feature switches,
+- Home-card layout, navigation order, reminder settings, feature switches,
   and website shortcuts: stored locally. Clearing app data also removes
   shortcut configuration and icon files.
 - Cookies created by academic, Chaoxing, and other web pages: managed by Android

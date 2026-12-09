@@ -30,7 +30,6 @@ import com.sues.campusassistant.ui.appearance.AppearanceSettings
 import com.sues.campusassistant.ui.appearance.AppearanceStore
 import com.sues.campusassistant.ui.appearance.BackgroundImageProcessor
 import com.sues.campusassistant.ui.appearance.BackgroundMode
-import com.sues.campusassistant.widget.WidgetConfigStore
 import com.sues.campusassistant.ui.home.model.HomeWidgetPlacement
 import com.sues.campusassistant.data.LearningStore
 import com.sues.campusassistant.data.LearningSessionStore
@@ -254,6 +253,8 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
             message = L10n.str(R.string.str_0399)
             return
         }
+        // 连点刷新或“下拉 + onResume”会并发进入 loadData，旧请求可能覆盖新数据。
+        if (busy) return
         viewModelScope.launch {
             busy = true
             message = ""
@@ -393,7 +394,6 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         }
         AcademicReminderScheduler.refresh(context, academicSnapshot)
         LearningReminderScheduler.refresh(context, learningSnapshot)
-        NextClassWidgetProvider.updateAll(context)
         if (ujingState?.order?.running == true) {
             refreshLaundry(silent = true)
         }
@@ -483,7 +483,6 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         LearningBackgroundScheduler.cancel(context)
         learningHomeworkRemindersEnabled = false
         learningMonitorEnabled = false
-        NextClassWidgetProvider.updateAll(context)
         message = L10n.str(R.string.str_0428)
     }
 
@@ -768,14 +767,12 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         card = null
         electricityReading = null
         needsReloginAfterElectricity = false
-        NextClassWidgetProvider.updateAll(getApplication())
         message = L10n.str(R.string.str_0453)
     }
 
     fun updateAppearance(value: AppearanceSettings) {
         appearance = value.normalized()
         appearanceStore.write(appearance)
-        NextClassWidgetProvider.updateAll(getApplication())
     }
 
     fun importAppearanceImage(uri: Uri) {
@@ -835,7 +832,6 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         } else {
             L10n.str(R.string.str_0457)
         }
-        NextClassWidgetProvider.updateAll(getApplication())
     }
 
     fun clearAllLocalData(): Boolean {
@@ -866,7 +862,6 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         AndroidUpdateStorage.clear(context)
         WebSessionCleaner.clearAll(context)
         appearanceStore.clear()
-        WidgetConfigStore(context).clear()
 
         deviceId = store.deviceId()
         ujingState = null
@@ -909,7 +904,6 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         appearance = AppearanceSettings()
         appearanceBusy = false
         appearanceMessage = ""
-        NextClassWidgetProvider.updateAll(context)
         message = L10n.str(R.string.str_0459)
         return true
     }
@@ -1015,8 +1009,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         cardResult.onSuccess {
             card = it
             runCatching { cardStore.write(it) }
-            NextClassWidgetProvider.updateAll(getApplication())
-            cardNeedsLogin = false
+                cardNeedsLogin = false
         }
         cardResult.exceptionOrNull()?.let { error ->
             if (error.isAuthFailure()) {

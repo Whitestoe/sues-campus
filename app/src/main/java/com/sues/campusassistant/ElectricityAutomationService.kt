@@ -770,10 +770,15 @@ class ElectricityAutomationService : AccessibilityService() {
         pickerScrollAttempts = 0
         homeReadyAt = 0L
         ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0503))
-        packageManager.getLaunchIntentForPackage(PERFECT_CAMPUS_PACKAGE)?.let {
-            it.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
-            startActivity(it)
+        val launchIntent = packageManager.getLaunchIntentForPackage(PERFECT_CAMPUS_PACKAGE)
+        if (launchIntent == null) {
+            // 未安装时不能继续轮询 5 分钟，直接结束并给出明确提示。
+            ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0395))
+            finishFlow(returnToApp = false)
+            return
         }
+        launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        startActivity(launchIntent)
         schedule()
     }
 

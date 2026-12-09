@@ -44,7 +44,6 @@ class LearningBackgroundWorker(
                 return Result.success()
             }
             LearningStore(context).write(snapshot)
-            NextClassWidgetProvider.updateAll(context)
             LearningReminderScheduler.refresh(context, snapshot)
             previous?.let { notifyNewItems(context, it, snapshot) }
             Result.success()
@@ -161,7 +160,8 @@ object LearningBackgroundScheduler {
             .build()
         WorkManager.getInstance(context).enqueueUniqueWork(
             UNIQUE_NOW,
-            ExistingWorkPolicy.REPLACE,
+            // REPLACE 会取消正在跑的同步；追加到队尾既去重又不会打断当前任务。
+            ExistingWorkPolicy.APPEND_OR_REPLACE,
             request,
         )
     }

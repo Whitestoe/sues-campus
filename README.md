@@ -9,7 +9,7 @@
 
 An unofficial cross-platform campus assistant for Shanghai University of
 Engineering Science. It brings schedules, grades, exams, campus-card activity,
-Chaoxing tasks, U净 records, reminders, and configurable home widgets into one
+Chaoxing tasks, U净 records, reminders, and configurable home cards into one
 local-first app.
 
 [Download](#download) • [Documentation][docs] • [iOS installation][ios-install]
@@ -52,21 +52,22 @@ Apple ID, password, verification code, or provisioning profile.
 | Chaoxing | Assignments, exams, seven-day check-ins, deadlines, and countdowns |
 | Campus card | Balance and current-month transaction categories |
 | U净 | Washing, drying, and drinking-water records with monthly spending |
-| Home | Reorderable information modules, six themes, image backgrounds, and glass controls |
+| Home | Reorderable information cards, six themes, image backgrounds, and glass controls |
 | Quick links | Three-column shortcut grid with custom names, icons, ordering, and VPN markers |
 | Reminders | Local notifications for courses, exams, Chaoxing tasks, and U净 orders |
 | Data | Local cache, independent page refreshes, and local data clearing |
+| Language | Simplified Chinese, Traditional Chinese, and English, switched in-app and persisted on both platforms |
 
 Android additionally supports parcel pickup parsing, dormitory electricity,
-assisted VPN connection, in-app APK updates, and home-screen widgets.
+assisted VPN connection, and in-app APK updates.
 
 ## Quick start
 
 1. Install the Android APK or follow the iOS installation guide.
 2. Open **Account** and sign in only to the services you need.
 3. Refresh each page when its cached data becomes stale.
-4. Use **Toolbox** to configure appearance, reminders, permissions, navigation,
-   test features, and updates.
+4. Use **Toolbox** to configure appearance, language, reminders, permissions,
+   navigation, test features, and updates.
 
 ## Technology
 

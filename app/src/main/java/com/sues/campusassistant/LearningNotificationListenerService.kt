@@ -23,7 +23,8 @@ class LearningNotificationListenerService : NotificationListenerService() {
             extras.getCharSequenceArray(Notification.EXTRA_TEXT_LINES)?.joinToString(" "),
         ).filterNotNull().joinToString(" ")
         val relevant = text.isNotBlank() && listOf(
-            L10n.str(R.string.str_0508), L10n.str(R.string.str_0509), L10n.str(R.string.str_0510), L10n.str(R.string.str_0511), L10n.str(R.string.str_0512), L10n.str(R.string.str_0513), L10n.str(R.string.str_0514),
+            // 学习通通知正文固定是中文，关键词不能跟随应用语言，否则英文界面下会漏掉全部提醒。
+            "作业", "任务", "签到", "考试", "测验", "学习通", "讨论",
         ).any(text::contains)
         if (relevant) LearningBackgroundScheduler.runNow(applicationContext)
     }

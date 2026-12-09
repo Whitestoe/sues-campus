@@ -11,7 +11,6 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.sues.campusassistant.data.LearningStore
-import com.sues.campusassistant.widget.CampusAppWidgets
 
 class AcademicReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -60,7 +59,7 @@ class AcademicReminderBootReceiver : BroadcastReceiver() {
         ) {
             return
         }
-        // 开机广播有 ~10s 处理上限；读存储 + 重排闹钟 + 刷新小组件都是磁盘/跨进程工作，
+        // 开机广播有 ~10s 处理上限；读存储 + 重排闹钟都是磁盘/跨进程工作，
         // 放到后台线程执行并延迟 finish，避免主线程超时被系统判定 ANR。
         val pendingResult = goAsync()
         val appContext = context.applicationContext
@@ -68,7 +67,6 @@ class AcademicReminderBootReceiver : BroadcastReceiver() {
             try {
                 AcademicReminderScheduler.refresh(appContext, AcademicStoreProvider.read(appContext))
                 LearningReminderScheduler.refresh(appContext, LearningStore(appContext).read())
-                CampusAppWidgets.updateAll(appContext)
             } finally {
                 pendingResult.finish()
             }

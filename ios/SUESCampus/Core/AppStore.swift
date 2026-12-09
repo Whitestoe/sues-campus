@@ -150,9 +150,15 @@ final class AppStore: ObservableObject {
     }
 
     func saveSnapshot() {
-        Self.save(snapshot, key: snapshotKey)
-        isDemoData = false
-        statusMessage = "已保存到本机"
+        guard !isDemoData else {
+            statusMessage = "演示数据不会保存到本机"
+            return
+        }
+        if Self.save(snapshot, key: snapshotKey) {
+            statusMessage = "已保存到本机"
+        } else {
+            statusMessage = "保存失败，请重试"
+        }
     }
 
     func applyAcademic(_ result: AcademicSyncResult) {
@@ -181,8 +187,8 @@ final class AppStore: ObservableObject {
             academicHistory = result.history
             AcademicHistoryStore.save(academicHistory)
         }
-        persistSnapshot()
         isDemoData = false
+        persistSnapshot()
         statusMessage = "教务信息已更新"
         Task {
             await NotificationScheduler.schedule(snapshot: snapshot)
@@ -216,8 +222,8 @@ final class AppStore: ObservableObject {
 
     func applyLearning(_ tasks: [LearningTask]) {
         snapshot.learning = tasks
-        persistSnapshot()
         isDemoData = false
+        persistSnapshot()
         learningLoggedIn = true
         learningStatus = "学习通已更新"
         statusMessage = "学习通已更新"
@@ -361,8 +367,8 @@ final class AppStore: ObservableObject {
         defer { campusBusy = false }
         do {
             snapshot.card = try await perfectCampusClient.fetchCard(session: session)
-            persistSnapshot()
             isDemoData = false
+            persistSnapshot()
             campusStatus = "校园卡已更新"
         } catch {
             if Self.isUnauthorized(error) {
@@ -458,6 +464,8 @@ final class AppStore: ObservableObject {
     }
 
     private func persistSnapshot() {
+        // 演示数据只在本会话内展示，绝不写盘覆盖真实数据。
+        guard !isDemoData else { return }
         Self.save(snapshot, key: snapshotKey)
     }
 
@@ -504,9 +512,11 @@ final class AppStore: ObservableObject {
         return try? JSONDecoder().decode(type, from: data)
     }
 
-    private static func save<T: Encodable>(_ value: T, key: String) {
-        guard let data = try? JSONEncoder().encode(value) else { return }
+    @discardableResult
+    private static func save<T: Encodable>(_ value: T, key: String) -> Bool {
+        guard let data = try? JSONEncoder().encode(value) else { return false }
         UserDefaults.standard.set(data, forKey: key)
+        return UserDefaults.standard.data(forKey: key) != nil
     }
 }
 

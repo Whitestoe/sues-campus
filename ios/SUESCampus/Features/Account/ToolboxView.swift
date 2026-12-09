@@ -56,7 +56,7 @@ struct ToolboxView: View {
                         .foregroundStyle(AppTheme.textSecondary)
                     Button {
                         Task {
-                            let granted = await NotificationScheduler.requestPermission()
+                            let granted = await NotificationScheduler.requestPermissionIfNeeded()
                             if granted {
                                 await NotificationScheduler.schedule(snapshot: store.snapshot)
                                 message = "已重新安排本地提醒"

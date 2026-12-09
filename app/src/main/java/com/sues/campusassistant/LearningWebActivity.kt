@@ -5,6 +5,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -38,6 +40,7 @@ import org.json.JSONTokener
 
 class LearningWebActivity : ComponentActivity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val uiHandler = Handler(Looper.getMainLooper())
     private lateinit var webView: WebView
     private lateinit var progressView: LinearLayout
     private lateinit var statusText: TextView
@@ -45,7 +48,12 @@ class LearningWebActivity : ComponentActivity() {
     private var awaitingVerification = false
     private lateinit var loginWebViewClient: WebViewClient
 
+    override fun attachBaseContext(newBase: Context) {
+        super.attachBaseContext(LanguageSettings.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        LanguageSettings.applyTo(this)
         super.onCreate(savedInstanceState)
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.rgb(7, 19, 32))
@@ -203,7 +211,7 @@ class LearningWebActivity : ComponentActivity() {
                 return
             }
             val course = courses[index++]
-            statusText.text = "解析作业入口 ${index}/${courses.size} · ${course.name}"
+            statusText.text = L10n.str(R.string.str_0747, index, courses.size, course.name)
             if (course.pageUrl.isBlank()) {
                 nextCourse()
                 return
@@ -211,11 +219,14 @@ class LearningWebActivity : ComponentActivity() {
             var completed = false
 
             fun complete(value: String) {
-                if (completed) return
+                if (completed || isFinishing || isDestroyed) return
                 completed = true
                 if (value.isNotBlank()) results[course.identityKey()] = value
                 nextCourse()
             }
+
+            // 页面一直不回调 onPageFinished 时兜底，避免整个同步无限挂起。
+            uiHandler.postDelayed({ complete("") }, 15_000)
 
             webView.webViewClient = object : WebViewClient() {
                 private var pageHandled = false
@@ -223,7 +234,11 @@ class LearningWebActivity : ComponentActivity() {
                 override fun shouldOverrideUrlLoading(
                     view: WebView,
                     request: WebResourceRequest,
-                ): Boolean = blockForeignNavigation(request.url.toString())
+                ): Boolean {
+                    val blocked = blockForeignNavigation(request.url.toString())
+                    if (blocked) view.post { complete("") }
+                    return blocked
+                }
 
                 override fun shouldInterceptRequest(
                     view: WebView,
@@ -300,8 +315,8 @@ class LearningWebActivity : ComponentActivity() {
             val url = decodeJavascriptString(raw)
             when {
                 !url.isNullOrBlank() -> onComplete(url)
-                attempt < 10 -> view.postDelayed(
-                    { checkWorkFrame(view, attempt + 1, onComplete) },
+                attempt < 10 -> uiHandler.postDelayed(
+                    { if (!isFinishing && !isDestroyed) checkWorkFrame(view, attempt + 1, onComplete) },
                     250,
                 )
                 else -> onComplete("")
@@ -331,7 +346,6 @@ class LearningWebActivity : ComponentActivity() {
             )
         }
         CookieManager.getInstance().flush()
-        NextClassWidgetProvider.updateAll(this@LearningWebActivity)
         Toast.makeText(this@LearningWebActivity, L10n.str(R.string.str_0527), Toast.LENGTH_SHORT).show()
         setResult(RESULT_OK)
         finish()
@@ -385,6 +399,7 @@ class LearningWebActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        uiHandler.removeCallbacksAndMessages(null)
         scope.cancel()
         webView.stopLoading()
         webView.destroy()

@@ -62,6 +62,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.sues.campusassistant.LanguageSettings
 import com.sues.campusassistant.ui.home.HomeWidgetPreviewSamples
 import com.sues.campusassistant.ui.home.HomeWidgetRenderer
 import com.sues.campusassistant.ui.home.model.HomeWidgetId
@@ -367,6 +368,73 @@ fun AppearancePage(
                 }
             }
 
+            item(key = "language") {
+                SettingsCard(title = stringResource(R.string.str_0732), palette = palette) {
+                    val currentLanguage = LanguageSettings.current(context)
+                    Text(
+                        stringResource(R.string.str_0736),
+                        color = palette.tertiaryText,
+                        fontSize = SuesDesignTokens.Type.PageSubtitle,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        LanguageChoices.forEach { (tag, labelRes) ->
+                            val selected = currentLanguage == tag
+                            val label = stringResource(labelRes)
+                            if (selected) {
+                                Button(
+                                    onClick = { LanguageSettings.apply(context, tag) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(SuesDesignTokens.Touch.MinTarget),
+                                    contentPadding = PaddingValues(horizontal = 4.dp),
+                                    shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = palette.accent,
+                                        contentColor = palette.onAccent,
+                                    ),
+                                ) {
+                                    Text(
+                                        label,
+                                        fontSize = SuesDesignTokens.Type.PageSubtitle,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            } else {
+                                OutlinedButton(
+                                    onClick = { LanguageSettings.apply(context, tag) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(SuesDesignTokens.Touch.MinTarget),
+                                    contentPadding = PaddingValues(horizontal = 4.dp),
+                                    shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
+                                    border = androidx.compose.foundation.BorderStroke(
+                                        1.dp,
+                                        SuesColors.CardOutline,
+                                    ),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = palette.surfaceVariant,
+                                        contentColor = palette.primaryText,
+                                    ),
+                                ) {
+                                    Text(
+                                        label,
+                                        fontSize = SuesDesignTokens.Type.PageSubtitle,
+                                        maxLines = 1,
+                                        softWrap = false,
+                                        textAlign = TextAlign.Center,
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
             item(key = "background") {
                 SettingsCard(title = stringResource(R.string.str_0102), palette = palette) {
                     Text(
@@ -620,3 +688,9 @@ private fun ThemePresetOption(
         }
     }
 }
+
+private val LanguageChoices = listOf(
+    LanguageSettings.SYSTEM to R.string.str_0733,
+    LanguageSettings.CHINESE to R.string.str_0734,
+    LanguageSettings.ENGLISH to R.string.str_0735,
+)
