@@ -9,7 +9,7 @@
 
 An unofficial cross-platform campus assistant for Shanghai University of
 Engineering Science. It brings schedules, grades, exams, campus-card activity,
-Chaoxing tasks, U鍑€ records, reminders, and configurable home cards into one
+Chaoxing tasks, U净 records, reminders, and configurable home cards into one
 local-first app.
 
 [Download](#download) • [Documentation][docs] • [iOS installation][ios-install]
@@ -48,15 +48,15 @@ Apple ID, password, verification code, or provisioning profile.
 
 | Area | What it provides |
 | --- | --- |
-| Academic | Current-week schedule by default, whole-semester view, rotating overlap display, grades, GPA, and exams |
+| Academic | Current-week schedule by default, whole-semester view, side-by-side overlap display, grades, GPA, and exams |
 | Chaoxing | Assignments, exams, seven-day check-ins, deadlines, and countdowns |
 | Campus card | Balance and current-month transaction categories |
-| U鍑€ | Washing, drying, and drinking-water records with monthly spending |
+| U净 | Washing, drying, and drinking-water records with monthly spending |
 | Home | Reorderable information cards, six themes, image backgrounds, and glass controls |
 | Quick links | Three-column shortcut grid with custom names, icons, ordering, and VPN markers |
-| Reminders | Local notifications for courses, exams, Chaoxing tasks, and U鍑€ orders |
+| Reminders | Local notifications for courses, exams, Chaoxing tasks, and U净 orders |
 | Data | Local cache, independent page refreshes, and local data clearing |
-| Language | Simplified Chinese, Traditional Chinese, and English, switched in-app and persisted on both platforms |
+| Language | Simplified Chinese, Traditional Chinese, and English on Android with in-app switching; iOS currently shows a Chinese-only interface |
 
 Android additionally supports parcel pickup parsing, dormitory electricity,
 assisted VPN connection, and in-app APK updates.
@@ -117,7 +117,7 @@ Licensed under GNU GPL v3.0 using SPDX `GPL-3.0-only`. See [LICENSE][license],
   interface discovery and course, grade, and exam logic.
 - [sweetcornna/university-helper](https://github.com/sweetcornna/university-helper),
   MIT: Chaoxing login isolation and read-only parsing references.
-- [baijuqi/ujing-mini](https://github.com/baijuqi/ujing-mini), MIT: U鍑€ request
+- [baijuqi/ujing-mini](https://github.com/baijuqi/ujing-mini), MIT: U净 request
   fields and order parsing references.
 - [Calvin-LL/Reorderable](https://github.com/Calvin-LL/Reorderable),
   Apache-2.0: Android drag-and-drop.
