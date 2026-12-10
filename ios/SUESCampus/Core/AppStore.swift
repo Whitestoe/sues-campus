@@ -171,8 +171,11 @@ final class AppStore: ObservableObject {
         if !result.semester.isEmpty {
             snapshot.semester = result.semester
         }
-        if result.semesterStart > .distantPast {
+        if result.semesterStart > AppSnapshot.semesterStartFloor {
             snapshot.semesterStart = result.semesterStart
+        }
+        if result.currentWeek > 0 {
+            snapshot.serverCurrentWeek = result.currentWeek
         }
         if !result.courses.isEmpty {
             snapshot.courses = result.courses

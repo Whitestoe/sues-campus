@@ -209,6 +209,8 @@ struct CardTransaction: Identifiable, Codable, Hashable {
 struct AppSnapshot: Codable {
     var semester: String
     var semesterStart: Date
+    /// 教务接口返回的当前教学周；学期开始日解析失败时用它兜底。
+    var serverCurrentWeek: Int?
     var courses: [CourseEntry]
     var exams: [ExamEntry]
     var scores: [ScoreEntry]
@@ -217,10 +219,34 @@ struct AppSnapshot: Codable {
     var runningLaundry: LaundryOrder?
     var card: CampusCardSnapshot
 
+    /// 早于 2020 年的学期开始日视为占位值：首次启动或教务解析失败时不能按日期推算周次。
+    static let semesterStartFloor = Date(timeIntervalSince1970: 1_577_836_800)
+
+    var hasReliableSemesterStart: Bool {
+        semesterStart > Self.semesterStartFloor
+    }
+
+    /// 学期开始日不可用时，用「本周一 −（服务端周次−1）周」反推锚点，
+    /// 保证本周课程与「下一节课」仍能命中；两者都缺时返回 distantPast。
+    var effectiveSemesterStart: Date {
+        if hasReliableSemesterStart { return semesterStart }
+        guard let serverCurrentWeek, serverCurrentWeek > 0 else { return .distantPast }
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let weekday = calendar.component(.weekday, from: today)
+        let monday = calendar.date(byAdding: .day, value: weekday == 1 ? -6 : 2 - weekday, to: today) ?? today
+        return calendar.date(byAdding: .weekOfYear, value: -(serverCurrentWeek - 1), to: monday) ?? monday
+    }
+
+    /// 周次未知时返回 0，由界面展示「周次未确定」而不是错误的第 1 周。
     var currentWeek: Int {
+        if !hasReliableSemesterStart, let serverCurrentWeek, serverCurrentWeek > 0 {
+            return serverCurrentWeek
+        }
+        guard effectiveSemesterStart > Self.semesterStartFloor else { return 0 }
         let days = Calendar.current.dateComponents(
             [.day],
-            from: Calendar.current.startOfDay(for: semesterStart),
+            from: Calendar.current.startOfDay(for: effectiveSemesterStart),
             to: Calendar.current.startOfDay(for: Date())
         ).day ?? 0
         return max(1, days / 7 + 1)
@@ -229,6 +255,7 @@ struct AppSnapshot: Codable {
     static let empty = AppSnapshot(
         semester: "",
         semesterStart: Date(),
+        serverCurrentWeek: nil,
         courses: [],
         exams: [],
         scores: [],
@@ -255,6 +282,7 @@ struct AppSnapshot: Codable {
         return AppSnapshot(
             semester: "2026-2027学年第1学期",
             semesterStart: semesterStart,
+            serverCurrentWeek: nil,
             courses: [
                 CourseEntry(
                     name: "高等数学A",
@@ -437,10 +465,11 @@ extension AppSnapshot {
     }
 
     func courseWeek(on date: Date) -> Int {
+        guard effectiveSemesterStart > Self.semesterStartFloor else { return 0 }
         let calendar = Calendar.current
         let days = calendar.dateComponents(
             [.day],
-            from: calendar.startOfDay(for: semesterStart),
+            from: calendar.startOfDay(for: effectiveSemesterStart),
             to: calendar.startOfDay(for: date)
         ).day ?? 0
         return max(0, days / 7 + 1)
