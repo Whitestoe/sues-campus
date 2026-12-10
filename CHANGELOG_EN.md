@@ -2,6 +2,19 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.2.9] - 2026-12-10
+
+### Functional parity with Android
+
+- Removed the exam page's semester switcher (exams are never split by semester on Android)
+- Overlapping timetable courses now render side by side, widening their day column; the grid scrolls horizontally
+- Grades page shows a student info card (name, student number, major, class) parsed from the academic print-data
+- Campus card shows the last four digits of the card number
+
+### Notes
+
+- iOS-only change; Android remains the baseline and is untouched
+
 ## [iOS 0.2.8] - 2026-12-10
 
 ### Functional parity with Android

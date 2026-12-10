@@ -3,26 +3,12 @@ import SwiftUI
 struct ExamsView: View {
     @EnvironmentObject private var store: AppStore
     @State private var showFinished = false
-    @State private var selectedTermId = ""
 
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                PageHeader(
-                    title: "考试安排",
-                    subtitle: activeHistoryTerm.map { "\($0.name) · 历史考试" }
-                        ?? "开始前 2 小时本地提醒"
-                )
-
-                if !historyTerms.isEmpty {
-                    Picker("学期", selection: $selectedTermId) {
-                        Text("当前学期").tag("")
-                        ForEach(historyTerms) { term in
-                            Text(term.name).tag(term.id)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                }
+                // 与 Android `AcademicPages.kt:612-614` 一致：考试不按学期拆分，只展示当前抓取到的安排。
+                PageHeader(title: "考试安排", subtitle: "开始前 2 小时本地提醒")
 
                 if !pending.isEmpty {
                     // 与 Android `AcademicPages.kt:662-669` 的「共 N 场待考」汇总行对齐。
@@ -65,17 +51,8 @@ struct ExamsView: View {
         .appScreen()
     }
 
-    private var historyTerms: [AcademicTermSnapshot] {
-        store.academicHistory.sorted { $0.startDate > $1.startDate }
-    }
-
-    private var activeHistoryTerm: AcademicTermSnapshot? {
-        guard !selectedTermId.isEmpty else { return nil }
-        return store.academicHistory.first { $0.id == selectedTermId }
-    }
-
     private var allExams: [ExamEntry] {
-        activeHistoryTerm?.exams ?? store.snapshot.exams
+        store.snapshot.exams
     }
 
     /// 默认只看待考，已结束的折叠起来，避免历史考试把近期安排压在下面。

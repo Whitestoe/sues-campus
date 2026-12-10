@@ -62,6 +62,12 @@ struct CampusCardView: View {
                             .tint(AppTheme.accent)
                             .disabled(store.campusBusy)
                         }
+                        if let number = card.cardNumber, !number.isEmpty {
+                            // 与 Android 校园卡卡号一致：只显示末四位，避免完整卡号常驻界面。
+                            Text("卡号 \(maskedCardNumber(number))")
+                                .font(.caption)
+                                .foregroundStyle(AppTheme.textTertiary)
+                        }
                         Text("本月 \(monthTransactions.count) 笔 · 更新于 \(Formatters.fullDateTime.string(from: card.fetchedAt))")
                             .font(.caption)
                             .foregroundStyle(AppTheme.textTertiary)
@@ -173,6 +179,13 @@ struct CampusCardView: View {
             }
         }
         .padding(.vertical, 4)
+    }
+
+    /// 卡号只露末四位，其余用 * 占位（与「不常驻展示完整卡号」的约定一致）。
+    private func maskedCardNumber(_ number: String) -> String {
+        let digits = number.filter(\.isNumber)
+        guard digits.count > 4 else { return String(repeating: "*", count: max(0, digits.count - 4)) + digits }
+        return String(repeating: "*", count: digits.count - 4) + digits.suffix(4)
     }
 
     /// 校园卡时间形如 `2026-12-01 12:30`；解析失败时不参与「本月」筛选。

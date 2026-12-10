@@ -597,6 +597,18 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
             semesterIds: semesterIds,
             termId: semesterId,
             studentInternalId: courseData?.studentTableVms?.[0]?.id || '',
+            student: (() => {
+              const vm = courseData?.studentTableVms?.[0];
+              if (!vm) return null;
+              return {
+                name: vm.name || '',
+                code: vm.code || '',
+                grade: vm.grade || '',
+                department: vm.department || '',
+                major: vm.major || '',
+                adminclass: vm.adminclass || ''
+              };
+            })(),
             lessons: data.lessons.map(lesson => ({
               course: {
                 nameZh: lesson.course?.nameZh || '',

@@ -11,6 +11,8 @@ struct AcademicSyncResult {
     var studentInternalId: String = ""
     var semesterId: String = ""
     var history: [AcademicTermSnapshot] = []
+    /// 教务 print-data 里的学生信息（与 Android `StudentProfile` 字段一致）。
+    var student: StudentProfile?
 }
 
 enum AcademicParserError: LocalizedError {
@@ -39,6 +41,16 @@ enum AcademicParser {
         let semesterIds = (root["semesterIds"] as? [String]) ?? []
         let studentInternalId = string(root["studentInternalId"])
         let semesterId = string(root["termId"])
+        let student = (root["student"] as? [String: Any]).map { value in
+            StudentProfile(
+                name: string(value["name"]),
+                studentNo: string(value["code"]),
+                grade: string(value["grade"]),
+                department: string(value["department"]),
+                major: string(value["major"]),
+                adminClass: string(value["adminclass"])
+            )
+        }
         var courses: [CourseEntry] = []
 
         for lesson in lessons {
@@ -74,7 +86,9 @@ enum AcademicParser {
             scores: [],
             semesterIds: semesterIds,
             studentInternalId: studentInternalId,
-            semesterId: semesterId
+            semesterId: semesterId,
+            history: [],
+            student: student
         )
     }
 
