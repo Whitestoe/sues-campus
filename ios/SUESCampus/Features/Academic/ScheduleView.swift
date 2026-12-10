@@ -31,7 +31,10 @@ struct ScheduleView: View {
     }
 
     private var effectiveScope: CourseScheduleScope {
-        isHistoryTerm ? .wholeSemester : scope
+        if isHistoryTerm { return .wholeSemester }
+        // 学期开始日不可用且教务没给周次时，本周范围无意义，直接回退整学期。
+        if currentWeek <= 0 { return .wholeSemester }
+        return scope
     }
 
     private var semesterCourses: [CourseEntry] {
@@ -58,7 +61,7 @@ struct ScheduleView: View {
                     EmptyHint(
                         text: isHistoryTerm
                             ? "该学期没有课程"
-                            : (scope == .wholeSemester ? "本学期没有课程" : "本周没有课程")
+                            : (effectiveScope == .wholeSemester ? "本学期没有课程" : "本周没有课程")
                     )
                         .padding(24)
                 } else {
@@ -110,6 +113,10 @@ struct ScheduleView: View {
                 Text("历史学期 · 整学期课程")
                     .font(.caption)
                     .foregroundStyle(AppTheme.textSecondary)
+            } else if currentWeek <= 0 {
+                Text("未获取到学期开始日与教学周，已切换为整学期视图")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.notice)
             } else {
                 Picker("课表范围", selection: $scope) {
                     ForEach(CourseScheduleScope.allCases) { item in
@@ -270,6 +277,9 @@ struct ScheduleView: View {
     private var hintText: String {
         if isHistoryTerm {
             return "历史学期只读展示；点击课程查看周次、教室和教师。"
+        }
+        if currentWeek <= 0 {
+            return "教务未返回学期开始日与教学周，暂按整学期显示；重新同步教务后恢复本周视图。"
         }
         if scope == .wholeSemester {
             return "重叠课程每 4 秒轮换；点击当前课程查看周次、教室和教师。"
