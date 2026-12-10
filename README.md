@@ -1,6 +1,6 @@
-﻿# SUES Campus
+# SUES Campus
 
-[绠€浣撲腑鏂嘳(README.zh-CN.md) | **English**
+[简体中文](README.zh-CN.md) | **English**
 
 [![Android release][android-badge]][android-release]
 [![iOS build][ios-badge]][ios-release]
@@ -12,12 +12,12 @@ Engineering Science. It brings schedules, grades, exams, campus-card activity,
 Chaoxing tasks, U鍑€ records, reminders, and configurable home cards into one
 local-first app.
 
-[Download](#download) 鈥?[Documentation][docs] 鈥?[iOS installation][ios-install]
-鈥?[Changelog][changelog] 鈥?[Contributing][contributing] 鈥?[Security][security]
+[Download](#download) • [Documentation][docs] • [iOS installation][ios-install]
+• [Changelog][changelog] • [Contributing][contributing] • [Security][security]
 
 > [!WARNING]
 > This project is not affiliated with or authorized by the university or any
-> connected third-party service. It is provided 鈥渁s is鈥? Open-source license
+> connected third-party service. It is provided “as is”. Open-source license
 > compliance does not replace compliance with university or service terms.
 > Generative AI assisted development; the publisher remains responsible for
 > feature decisions, data handling, and device verification.
@@ -40,8 +40,8 @@ guarantee the required App Group entitlement.
 | Android | [APK][android-release] | Install the signed APK and confirm the system prompt |
 | iOS | [Unsigned IPA][ios-release] | Follow the [LiveContainer + SideStore guide][ios-install] |
 
-Android packages are signed with the project鈥檚 stable release key. iOS packages
-must be signed on the user鈥檚 device with their own Apple ID; never share an
+Android packages are signed with the project’s stable release key. iOS packages
+must be signed on the user’s device with their own Apple ID; never share an
 Apple ID, password, verification code, or provisioning profile.
 
 ## Features
@@ -85,7 +85,7 @@ Android requires JDK 17+ and Android SDK Platform 36:
 .\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
-iOS builds require macOS/Xcode or the repository鈥檚 GitHub Actions workflow.
+iOS builds require macOS/Xcode or the repository’s GitHub Actions workflow.
 See the [iOS release policy][ios-releases].
 
 ## Privacy and security

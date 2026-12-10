@@ -1,6 +1,6 @@
-﻿# Free iOS Installation: LiveContainer + SideStore
+# Free iOS Installation: LiveContainer + SideStore
 
-[绠€浣撲腑鏂嘳(IOS_INSTALL_SIDESTORE.md) | **English**
+[简体中文](IOS_INSTALL_SIDESTORE.md) | **English**
 
 This guide links to the official setup instructions and explains only the order
 required for this project. LiveContainer, SideStore, and signing-tool setup are
