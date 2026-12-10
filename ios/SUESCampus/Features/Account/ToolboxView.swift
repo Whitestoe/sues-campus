@@ -10,6 +10,10 @@ struct ToolboxView: View {
     @State private var showingAppearance = false
     @State private var notificationsAllowed = false
     @State private var knownNotificationPermission: Bool?
+    @AppStorage(NotificationScheduler.Key.course) private var courseReminders = true
+    @AppStorage(NotificationScheduler.Key.exam) private var examReminders = true
+    @AppStorage(NotificationScheduler.Key.learning) private var learningReminders = true
+    @AppStorage(NotificationScheduler.Key.laundry) private var laundryReminders = true
 
     var body: some View {
         ScrollView {
@@ -51,9 +55,21 @@ struct ToolboxView: View {
                 }
 
                 SectionCard(title: "事项提醒", badge: "本地通知") {
-                    Text("课程提前 15 分钟，考试和作业提前 2 小时。")
+                    Text("课程提前 15 分钟，考试与学习通任务提前 2 小时，洗衣按预计结束时间。")
                         .font(.caption)
                         .foregroundStyle(AppTheme.textSecondary)
+                    Toggle("课程提醒", isOn: $courseReminders)
+                        .tint(AppTheme.accent)
+                        .onChange(of: courseReminders) { _, _ in reschedule() }
+                    Toggle("考试提醒", isOn: $examReminders)
+                        .tint(AppTheme.accent)
+                        .onChange(of: examReminders) { _, _ in reschedule() }
+                    Toggle("学习通任务提醒", isOn: $learningReminders)
+                        .tint(AppTheme.accent)
+                        .onChange(of: learningReminders) { _, _ in reschedule() }
+                    Toggle("洗衣结束提醒", isOn: $laundryReminders)
+                        .tint(AppTheme.accent)
+                        .onChange(of: laundryReminders) { _, _ in reschedule() }
                     Button {
                         Task {
                             let granted = await NotificationScheduler.requestPermissionIfNeeded()
@@ -100,7 +116,7 @@ struct ToolboxView: View {
                         Text("• 跨 App 无障碍点击")
                         Text("• 自动连接或操作奇安信 VPN")
                         Text("• 小程序后台数据读取")
-                        Text("• 学习通短信监听（iOS 只能手动粘贴 Cookie）")
+                        Text("• 学习通短信监听与后台自动同步（App 内 WKWebView 登录后仍可手动刷新）")
                         Text("• WidgetKit 桌面组件（免费签名路径）")
                     }
                     .font(.caption)
@@ -150,6 +166,13 @@ struct ToolboxView: View {
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             Task { await refreshNotificationPermission() }
+        }
+    }
+
+    /// 开关切换后立即重排：关闭某类会移除该类待发通知，开启则补回来。
+    private func reschedule() {
+        Task { @MainActor in
+            await NotificationScheduler.schedule(snapshot: store.snapshot)
         }
     }
 

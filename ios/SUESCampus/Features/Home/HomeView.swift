@@ -276,7 +276,7 @@ struct HomeView: View {
     private func targetPage(for widget: HomeWidgetKind) -> AppPage {
         switch widget {
         case .nextClassCompact, .nextClassWide: .schedule
-        case .campusCardCompact, .campusCardWide: .account
+        case .campusCardCompact, .campusCardWide: .campusCard
         case .learningCompact, .learningWide: .learning
         case .examCompact, .examWide: .exams
         case .gradesCompact, .gradesWide: .grades

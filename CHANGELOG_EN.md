@@ -2,6 +2,19 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.2.3] - 2026-12-10
+
+### Functional parity with Android
+
+- Added a campus-card page: balance, monthly count, category totals, and full transaction history, with Perfect Campus SMS login and refresh; the home campus-card widget now opens it
+- Quick links VPN branch now retries every 3s for up to 30s and opens the page once the probe succeeds; added "Open QiAnXin VPN" and "Retry" actions, foreground re-probe, and an App Store hint on failure
+- Reminder settings gained per-category switches (course/exam/learning/laundry) that reschedule local notifications immediately
+- Fixed the outdated "manually paste cookie" note in the toolbox
+
+### Notes
+
+- iOS-only changes; Android remains the behavioral baseline
+
 ## [iOS 0.2.2] - 2026-12-10
 
 ### Design parity with Android

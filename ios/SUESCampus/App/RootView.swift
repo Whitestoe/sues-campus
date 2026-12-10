@@ -176,6 +176,8 @@ struct RootView: View {
             QuickLinksView()
         case .ujing:
             UjingView()
+        case .campusCard:
+            CampusCardView()
         case .toolbox:
             ToolboxView()
         case .account:
