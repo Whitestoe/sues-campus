@@ -1,6 +1,9 @@
 import Foundation
 import UserNotifications
 
+/// 与 Android 三个 ReminderScheduler 对齐：
+/// 课程未来 14 天最多 80 条、考试/学习通考试提前 2 小时、学习通作业按截止时间、
+/// U净按预计结束时间；四类开关默认关闭。
 enum NotificationScheduler {
     static func authorizationGranted() async -> Bool {
         let settings = await withCheckedContinuation {
@@ -42,7 +45,7 @@ enum NotificationScheduler {
         return [.authorized, .provisional, .ephemeral].contains(status)
     }
 
-    /// 与工具箱的分项开关共用 key；默认开启，未写过值时按 true 处理。
+    /// 与工具箱的分项开关共用 key；与 Android 一致，未写过值时按关闭处理。
     enum Key {
         static let course = "notify.course"
         static let exam = "notify.exam"
@@ -51,7 +54,7 @@ enum NotificationScheduler {
     }
 
     static func isEnabled(_ key: String) -> Bool {
-        UserDefaults.standard.object(forKey: key) as? Bool ?? true
+        UserDefaults.standard.object(forKey: key) as? Bool ?? false
     }
 
     static func schedule(snapshot: AppSnapshot) async {
@@ -62,52 +65,25 @@ enum NotificationScheduler {
             return
         }
         let center = UNUserNotificationCenter.current()
+        let now = Date()
 
         var requests: [UNNotificationRequest] = []
-        if isEnabled(Key.course), let (course, start) = snapshot.nextCourse() {
-            let fireDate = start.addingTimeInterval(-15 * 60)
-            if fireDate > Date() {
-                requests.append(request(
-                    id: "course-\(course.id.uuidString)",
-                    title: "15 分钟后上课",
-                    body: "\(course.name) · \(course.room)",
-                    fireDate: fireDate
-                ))
-            }
+        if isEnabled(Key.course) {
+            requests += courseRequests(snapshot: snapshot, now: now)
         }
         if isEnabled(Key.exam) {
-            for exam in snapshot.exams.filter({ $0.startAt > Date() }).prefix(3) {
-                let fireDate = exam.startAt.addingTimeInterval(-2 * 60 * 60)
-                if fireDate > Date() {
-                    requests.append(request(
-                        id: "exam-\(exam.id.uuidString)",
-                        title: "考试还有 2 小时",
-                        body: "\(exam.course) · \(exam.location)",
-                        fireDate: fireDate
-                    ))
-                }
-            }
+            requests += examRequests(snapshot: snapshot, now: now)
+            requests += learningExamRequests(snapshot: snapshot, now: now)
         }
         if isEnabled(Key.learning) {
-            for task in snapshot.learning.filter(\.active).prefix(10) {
-                guard let dueAt = task.dueAt else { continue }
-                let fireDate = dueAt.addingTimeInterval(-2 * 60 * 60)
-                if fireDate > Date() {
-                    requests.append(request(
-                        id: "learning-\(task.id.uuidString)",
-                        title: "\(task.kind.rawValue)提醒",
-                        body: "\(task.course) · \(task.title)",
-                        fireDate: fireDate
-                    ))
-                }
-            }
+            requests += learningHomeworkRequests(snapshot: snapshot, now: now)
         }
         if isEnabled(Key.laundry),
            let order = snapshot.runningLaundry,
-           order.estimatedEnd > Date() {
+           order.estimatedEnd > now {
             requests.append(request(
                 id: "laundry-\(order.orderId)",
-                title: "\(order.kind.rawValue)即将结束",
+                title: laundryTitle(order.kind),
                 body: "\(order.storeName) · \(order.deviceNo)\n已到预计结束时间，请及时取出衣物。",
                 fireDate: order.estimatedEnd
             ))
@@ -140,7 +116,145 @@ enum NotificationScheduler {
         }
     }
 
-    private static func request(id: String, title: String, body: String, fireDate: Date) -> UNNotificationRequest {
+    // MARK: - 课程（未来 14 天，最多 80 条，提前 15 分钟）
+
+    private static func courseRequests(snapshot: AppSnapshot, now: Date) -> [UNNotificationRequest] {
+        let calendar = Calendar.current
+        var occurrences: [(Date, CourseEntry)] = []
+        for offset in 0 ... 14 {
+            guard
+                let day = calendar.date(
+                    byAdding: .day,
+                    value: offset,
+                    to: calendar.startOfDay(for: now)
+                )
+            else { continue }
+            let week = snapshot.courseWeek(on: day)
+            guard week > 0 else { continue }
+            let weekday = (calendar.component(.weekday, from: day) + 5) % 7 + 1
+            for entry in snapshot.schedule where entry.weekday == weekday && entry.occurs(inWeek: week) {
+                guard
+                    let start = AppSnapshot.combine(date: day, time: entry.startTime),
+                    start > now
+                else { continue }
+                occurrences.append((start, entry))
+            }
+        }
+        return occurrences
+            .sorted { $0.0 < $1.0 }
+            .prefix(80)
+            .enumerated()
+            .compactMap { index, item in
+                let fireDate = item.0.addingTimeInterval(-15 * 60)
+                guard fireDate > now else { return nil }
+                var body = item.1.name
+                if !item.1.room.isEmpty { body += " · \(item.1.room)" }
+                body += "\n\(item.1.startTime)"
+                if !item.1.endTime.isEmpty { body += "–\(item.1.endTime)" }
+                return request(
+                    id: "course-\(index)",
+                    title: "课程提醒",
+                    body: body,
+                    fireDate: fireDate
+                )
+            }
+    }
+
+    // MARK: - 考试（提前 2 小时，最多 40 条）
+
+    private static func examRequests(snapshot: AppSnapshot, now: Date) -> [UNNotificationRequest] {
+        snapshot.exams
+            .filter { $0.startAt > now }
+            .sorted { $0.startAt < $1.startAt }
+            .prefix(40)
+            .compactMap { exam in
+                let fireDate = exam.startAt.addingTimeInterval(-2 * 60 * 60)
+                guard fireDate > now else { return nil }
+                var body = exam.course.isEmpty ? "考试" : exam.course
+                body += "\n\(timeText(exam.startAt))"
+                if !exam.location.isEmpty { body += " · \(exam.location)" }
+                return request(
+                    id: "exam-\(exam.id.uuidString)",
+                    title: "考试提醒",
+                    body: body,
+                    fireDate: fireDate
+                )
+            }
+    }
+
+    // MARK: - 学习通（作业受 learning 开关控制，考试受 exam 开关控制，提前 2 小时）
+
+    private static func learningHomeworkRequests(
+        snapshot: AppSnapshot,
+        now: Date
+    ) -> [UNNotificationRequest] {
+        snapshot.learning
+            .filter { $0.kind == .homework }
+            .compactMap { task -> (Date, LearningTask)? in
+                guard let dueAt = task.dueAt, dueAt > now else { return nil }
+                return (dueAt, task)
+            }
+            .sorted { $0.0 < $1.0 }
+            .prefix(80)
+            .compactMap { dueAt, task in
+                let fireDate = dueAt.addingTimeInterval(-2 * 60 * 60)
+                guard fireDate > now else { return nil }
+                return request(
+                    id: "homework-\(task.id.uuidString)",
+                    title: "学习通作业提醒",
+                    body: "\(task.course.isEmpty ? task.title : task.course) · \(task.title)\n截止 \(timeText(dueAt))",
+                    fireDate: fireDate
+                )
+            }
+    }
+
+    private static func learningExamRequests(
+        snapshot: AppSnapshot,
+        now: Date
+    ) -> [UNNotificationRequest] {
+        snapshot.learning
+            .filter { $0.kind == .exam }
+            .compactMap { task -> (Date, LearningTask)? in
+                guard let startAt = task.dueAt, startAt > now else { return nil }
+                return (startAt, task)
+            }
+            .sorted { $0.0 < $1.0 }
+            .prefix(40)
+            .compactMap { startAt, task in
+                let fireDate = startAt.addingTimeInterval(-2 * 60 * 60)
+                guard fireDate > now else { return nil }
+                return request(
+                    id: "learning-exam-\(task.id.uuidString)",
+                    title: "学习通考试提醒",
+                    body: "\(task.course.isEmpty ? task.title : task.course) · \(task.title)\n开始 \(timeText(startAt))",
+                    fireDate: fireDate
+                )
+            }
+    }
+
+    // MARK: - 工具
+
+    private static func laundryTitle(_ kind: LaundryKind) -> String {
+        switch kind {
+        case .wash: "洗衣已完成"
+        case .dry: "烘干已完成"
+        case .water: "U净订单已完成"
+        }
+    }
+
+    private static func timeText(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "MM-dd HH:mm"
+        return formatter.string(from: date)
+    }
+
+    private static func request(
+        id: String,
+        title: String,
+        body: String,
+        fireDate: Date
+    ) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body

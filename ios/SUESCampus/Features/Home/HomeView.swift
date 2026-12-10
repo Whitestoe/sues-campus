@@ -78,7 +78,16 @@ struct HomeView: View {
                 }
 
                 if store.homeWidgets.isEmpty {
-                    EmptyHint(text: "首页还没有组件")
+                    // 与 Android `HomeScreen.kt:340-362` 的卡片空态对齐。
+                    SectionCard(title: "首页还没有模块") {
+                        Text(
+                            store.homeEditing
+                                ? "点击屏幕下方的“添加模块”开始配置。"
+                                : "点击右上角“布局”，再添加需要的模块。"
+                        )
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                    }
                 }
 
             }

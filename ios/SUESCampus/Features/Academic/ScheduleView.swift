@@ -222,11 +222,11 @@ struct ScheduleView: View {
     }
 
     private func courseCell(entry: CourseEntry, position: String?) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .top, spacing: 2) {
                 Text(entry.name)
                     .font(.system(size: 10, weight: .semibold))
-                    .lineLimit(2)
+                    .lineLimit(1)
                 Spacer(minLength: 0)
                 if let position {
                     Text(position)
@@ -234,6 +234,12 @@ struct ScheduleView: View {
                         .foregroundStyle(AppTheme.warning)
                 }
             }
+            // 与 Android `AcademicPages.kt:1148-1172` 对齐：课名 / 起止时间 / 教室。
+            Text("\(entry.startTime)-\(entry.endTime)")
+                .font(.system(size: 8))
+                .foregroundStyle(AppTheme.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Text(entry.room)
                 .font(.system(size: 8))
                 .foregroundStyle(AppTheme.accent)

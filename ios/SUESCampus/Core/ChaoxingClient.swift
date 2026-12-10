@@ -51,6 +51,20 @@ struct ChaoxingClient {
             .joined(separator: "; ")
     }
 
+    /// 与 Android `WebSessionCleaner.clearLearning()` 对齐：退出后清掉学习通网页会话，
+    /// 下次打开登录页不会带着旧 Cookie 直接进入已登录状态。
+    static func clearCookies() async {
+        let store = WKWebsiteDataStore.default().httpCookieStore
+        let cookies = await withCheckedContinuation { continuation in
+            store.getAllCookies { continuation.resume(returning: $0) }
+        }
+        for cookie in cookies where cookie.domain.contains("chaoxing.com") {
+            await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+                store.delete(cookie) { continuation.resume() }
+            }
+        }
+    }
+
     func fetch(cookieHeader: String) async throws -> [LearningTask] {
         guard !cookieHeader.isEmpty else { throw ChaoxingError.signedOut }
         let courses = try await fetchCourses(cookieHeader: cookieHeader)

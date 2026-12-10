@@ -56,6 +56,13 @@ struct AccountView: View {
                     }
                     .appProminentButton()
                     .tint(AppTheme.accent)
+                    // 与 Android `MainActivity.kt` 账户页的「退出学习通」对齐：
+                    // 清空学习通 Cookie 与快照，避免退出后仍显示上次抓取的事项。
+                    if store.learningLoggedIn {
+                        Button("退出学习通", role: .destructive) {
+                            store.logoutLearning()
+                        }
+                    }
                 }
 
                 SectionCard(

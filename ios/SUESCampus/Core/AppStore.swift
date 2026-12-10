@@ -53,8 +53,7 @@ final class AppStore: ObservableObject {
             .campusCardCompact,
             .ujingCompact,
             .learningCompact,
-            .examCompact,
-            .gradesCompact
+            .examCompact
         ] : parsed
         ujingSession = Self.loadUjingSession(secureStore: secureStore)
         ujingLoggedIn = ujingSession != nil
@@ -231,6 +230,19 @@ final class AppStore: ObservableObject {
         learningStatus = "学习通已更新"
         statusMessage = "学习通已更新"
         Task {
+            await NotificationScheduler.schedule(snapshot: snapshot)
+        }
+    }
+
+    func logoutLearning() {
+        snapshot.learning = []
+        learningLoggedIn = false
+        learningStatus = ""
+        UserDefaults.standard.set(false, forKey: NotificationScheduler.Key.learning)
+        persistSnapshot()
+        statusMessage = "已退出学习通"
+        Task {
+            await ChaoxingClient.clearCookies()
             await NotificationScheduler.schedule(snapshot: snapshot)
         }
     }

@@ -24,6 +24,15 @@ struct ExamsView: View {
                     .pickerStyle(.menu)
                 }
 
+                if !pending.isEmpty {
+                    // 与 Android `AcademicPages.kt:662-669` 的「共 N 场待考」汇总行对齐。
+                    Text("共 \(pending.count) 场待考")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 2)
+                }
+
                 Picker("考试状态", selection: $showFinished) {
                     Text("待考 \(pending.count)").tag(false)
                     Text("已完成 \(finished.count)").tag(true)

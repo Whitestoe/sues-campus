@@ -6,11 +6,17 @@ struct AcademicSyncView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.dismiss) private var dismiss
     @StateObject private var controller = AcademicWebController()
+    @State private var showBrowser = false
 
     var body: some View {
         NavigationStack {
             ZStack(alignment: .top) {
                 AcademicWebView(controller: controller)
+                    .frame(maxWidth: showBrowser ? .infinity : 1,
+                           maxHeight: showBrowser ? .infinity : 1,
+                           alignment: .topLeading)
+                    .opacity(showBrowser ? 1 : 0)
+                    .allowsHitTesting(showBrowser)
                 if controller.syncing || !controller.status.isEmpty {
                     HStack(spacing: 8) {
                         if controller.syncing {
@@ -30,6 +36,19 @@ struct AcademicSyncView: View {
             .navigationTitle("教务同步")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        showBrowser.toggle()
+                        if showBrowser {
+                            controller.status = "请完成登录或验证后关闭网页"
+                        } else {
+                            controller.status = ""
+                        }
+                    } label: {
+                        Label(showBrowser ? "隐藏网页" : "打开网页",
+                              systemImage: showBrowser ? "rectangle.slash" : "safari")
+                    }
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("完成") { dismiss() }
                 }

@@ -34,9 +34,9 @@ struct GradesView: View {
                                         .foregroundStyle(AppTheme.textTertiary)
                                 }
                                 Spacer()
-                                Text(score.grade)
+                                Text(score.grade.isEmpty ? "未出分" : score.grade)
                                     .font(.title3.weight(.bold))
-                                    .foregroundStyle(score.evaluated ? AppTheme.accent : AppTheme.gold)
+                                    .foregroundStyle(score.evaluated ? AppTheme.accent : AppTheme.warning)
                             }
                             if score.id != scoreGroups[semester]?.last?.id {
                                 Divider().overlay(AppTheme.divider)
@@ -47,7 +47,7 @@ struct GradesView: View {
                             HStack {
                                 Text("学期 GPA")
                                 Spacer()
-                                Text(String(format: "%.3f", gpa))
+                                Text(String(format: "%.2f", gpa))
                             }
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(AppTheme.textSecondary)
@@ -63,6 +63,13 @@ struct GradesView: View {
             .padding(16)
         }
         .appScreen()
+        .onAppear {
+            // 与 Android `AcademicPages.kt:443-459` 一致：默认只看当前学期，
+            // 想合并查看历史时再手动切到「全部学期」。
+            if selectedTermId.isEmpty, semesters.contains(store.snapshot.semester) {
+                selectedTermId = store.snapshot.semester
+            }
+        }
     }
 
     /// 学期按新到旧排列；GPA 徽标只挂在“当前学期”上，不再用数组第一条猜。
@@ -87,9 +94,9 @@ struct GradesView: View {
             let credits = (scoreGroups[selectedTermId] ?? [])
                 .filter(\.evaluated)
                 .reduce(0) { $0 + $1.credit }
-            return "\(selectedTermId) · GPA \(String(format: "%.3f", gpa)) · \(String(format: "%.1f", credits)) 学分"
+            return "\(selectedTermId) · GPA \(String(format: "%.2f", gpa)) · \(String(format: "%.1f", credits)) 学分"
         }
-        return "累计 GPA \(String(format: "%.3f", store.snapshot.gpa)) · \(String(format: "%.1f", store.snapshot.evaluatedCredits)) 学分"
+        return "累计 GPA \(String(format: "%.2f", store.snapshot.gpa)) · \(String(format: "%.1f", store.snapshot.evaluatedCredits)) 学分"
     }
 
     private var scoreGroups: [String: [ScoreEntry]] {
