@@ -192,6 +192,8 @@ struct LaundryOrder: Codable, Hashable {
 
 struct CampusCardSnapshot: Codable, Hashable {
     var balance: Double
+    /// 与 Android `CampusCard.cardNumber` 一致，来自完美校园 XYK_BASE_INFO 的 outid/cardNo。
+    var cardNumber: String?
     var transactions: [CardTransaction]
     var fetchedAt: Date
     var needsLogin: Bool
@@ -206,11 +208,23 @@ struct CardTransaction: Identifiable, Codable, Hashable {
     var isExpense: Bool
 }
 
+/// 与 Android `model/StudentProfile.kt` 一致：来自教务 print-data 的 `studentTableVms[0]`。
+struct StudentProfile: Codable, Hashable {
+    var name: String
+    var studentNo: String
+    var grade: String
+    var department: String
+    var major: String
+    var adminClass: String
+}
+
 struct AppSnapshot: Codable {
     var semester: String
     var semesterStart: Date
     /// 教务接口返回的当前教学周；学期开始日解析失败时用它兜底。
     var serverCurrentWeek: Int?
+    /// 教务返回的学生信息（姓名/学号/年级/院系/专业/班级）。
+    var student: StudentProfile?
     var courses: [CourseEntry]
     var exams: [ExamEntry]
     var scores: [ScoreEntry]
@@ -256,6 +270,7 @@ struct AppSnapshot: Codable {
         semester: "",
         semesterStart: Date(),
         serverCurrentWeek: nil,
+        student: nil,
         courses: [],
         exams: [],
         scores: [],
@@ -264,6 +279,7 @@ struct AppSnapshot: Codable {
         runningLaundry: nil,
         card: CampusCardSnapshot(
             balance: 0,
+            cardNumber: nil,
             transactions: [],
             fetchedAt: .distantPast,
             needsLogin: true
@@ -283,6 +299,14 @@ struct AppSnapshot: Codable {
             semester: "2026-2027学年第1学期",
             semesterStart: semesterStart,
             serverCurrentWeek: nil,
+            student: StudentProfile(
+                name: "杨同学",
+                studentNo: "2023012345",
+                grade: "2023级",
+                department: "计算机学院",
+                major: "软件工程",
+                adminClass: "软件2301"
+            ),
             courses: [
                 CourseEntry(
                     name: "高等数学A",
@@ -396,6 +420,7 @@ struct AppSnapshot: Codable {
             runningLaundry: nil,
             card: CampusCardSnapshot(
                 balance: 128.50,
+                cardNumber: "6234567890123456",
                 transactions: [
                     CardTransaction(
                         time: "今天 11:32",

@@ -178,6 +178,9 @@ final class AppStore: ObservableObject {
         if result.currentWeek > 0 {
             snapshot.serverCurrentWeek = result.currentWeek
         }
+        if let student = result.student, !student.name.isEmpty {
+            snapshot.student = student
+        }
         if !result.courses.isEmpty {
             snapshot.courses = result.courses
         }

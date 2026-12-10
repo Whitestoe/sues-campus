@@ -2,7 +2,6 @@ import SwiftUI
 
 struct ScheduleView: View {
     @EnvironmentObject private var store: AppStore
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var scope: CourseScheduleScope = .currentWeek
     @State private var selectedCourse: CourseEntry?
     @State private var selectedTermId = ""
@@ -81,7 +80,7 @@ struct ScheduleView: View {
 
                                 ForEach(1...7, id: \.self) { weekday in
                                     cell(weekday: weekday, period: index + 1)
-                                        .frame(width: 78, height: 58)
+                                        .frame(width: courseColumnWidth(weekday: index + 1), height: 58)
                                 }
                             }
                         }
@@ -168,7 +167,7 @@ struct ScheduleView: View {
                         .font(.system(size: 8))
                         .foregroundStyle(AppTheme.textTertiary)
                 }
-                .frame(width: 78, height: 38)
+                .frame(width: courseColumnWidth(weekday: index + 1), height: 38)
                 .background(
                     index + 1 == currentWeekday
                         ? AppTheme.accent.opacity(0.15)
@@ -191,25 +190,11 @@ struct ScheduleView: View {
             let entries = block.entries
             let overlapping = entries.count > 1
             if overlapping {
-                TimelineView(.periodic(from: .now, by: RotationMotion.interval)) { context in
-                    let tick = Int(
-                        context.date.timeIntervalSince1970 / RotationMotion.interval
-                    )
-                    let index = (tick + block.weekday * 7 + block.startPeriod) % entries.count
-                    ZStack {
-                        courseCell(
-                            entry: entries[index],
-                            position: "\(index + 1)/\(entries.count)"
-                        )
-                        .id(entries[index].id)
-                        .transition(RotationMotion.transition(reduceMotion: reduceMotion))
+                // 与 Android `CourseTimetableGrid` 一致：冲突课程并排显示，所在列随之加宽（外层支持横向拖动）。
+                HStack(spacing: 1) {
+                    ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
+                        courseCell(entry: entry, position: "\(index + 1)/\(entries.count)")
                     }
-                    .animation(
-                        reduceMotion
-                            ? nil
-                            : .timingCurve(0.2, 0, 0, 1, duration: RotationMotion.duration),
-                        value: index
-                    )
                 }
             } else if let entry = entries.first {
                 courseCell(entry: entry, position: nil)
@@ -219,6 +204,15 @@ struct ScheduleView: View {
         } else {
             AppTheme.surface.opacity(0.55)
         }
+    }
+
+    /// 同一天有冲突课程时把该列按冲突数加宽，配合外层 `ScrollView([.horizontal, .vertical])` 支持左右拖动。
+    private func courseColumnWidth(weekday: Int) -> CGFloat {
+        let overlap = blocks
+            .filter { $0.weekday == weekday }
+            .map(\.entries.count)
+            .max() ?? 1
+        return 78 * CGFloat(max(1, min(overlap, 3)))
     }
 
     private func courseColor(_ name: String) -> Color {

@@ -190,8 +190,14 @@ struct PerfectCampusClient {
             method: "XYK_TRADE_DETAIL",
             param: param
         )
+        let cardNumber = firstNonEmpty(
+            string(body, "outid"),
+            string(body, "cardNo"),
+            string(body, "cardNumber")
+        )
         return CampusCardSnapshot(
             balance: balance,
+            cardNumber: cardNumber.isEmpty ? nil : cardNumber,
             transactions: parseTransactions(transactionRoot),
             fetchedAt: Date(),
             needsLogin: false

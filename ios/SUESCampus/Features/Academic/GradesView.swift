@@ -2,12 +2,34 @@ import SwiftUI
 
 struct GradesView: View {
     @EnvironmentObject private var store: AppStore
+    @Environment(\.colorScheme) private var colorScheme
     @State private var selectedTermId = ""
 
     var body: some View {
         ScrollView {
             VStack(spacing: 14) {
                 PageHeader(title: "成绩", subtitle: subtitleText)
+
+                // 与 Android 成绩页学生信息卡一致：姓名 + 学号 · 专业 · 班级。
+                if let student = store.snapshot.student, !student.name.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(student.name)
+                            .font(.headline)
+                        Text(
+                            [student.studentNo, student.major, student.adminClass]
+                                .filter { !$0.isEmpty }
+                                .joined(separator: " · ")
+                        )
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(
+                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                            .fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.04))
+                    )
+                }
 
                 if termOptions.count > 1 {
                     Picker("学期", selection: $selectedTermId) {
