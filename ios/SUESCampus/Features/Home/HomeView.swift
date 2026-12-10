@@ -27,15 +27,12 @@ struct HomeView: View {
             ScrollView {
                 VStack(spacing: GeneratedDesignTokens.Space.gridGap) {
                 if store.isDemoData {
-                    HStack(spacing: 8) {
-                        Image(systemName: "sparkles")
-                        Text("当前为演示数据；接入账户后可替换为真实教务、校园卡和 U净数据。")
-                            .font(.caption)
-                    }
-                    .foregroundStyle(AppTheme.gold)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                    .background(AppTheme.gold.opacity(0.09), in: RoundedRectangle(cornerRadius: 14))
+                    // Android HomeScreen：演示提示是一行 12sp 文本，不是独立卡片
+                    Text("当前为演示数据；接入账户后可替换为真实教务、校园卡和 U净数据。")
+                        .font(.system(size: GeneratedDesignTokens.Typography.widgetBadge))
+                        .foregroundStyle(AppTheme.gold)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.top, 4)
                 }
 
                 ForEach(Array(widgetRows(columns: columns).enumerated()), id: \.offset) { _, row in
