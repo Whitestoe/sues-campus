@@ -94,6 +94,13 @@ struct CourseEntry: Identifiable, Codable, Hashable {
     var startTime: String
     var endTime: String
     var courseCode: String? = nil
+    /// 教务课程详情字段（与 Android `CourseCatalogEntry` / 课程详情页一致），缺失时为 nil。
+    var courseType: String? = nil
+    var examMode: String? = nil
+    var openDepartment: String? = nil
+    var teachingFormat: String? = nil
+    var credit: Double? = nil
+    var totalHours: Double? = nil
 
     func occurs(inWeek week: Int) -> Bool {
         let normalized = weeks.replacingOccurrences(of: " ", with: "")
@@ -206,6 +213,18 @@ struct CardTransaction: Identifiable, Codable, Hashable {
     var amount: Double?
     var category: String
     var isExpense: Bool
+}
+
+/// 与 Android `CourseCatalogEntry` 对齐的课程详情，来自 print-data 的 activities/lessonSearchVms。
+struct CourseDetail: Codable, Hashable {
+    var name: String
+    var code: String
+    var courseType: String?
+    var examMode: String?
+    var openDepartment: String?
+    var teachingFormat: String?
+    var credit: Double?
+    var totalHours: Double?
 }
 
 /// 与 Android `model/StudentProfile.kt` 一致：来自教务 print-data 的 `studentTableVms[0]`。

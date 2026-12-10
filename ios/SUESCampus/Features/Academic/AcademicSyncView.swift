@@ -609,6 +609,41 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
                 adminclass: vm.adminclass || ''
               };
             })(),
+            courseDetails: (() => {
+              const vm = courseData?.studentTableVms?.[0];
+              if (!vm) return {};
+              const rows = [].concat(
+                vm.activities || [],
+                vm.lessonSearchVms || [],
+                vm.arrangedLessonSearchVms || []
+              );
+              const map = {};
+              const nameOf = (value) => {
+                if (!value) return '';
+                if (typeof value === 'string') return value;
+                return value.nameZh || value.name || '';
+              };
+              for (const row of rows) {
+                const course = row && row.course;
+                if (!course) continue;
+                const name = (course.nameZh || '').trim();
+                const code = (course.code || '').trim();
+                const key = code || name;
+                if (!key) continue;
+                const period = row.periodInfo || row.requiredPeriodInfo || {};
+                map[key] = {
+                  name: name,
+                  code: code,
+                  courseType: nameOf(course.courseType),
+                  examMode: nameOf(course.defaultExamMode),
+                  openDepartment: nameOf(course.defaultOpenDepart),
+                  teachingFormat: (course.lessonType || '').split(/\s+/).filter(Boolean).join('、'),
+                  credit: course.credits === undefined ? null : course.credits,
+                  totalHours: period.total === undefined ? null : period.total
+                };
+              }
+              return map;
+            })(),
             lessons: data.lessons.map(lesson => ({
               course: {
                 nameZh: lesson.course?.nameZh || '',

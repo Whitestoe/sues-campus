@@ -36,8 +36,8 @@ LiveContainer.
 3. The first installation generally requires a computer, Wi-Fi, and the user's
    own Apple ID. A computer connection is not required for every refresh.
 4. Open this project's
-   [iOS 0.2.9 release][sues-ios-release]
-   and download `SUESCampus-0.2.9-unsigned.ipa`.
+   [iOS 0.3.0 release][sues-ios-release]
+   and download `SUESCampus-0.3.0-unsigned.ipa`.
 5. In LiveContainer, tap the add button in the upper-right corner, import the
    IPA, and launch it.
 6. Enable **Fix Local Notifications** in the app-specific settings. Enable
@@ -90,4 +90,4 @@ them in chat, or commit them to the repository.
 [lc-project]: https://github.com/LiveContainer/LiveContainer
 [lc-ipa]: https://github.com/LiveContainer/LiveContainer/releases/latest/download/LiveContainer+SideStore.ipa
 [sidestore-prerequisites]: https://docs.sidestore.io/docs/installation/prerequisites
-[sues-ios-release]: https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.2.9
+[sues-ios-release]: https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.3.0

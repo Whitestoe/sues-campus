@@ -2,6 +2,22 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.3.0] - 2026-12-10
+
+### Functional parity with Android
+
+- Course detail now shows credits, total hours, course type, exam mode, opening department
+  and teaching format, parsed from academic print-data (`activities` / `lessonSearchVms`);
+  historical semesters get the same fields
+- Rolls up the 0.2.9 parity items: exams are no longer split by semester, overlapping
+  timetable courses render side by side with horizontal scrolling, the grades page has a
+  student info card, and the campus card shows the last four digits
+
+### Notes
+
+- iOS-only change; Android remains the baseline and is untouched
+- Language switching stays out of scope for this version
+
 ## [iOS 0.2.9] - 2026-12-10
 
 ### Functional parity with Android
