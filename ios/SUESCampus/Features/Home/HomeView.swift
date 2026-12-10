@@ -17,6 +17,13 @@ struct HomeView: View {
             let contentWidth = max(0, proxy.size.width - pagePadding * 2)
             let columns = GeneratedDesignTokens.Layout.homeColumns(contentWidth: contentWidth)
             let cardHeight = widgetCardHeight(contentWidth: contentWidth, columns: columns)
+            // 与 Android LazyVerticalGrid 对齐：compact 卡固定占 1 列宽，
+            // 末行不足一列时留空，而不是被 HStack 拉伸成整行（否则会看起来像“大空隙”）。
+            let cellWidth = max(
+                0,
+                (contentWidth - GeneratedDesignTokens.Space.gridGap * CGFloat(columns - 1))
+                    / CGFloat(columns)
+            )
             ScrollView {
                 VStack(spacing: GeneratedDesignTokens.Space.gridGap) {
                 if store.isDemoData {
@@ -34,8 +41,13 @@ struct HomeView: View {
                 ForEach(Array(widgetRows(columns: columns).enumerated()), id: \.offset) { _, row in
                     HStack(spacing: GeneratedDesignTokens.Space.gridGap) {
                         ForEach(row) { widget in
-                            widgetCell(widget, height: cardHeight)
-                                .frame(maxWidth: .infinity)
+                            if widget.span == .wide {
+                                widgetCell(widget, height: cardHeight)
+                                    .frame(maxWidth: .infinity)
+                            } else {
+                                widgetCell(widget, height: cardHeight)
+                                    .frame(width: cellWidth)
+                            }
                         }
                     }
                 }
@@ -73,8 +85,9 @@ struct HomeView: View {
 
             }
             .padding(.horizontal, pagePadding)
-            .padding(.top, 12)
-            .padding(.bottom, 24)
+            .padding(.top, 8)
+            // Android：非编辑态内容底部 16，编辑态多留 96 给投放区/工具栏
+            .padding(.bottom, store.homeEditing ? 96 : 16)
             }
             .refreshable {
                 await store.refreshCampusCard()
