@@ -821,15 +821,17 @@ private struct LearningCompactHomeWidget: View {
                     Text(selected.title)
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(AppTheme.textPrimary)
-                        .lineLimit(2)
+                        .lineLimit(1)
                     Text(selected.course)
                         .font(.caption2)
                         .foregroundStyle(AppTheme.textSecondary)
                         .lineLimit(1)
-                    Text(learningDeadlineLabel(selected))
-                        .font(.caption2)
-                        .foregroundStyle(AppTheme.textTertiary)
-                        .lineLimit(1)
+                    if let due = selected.dueAt {
+                        WidgetChip(
+                            text: "\(learningDeadlinePrefix(selected.kind)) \(Formatters.dateTime.string(from: due))",
+                            color: AppTheme.warning
+                        )
+                    }
                 } else {
                     EmptyHint(text: "暂无即将到期事项")
                 }
@@ -865,6 +867,14 @@ private func learningPastLabel(_ kind: LearningKind) -> String {
     case .homework: "已截止"
     case .signIn: "签到已结束"
     case .exam: "考试已开始"
+    }
+}
+
+private func learningDeadlinePrefix(_ kind: LearningKind) -> String {
+    switch kind {
+    case .homework: "截止"
+    case .signIn: "结束"
+    case .exam: "开始"
     }
 }
 
