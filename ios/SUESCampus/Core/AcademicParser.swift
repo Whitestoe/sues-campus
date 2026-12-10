@@ -15,6 +15,8 @@ struct AcademicSyncResult {
     var student: StudentProfile?
     /// 课程详情（key = 课程代码或课程名），与 Android `CourseCatalogEntry` 字段一致。
     var courseDetails: [String: CourseDetail] = [:]
+    /// 本次解析的结构化/文本来源与丢弃行计数，用于真机核对漏课。
+    var diagnostics: String = ""
 }
 
 enum AcademicParserError: LocalizedError {
@@ -54,7 +56,10 @@ enum AcademicParser {
             )
         }
         let details = parseCourseDetails(root)
-        var courses: [CourseEntry] = []
+        let activityCourses = parseActivities(root["activities"] as? [[String: Any]] ?? [])
+        var textCourses: [CourseEntry] = []
+        var textLineCount = 0
+        var droppedSamples: [String] = []
 
         for lesson in lessons {
             let courseObject = lesson["course"] as? [String: Any] ?? [:]
@@ -66,6 +71,7 @@ enum AcademicParser {
             let schedule = (lesson["scheduleText"] as? [String: Any])?["dateTimePlacePersonText"] as? [String: Any]
             let text = string(schedule?["text"])
             for line in scheduleLines(text) {
+                textLineCount += 1
                 if let entry = parseCourseLine(
                     line,
                     course: courseName,
@@ -73,12 +79,22 @@ enum AcademicParser {
                     teacher: teacher,
                     semester: semester
                 ) {
-                    courses.append(entry)
+                    textCourses.append(entry)
+                } else if droppedSamples.count < 5 {
+                    droppedSamples.append(String(line.prefix(60)))
                 }
             }
         }
 
-        courses = uniqueCourses(courses).map { entry in
+        let droppedCount = max(0, textLineCount - textCourses.count)
+        let diagnostics = activityCourses.isEmpty
+            ? "文本解析 \(textLineCount) 行：成功 \(textCourses.count)，丢弃 \(droppedCount)"
+            : "结构化 \(activityCourses.count) 条"
+        if !droppedSamples.isEmpty {
+            NSLog("[Academic] 未识别课表行：%@", droppedSamples.joined(separator: " || "))
+        }
+
+        let courses = (activityCourses.isEmpty ? uniqueCourses(textCourses) : activityCourses).map { entry in
             // 课程详情来自 print-data；缺失时保持「未提供」。
             guard let detail = details[entry.courseCode ?? ""] ?? details[entry.name] else {
                 return entry
@@ -104,7 +120,8 @@ enum AcademicParser {
             studentInternalId: studentInternalId,
             semesterId: semesterId,
             history: [],
-            student: student
+            student: student,
+            diagnostics: diagnostics
         )
     }
 
@@ -144,7 +161,20 @@ enum AcademicParser {
         var courses: [CourseEntry] = []
         for vm in vms {
             let activities = vm["activities"] as? [[String: Any]] ?? []
-            for activity in activities {
+            courses.append(contentsOf: parseActivityRows(activities))
+        }
+        return uniqueCourses(courses)
+    }
+
+    /// 教务 `activities` 是结构化数据（weekIndexes/weekday/startUnit），不依赖文本行，
+    /// 因此比 `scheduleText` 文本解析更稳；当前学期也优先走这里。
+    static func parseActivities(_ activities: [[String: Any]]) -> [CourseEntry] {
+        uniqueCourses(parseActivityRows(activities))
+    }
+
+    private static func parseActivityRows(_ activities: [[String: Any]]) -> [CourseEntry] {
+        var courses: [CourseEntry] = []
+        for activity in activities {
                 let name = string(activity["courseName"])
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !name.isEmpty else { continue }
@@ -191,8 +221,7 @@ enum AcademicParser {
                     )
                 )
             }
-        }
-        return uniqueCourses(courses)
+        return courses
     }
 
     /// 把 weekIndexes 折成 `1-16周` / `1-15单周` 这类文本；
@@ -437,6 +466,9 @@ enum AcademicParser {
                 course.weeks,
                 "\(course.weekday)",
                 "\(course.startPeriod)",
+                "\(course.endPeriod)",
+                course.teacher,
+                course.startTime,
                 course.room,
             ].joined(separator: "|")
             return seen.insert(key).inserted

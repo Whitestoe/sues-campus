@@ -2,6 +2,30 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.3.1] - 2026-12-10
+
+### Real-device fixes
+
+- Timetable column misalignment: each row computed its conflict column width from the
+  period index instead of the weekday, so the header and rows disagreed. Columns are now
+  sized per weekday, share the screen width when there is no conflict (matching Android's
+  weight layout), and scroll horizontally only when a conflicting column is widened
+- Timetable hint no longer claims courses "rotate every 4 seconds"; they render side by side
+- Missing courses: the current semester now prefers the academic API's structured
+  `activities` (weekIndexes/weekday/startUnit) and falls back to text parsing; the dedup key
+  also includes teacher, end period and start time so different teachers are not collapsed
+- Sync result and system log now include parse diagnostics (structured count, text line
+  count, dropped lines and samples) for verifying missing courses on device
+- Campus card errors no longer surface raw English system messages: network, timeout,
+  interception and parse failures each get a Chinese hint; parse failures log the first 160
+  characters of the response for diagnosis
+
+### Notes
+
+- iOS only; Android remains the baseline and is unchanged
+- If the academic endpoint returns an interception page, retry on campus network/VPN; the
+  diagnostic log stays on device and is never uploaded
+
 ## [iOS 0.3.0] - 2026-12-10
 
 ### Functional parity with Android

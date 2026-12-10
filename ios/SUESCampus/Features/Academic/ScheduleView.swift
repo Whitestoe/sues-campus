@@ -53,39 +53,45 @@ struct ScheduleView: View {
     }
 
     var body: some View {
-        VStack(spacing: 0) {
-            scheduleHeader
-            ScrollView([.horizontal, .vertical]) {
-                if visibleCourses.isEmpty {
-                    EmptyHint(
-                        text: isHistoryTerm
-                            ? "该学期没有课程"
-                            : (effectiveScope == .wholeSemester ? "本学期没有课程" : "本周没有课程")
-                    )
-                        .padding(24)
-                } else {
-                    VStack(spacing: 1) {
-                        weekdayHeader
-                        ForEach(Array(periods.enumerated()), id: \.offset) { index, time in
-                            HStack(spacing: 1) {
-                                VStack(spacing: 1) {
-                                    Text("\(index + 1)")
-                                        .font(.caption2.weight(.semibold))
-                                    Text(time)
-                                        .font(.system(size: 8))
-                                        .foregroundStyle(AppTheme.textTertiary)
-                                }
-                                .frame(width: 46, height: 58)
-                                .background(AppTheme.surface)
+        GeometryReader { proxy in
+            let base = baseColumnWidth(totalWidth: proxy.size.width)
+            VStack(spacing: 0) {
+                scheduleHeader
+                ScrollView([.horizontal, .vertical]) {
+                    if visibleCourses.isEmpty {
+                        EmptyHint(
+                            text: isHistoryTerm
+                                ? "该学期没有课程"
+                                : (effectiveScope == .wholeSemester ? "本学期没有课程" : "本周没有课程")
+                        )
+                            .padding(24)
+                    } else {
+                        VStack(spacing: 1) {
+                            weekdayHeader(base: base)
+                            ForEach(Array(periods.enumerated()), id: \.offset) { index, time in
+                                HStack(spacing: 1) {
+                                    VStack(spacing: 1) {
+                                        Text("\(index + 1)")
+                                            .font(.caption2.weight(.semibold))
+                                        Text(time)
+                                            .font(.system(size: 8))
+                                            .foregroundStyle(AppTheme.textTertiary)
+                                    }
+                                    .frame(width: 46, height: 58)
+                                    .background(AppTheme.surface)
 
-                                ForEach(1...7, id: \.self) { weekday in
-                                    cell(weekday: weekday, period: index + 1)
-                                        .frame(width: courseColumnWidth(weekday: index + 1), height: 58)
+                                    ForEach(1...7, id: \.self) { weekday in
+                                        cell(weekday: weekday, period: index + 1)
+                                            .frame(
+                                                width: columnWidth(weekday: weekday, base: base),
+                                                height: 58
+                                            )
+                                    }
                                 }
                             }
                         }
+                        .padding(12)
                     }
-                    .padding(12)
                 }
             }
         }
@@ -149,7 +155,7 @@ struct ScheduleView: View {
         }
     }
 
-    private var weekdayHeader: some View {
+    private func weekdayHeader(base: CGFloat) -> some View {
         HStack(spacing: 1) {
             Text("节次")
                 .font(.caption2)
@@ -167,7 +173,7 @@ struct ScheduleView: View {
                         .font(.system(size: 8))
                         .foregroundStyle(AppTheme.textTertiary)
                 }
-                .frame(width: courseColumnWidth(weekday: index + 1), height: 38)
+                .frame(width: columnWidth(weekday: index + 1, base: base), height: 38)
                 .background(
                     index + 1 == currentWeekday
                         ? AppTheme.accent.opacity(0.15)
@@ -206,13 +212,19 @@ struct ScheduleView: View {
         }
     }
 
-    /// 同一天有冲突课程时把该列按冲突数加宽，配合外层 `ScrollView([.horizontal, .vertical])` 支持左右拖动。
-    private func courseColumnWidth(weekday: Int) -> CGFloat {
+    /// 列宽按屏宽等分（与 Android `weight(1f)` 一致），只有当天存在冲突时才按冲突数加宽；
+    /// 加宽后超出屏宽的部分由外层横向滚动承载。
+    private func baseColumnWidth(totalWidth: CGFloat) -> CGFloat {
+        let available = totalWidth - 46 - 7 - 24
+        return max(40, min(78, available / 7))
+    }
+
+    private func columnWidth(weekday: Int, base: CGFloat) -> CGFloat {
         let overlap = blocks
             .filter { $0.weekday == weekday }
             .map(\.entries.count)
             .max() ?? 1
-        return 78 * CGFloat(max(1, min(overlap, 3)))
+        return base * CGFloat(max(1, min(overlap, 3)))
     }
 
     private func courseColor(_ name: String) -> Color {
@@ -299,9 +311,9 @@ struct ScheduleView: View {
             return "教务未返回学期开始日与教学周，暂按整学期显示；重新同步教务后恢复本周视图。"
         }
         if scope == .wholeSemester {
-            return "重叠课程每 4 秒轮换；点击当前课程查看周次、教室和教师。"
+            return "重叠课程并排显示；点击课程查看周次、教室和教师。"
         }
-        return "默认仅显示本周；重叠课程每 4 秒轮换。"
+        return "默认仅显示本周；重叠课程并排显示。"
     }
 
     private var distinctCourseCount: Int {
