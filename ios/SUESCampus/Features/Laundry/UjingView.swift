@@ -63,6 +63,27 @@ struct UjingView: View {
                     .pickerStyle(.segmented)
                     .tint(AppTheme.accent)
 
+                    // 与 Android `MainActivity.kt` 的「本月统计」一致：按洗衣/烘干/饮水分别显示金额与笔数。
+                    SectionCard(title: "本月统计", badge: "按分类") {
+                        HStack(spacing: 10) {
+                            ForEach(LaundryKind.allCases, id: \.self) { kind in
+                                let stats = monthlyStats(kind)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(kind.rawValue)
+                                        .font(.caption)
+                                        .foregroundStyle(AppTheme.textSecondary)
+                                    Text(String(format: "¥%.2f", stats.0))
+                                        .font(.callout.weight(.semibold))
+                                        .foregroundStyle(AppTheme.textPrimary)
+                                    Text("\(stats.1) 笔")
+                                        .font(.caption2)
+                                        .foregroundStyle(AppTheme.textTertiary)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
+                    }
+
                     ForEach(filteredRecords) { record in
                         SectionCard(title: record.kind.rawValue, badge: money(record.amount)) {
                             HStack {
@@ -99,6 +120,18 @@ struct UjingView: View {
             guard store.snapshot.runningLaundry?.orderId == order.orderId else { return }
             await store.refreshUjing()
         }
+    }
+
+    /// 当月某分类的（金额合计，笔数），与 Android「本月统计」口径一致。
+    private func monthlyStats(_ kind: LaundryKind) -> (Double, Int) {
+        let calendar = Calendar.current
+        let now = Date()
+        let records = store.snapshot.laundry.filter {
+            $0.kind == kind
+                && calendar.isDate($0.createdAt, equalTo: now, toGranularity: .month)
+        }
+        let total = records.compactMap(\.amount).reduce(0, +)
+        return (total, records.count)
     }
 
     private var filteredRecords: [LaundryRecord] {

@@ -10,15 +10,18 @@ struct ToolboxView: View {
     @State private var showingAppearance = false
     @State private var notificationsAllowed = false
     @State private var knownNotificationPermission: Bool?
-    @AppStorage(NotificationScheduler.Key.course) private var courseReminders = true
-    @AppStorage(NotificationScheduler.Key.exam) private var examReminders = true
-    @AppStorage(NotificationScheduler.Key.learning) private var learningReminders = true
-    @AppStorage(NotificationScheduler.Key.laundry) private var laundryReminders = true
+    @AppStorage(NotificationScheduler.Key.course) private var courseReminders = false
+    @AppStorage(NotificationScheduler.Key.exam) private var examReminders = false
+    @AppStorage(NotificationScheduler.Key.learning) private var learningReminders = false
+    @AppStorage(NotificationScheduler.Key.laundry) private var laundryReminders = false
 
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
                 PageHeader(title: "工具箱", subtitle: "提醒、外观、权限和本机数据")
+
+                // 与 Android `MainActivity.kt:1681-2352` 的分组顺序一致：事项提醒排在最前。
+                remindersSection
 
                 SectionCard(title: "外观设置", badge: appearance.settings.themePreset.label) {
                     Text("设置六套主题、可裁切的图片背景和组件透明度。")
@@ -54,41 +57,6 @@ struct ToolboxView: View {
                     }
                 }
 
-                SectionCard(title: "事项提醒", badge: "本地通知") {
-                    Text("课程提前 15 分钟，考试与学习通任务提前 2 小时，洗衣按预计结束时间。")
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.textSecondary)
-                    Toggle("课程提醒", isOn: $courseReminders)
-                        .tint(AppTheme.accent)
-                        .onChange(of: courseReminders) { _, _ in reschedule() }
-                    Toggle("考试提醒", isOn: $examReminders)
-                        .tint(AppTheme.accent)
-                        .onChange(of: examReminders) { _, _ in reschedule() }
-                    Toggle("学习通任务提醒", isOn: $learningReminders)
-                        .tint(AppTheme.accent)
-                        .onChange(of: learningReminders) { _, _ in reschedule() }
-                    Toggle("洗衣结束提醒", isOn: $laundryReminders)
-                        .tint(AppTheme.accent)
-                        .onChange(of: laundryReminders) { _, _ in reschedule() }
-                    Button {
-                        Task {
-                            let granted = await NotificationScheduler.requestPermissionIfNeeded()
-                            if granted {
-                                await NotificationScheduler.schedule(snapshot: store.snapshot)
-                                message = "已重新安排本地提醒"
-                                messageIsError = false
-                            } else {
-                                message = "请在系统设置中允许通知"
-                                messageIsError = true
-                            }
-                        }
-                    } label: {
-                        Label("重新安排提醒", systemImage: "bell.badge.fill")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .appProminentButton()
-                    .tint(AppTheme.accent)
-                }
 
                 SectionCard(title: "VPN 与校园网", badge: "手动连接") {
                     Text("App 会先检测校园网是否可直连；iOS 不允许自动操作奇安信 VPN，无法直连时请先在官方 App 中连接，再返回同步。")
@@ -170,6 +138,44 @@ struct ToolboxView: View {
     }
 
     /// 开关切换后立即重排：关闭某类会移除该类待发通知，开启则补回来。
+    private var remindersSection: some View {
+        SectionCard(title: "事项提醒", badge: "本地通知") {
+            Text("课程提前 15 分钟，考试与学习通任务提前 2 小时，洗衣按预计结束时间。")
+                .font(.caption)
+                .foregroundStyle(AppTheme.textSecondary)
+            Toggle("课程提醒", isOn: $courseReminders)
+                .tint(AppTheme.accent)
+                .onChange(of: courseReminders) { _, _ in reschedule() }
+            Toggle("考试提醒", isOn: $examReminders)
+                .tint(AppTheme.accent)
+                .onChange(of: examReminders) { _, _ in reschedule() }
+            Toggle("学习通任务提醒", isOn: $learningReminders)
+                .tint(AppTheme.accent)
+                .onChange(of: learningReminders) { _, _ in reschedule() }
+            Toggle("洗衣结束提醒", isOn: $laundryReminders)
+                .tint(AppTheme.accent)
+                .onChange(of: laundryReminders) { _, _ in reschedule() }
+            Button {
+                Task {
+                    let granted = await NotificationScheduler.requestPermissionIfNeeded()
+                    if granted {
+                        await NotificationScheduler.schedule(snapshot: store.snapshot)
+                        message = "已重新安排本地提醒"
+                        messageIsError = false
+                    } else {
+                        message = "请在系统设置中允许通知"
+                        messageIsError = true
+                    }
+                }
+            } label: {
+                Label("重新安排提醒", systemImage: "bell.badge.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .appProminentButton()
+            .tint(AppTheme.accent)
+        }
+    }
+
     private func reschedule() {
         Task { @MainActor in
             await NotificationScheduler.schedule(snapshot: store.snapshot)
