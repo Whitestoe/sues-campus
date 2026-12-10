@@ -669,59 +669,105 @@ struct WidgetContentView: View {
                 )
             }
         case .ujingCompact:
-            SectionCard(title: widget.title, badge: store.snapshot.runningLaundry == nil ? "最近" : "运行中") {
-                if let order = store.snapshot.runningLaundry {
-                    MetricText(
-                        value: countdown(order.estimatedEnd),
-                        caption: "\(order.kind.rawValue)剩余",
-                        color: AppTheme.success
-                    )
-                    Text("\(order.storeName) · \(order.deviceNo)")
+            let running = store.snapshot.runningLaundry.flatMap { $0.running ? $0 : nil }
+            let latest = store.snapshot.laundry.max(by: { $0.createdAt < $1.createdAt })
+            let loggedIn = store.ujingLoggedIn
+            SectionCard(
+                title: widget.title,
+                badge: running != nil ? "运行中" : (loggedIn ? "本月" : "未登录"),
+                badgeColor: running != nil ? AppTheme.success : AppTheme.accent
+            ) {
+                MetricText(
+                    value: running.map { countdown($0.estimatedEnd) }
+                        ?? latest?.kind.rawValue
+                        ?? (loggedIn ? "无记录" : "未登录"),
+                    caption: running.map { "预计剩余 · \($0.kind.rawValue)" }
+                        ?? (latest.map { $0.title.isEmpty ? "最近一次使用" : $0.title }
+                            ?? (loggedIn ? "最近一次使用" : "登录后查看 U净")),
+                    color: running != nil ? AppTheme.success : AppTheme.textPrimary
+                )
+                if let running {
+                    let place = [running.storeName, running.deviceNo]
+                        .filter { !$0.isEmpty }
+                        .joined(separator: " · ")
+                    Text(place.isEmpty ? "\(running.kind.rawValue)订单" : place)
                         .font(.caption)
                         .foregroundStyle(accent)
-                        .lineLimit(1)
-                } else {
-                    let latest = store.snapshot.laundry.max(by: { $0.createdAt < $1.createdAt })
-                    MetricText(
-                        value: latest?.kind.rawValue ?? "无记录",
-                        caption: latest?.title ?? "最近一次使用"
+                        .lineLimit(2)
+                    ProgressView(
+                        value: Double(running.remainSeconds),
+                        total: Double(max(1, running.workMinutes * 60))
                     )
-                    Text(latest.map { Formatters.dateTime.string(from: $0.createdAt) } ?? "登录后同步 U净记录")
+                    .tint(AppTheme.success)
+                } else {
+                    Text(loggedIn ? "最近 30 天 \(store.snapshot.laundry.count) 条记录" : "登录后同步 U净记录")
                         .font(.caption)
-                        .foregroundStyle(latest == nil ? AppTheme.gold : accent)
+                        .foregroundStyle(loggedIn ? accent : AppTheme.warning)
+                        .lineLimit(2)
                 }
+                Text(
+                    latest.map {
+                        "\($0.kind.rawValue) · \(Formatters.dateTime.string(from: $0.createdAt))"
+                    } ?? "暂无 U净记录"
+                )
+                .font(.caption)
+                .foregroundStyle(AppTheme.textTertiary)
+                .lineLimit(1)
             }
         case .ujingWide:
-            SectionCard(title: widget.title, badge: store.snapshot.runningLaundry == nil ? "近 30 天" : "运行中") {
+            let running = store.snapshot.runningLaundry.flatMap { $0.running ? $0 : nil }
+            let loggedIn = store.ujingLoggedIn
+            let latest = store.snapshot.laundry.max(by: { $0.createdAt < $1.createdAt })
+            SectionCard(
+                title: widget.title,
+                badge: running != nil ? "运行中" : (loggedIn ? "本月" : "未登录"),
+                badgeColor: running != nil ? AppTheme.success : AppTheme.accent
+            ) {
                 WidgetWideLayout(
                     primary: {
-                        if let order = store.snapshot.runningLaundry {
+                        if let running {
                             MetricText(
-                                value: countdown(order.estimatedEnd),
-                                caption: "\(order.kind.rawValue)剩余",
+                                value: countdown(running.estimatedEnd),
+                                caption: "预计剩余 · \(running.kind.rawValue)",
                                 color: AppTheme.success,
                                 wide: true
                             )
                         } else {
                             MetricText(
                                 value: money(store.thisMonthLaundrySpend),
-                                caption: "本月花费 · 元",
+                                caption: loggedIn ? "本月花费" : "登录后查看",
                                 wide: true
                             )
+                        }
+                        if let running {
+                            let place = [running.storeName, running.deviceNo]
+                                .filter { !$0.isEmpty }
+                                .joined(separator: " · ")
+                            Text(place.isEmpty ? "\(running.kind.rawValue)订单" : place)
+                                .font(.caption)
+                                .foregroundStyle(accent)
+                                .lineLimit(2)
+                        } else {
+                            Text("最近 30 天 \(store.snapshot.laundry.count) 条记录")
+                                .font(.caption)
+                                .foregroundStyle(accent)
                         }
                     },
                     secondary: {
                         VStack(alignment: .leading, spacing: 5) {
-                            if let order = store.snapshot.runningLaundry {
-                                Text("\(order.storeName) · \(order.deviceNo)")
-                            } else {
-                                ForEach(LaundryKind.allCases, id: \.self) { kind in
-                                    Text("\(kind.rawValue) \(store.snapshot.laundry.filter { $0.kind == kind }.count) 次")
-                                }
+                            ForEach(LaundryKind.allCases, id: \.self) { kind in
+                                let records = store.snapshot.laundry.filter { $0.kind == kind }
+                                let total = records.compactMap(\.amount).reduce(0, +)
+                                Text("\(kind.rawValue) \(records.count) 次 · \(money(total))")
+                                    .foregroundStyle(AppTheme.textSecondary)
                             }
+                            Text(
+                                latest.map { "最近：\($0.kind.rawValue) · \($0.title)" }
+                                    ?? "暂无 U净记录"
+                            )
+                            .foregroundStyle(AppTheme.textTertiary)
                         }
                         .font(.caption)
-                        .foregroundStyle(AppTheme.textSecondary)
                     }
                 )
             }
