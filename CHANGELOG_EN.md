@@ -2,6 +2,15 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.2.6] - 2026-12-10
+
+### Functional parity with Android
+
+- Fix the reminder-scheduler compile error introduced in 0.2.5 (`snapshot.courses` field name), restoring reminders
+- Toolbox sections now follow Android order: reminders → appearance → permissions → …
+- Ujing gains a monthly-stats card with amount and count per category (washer / dryer / water)
+- Reminder switches now default to off (the previous `@AppStorage` defaults overrode the scheduler defaults)
+
 ## [iOS 0.2.5] - 2026-12-10
 
 ### Functional parity with Android
