@@ -38,19 +38,23 @@ struct SectionCard<Content: View>: View {
         )
         VStack(
             alignment: .leading,
-            spacing: usesWidgetStyle ? DesignTokens.Typography.innerGapNormal : 12
+            // Android AtomicWidgetSurface：标题行与内容之间为 GridGap/3 = 4
+            spacing: usesWidgetStyle ? GeneratedDesignTokens.Space.xxs : 12
         ) {
             if title != nil || badge != nil {
-                HStack {
+                HStack(spacing: 6) {
                     if let title {
                         HStack(spacing: 6) {
-                            RoundedRectangle(cornerRadius: DesignTokens.Radius.accentBar)
+                            RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.accentBar)
                                 .fill(AppTheme.accent(for: category))
-                                .frame(width: 3, height: 12)
+                                .frame(
+                                    width: GeneratedDesignTokens.Widget.accentBarWidth,
+                                    height: GeneratedDesignTokens.Widget.accentBarHeight
+                                )
                             Text(title)
                                 .font(.system(
-                                    size: DesignTokens.Typography.widgetTitle,
-                                    weight: .semibold
+                                    size: GeneratedDesignTokens.Typography.widgetTitle,
+                                    weight: .medium
                                 ))
                                 .foregroundStyle(AppTheme.textSecondary)
                         }
@@ -59,14 +63,16 @@ struct SectionCard<Content: View>: View {
                     if let badge {
                         Text(badge)
                             .font(.system(
-                                size: DesignTokens.Typography.widgetBadge,
-                                weight: .semibold
+                                size: GeneratedDesignTokens.Typography.widgetBadge
                             ))
                             .foregroundStyle(badgeColor ?? AppTheme.accent(for: category))
                     }
                 }
+                .frame(minHeight: GeneratedDesignTokens.Widget.titleRowHeight)
             }
             content
+                // Android 内容区顶部额外 4pt
+                .padding(.top, usesWidgetStyle ? GeneratedDesignTokens.Space.xxs : 0)
         }
         .padding(
             usesWidgetStyle
@@ -89,11 +95,20 @@ struct SectionCard<Content: View>: View {
                 .stroke(spec.strokeColor.opacity(spec.strokeAlpha), lineWidth: 1)
         }
         .overlay(alignment: .top) {
+            // Android AtomicWidgetSurface：顶部 1pt 高光为「透明→白→透明」水平渐变
             Rectangle()
                 .fill(
-                    mode == .light
-                        ? Color.white.opacity(DesignTokens.Opacity.topHighlightLight)
-                        : Color.white.opacity(DesignTokens.Opacity.topHighlight)
+                    LinearGradient(
+                        colors: [
+                            .clear,
+                            mode == .light
+                                ? Color.white.opacity(DesignTokens.Opacity.topHighlightLight)
+                                : Color.white.opacity(DesignTokens.Opacity.topHighlight),
+                            .clear
+                        ],
+                        startPoint: .leading,
+                        endPoint: .trailing
+                    )
                 )
                 .frame(height: 1)
                 .clipShape(RoundedRectangle(cornerRadius: spec.cornerRadius))
@@ -103,6 +118,41 @@ struct SectionCard<Content: View>: View {
             radius: spec.shadowRadius,
             y: spec.shadowY
         )
+    }
+}
+
+/// 宽版统一布局，对齐 Android `WidgetParts.WidgetWideLayout`：
+/// 左侧主指标 60%，右侧第二层信息 40%，两列都从顶部起排。
+struct WidgetWideLayout<Primary: View, Secondary: View>: View {
+    let primary: Primary
+    let secondary: Secondary
+
+    init(
+        @ViewBuilder primary: () -> Primary,
+        @ViewBuilder secondary: () -> Secondary
+    ) {
+        self.primary = primary()
+        self.secondary = secondary()
+    }
+
+    var body: some View {
+        GeometryReader { proxy in
+            HStack(alignment: .top, spacing: 0) {
+                VStack(alignment: .leading, spacing: GeneratedDesignTokens.Space.xxs) {
+                    primary
+                }
+                .frame(
+                    width: max(0, proxy.size.width * GeneratedDesignTokens.Widget.widePrimaryFraction),
+                    alignment: .leading
+                )
+
+                VStack(alignment: .leading, spacing: GeneratedDesignTokens.Space.xxs) {
+                    secondary
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.leading, GeneratedDesignTokens.Space.xs)
+            }
+        }
     }
 }
 
