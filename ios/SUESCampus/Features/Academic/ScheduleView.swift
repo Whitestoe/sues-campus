@@ -116,7 +116,7 @@ struct ScheduleView: View {
             } else if currentWeek <= 0 {
                 Text("未获取到学期开始日与教学周，已切换为整学期视图")
                     .font(.caption)
-                    .foregroundStyle(AppTheme.notice)
+                    .foregroundStyle(AppTheme.warning)
             } else {
                 Picker("课表范围", selection: $scope) {
                     ForEach(CourseScheduleScope.allCases) { item in
