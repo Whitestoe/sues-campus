@@ -43,7 +43,7 @@ struct CampusCardView: View {
                     if store.campusLoggedIn {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {
                             Text(String(format: "¥%.2f", card.balance))
-                                .font(.system(size: 30, weight: .bold))
+                                .font(.system(size: GeneratedDesignTokens.Typography.widgetPrimaryCompact, weight: .bold))
                                 .monospacedDigit()
                             Text("元")
                                 .font(.caption)

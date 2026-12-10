@@ -46,7 +46,7 @@ struct AppearanceSettingsView: View {
                 if importingImage {
                     ProgressView("正在处理图片…")
                         .padding(18)
-                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+                        .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.lg))
                 }
             }
             .onChange(of: photoItem) { _, item in
@@ -105,7 +105,7 @@ struct AppearanceSettingsView: View {
                 }
                 .frame(height: 212)
             }
-            .padding(12)
+            .padding(GeneratedDesignTokens.Space.sm)
         }
         .frame(height: 262)
         .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.card))
@@ -337,10 +337,10 @@ private struct ThemePresetCard: View {
                 ZStack(alignment: .bottom) {
                     palette.backgroundGradient
                     HStack(spacing: 4) {
-                        RoundedRectangle(cornerRadius: 4)
+                        RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.xs)
                             .fill(palette.accent.color)
                             .frame(height: 12)
-                        RoundedRectangle(cornerRadius: 4)
+                        RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.xs)
                             .fill(palette.surfaceRaised.color)
                             .frame(height: 12)
                     }

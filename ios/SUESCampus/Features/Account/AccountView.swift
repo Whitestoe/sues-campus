@@ -12,6 +12,14 @@ struct AccountView: View {
     @State private var showingLearningSync = false
     @State private var confirmingClear = false
 
+    /// 应用内展示版本号：真机反馈曾无法确认装的是哪一版。
+    private static var versionText: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "—"
+        let build = info?["CFBundleVersion"] as? String ?? "—"
+        return "\(version) (\(build))"
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
@@ -175,6 +183,18 @@ struct AccountView: View {
                         .foregroundStyle(AppTheme.textSecondary)
                 }
 
+                SectionCard(title: "关于", badge: "SUESCampus") {
+                    HStack {
+                        Text("版本")
+                        Spacer()
+                        Text(Self.versionText)
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
+                    Text("非官方校园客户端；教务、学习通、校园卡与 U净数据仅缓存在本机。")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
+
                 SectionCard(title: "本机数据", badge: store.isDemoData ? "演示" : "已缓存") {
                     Button(role: .destructive) {
                         confirmingClear = true
@@ -190,7 +210,7 @@ struct AccountView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .padding(16)
+            .padding(GeneratedDesignTokens.Space.md)
         }
         .appScreen()
         .onAppear {

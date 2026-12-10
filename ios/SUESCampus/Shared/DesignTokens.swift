@@ -69,10 +69,12 @@ enum DesignTokens {
             let y: CGFloat
         }
 
+        // Android Compose shadow 没有 y 偏移；iOS 若保留 2/6/12 会让卡片看起来更「浮」，
+        // 与安卓的平面观感不一致，这里统一为 0。
         static let level0 = Level(ambient: 0, key: 0, radius: 0, y: 0)
-        static let level1 = Level(ambient: 0.10, key: 0.06, radius: 6, y: 2)
-        static let level2 = Level(ambient: 0.16, key: 0.10, radius: 14, y: 6)
-        static let level3 = Level(ambient: 0.20, key: 0.14, radius: 24, y: 12)
+        static let level1 = Level(ambient: 0.10, key: 0.06, radius: 6, y: 0)
+        static let level2 = Level(ambient: 0.16, key: 0.10, radius: 14, y: 0)
+        static let level3 = Level(ambient: 0.20, key: 0.14, radius: 24, y: 0)
     }
 
     enum Opacity {

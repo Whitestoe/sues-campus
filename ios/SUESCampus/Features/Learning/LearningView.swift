@@ -69,7 +69,7 @@ struct LearningView: View {
                     }
                 }
             }
-            .padding(16)
+            .padding(GeneratedDesignTokens.Space.md)
         }
         .appScreen()
         .refreshable {

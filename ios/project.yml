@@ -18,8 +18,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sues.campusassistant.ios
         PRODUCT_NAME: SUESCampus
-        MARKETING_VERSION: "0.3.1"
-        CURRENT_PROJECT_VERSION: "15"
+        MARKETING_VERSION: "0.3.2"
+        CURRENT_PROJECT_VERSION: "16"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: "SUES 校园通"
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.education

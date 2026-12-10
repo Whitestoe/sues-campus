@@ -51,7 +51,7 @@ struct HomeView: View {
                 }
 
                 if store.homeEditing {
-                    RoundedRectangle(cornerRadius: 16)
+                    RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.lg)
                         .strokeBorder(
                             AppTheme.accent.opacity(0.34),
                             style: StrokeStyle(lineWidth: 1, dash: [5, 5])
@@ -971,7 +971,7 @@ private struct WidgetPickerView: View {
                         }
                     }
                 }
-                .padding(16)
+                .padding(GeneratedDesignTokens.Space.md)
             }
             .appScreen(standalone: true)
             .navigationTitle("添加首页组件")
@@ -1009,7 +1009,7 @@ private struct WidgetPickerCard: View {
                         .foregroundStyle(added ? AppTheme.success : AppTheme.accent)
                 }
             }
-            .padding(8)
+            .padding(GeneratedDesignTokens.Space.xs)
             .background {
                 let mode = appearance.settings.appearanceMode.themeMode(
                     systemDark: colorScheme == .dark
