@@ -109,6 +109,9 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     private var parsedCourses: AcademicSyncResult?
     private var historyTerms: [AcademicTermSnapshot] = []
     private var historyExamIndex = 0
+    /// 部分学期考试页读取失败时记录学期名，完成后提示“部分同步”，
+    /// 与 Android `AcademicStore` 的部分成功日志同语义。
+    private var skippedTerms: [String] = []
     private var username = ""
     private var password = ""
 
@@ -184,7 +187,13 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
 
     func startSync() {
         guard let webView else { return }
+        // 重新同步必须清掉上一轮残留，否则半途失败会把旧学期/旧成绩混进这次结果。
         syncing = true
+        skippedTerms = []
+        parsedCourses = nil
+        historyTerms = []
+        historyExamIndex = 0
+        pollCount = 0
         armWatchdog()
         status = "正在打开课程表页面"
         phase = .waitingCoursePage
@@ -270,7 +279,9 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         }
         // 历史学期考试页失败时跳过该学期，而不是让整轮同步作废（Android 同语义）。
         if phase == .waitingExamPageForHistory, historyExamIndex < historyTerms.count {
-            status = "跳过第 \(historyExamIndex + 1) 个学期的考试页"
+            let termName = historyTerms[historyExamIndex].name
+            skippedTerms.append(termName)
+            status = "跳过 \(termName) 的考试页"
             historyExamIndex += 1
             loadNextHistoryExam()
             return
@@ -440,7 +451,12 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     private func complete(_ result: AcademicSyncResult) {
         syncing = false
         disarmWatchdog()
-        status = "教务信息已更新"
+        if skippedTerms.isEmpty {
+            status = "教务信息已更新"
+        } else {
+            // 部分成功不能显示成完全成功，否则用户会以为历史考试已经补齐。
+            status = "教务信息已更新（\(skippedTerms.count) 个学期考试未读取：\(skippedTerms.joined(separator: "、"))）"
+        }
         self.result = result
     }
 
