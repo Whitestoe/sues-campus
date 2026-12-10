@@ -2,6 +2,17 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.2.4] - 2026-12-10
+
+### Functional parity with Android
+
+- Schedule week fallback: when the semester start date cannot be parsed, the server-reported teaching week is used; if both are missing the screen shows "week unknown" and switches to the whole semester instead of pretending it is week 1
+- Learning tasks now follow Android grouping: homework / exams / sign-in sections, with sign-in items in progress pinned on top
+
+### Notes
+
+- iOS-only changes; Android remains the behavioral baseline
+
 ## [iOS 0.2.3] - 2026-12-10
 
 ### Functional parity with Android
