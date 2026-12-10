@@ -196,7 +196,12 @@ final class AppStore: ObservableObject {
         }
         isDemoData = false
         persistSnapshot()
-        statusMessage = "教务信息已更新"
+        statusMessage = result.diagnostics.isEmpty
+            ? "教务信息已更新"
+            : "教务信息已更新 · \(result.diagnostics)"
+        if !result.diagnostics.isEmpty {
+            NSLog("[Academic] %@", result.diagnostics)
+        }
         Task {
             await NotificationScheduler.schedule(snapshot: snapshot)
         }
@@ -343,7 +348,7 @@ final class AppStore: ObservableObject {
             campusStatus = "完美校园验证码已发送"
         } catch {
             pendingCampusLogin = nil
-            campusStatus = error.localizedDescription
+            campusStatus = Self.campusMessage(error)
         }
     }
 
@@ -376,7 +381,7 @@ final class AppStore: ObservableObject {
             campusStatus = "完美校园登录成功"
             await refreshCampusCard()
         } catch {
-            campusStatus = error.localizedDescription
+            campusStatus = Self.campusMessage(error)
         }
     }
 
@@ -399,8 +404,35 @@ final class AppStore: ObservableObject {
                 campusLoggedIn = false
                 secureStore.remove("perfect-campus.session")
             }
-            campusStatus = error.localizedDescription
+            campusStatus = Self.campusMessage(error)
         }
+    }
+
+    /// 把底层错误翻译成中文提示；解析失败时附带内容摘要，避免把英文系统错误直接展示给用户。
+    static func campusMessage(_ error: Error) -> String {
+        NSLog("[Campus] %@", String(describing: error))
+        if let campus = error as? PerfectCampusError {
+            return campus.localizedDescription
+        }
+        if let urlError = error as? URLError {
+            switch urlError.code {
+            case .notConnectedToInternet, .networkConnectionLost:
+                return "网络连接不可用，请检查网络后重试"
+            case .timedOut:
+                return "校园卡服务响应超时，请稍后重试"
+            case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed:
+                return "无法连接校园卡服务，请确认网络或 VPN 后重试"
+            case .secureConnectionFailed, .serverCertificateUntrusted:
+                return "HTTPS 握手失败，请确认系统时间或代理设置"
+            default:
+                return "网络请求失败（\(urlError.code.rawValue)），请稍后重试"
+            }
+        }
+        let nsError = error as NSError
+        if nsError.domain == NSCocoaErrorDomain {
+            return "校园卡服务返回的内容无法解析，可能被校园网或 VPN 拦截，请稍后重试"
+        }
+        return "校园卡服务暂不可用，请稍后重试"
     }
 
     private static func isUnauthorized(_ error: Error) -> Bool {

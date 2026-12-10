@@ -644,6 +644,8 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
               }
               return map;
             })(),
+            // 当前学期的结构化课表（weekIndexes/weekday/startUnit），优先于 scheduleText 文本行。
+            activities: (courseData?.studentTableVms?.[0]?.activities || []),
             lessons: data.lessons.map(lesson => ({
               course: {
                 nameZh: lesson.course?.nameZh || '',

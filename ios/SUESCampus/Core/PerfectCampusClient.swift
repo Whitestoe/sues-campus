@@ -239,7 +239,12 @@ struct PerfectCampusClient {
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw PerfectCampusError.failed("完美校园服务暂不可用")
         }
-        return try JSONSerialization.jsonObject(with: data)
+        do {
+            return try JSONSerialization.jsonObject(with: data)
+        } catch {
+            Self.logBody(data, where: "postJSON \(url.path)")
+            throw PerfectCampusError.invalidResponse
+        }
     }
 
     private func cardRequest(
@@ -409,10 +414,18 @@ struct PerfectCampusClient {
     }
 
     private func jsonObject(_ data: Data) throws -> [String: Any] {
-        guard let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
+        guard let raw = try? JSONSerialization.jsonObject(with: data),
+              let object = raw as? [String: Any] else {
+            Self.logBody(data, where: "jsonObject")
             throw PerfectCampusError.invalidResponse
         }
         return object
+    }
+
+    /// 解析失败时把响应前 160 字符写进系统日志（不展示在界面），便于定位是否被拦截。
+    private static func logBody(_ data: Data, where context: String) {
+        let text = String(data: data.prefix(400), encoding: .utf8) ?? "<non-utf8 \(data.count)B>"
+        NSLog("[PerfectCampus] %@ parse failed: %@", context, String(text.prefix(160)))
     }
 
     private func formEncode(_ value: String) -> String {
