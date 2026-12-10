@@ -2,6 +2,12 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.2.7] - 2026-12-10
+
+### Functional parity with Android
+
+- Timetable course blocks now use a five-color palette keyed by a hash of the course name (same rule as Android `CourseVisuals.kt`), so a course keeps its color in the grid and detail sheet
+
 ## [iOS 0.2.6] - 2026-12-10
 
 ### Functional parity with Android
