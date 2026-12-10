@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 struct HomeView: View {
@@ -168,29 +169,11 @@ struct HomeView: View {
         } else {
             base = GeneratedDesignTokens.Widget.heightDefault
         }
-        let extra: CGFloat
-        switch dynamicTypeSize {
-        case .xSmall, .small, .medium, .large:
-            extra = 0
-        case .xLarge:
-            extra = 8
-        case .xxLarge:
-            extra = 16
-        case .xxxLarge:
-            extra = 24
-        case .accessibility1:
-            extra = 32
-        case .accessibility2:
-            extra = 40
-        case .accessibility3:
-            extra = 48
-        case .accessibility4:
-            extra = 56
-        case .accessibility5:
-            extra = 64
-        @unknown default:
-            extra = 16
-        }
+        // Android `heightForContentWidth`：baseHeight + (fontScale - 1) * 120.dp。
+        // iOS 用系统正文字号换算等价 fontScale，保证大字体下卡片跟着长高而不是裁切文字。
+        let bodySize = UIFontMetrics(forTextStyle: .body).scaledValue(for: 17)
+        let fontScale = max(1, bodySize / 17)
+        let extra = (fontScale - 1) * 120
         return base + extra
     }
 
