@@ -10,6 +10,9 @@ struct QuickLinksView: View {
     @State private var dragging: QuickLink?
     @State private var pendingVpnLink: QuickLink?
     @State private var checkingLinkId: UUID?
+    @State private var vpnWaitTask: Task<Void, Never>?
+    @State private var vpnHint: String?
+    @Environment(\.scenePhase) private var scenePhase
 
     private let columns = Array(
         repeating: GridItem(.flexible(), spacing: 10),
@@ -94,6 +97,17 @@ struct QuickLinksView: View {
                     }
                 }
 
+                if let vpnHint {
+                    Text(vpnHint)
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.warning)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(10)
+                        .background(AppTheme.warning.opacity(0.12))
+                        .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.card))
+                        .onTapGesture { self.vpnHint = nil }
+                }
+
                 if links.items.isEmpty {
                     EmptyHint(text: "还没有网站，点击加号添加。")
                 }
@@ -141,16 +155,75 @@ struct QuickLinksView: View {
             )
         ) {
             Button("取消", role: .cancel) {
+                vpnWaitTask?.cancel()
                 pendingVpnLink = nil
+            }
+            Button("打开奇安信 VPN") {
+                openQaxVpn()
+            }
+            Button("重新检测") {
+                startVpnWait()
             }
             Button("仍要打开") {
                 if let link = pendingVpnLink {
                     openWebsite(link)
                 }
+                vpnWaitTask?.cancel()
                 pendingVpnLink = nil
             }
         } message: {
-            Text("当前未检测到校园网直连。iOS 不允许本 App 自动连接或检测奇安信 VPN，请先在奇安信 VPN 官方 App 中完成连接，再返回打开网站。")
+            Text("当前未检测到校园网直连。iOS 不允许本 App 自动连接奇安信 VPN：请先连接 VPN，回到本页会自动重试；30 秒内未就绪会再次提示。")
+        }
+        .onChange(of: scenePhase) { _, phase in
+            // 对齐 Android `awaitVpnThenOpen`：从 VPN App 回到本页时自动重试。
+            if phase == .active, pendingVpnLink != nil {
+                startVpnWait()
+            }
+        }
+        .onDisappear {
+            vpnWaitTask?.cancel()
+        }
+    }
+
+    /// 弹窗出现后每 3 秒探测一次，最多等 30 秒；连上即自动打开，超时给提示。
+    private func startVpnWait() {
+        vpnWaitTask?.cancel()
+        vpnWaitTask = Task {
+            let deadline = Date().addingTimeInterval(30)
+            while !Task.isCancelled, Date() < deadline {
+                try? await Task.sleep(nanoseconds: 3_000_000_000)
+                if Task.isCancelled { return }
+                if await CampusNetworkProbe.isAvailable() {
+                    await MainActor.run {
+                        if let link = pendingVpnLink { openWebsite(link) }
+                        pendingVpnLink = nil
+                    }
+                    return
+                }
+            }
+            if !Task.isCancelled {
+                await MainActor.run {
+                    vpnHint = "等待 30 秒仍未检测到校园网直连。请确认奇安信 VPN 已连接校园节点后重试。"
+                }
+            }
+        }
+    }
+
+    /// 尝试用官方 App 的 scheme 拉起奇安信 VPN；全部失败时给安装提示。
+    private func openQaxVpn() {
+        vpnHint = nil
+        tryOpenScheme(["qaxvpn://", "qax://", "qaxsecure://"])
+    }
+
+    private func tryOpenScheme(_ candidates: [String]) {
+        guard let raw = candidates.first, let url = URL(string: raw) else {
+            vpnHint = "未检测到奇安信 VPN App；请先在 App Store 安装并连接，再返回本页。"
+            return
+        }
+        UIApplication.shared.open(url, options: [:]) { opened in
+            if !opened {
+                tryOpenScheme(Array(candidates.dropFirst()))
+            }
         }
     }
 
@@ -167,6 +240,7 @@ struct QuickLinksView: View {
                         openWebsite(item)
                     } else {
                         pendingVpnLink = item
+                        startVpnWait()
                     }
                 }
             }

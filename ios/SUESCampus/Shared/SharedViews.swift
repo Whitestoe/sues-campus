@@ -246,6 +246,22 @@ enum Formatters {
         return formatter
     }()
 
+    /// 完整日期，用于「最近同步于」这类需要年份的场景。
+    static let fullDateTime: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        return formatter
+    }()
+
+    /// 带年份的解析器，兼容接口返回的 `2026-12-01 12:30` 与 `2026/12/01 12:30`。
+    static let day: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "zh_CN")
+        formatter.dateFormat = "yyyy-MM-dd HH:mm"
+        return formatter
+    }()
+
     static func relative(_ date: Date?, pastLabel: String = "已结束") -> String {        guard let date else { return "时间待确认" }
         let seconds = Int(date.timeIntervalSinceNow)
         if seconds <= 0 { return pastLabel }

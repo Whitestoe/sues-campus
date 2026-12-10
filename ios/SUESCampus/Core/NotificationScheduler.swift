@@ -42,6 +42,18 @@ enum NotificationScheduler {
         return [.authorized, .provisional, .ephemeral].contains(status)
     }
 
+    /// 与工具箱的分项开关共用 key；默认开启，未写过值时按 true 处理。
+    enum Key {
+        static let course = "notify.course"
+        static let exam = "notify.exam"
+        static let learning = "notify.learning"
+        static let laundry = "notify.laundry"
+    }
+
+    static func isEnabled(_ key: String) -> Bool {
+        UserDefaults.standard.object(forKey: key) as? Bool ?? true
+    }
+
     static func schedule(snapshot: AppSnapshot) async {
         guard await authorizationGranted() else {
             // 权限被拒绝或撤销后，旧请求不会消失；留着会让用户重新授权时
@@ -52,7 +64,7 @@ enum NotificationScheduler {
         let center = UNUserNotificationCenter.current()
 
         var requests: [UNNotificationRequest] = []
-        if let (course, start) = snapshot.nextCourse() {
+        if isEnabled(Key.course), let (course, start) = snapshot.nextCourse() {
             let fireDate = start.addingTimeInterval(-15 * 60)
             if fireDate > Date() {
                 requests.append(request(
@@ -63,30 +75,36 @@ enum NotificationScheduler {
                 ))
             }
         }
-        for exam in snapshot.exams.filter({ $0.startAt > Date() }).prefix(3) {
-            let fireDate = exam.startAt.addingTimeInterval(-2 * 60 * 60)
-            if fireDate > Date() {
-                requests.append(request(
-                    id: "exam-\(exam.id.uuidString)",
-                    title: "考试还有 2 小时",
-                    body: "\(exam.course) · \(exam.location)",
-                    fireDate: fireDate
-                ))
+        if isEnabled(Key.exam) {
+            for exam in snapshot.exams.filter({ $0.startAt > Date() }).prefix(3) {
+                let fireDate = exam.startAt.addingTimeInterval(-2 * 60 * 60)
+                if fireDate > Date() {
+                    requests.append(request(
+                        id: "exam-\(exam.id.uuidString)",
+                        title: "考试还有 2 小时",
+                        body: "\(exam.course) · \(exam.location)",
+                        fireDate: fireDate
+                    ))
+                }
             }
         }
-        for task in snapshot.learning.filter(\.active).prefix(10) {
-            guard let dueAt = task.dueAt else { continue }
-            let fireDate = dueAt.addingTimeInterval(-2 * 60 * 60)
-            if fireDate > Date() {
-                requests.append(request(
-                    id: "learning-\(task.id.uuidString)",
-                    title: "\(task.kind.rawValue)提醒",
-                    body: "\(task.course) · \(task.title)",
-                    fireDate: fireDate
-                ))
+        if isEnabled(Key.learning) {
+            for task in snapshot.learning.filter(\.active).prefix(10) {
+                guard let dueAt = task.dueAt else { continue }
+                let fireDate = dueAt.addingTimeInterval(-2 * 60 * 60)
+                if fireDate > Date() {
+                    requests.append(request(
+                        id: "learning-\(task.id.uuidString)",
+                        title: "\(task.kind.rawValue)提醒",
+                        body: "\(task.course) · \(task.title)",
+                        fireDate: fireDate
+                    ))
+                }
             }
         }
-        if let order = snapshot.runningLaundry, order.estimatedEnd > Date() {
+        if isEnabled(Key.laundry),
+           let order = snapshot.runningLaundry,
+           order.estimatedEnd > Date() {
             requests.append(request(
                 id: "laundry-\(order.orderId)",
                 title: "\(order.kind.rawValue)即将结束",
