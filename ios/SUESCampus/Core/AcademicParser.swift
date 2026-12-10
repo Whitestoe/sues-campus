@@ -13,6 +13,8 @@ struct AcademicSyncResult {
     var history: [AcademicTermSnapshot] = []
     /// 教务 print-data 里的学生信息（与 Android `StudentProfile` 字段一致）。
     var student: StudentProfile?
+    /// 课程详情（key = 课程代码或课程名），与 Android `CourseCatalogEntry` 字段一致。
+    var courseDetails: [String: CourseDetail] = [:]
 }
 
 enum AcademicParserError: LocalizedError {
@@ -51,6 +53,7 @@ enum AcademicParser {
                 adminClass: string(value["adminclass"])
             )
         }
+        let details = parseCourseDetails(root)
         var courses: [CourseEntry] = []
 
         for lesson in lessons {
@@ -75,7 +78,20 @@ enum AcademicParser {
             }
         }
 
-        courses = uniqueCourses(courses)
+        courses = uniqueCourses(courses).map { entry in
+            // 课程详情来自 print-data；缺失时保持「未提供」。
+            guard let detail = details[entry.courseCode ?? ""] ?? details[entry.name] else {
+                return entry
+            }
+            var merged = entry
+            merged.courseType = detail.courseType
+            merged.examMode = detail.examMode
+            merged.openDepartment = detail.openDepartment
+            merged.teachingFormat = detail.teachingFormat
+            merged.credit = detail.credit
+            merged.totalHours = detail.totalHours
+            return merged
+        }
         guard !courses.isEmpty else { throw AcademicParserError.empty }
         return AcademicSyncResult(
             semester: semester,
@@ -149,6 +165,11 @@ enum AcademicParser {
                 let code = string(course?["code"])
                     .trimmingCharacters(in: .whitespacesAndNewlines)
                 let time = classTime(periods: "\(startUnit)-\(endUnit)节", room: room)
+                let periodInfo = activity["periodInfo"] as? [String: Any] ?? [:]
+                let courseType = string(course?["courseType"]).trimmingCharacters(in: .whitespaces)
+                let examMode = string(course?["defaultExamMode"]).trimmingCharacters(in: .whitespaces)
+                let openDepartment = string(course?["defaultOpenDepart"]).trimmingCharacters(in: .whitespaces)
+                let lessonType = string(course?["lessonType"]).trimmingCharacters(in: .whitespaces)
                 courses.append(
                     CourseEntry(
                         name: name,
@@ -160,7 +181,13 @@ enum AcademicParser {
                         weeks: weeksText(weekIndexes),
                         startTime: time.0,
                         endTime: time.1,
-                        courseCode: code.isEmpty ? nil : code
+                        courseCode: code.isEmpty ? nil : code,
+                        courseType: courseType.isEmpty ? nil : courseType,
+                        examMode: examMode.isEmpty ? nil : examMode,
+                        openDepartment: openDepartment.isEmpty ? nil : openDepartment,
+                        teachingFormat: lessonType.isEmpty ? nil : lessonType,
+                        credit: course?["credits"] == nil ? nil : number(course?["credits"]),
+                        totalHours: periodInfo["total"] == nil ? nil : number(periodInfo["total"])
                     )
                 )
             }
@@ -170,6 +197,29 @@ enum AcademicParser {
 
     /// 把 weekIndexes 折成 `1-16周` / `1-15单周` 这类文本；
     /// 不连续也不等差的周次退化为逗号列表，避免被 `occurs(inWeek:)` 误读成整段。
+    private static func parseCourseDetails(_ root: [String: Any]) -> [String: CourseDetail] {
+        guard let raw = root["courseDetails"] as? [String: Any] else { return [:] }
+        var result: [String: CourseDetail] = [:]
+        for (key, value) in raw {
+            guard let dict = value as? [String: Any] else { continue }
+            let courseType = string(dict["courseType"]).trimmingCharacters(in: .whitespaces)
+            let examMode = string(dict["examMode"]).trimmingCharacters(in: .whitespaces)
+            let openDepartment = string(dict["openDepartment"]).trimmingCharacters(in: .whitespaces)
+            let teachingFormat = string(dict["teachingFormat"]).trimmingCharacters(in: .whitespaces)
+            result[key] = CourseDetail(
+                name: string(dict["name"]),
+                code: string(dict["code"]),
+                courseType: courseType.isEmpty ? nil : courseType,
+                examMode: examMode.isEmpty ? nil : examMode,
+                openDepartment: openDepartment.isEmpty ? nil : openDepartment,
+                teachingFormat: teachingFormat.isEmpty ? nil : teachingFormat,
+                credit: dict["credit"] == nil ? nil : number(dict["credit"]),
+                totalHours: dict["totalHours"] == nil ? nil : number(dict["totalHours"])
+            )
+        }
+        return result
+    }
+
     private static func weeksText(_ values: [Int]) -> String {
         let weeks = Array(Set(values)).sorted()
         guard let first = weeks.first, let last = weeks.last else { return "" }

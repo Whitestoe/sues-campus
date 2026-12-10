@@ -362,6 +362,25 @@ private struct ScheduleCourseDetailView: View {
                     LabeledContent("节次", value: "\(course.startPeriod)-\(course.endPeriod)")
                     LabeledContent("周次", value: course.weeks.ifBlank("未提供"))
                     LabeledContent("时间", value: "\(course.startTime)-\(course.endTime)")
+                    // 与 Android `AcademicPages.kt:755-827` 课程详情一致：有值才展示。
+                    if let credit = course.credit {
+                        LabeledContent("学分", value: String(format: "%.1f", credit))
+                    }
+                    if let totalHours = course.totalHours {
+                        LabeledContent("总学时", value: String(format: "%.0f", totalHours))
+                    }
+                    if let type = course.courseType, !type.isEmpty {
+                        LabeledContent("课程类型", value: type)
+                    }
+                    if let exam = course.examMode, !exam.isEmpty {
+                        LabeledContent("考核方式", value: exam)
+                    }
+                    if let department = course.openDepartment, !department.isEmpty {
+                        LabeledContent("开课部门", value: department)
+                    }
+                    if let format = course.teachingFormat, !format.isEmpty {
+                        LabeledContent("教学形式", value: format)
+                    }
                 }
             }
             .appScreen(standalone: true)
