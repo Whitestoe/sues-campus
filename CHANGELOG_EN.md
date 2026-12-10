@@ -12,6 +12,7 @@
 - Exams page gains the "N upcoming exams" summary row
 - Schedule course blocks show the start-end time line and a single-line course name so the 58pt cell is not clipped
 - The default home layout drops the grades card (Android defaults to five widgets) and the empty state becomes the "no modules yet" guidance card
+- Quick Links gains built-in "Perfect Campus / Qi-An-Xin VPN / Ujing" entries (matching Android's built-in entries); the Ujing page gains a login-status card and a bind entry; the Chaoxing countdown refreshes every 30 seconds
 - The academic sync web view is hidden at 1×1 by default like Android's background fetch, with a "show page" toggle in the toolbar
 
 ### Notes

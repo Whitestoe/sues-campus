@@ -85,10 +85,11 @@ struct ExamsView: View {
             .sorted { $0.startAt < $1.startAt }
     }
 
+    /// 与 Android `AcademicPages.kt:614` 一致：已结束也按开始时间升序。
     private var finished: [ExamEntry] {
         allExams
             .filter { $0.startAt < Date() }
-            .sorted { $0.startAt > $1.startAt }
+            .sorted { $0.startAt < $1.startAt }
     }
 
     private var visible: [ExamEntry] {

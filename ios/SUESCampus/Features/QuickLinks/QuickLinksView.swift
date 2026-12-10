@@ -3,6 +3,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct QuickLinksView: View {
+    @EnvironmentObject private var store: AppStore
     @StateObject private var links = QuickLinkStore.shared
     @State private var editing = false
     @State private var showingAdd = false
@@ -18,6 +19,20 @@ struct QuickLinksView: View {
         repeating: GridItem(.flexible(), spacing: 10),
         count: 3
     )
+
+    private struct BuiltinEntry {
+        let name: String
+        let symbol: String
+        let page: AppPage
+    }
+
+    private var builtinEntries: [BuiltinEntry] {
+        [
+            BuiltinEntry(name: "完美校园", symbol: "完", page: .campusCard),
+            BuiltinEntry(name: "奇安信VPN", symbol: "V", page: .account),
+            BuiltinEntry(name: "U净", symbol: "U", page: .ujing)
+        ]
+    }
 
     var body: some View {
         ScrollView {
@@ -46,6 +61,31 @@ struct QuickLinksView: View {
                 }
 
                 LazyVGrid(columns: columns, spacing: 10) {
+                    // 与 Android `WebShortcutsPage.kt:203-226` 一致：内置「完美校园 / 奇安信 VPN / U净」三个入口，
+                    // 点击跳到 App 内的对应页面，而不是外链网页。
+                    ForEach(builtinEntries, id: \.name) { entry in
+                        Button {
+                            store.navigate(entry.page)
+                        } label: {
+                            VStack(spacing: 8) {
+                                Text(entry.symbol)
+                                    .font(.title3.weight(.bold))
+                                    .foregroundStyle(AppTheme.accent)
+                                    .frame(width: 44, height: 44)
+                                    .background(AppTheme.accent.opacity(0.12))
+                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                                Text(entry.name)
+                                    .font(.caption)
+                                    .foregroundStyle(AppTheme.textPrimary)
+                                    .lineLimit(1)
+                            }
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 10)
+                            .background(AppTheme.surface)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+                        .buttonStyle(.plain)
+                    }
                     ForEach(links.items) { item in
                         QuickLinkTile(
                             item: item,
