@@ -2,6 +2,12 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.2.8] - 2026-12-10
+
+### Functional parity with Android
+
+- The Chaoxing status card shows the last fetch time (matching Android's fetch-time row) and clears it on sign-out
+
 ## [iOS 0.2.7] - 2026-12-10
 
 ### Functional parity with Android

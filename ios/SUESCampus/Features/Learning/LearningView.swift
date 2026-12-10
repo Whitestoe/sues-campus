@@ -24,9 +24,13 @@ struct LearningView: View {
                     Text(store.learningLoggedIn ? "独立网页会话已连接" : "尚未登录学习通")
                         .font(.caption)
                         .foregroundStyle(store.learningLoggedIn ? AppTheme.success : AppTheme.warning)
-                    Text("独立会话，不保存密码；下拉刷新。")
-                        .font(.caption2)
-                        .foregroundStyle(AppTheme.textSecondary)
+                    Text(
+                        store.learningStatus.isEmpty
+                            ? "独立会话，不保存密码；下拉刷新。"
+                            : "\(store.learningStatus)\(store.learningUpdatedAt.map { " · 抓取于 \(Formatters.dateTime.string(from: $0))" } ?? "")"
+                    )
+                    .font(.caption2)
+                    .foregroundStyle(AppTheme.textSecondary)
                     if !store.learningLoggedIn {
                         Button("前往账户页登录") {
                             store.navigate(.account)
