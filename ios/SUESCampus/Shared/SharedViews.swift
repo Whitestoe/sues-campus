@@ -119,7 +119,8 @@ struct MetricText: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value)
-                .font(.system(size: wide ? wideSize : compactSize, weight: .semibold, design: .serif))
+                // Android 主数值未设置 fontFamily，两端统一使用系统字体
+                .font(.system(size: wide ? wideSize : compactSize, weight: .semibold))
                 .monospacedDigit()
                 .foregroundStyle(color ?? AppTheme.textPrimary)
                 .lineLimit(DesignTokens.Typography.maxLinesPrimaryValue)

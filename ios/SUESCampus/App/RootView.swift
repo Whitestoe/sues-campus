@@ -7,7 +7,10 @@ struct RootView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let expanded = proxy.size.width >= 700
+            let expanded = proxy.size.width >= GeneratedDesignTokens.Layout.sidebarBreakpoint
+            let sidebarWidth = GeneratedDesignTokens.Layout.sidebarWidth(
+                screenWidth: proxy.size.width
+            )
             let editingHome = store.page == .home && store.homeEditing
             ZStack(alignment: .leading) {
                 AppearanceBackgroundView()
@@ -15,8 +18,9 @@ struct RootView: View {
                 if expanded && !editingHome {
                     HStack(spacing: 0) {
                         SidebarView()
-                            // v1.3：常驻侧栏 240 -> 208pt，主内容区获得更多空间
-                            .frame(width: DesignTokens.Layout.sidebarPersistentPt)
+                            // 与 Android SuesDesignTokens.Space.sidebarWidth 同源，
+                            // 宽度随屏宽 128/136/144/152pt 四档变化
+                            .frame(width: sidebarWidth)
                         VStack(spacing: 0) {
                             topBar(showMenu: false)
                             pageContent
@@ -40,10 +44,8 @@ struct RootView: View {
                             .transition(.opacity)
 
                         SidebarView()
-                            // v1.3：浮层由 278/0.78 屏宽收敛到 <=216pt 且 <=0.68 屏宽
-                            .frame(width: DesignTokens.Layout.sidebarOverlayWidth(
-                                totalWidth: proxy.size.width
-                            ))
+                            // 抽屉宽度与常驻侧栏同源，避免中文标签被裁切
+                            .frame(width: sidebarWidth)
                             .transition(reduceMotion ? .opacity : .move(edge: .leading))
                             .zIndex(2)
                     }
@@ -79,9 +81,12 @@ struct RootView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(store.page.title)
-                    .font(.title3.weight(.semibold))
+                    .font(.system(
+                        size: GeneratedDesignTokens.Typography.topBarTitle,
+                        weight: .semibold
+                    ))
                 Text("SUES 校园通")
-                    .font(.caption)
+                    .font(.system(size: GeneratedDesignTokens.Typography.topBarSubtitle))
                     .foregroundStyle(AppTheme.textSecondary)
             }
 
@@ -94,6 +99,30 @@ struct RootView: View {
                     .padding(.horizontal, 9)
                     .padding(.vertical, 5)
                     .background(AppTheme.gold.opacity(0.12), in: Capsule())
+            }
+
+            // 顶栏「布局」入口与 Android TopAppBar 一致：首页右上角进入编辑态
+            if store.page == .home && !store.homeEditing {
+                Button("布局") {
+                    withAnimation(
+                        reduceMotion
+                            ? nil
+                            : .timingCurve(
+                                0.2, 0, 0, 1,
+                                duration: DesignTokens.Motion.standard
+                            )
+                    ) {
+                        store.homeEditing = true
+                    }
+                }
+                .font(.system(
+                    size: GeneratedDesignTokens.Typography.topBarAction,
+                    weight: .semibold
+                ))
+                .foregroundStyle(AppTheme.accent)
+                .padding(.horizontal, 12)
+                .frame(height: DesignTokens.Touch.minTarget)
+                .background(AppTheme.accent.opacity(0.12), in: Capsule())
             }
 
             if store.page != .home || !store.homeEditing {
@@ -181,73 +210,48 @@ struct RootView: View {
 
 private struct SidebarView: View {
     @EnvironmentObject private var store: AppStore
+    @Environment(\.colorScheme) private var colorScheme
+
+    /// 与 Android AppearancePalette.primaryContainer 一致：
+    /// 浅色用 14% 强调色叠底，深色用 22%，保证选中行在两种主题下都够显眼。
+    private var selectedFill: Color {
+        AppTheme.accent.opacity(colorScheme == .dark ? 0.22 : 0.14)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: 10) {
-                Rectangle()
+            // 侧栏头部：3x18 强调条 + 20pt 标题 + 11pt 副标题，对齐 Android 侧栏头部
+            HStack(spacing: 7) {
+                RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.accentBar)
                     .fill(AppTheme.accent)
-                    .frame(width: 3, height: 24)
-                    .clipShape(Capsule())
+                    .frame(width: 3, height: 18)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("SUES")
-                        .font(.title3.weight(.bold))
+                        .font(.system(
+                            size: GeneratedDesignTokens.Typography.sidebarHeaderTitle,
+                            weight: .bold
+                        ))
                     Text("校园速查")
-                        .font(.caption2)
+                        .font(.system(size: GeneratedDesignTokens.Typography.sidebarHeaderSubtitle))
                         .foregroundStyle(AppTheme.textTertiary)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 20)
-            .padding(.bottom, 22)
+            .padding(.horizontal, GeneratedDesignTokens.Layout.sidebarHeaderPadding)
+            .padding(.top, GeneratedDesignTokens.Layout.sidebarHeaderPadding)
+            .padding(.bottom, 12)
 
             Rectangle().fill(AppTheme.divider).frame(height: 1)
 
             ScrollView {
-                VStack(spacing: 6) {
+                VStack(spacing: GeneratedDesignTokens.Layout.sidebarItemSpacing) {
                     ForEach(AppPage.allCases) { item in
-                        Button {
-                            store.navigate(item)
-                        } label: {
-                            HStack(spacing: 11) {
-                                Rectangle()
-                                    .fill(item == store.page ? AppTheme.accent : .clear)
-                                    .frame(width: 3, height: 18)
-                                    .clipShape(Capsule())
-                                Image(systemName: item.icon)
-                                    .frame(width: 20)
-                                Text(item.title)
-                                    .font(.subheadline.weight(item == store.page ? .semibold : .regular))
-                                Spacer()
-                            }
-                            .foregroundStyle(item == store.page ? AppTheme.accent : AppTheme.textSecondary)
-                            .padding(.horizontal, 12)
-                            .frame(height: DesignTokens.Touch.minTarget)
-                            .background(
-                                item == store.page
-                                    ? AppTheme.accent.opacity(DesignTokens.Opacity.stateSelected)
-                                    : .clear,
-                                in: RoundedRectangle(cornerRadius: DesignTokens.Radius.sidebarItem)
-                            )
-                            .overlay {
-                                if item == store.page {
-                                    RoundedRectangle(
-                                        cornerRadius: DesignTokens.Radius.sidebarItem
-                                    )
-                                        .stroke(AppTheme.accent.opacity(0.35), lineWidth: 1)
-                                }
-                            }
-                        }
-                        .buttonStyle(.plain)
+                        sidebarRow(item)
                     }
                 }
-                .padding(12)
+                .padding(.horizontal, GeneratedDesignTokens.Layout.sidebarListPadding)
+                .padding(.top, 16)
+                .padding(.bottom, 8)
             }
-
-            Text("iOS 免费签名版\n核心查询与提醒")
-                .font(.caption2)
-                .foregroundStyle(AppTheme.textTertiary)
-                .padding(20)
         }
         .frame(maxHeight: .infinity)
         .background(
@@ -264,5 +268,44 @@ private struct SidebarView: View {
                 .frame(width: 1)
                 .ignoresSafeArea()
         }
+    }
+
+    /// 单行导航项：3x18 强调条 + 13pt 文字，选中 = 强调色浅底 + 45% 强调色描边。
+    /// 与 Android MainActivity 侧栏项（44dp 高、12dp 圆角、13sp）保持一致。
+    private func sidebarRow(_ item: AppPage) -> some View {
+        let selected = item == store.page
+        return Button {
+            store.navigate(item)
+        } label: {
+            HStack(spacing: 12) {
+                RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.accentBar)
+                    .fill(selected ? AppTheme.accent : Color.clear)
+                    .frame(width: 3, height: 18)
+                Text(item.title)
+                    .font(.system(
+                        size: GeneratedDesignTokens.Typography.sidebarItem,
+                        weight: selected ? .semibold : .regular
+                    ))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.9)
+                Spacer(minLength: 0)
+            }
+            .foregroundStyle(selected ? AppTheme.textPrimary : AppTheme.textSecondary)
+            .padding(.horizontal, 12)
+            .frame(height: GeneratedDesignTokens.Touch.minTarget)
+            .contentShape(Rectangle())
+            .background(
+                selected ? selectedFill : Color.clear,
+                in: RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.sidebarItem)
+            )
+            .overlay {
+                if selected {
+                    RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.sidebarItem)
+                        .stroke(AppTheme.accent.opacity(0.45), lineWidth: 1)
+                }
+            }
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

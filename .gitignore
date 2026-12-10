@@ -48,7 +48,8 @@ CLAUDE.md
 AGENT_HANDOFF.md
 .agents/
 .codex/
-tools/
+tools/*
+!tools/generate-design-tokens.ps1
 .tools/
 
 # Internal design, handoff, promotion, and deployment-only materials

@@ -12,40 +12,13 @@ struct HomeView: View {
 
     var body: some View {
         GeometryReader { proxy in
-            let columns = adaptiveColumns(for: proxy.size.width)
-            let pagePadding = DesignTokens.Space.pagePadding(width: proxy.size.width)
+            // 与 Android HomeScreen 对齐：页边距固定 16，栅格间距 12，列数走共享断点
+            let pagePadding = GeneratedDesignTokens.Widget.screenPadding
             let contentWidth = max(0, proxy.size.width - pagePadding * 2)
+            let columns = GeneratedDesignTokens.Layout.homeColumns(contentWidth: contentWidth)
             let cardHeight = widgetCardHeight(contentWidth: contentWidth, columns: columns)
             ScrollView {
-                VStack(spacing: 12) {
-                HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("即时信息")
-                            .font(.title2.weight(.bold))
-                        Text("第 \(store.snapshot.currentWeek) 周 · 下拉刷新校园卡和 U净")
-                            .font(.caption)
-                            .foregroundStyle(AppTheme.textSecondary)
-                    }
-                    Spacer()
-                    if !store.homeEditing {
-                        Button("布局") {
-                            withAnimation(
-                                reduceMotion
-                                    ? nil
-                                    : .timingCurve(
-                                        0.2, 0, 0, 1,
-                                        duration: DesignTokens.Motion.standard
-                                    )
-                            ) {
-                                store.homeEditing = true
-                            }
-                        }
-                        .font(.caption.weight(.semibold))
-                        .buttonStyle(.bordered)
-                        .tint(AppTheme.accent)
-                    }
-                }
-
+                VStack(spacing: GeneratedDesignTokens.Space.gridGap) {
                 if store.isDemoData {
                     HStack(spacing: 8) {
                         Image(systemName: "sparkles")
@@ -59,7 +32,7 @@ struct HomeView: View {
                 }
 
                 ForEach(Array(widgetRows(columns: columns).enumerated()), id: \.offset) { _, row in
-                    HStack(spacing: 12) {
+                    HStack(spacing: GeneratedDesignTokens.Space.gridGap) {
                         ForEach(row) { widget in
                             widgetCell(widget, height: cardHeight)
                                 .frame(maxWidth: .infinity)
@@ -99,7 +72,8 @@ struct HomeView: View {
                 }
 
             }
-            .padding(pagePadding)
+            .padding(.horizontal, pagePadding)
+            .padding(.top, 12)
             .padding(.bottom, 24)
             }
             .refreshable {
@@ -168,26 +142,21 @@ struct HomeView: View {
         }
     }
 
-    private func adaptiveColumns(for width: CGFloat) -> Int {
-        if width >= 840 { return 4 }
-        if width >= 600 { return 3 }
-        return 2
-    }
-
     /// 按最窄单元格和系统字号计算统一高度，避免窄屏或大字体裁切截止时间。
+    /// 基准高度来自 shared/design-tokens.json（Android HomeWidgetTokens 同一份）。
     private func widgetCardHeight(contentWidth: CGFloat, columns: Int) -> CGFloat {
-        let gap: CGFloat = 12
+        let gap = GeneratedDesignTokens.Space.gridGap
         let cellWidth = max(
             0,
             (contentWidth - gap * CGFloat(columns - 1)) / CGFloat(columns)
         )
         let base: CGFloat
-        if cellWidth < 150 {
-            base = 224
-        } else if cellWidth < 190 {
-            base = 212
+        if cellWidth < GeneratedDesignTokens.Widget.heightCompactMax {
+            base = GeneratedDesignTokens.Widget.heightCompact
+        } else if cellWidth < GeneratedDesignTokens.Widget.heightMediumMax {
+            base = GeneratedDesignTokens.Widget.heightMedium
         } else {
-            base = 196
+            base = GeneratedDesignTokens.Widget.heightDefault
         }
         let extra: CGFloat
         switch dynamicTypeSize {
