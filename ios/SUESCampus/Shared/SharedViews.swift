@@ -195,6 +195,26 @@ struct EmptyHint: View {
     }
 }
 
+/// 对齐 Android `WidgetParts.TimeAnchorChip`：时间锚点用小 chip 承载，
+/// 与正文拉开层级；Android 是 11/12sp 文本 + chip 圆角 + PlaceholderIdleFill 底色。
+struct WidgetChip: View {
+    let text: String
+    var color: Color = AppTheme.accent
+
+    var body: some View {
+        Text(text)
+            .font(.system(size: GeneratedDesignTokens.Typography.widgetTertiary))
+            .foregroundStyle(color)
+            .lineLimit(2)
+            .padding(.horizontal, 8)
+            .padding(.vertical, 4)
+            .background(
+                AppTheme.widgetOverlay,
+                in: RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.chip)
+            )
+    }
+}
+
 struct PageHeader: View {
     let title: String
     let subtitle: String
@@ -226,8 +246,7 @@ enum Formatters {
         return formatter
     }()
 
-    static func relative(_ date: Date?, pastLabel: String = "已结束") -> String {
-        guard let date else { return "时间待确认" }
+    static func relative(_ date: Date?, pastLabel: String = "已结束") -> String {        guard let date else { return "时间待确认" }
         let seconds = Int(date.timeIntervalSinceNow)
         if seconds <= 0 { return pastLabel }
         let days = seconds / 86_400
@@ -236,6 +255,23 @@ enum Formatters {
         if days > 0 { return "\(days)天\(hours)小时后" }
         if hours > 0 { return "\(hours)小时\(minutes)分钟后" }
         return "\(minutes)分钟后"
+    }
+
+    /// 对齐 Android `remainingTimeLabel`：徽标里的「剩余 N天M小时」。
+    static func remainingBadge(
+        _ date: Date?,
+        now: Date,
+        pastLabel: String = "已结束"
+    ) -> String {
+        guard let date else { return "时间待确认" }
+        let seconds = Int(date.timeIntervalSince(now))
+        if seconds <= 0 { return pastLabel }
+        let days = seconds / 86_400
+        let hours = seconds % 86_400 / 3_600
+        let minutes = seconds % 3_600 / 60
+        if days > 0 { return "剩余 \(days)天\(hours)小时" }
+        if hours > 0 { return "剩余 \(hours)小时\(minutes)分钟" }
+        return "剩余 \(minutes)分钟"
     }
 
     static func countdownParts(

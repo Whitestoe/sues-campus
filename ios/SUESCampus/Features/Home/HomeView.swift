@@ -344,11 +344,35 @@ struct WidgetContentView: View {
             : String(format: "%.3f", store.snapshot.gpa)
     }
 
+    /// 对齐 Android `HomeWidgetSelectors.courseTimeLabel` 的时间锚点：
+    /// 「今天 · 08:15–09:00」，相对日期 + 起止时间。
+    private func courseAnchor(_ course: CourseEntry, start: Date) -> String {
+        let calendar = Calendar.current
+        let day: String
+        if calendar.isDate(start, inSameDayAs: now) {
+            day = "今天"
+        } else if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now),
+                  calendar.isDate(start, inSameDayAs: tomorrow) {
+            day = "明天"
+        } else {
+            day = start.formatted(
+                .dateTime.month().day().locale(Locale(identifier: "zh_CN"))
+            )
+        }
+        return "\(day) · \(course.startTime)–\(course.endTime)"
+    }
+
     var body: some View {
         switch widget {
-        case .nextClassCompact:
-            SectionCard(title: widget.title, badge: "近期") {
-                if let (course, start) = store.snapshot.nextCourse(after: now) {
+        case .nextClassCompact:            let next = store.snapshot.nextCourse(after: now)
+            SectionCard(
+                title: widget.title,
+                badge: next.map {
+                    Formatters.remainingBadge($0.1, now: now, pastLabel: "上课中")
+                } ?? "近期",
+                badgeColor: AppTheme.warning
+            ) {
+                if let (course, start) = next {
                     let countdown = Formatters.countdownParts(
                         start,
                         now: now,
@@ -364,17 +388,27 @@ struct WidgetContentView: View {
                         .font(.callout.weight(.semibold))
                         .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(2)
-                    Text("\(course.room) · \(course.startTime)–\(course.endTime)")
-                        .font(.caption)
-                        .foregroundStyle(accent)
-                        .lineLimit(1)
+                    WidgetChip(text: courseAnchor(course, start: start))
+                    if !course.room.isEmpty {
+                        Text("教室 \(course.room)")
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .lineLimit(2)
+                    }
                 } else {
                     EmptyHint(text: "近期没有课程安排")
                 }
             }
         case .nextClassWide:
-            SectionCard(title: widget.title, badge: "近期") {
-                if let (course, start) = store.snapshot.nextCourse(after: now) {
+            let next = store.snapshot.nextCourse(after: now)
+            SectionCard(
+                title: widget.title,
+                badge: next.map {
+                    Formatters.remainingBadge($0.1, now: now, pastLabel: "上课中")
+                } ?? "近期",
+                badgeColor: AppTheme.warning
+            ) {
+                if let (course, start) = next {
                     let countdown = Formatters.countdownParts(
                         start,
                         now: now,
@@ -395,8 +429,10 @@ struct WidgetContentView: View {
                                 Text(course.name)
                                     .font(.caption.weight(.semibold))
                                     .lineLimit(2)
-                                Label(course.startTime, systemImage: "clock")
-                                Label(course.room, systemImage: "mappin.and.ellipse")
+                                WidgetChip(text: courseAnchor(course, start: start))
+                                if !course.room.isEmpty {
+                                    Text("教室 \(course.room)")
+                                }
                                 Text(course.teacher)
                             }
                             .font(.caption)
