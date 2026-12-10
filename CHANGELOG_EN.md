@@ -2,6 +2,20 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.2.2] - 2026-12-10
+
+### Design parity with Android
+
+- Added shared design tokens in `shared/design-tokens.json`, generating both Swift and Kotlin constants via `tools/generate-design-tokens.ps1`
+- Sidebar now matches Android: grouped rows, 13pt text, 44pt row height, 840pt breakpoint, no icon column or duplicate version footer
+- Home grid no longer stretches the last rows; wide cards use a 60/40 top-aligned split; all 12 widgets were re-aligned with the Android widget sources
+- Academic sync gained the WebKit viewport fix, cancel semantics, a 45s heartbeat watchdog, partial-success saves, and a campus-network probe
+- Electricity and delivery widgets are intentionally out of scope for iOS
+
+### Notes
+
+- Android-only system integrations (automatic VPN, notification listening) remain removed on iOS, with guidance to use the official apps
+
 ## [1.2.2] - 2026-12-09
 
 <!-- android-release-notes:start -->

@@ -2,6 +2,20 @@
 
 **简体中文** | [English](CHANGELOG_EN.md)
 
+## [iOS 0.2.2] - 2026-12-10
+
+### 设计一致性（与 Android 对齐）
+
+- 新增共享设计令牌 `shared/design-tokens.json`，由 `tools/generate-design-tokens.ps1` 同时生成 Swift 与 Kotlin 常量，杜绝两端数值漂移
+- 侧栏改为与 Android 相同的分组列表：13pt 字号、44pt 行高、840pt 断点，去掉图标列与底部重复版本号
+- 首页网格修正末行拉伸导致的空隙，宽版组件改为 60/40 顶部对齐；12 个首页组件的内容结构按 Android 源码逐一对齐（下一节课、学习通、校园卡、U净、考试、成绩等）
+- 教务同步补齐 WebKit viewport 修复、取消语义、45 秒心跳 watchdog、部分成功保存与校园网探针
+- 按“iOS 不可用即不实现”原则，不再规划宿舍余电与快递组件
+
+### 说明
+
+- Android 独有的系统能力（VPN 自动连接、通知监听）在 iOS 上保持移除状态，仅提示用户在官方 App 中完成
+
 ## [1.2.2] - 2026-12-09
 
 <!-- android-release-notes:start -->
