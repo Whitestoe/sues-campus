@@ -103,6 +103,7 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     @Published var result: AcademicSyncResult?
 
     private weak var webView: WKWebView?
+    private var watchdog: DispatchWorkItem?
     private var phase: Phase = .login
     private var pollCount = 0
     private var parsedCourses: AcademicSyncResult?
@@ -155,6 +156,7 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     func cancelSync() {
         guard syncing else { return }
         syncing = false
+        disarmWatchdog()
         status = "已取消同步"
         webView?.stopLoading()
     }
@@ -183,9 +185,27 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     func startSync() {
         guard let webView else { return }
         syncing = true
+        armWatchdog()
         status = "正在打开课程表页面"
         phase = .waitingCoursePage
         webView.load(URLRequest(url: URL(string: "https://jxfw.sues.edu.cn/student/for-std/course-table")!))
+    }
+
+    /// 整轮同步的兜底超时：多学期串行 + 轮询在网络抖动/未连 VPN 时可能长时间无进展，
+    /// Android 侧依靠轮询上限失败，这里用独立看门狗保证界面一定能退出 loading。
+    private func armWatchdog(_ seconds: TimeInterval = 180) {
+        watchdog?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self, self.syncing else { return }
+            self.fail("同步超时，请确认已登录并连接 VPN 后重试")
+        }
+        watchdog = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: item)
+    }
+
+    private func disarmWatchdog() {
+        watchdog?.cancel()
+        watchdog = nil
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -419,12 +439,14 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
 
     private func complete(_ result: AcademicSyncResult) {
         syncing = false
+        disarmWatchdog()
         status = "教务信息已更新"
         self.result = result
     }
 
     private func fail(_ message: String) {
         syncing = false
+        disarmWatchdog()
         status = message
         showingError = true
     }
