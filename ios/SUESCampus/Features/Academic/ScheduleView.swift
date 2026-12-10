@@ -221,8 +221,25 @@ struct ScheduleView: View {
         }
     }
 
+    private func courseColor(_ name: String) -> Color {
+        let palette: [Color] = [
+            AppTheme.accent,
+            AppTheme.success,
+            AppTheme.warning,
+            AppTheme.gold,
+            AppTheme.danger
+        ]
+        var key = 0
+        for scalar in name.trimmingCharacters(in: .whitespaces).unicodeScalars {
+            key = (key &* 31 &+ Int(scalar.value)) & 0x7FFF_FFFF
+        }
+        return palette[key % palette.count]
+    }
+
     private func courseCell(entry: CourseEntry, position: String?) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
+        // 与 Android `CourseVisuals.kt:15-25` 一致：按课名哈希取色，同一门课在课表与详情里颜色相同。
+        let tint = courseColor(entry.name)
+        return VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .top, spacing: 2) {
                 Text(entry.name)
                     .font(.system(size: 10, weight: .semibold))
@@ -242,7 +259,7 @@ struct ScheduleView: View {
                 .minimumScaleFactor(0.8)
             Text(entry.room)
                 .font(.system(size: 8))
-                .foregroundStyle(AppTheme.accent)
+                .foregroundStyle(tint)
                 .lineLimit(1)
         }
         .foregroundStyle(AppTheme.textPrimary)
@@ -251,12 +268,12 @@ struct ScheduleView: View {
         .background(AppTheme.surface)
         .overlay {
             RoundedRectangle(cornerRadius: 8)
-                .fill(AppTheme.accent.opacity(0.12))
+                .fill(tint.opacity(0.12))
         }
         .clipShape(RoundedRectangle(cornerRadius: 8))
         .overlay {
             RoundedRectangle(cornerRadius: 8)
-                .stroke(AppTheme.accent.opacity(0.72), lineWidth: 1)
+                .stroke(tint.opacity(0.72), lineWidth: 1)
         }
         .contentShape(Rectangle())
         .onTapGesture {
