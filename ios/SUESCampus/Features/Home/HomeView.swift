@@ -382,31 +382,34 @@ struct WidgetContentView: View {
         case .nextClassWide:
             SectionCard(title: widget.title, badge: "近期") {
                 if let (course, start) = store.snapshot.nextCourse(after: now) {
-                    HStack(spacing: 12) {
-                        let countdown = Formatters.countdownParts(
-                            start,
-                            now: now,
-                            pastLabel: "上课中"
-                        )
-                        MetricText(
-                            value: countdown.value,
-                            caption: countdown.unit.isEmpty
-                                ? "上课中"
-                                : "\(countdown.unit)后开课",
-                            wide: true
-                        )
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(course.name)
-                                .font(.caption.weight(.semibold))
-                                .lineLimit(2)
-                            Label(course.startTime, systemImage: "clock")
-                            Label(course.room, systemImage: "mappin.and.ellipse")
-                            Text(course.teacher)
+                    let countdown = Formatters.countdownParts(
+                        start,
+                        now: now,
+                        pastLabel: "上课中"
+                    )
+                    WidgetWideLayout(
+                        primary: {
+                            MetricText(
+                                value: countdown.value,
+                                caption: countdown.unit.isEmpty
+                                    ? "上课中"
+                                    : "\(countdown.unit)后开课",
+                                wide: true
+                            )
+                        },
+                        secondary: {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(course.name)
+                                    .font(.caption.weight(.semibold))
+                                    .lineLimit(2)
+                                Label(course.startTime, systemImage: "clock")
+                                Label(course.room, systemImage: "mappin.and.ellipse")
+                                Text(course.teacher)
+                            }
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
                         }
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.textSecondary)
-                    }
+                    )
                 } else {
                     EmptyHint(text: "近期没有课程安排")
                 }
@@ -426,23 +429,26 @@ struct WidgetContentView: View {
             }
         case .campusCardWide:
             SectionCard(title: widget.title, badge: "近期交易") {
-                HStack {
-                    MetricText(
-                        value: money(store.snapshot.card.balance),
-                        caption: "余额 · 元",
-                        color: AppTheme.textPrimary,
-                        wide: true
-                    )
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: 5) {
-                        ForEach(store.snapshot.card.transactions.prefix(2)) { item in
-                            Text("\(item.place)  \(signed(item.amount))")
-                                .font(.caption)
-                                .foregroundStyle(item.isExpense ? AppTheme.gold : AppTheme.success)
-                                .lineLimit(1)
+                WidgetWideLayout(
+                    primary: {
+                        MetricText(
+                            value: money(store.snapshot.card.balance),
+                            caption: "余额 · 元",
+                            color: AppTheme.textPrimary,
+                            wide: true
+                        )
+                    },
+                    secondary: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            ForEach(store.snapshot.card.transactions.prefix(2)) { item in
+                                Text("\(item.place)  \(signed(item.amount))")
+                                    .font(.caption)
+                                    .foregroundStyle(item.isExpense ? AppTheme.gold : AppTheme.success)
+                                    .lineLimit(1)
+                            }
                         }
                     }
-                }
+                )
             }
         case .learningCompact:
             LearningCompactHomeWidget(now: now)
@@ -456,24 +462,27 @@ struct WidgetContentView: View {
             )
             SectionCard(title: widget.title, badge: "\(counts.total) 项") {
                 if let first = candidates.first {
-                    HStack(spacing: 12) {
-                        MetricText(
-                            value: countdown.value,
-                            caption: countdown.unit,
-                            wide: true
-                        )
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        VStack(alignment: .leading, spacing: 5) {
-                            Text(first.title).lineLimit(1)
-                            Text("作业 \(counts.homework) · 签到 \(counts.signIns)")
-                            Text("考试 \(counts.exams)")
-                            if let second = candidates.dropFirst().first {
-                                Text("随后：\(second.title)").lineLimit(1)
+                    WidgetWideLayout(
+                        primary: {
+                            MetricText(
+                                value: countdown.value,
+                                caption: countdown.unit,
+                                wide: true
+                            )
+                        },
+                        secondary: {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(first.title).lineLimit(1)
+                                Text("作业 \(counts.homework) · 签到 \(counts.signIns)")
+                                Text("考试 \(counts.exams)")
+                                if let second = candidates.dropFirst().first {
+                                    Text("随后：\(second.title)").lineLimit(1)
+                                }
                             }
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
                         }
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.textSecondary)
-                    }
+                    )
                 } else {
                     EmptyHint(text: "暂无待交作业或签到")
                 }
@@ -506,28 +515,31 @@ struct WidgetContentView: View {
         case .examWide:
             SectionCard(title: widget.title, badge: store.nextExam(now: now)?.type) {
                 if let exam = store.nextExam(now: now) {
-                    HStack {
-                        let countdown = Formatters.countdownParts(
-                            exam.startAt,
-                            now: now,
-                            pastLabel: "考试已开始"
-                        )
-                        MetricText(
-                            value: countdown.value,
-                            caption: countdown.unit.isEmpty
-                                ? "考试已开始"
-                                : "\(countdown.unit)后开考",
-                            wide: true
-                        )
-                        Spacer()
-                        VStack(alignment: .trailing, spacing: 5) {
-                            Text(exam.course).lineLimit(2)
-                            Text(Formatters.dateTime.string(from: exam.startAt))
-                            Text(exam.location)
+                    let countdown = Formatters.countdownParts(
+                        exam.startAt,
+                        now: now,
+                        pastLabel: "考试已开始"
+                    )
+                    WidgetWideLayout(
+                        primary: {
+                            MetricText(
+                                value: countdown.value,
+                                caption: countdown.unit.isEmpty
+                                    ? "考试已开始"
+                                    : "\(countdown.unit)后开考",
+                                wide: true
+                            )
+                        },
+                        secondary: {
+                            VStack(alignment: .leading, spacing: 5) {
+                                Text(exam.course).lineLimit(2)
+                                Text(Formatters.dateTime.string(from: exam.startAt))
+                                Text(exam.location)
+                            }
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
                         }
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.textSecondary)
-                    }
+                    )
                 } else {
                     EmptyHint(text: "暂无待考考试")
                 }
@@ -541,24 +553,27 @@ struct WidgetContentView: View {
             }
         case .gradesWide:
             SectionCard(title: widget.title, badge: "本学期") {
-                HStack {
-                    MetricText(
-                        value: gpaText,
-                        caption: "GPA",
-                        wide: true
-                    )
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: 5) {
-                        if let best = store.snapshot.evaluatedScores.max(by: { $0.gradePoint < $1.gradePoint }) {
-                            Text("最高 \(best.grade) · \(best.course)")
+                WidgetWideLayout(
+                    primary: {
+                        MetricText(
+                            value: gpaText,
+                            caption: "GPA",
+                            wide: true
+                        )
+                    },
+                    secondary: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            if let best = store.snapshot.evaluatedScores.max(by: { $0.gradePoint < $1.gradePoint }) {
+                                Text("最高 \(best.grade) · \(best.course)")
+                            }
+                            if let lowest = store.snapshot.evaluatedScores.min(by: { $0.gradePoint < $1.gradePoint }) {
+                                Text("最低 \(lowest.grade) · \(lowest.course)")
+                            }
                         }
-                        if let lowest = store.snapshot.evaluatedScores.min(by: { $0.gradePoint < $1.gradePoint }) {
-                            Text("最低 \(lowest.grade) · \(lowest.course)")
-                        }
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
                     }
-                    .font(.caption)
-                    .foregroundStyle(AppTheme.textSecondary)
-                }
+                )
             }
         case .ujingCompact:
             SectionCard(title: widget.title, badge: store.snapshot.runningLaundry == nil ? "最近" : "运行中") {
@@ -585,34 +600,37 @@ struct WidgetContentView: View {
             }
         case .ujingWide:
             SectionCard(title: widget.title, badge: store.snapshot.runningLaundry == nil ? "近 30 天" : "运行中") {
-                HStack {
-                    if let order = store.snapshot.runningLaundry {
-                        MetricText(
-                            value: countdown(order.estimatedEnd),
-                            caption: "\(order.kind.rawValue)剩余",
-                            color: AppTheme.success,
-                            wide: true
-                        )
-                    } else {
-                        MetricText(
-                            value: money(store.thisMonthLaundrySpend),
-                            caption: "本月花费 · 元",
-                            wide: true
-                        )
-                    }
-                    Spacer()
-                    VStack(alignment: .trailing, spacing: 5) {
+                WidgetWideLayout(
+                    primary: {
                         if let order = store.snapshot.runningLaundry {
-                            Text("\(order.storeName) · \(order.deviceNo)")
+                            MetricText(
+                                value: countdown(order.estimatedEnd),
+                                caption: "\(order.kind.rawValue)剩余",
+                                color: AppTheme.success,
+                                wide: true
+                            )
                         } else {
-                            ForEach(LaundryKind.allCases, id: \.self) { kind in
-                                Text("\(kind.rawValue) \(store.snapshot.laundry.filter { $0.kind == kind }.count) 次")
+                            MetricText(
+                                value: money(store.thisMonthLaundrySpend),
+                                caption: "本月花费 · 元",
+                                wide: true
+                            )
+                        }
+                    },
+                    secondary: {
+                        VStack(alignment: .leading, spacing: 5) {
+                            if let order = store.snapshot.runningLaundry {
+                                Text("\(order.storeName) · \(order.deviceNo)")
+                            } else {
+                                ForEach(LaundryKind.allCases, id: \.self) { kind in
+                                    Text("\(kind.rawValue) \(store.snapshot.laundry.filter { $0.kind == kind }.count) 次")
+                                }
                             }
                         }
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
                     }
-                    .font(.caption)
-                    .foregroundStyle(AppTheme.textSecondary)
-                }
+                )
             }
         }
     }
