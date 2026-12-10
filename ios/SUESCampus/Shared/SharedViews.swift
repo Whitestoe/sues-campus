@@ -146,11 +146,12 @@ struct WidgetWideLayout<Primary: View, Secondary: View>: View {
                     alignment: .leading
                 )
 
-                VStack(alignment: .leading, spacing: GeneratedDesignTokens.Space.xxs) {
+                // Android：右列 40%，列间距 GridGap / 2 = 6，不加额外左内边距，
+                // 两列共享 60/40 分界；这里补 padding 会把右列整体挤窄。
+                VStack(alignment: .leading, spacing: GeneratedDesignTokens.Space.gridGap / 2) {
                     secondary
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.leading, GeneratedDesignTokens.Space.xs)
             }
         }
     }
