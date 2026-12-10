@@ -1,6 +1,6 @@
 {
   "$schemaVersion": 1,
-  "$comment": "跨端设计令牌单一来源。Android 为基线，iOS 必须与其一致；修改后运行 tools/generate-design-tokens.ps1 重新生成 Swift/Kotlin，并用 tools/check-design-tokens.ps1 校验。单位：dp/pt 数值一致，字号为 sp/pt 数值一致。",
+  "$comment": "跨端设计令牌单一来源。Android 为基线，iOS 必须与其一致；修改后运行 tools/generate-design-tokens.ps1 重新生成 Swift/Kotlin，并用 tools/generate-design-tokens.ps1 -Check 校验。单位：dp/pt 数值一致，字号为 sp/pt 数值一致。",
   "space": {
     "xxs": 4,
     "xs": 8,
