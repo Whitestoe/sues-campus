@@ -444,36 +444,62 @@ struct WidgetContentView: View {
                 }
             }
         case .campusCardCompact:
-            SectionCard(title: widget.title, badge: store.snapshot.card.needsLogin ? "需登录" : "本月") {
+            SectionCard(
+                title: widget.title,
+                badge: store.snapshot.card.needsLogin ? "需登录" : "本月",
+                badgeColor: store.snapshot.card.needsLogin ? AppTheme.warning : AppTheme.accent
+            ) {
+                let card = store.snapshot.card
                 MetricText(
-                    value: store.snapshot.card.needsLogin ? "—" : money(store.snapshot.card.balance),
-                    caption: "余额 · 元"
+                    value: card.needsLogin ? "—" : money(card.balance),
+                    caption: card.needsLogin ? "余额 · 元（登录后更新）" : "余额 · 元"
                 )
-                if let latest = store.snapshot.card.transactions.first {
-                    Text("\(latest.place)  \(signed(latest.amount))")
-                        .font(.caption)
-                        .foregroundStyle(latest.isExpense ? AppTheme.gold : AppTheme.success)
-                        .lineLimit(1)
-                }
+                Text("本月 \(card.transactions.count) 笔交易")
+                    .font(.body)
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .lineLimit(2)
+                Text(card.needsLogin ? "登录后同步余额和交易" : "校园卡数据已同步")
+                    .font(.caption)
+                    .foregroundStyle(card.needsLogin ? AppTheme.warning : AppTheme.success)
             }
         case .campusCardWide:
-            SectionCard(title: widget.title, badge: "近期交易") {
+            SectionCard(
+                title: widget.title,
+                badge: store.snapshot.card.needsLogin ? "需登录" : "本月",
+                badgeColor: store.snapshot.card.needsLogin ? AppTheme.warning : AppTheme.accent
+            ) {
+                let card = store.snapshot.card
                 WidgetWideLayout(
                     primary: {
                         MetricText(
-                            value: money(store.snapshot.card.balance),
-                            caption: "余额 · 元",
-                            color: AppTheme.textPrimary,
+                            value: card.needsLogin ? "—" : money(card.balance),
+                            caption: card.needsLogin ? "余额 · 元（登录后更新）" : "余额 · 元",
                             wide: true
                         )
+                        Text("本月 \(card.transactions.count) 笔")
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.accent)
                     },
                     secondary: {
                         VStack(alignment: .leading, spacing: 5) {
-                            ForEach(store.snapshot.card.transactions.prefix(2)) { item in
-                                Text("\(item.place)  \(signed(item.amount))")
+                            if card.transactions.isEmpty {
+                                Text("暂无最近交易")
                                     .font(.caption)
-                                    .foregroundStyle(item.isExpense ? AppTheme.gold : AppTheme.success)
+                                    .foregroundStyle(AppTheme.textTertiary)
+                            } else {
+                                ForEach(card.transactions.prefix(2)) { item in
+                                    Text("\(item.time) \(item.place)")
+                                        .font(.caption)
+                                        .foregroundStyle(AppTheme.textPrimary)
+                                        .lineLimit(1)
+                                    Text(
+                                        "\(item.isExpense ? "支出" : "收入") "
+                                            + (item.amount.map { "\(signed($0)) 元" } ?? "金额未识别")
+                                    )
+                                    .font(.caption)
+                                    .foregroundStyle(item.isExpense ? AppTheme.warning : AppTheme.success)
                                     .lineLimit(1)
+                                }
                             }
                         }
                     }
