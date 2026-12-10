@@ -4,6 +4,7 @@ struct RootView: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some View {
         GeometryReader { proxy in
@@ -55,6 +56,13 @@ struct RootView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .foregroundStyle(AppTheme.textPrimary)
             .tint(AppTheme.accent)
+        }
+        // iOS 只保留 64 条待发提醒：每次回前台按当前数据重排，
+        // 让「最近 56 条」滚动窗口始终覆盖即将到来的课程/考试/作业。
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            let snapshot = store.snapshot
+            Task { await NotificationScheduler.schedule(snapshot: snapshot) }
         }
     }
 

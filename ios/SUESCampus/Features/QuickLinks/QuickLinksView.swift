@@ -73,7 +73,7 @@ struct QuickLinksView: View {
                                     .foregroundStyle(AppTheme.accent)
                                     .frame(width: 44, height: 44)
                                     .background(AppTheme.accent.opacity(0.12))
-                                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                                    .clipShape(RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.md))
                                 Text(entry.name)
                                     .font(.caption)
                                     .foregroundStyle(AppTheme.textPrimary)
@@ -82,7 +82,7 @@ struct QuickLinksView: View {
                             .frame(maxWidth: .infinity)
                             .padding(.vertical, 10)
                             .background(AppTheme.surface)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                            .clipShape(RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.md))
                         }
                         .buttonStyle(.plain)
                     }
@@ -152,7 +152,7 @@ struct QuickLinksView: View {
                     EmptyHint(text: "还没有网站，点击加号添加。")
                 }
             }
-            .padding(16)
+            .padding(GeneratedDesignTokens.Space.md)
         }
         .appScreen()
         .sheet(isPresented: $showingAdd) {
@@ -358,7 +358,7 @@ private struct QuickLinkTile: View {
                         )
                         .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(8)
+                    .padding(GeneratedDesignTokens.Space.xs)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .aspectRatio(0.82, contentMode: .fit)

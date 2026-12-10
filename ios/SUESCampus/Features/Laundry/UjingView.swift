@@ -106,7 +106,7 @@ struct UjingView: View {
                         EmptyHint(text: "近 30 天暂无记录")
                     }
                 }
-                .padding(16)
+                .padding(GeneratedDesignTokens.Space.md)
             }
             .appScreen()
         }

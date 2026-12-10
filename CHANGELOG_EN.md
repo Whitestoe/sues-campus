@@ -2,6 +2,29 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.3.2] - 2026-12-10
+
+### Home and appearance
+
+- Fixed the large empty gaps between home widgets: the card background now fills the whole
+  cell (matching Android `AtomicWidgetSurface`'s `fillMaxSize`); previously it only covered
+  its intrinsic content height and left the remainder as blank space between rows
+- Card shadows no longer use an iOS-only y offset (2/6/12 → 0), matching Compose's flat shadow
+- Page spacing (16/12/8/24) and corner radii (12/8/16/4) now come from design tokens,
+  reducing style drift from Android
+- The timetable's 8/10/7pt micro type is collected into `TimetableMetrics` constants
+
+### Features
+
+- Account page gained an "About" card showing version and build (it was previously impossible
+  to tell which build was installed on device)
+- Notification scheduling is capped at 56 of the 64 iOS pending-notification slots, keeping the
+  nearest reminders and re-scheduling whenever the app returns to the foreground
+
+### Notes
+
+- iOS only; Android remains the baseline and is unchanged
+
 ## [iOS 0.3.1] - 2026-12-10
 
 ### Real-device fixes

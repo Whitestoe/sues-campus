@@ -79,6 +79,14 @@ struct SectionCard<Content: View>: View {
                 ? DesignTokens.Typography.widgetPadding
                 : DesignTokens.Space.md
         )
+        // Android AtomicWidgetSurface：Box(fillMaxSize) + Column(fillMaxSize)，
+        // 卡片背景必须铺满整格；否则固定 224/212pt 的格子只画出内容高度，
+        // 剩余高度会变成行与行之间的大片空白。
+        .frame(
+            maxWidth: usesWidgetStyle ? .infinity : nil,
+            maxHeight: usesWidgetStyle ? .infinity : nil,
+            alignment: .topLeading
+        )
         .background {
             RoundedRectangle(cornerRadius: spec.cornerRadius)
                 .fill(

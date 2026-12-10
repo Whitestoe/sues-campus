@@ -1,5 +1,15 @@
 import SwiftUI
 
+/// 课表网格里的微型字号：属于表格排版，不在通用 Typography 令牌里。
+private enum TimetableMetrics {
+    /// 节次时间、星期日期、课程时间/教室
+    static let meta: CGFloat = 8
+    /// 节次序号
+    static let periodIndex: CGFloat = 10
+    /// 冲突课程角标
+    static let conflictBadge: CGFloat = 7
+}
+
 struct ScheduleView: View {
     @EnvironmentObject private var store: AppStore
     @State private var scope: CourseScheduleScope = .currentWeek
@@ -64,7 +74,7 @@ struct ScheduleView: View {
                                 ? "该学期没有课程"
                                 : (effectiveScope == .wholeSemester ? "本学期没有课程" : "本周没有课程")
                         )
-                            .padding(24)
+                            .padding(GeneratedDesignTokens.Space.xl)
                     } else {
                         VStack(spacing: 1) {
                             weekdayHeader(base: base)
@@ -74,7 +84,7 @@ struct ScheduleView: View {
                                         Text("\(index + 1)")
                                             .font(.caption2.weight(.semibold))
                                         Text(time)
-                                            .font(.system(size: 8))
+                                            .font(.system(size: TimetableMetrics.meta))
                                             .foregroundStyle(AppTheme.textTertiary)
                                     }
                                     .frame(width: 46, height: 58)
@@ -90,7 +100,7 @@ struct ScheduleView: View {
                                 }
                             }
                         }
-                        .padding(12)
+                        .padding(GeneratedDesignTokens.Space.sm)
                     }
                 }
             }
@@ -170,7 +180,7 @@ struct ScheduleView: View {
                     Text("周\(day)")
                         .font(.caption2.weight(.semibold))
                     Text(dateLabel(weekday: index + 1))
-                        .font(.system(size: 8))
+                        .font(.system(size: TimetableMetrics.meta))
                         .foregroundStyle(AppTheme.textTertiary)
                 }
                 .frame(width: columnWidth(weekday: index + 1, base: base), height: 38)
@@ -248,23 +258,23 @@ struct ScheduleView: View {
         return VStack(alignment: .leading, spacing: 1) {
             HStack(alignment: .top, spacing: 2) {
                 Text(entry.name)
-                    .font(.system(size: 10, weight: .semibold))
+                    .font(.system(size: TimetableMetrics.periodIndex, weight: .semibold))
                     .lineLimit(1)
                 Spacer(minLength: 0)
                 if let position {
                     Text(position)
-                        .font(.system(size: 7, weight: .semibold))
+                        .font(.system(size: TimetableMetrics.conflictBadge, weight: .semibold))
                         .foregroundStyle(AppTheme.warning)
                 }
             }
             // 与 Android `AcademicPages.kt:1148-1172` 对齐：课名 / 起止时间 / 教室。
             Text("\(entry.startTime)-\(entry.endTime)")
-                .font(.system(size: 8))
+                .font(.system(size: TimetableMetrics.meta))
                 .foregroundStyle(AppTheme.textSecondary)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
             Text(entry.room)
-                .font(.system(size: 8))
+                .font(.system(size: TimetableMetrics.meta))
                 .foregroundStyle(tint)
                 .lineLimit(1)
         }
@@ -273,12 +283,12 @@ struct ScheduleView: View {
         .padding(6)
         .background(AppTheme.surface)
         .overlay {
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.chip)
                 .fill(tint.opacity(0.12))
         }
-        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .clipShape(RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.chip))
         .overlay {
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.chip)
                 .stroke(tint.opacity(0.72), lineWidth: 1)
         }
         .contentShape(Rectangle())

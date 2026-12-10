@@ -46,7 +46,7 @@ struct ExamsView: View {
                     EmptyHint(text: showFinished ? "暂无已结束的考试" : "暂无待考安排")
                 }
             }
-            .padding(16)
+            .padding(GeneratedDesignTokens.Space.md)
         }
         .appScreen()
     }

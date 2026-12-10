@@ -89,10 +89,15 @@ enum NotificationScheduler {
             ))
         }
 
+        // iOS 最多只保留 64 条待发通知，超出部分会被系统静默丢弃。
+        // 与 Android 的「按时间排序后只排最近的提醒」一致：按触发时间取最近 56 条，
+        // App 每次回前台都会重排，窗口随时间自然前移。
+        let selected = prioritized(requests)
+
         // 先把能加的成功加入，再清理本轮没有生成的旧请求：
         // 逐条 add 失败（权限被撤销、超过 64 条上限）时不会把已有提醒全部清空。
         var failed = 0
-        for request in requests {
+        for request in selected {
             do {
                 try await center.add(request)
             } catch {
@@ -105,10 +110,18 @@ enum NotificationScheduler {
             }
         }
         if failed > 0 {
-            NSLog("通知排期：\(failed)/\(requests.count) 条失败")
+            NSLog("通知排期：\(failed)/\(selected.count) 条失败")
         }
 
-        let keep = Set(requests.map(\.identifier))
+        if requests.count > selected.count {
+            NSLog(
+                "通知排期：共 %d 条，超过上限，只排了最近的 %d 条",
+                requests.count,
+                selected.count
+            )
+        }
+
+        let keep = Set(selected.map(\.identifier))
         let pending = await center.pendingNotificationRequests()
         let stale = pending.map(\.identifier).filter { !keep.contains($0) }
         if !stale.isEmpty {
@@ -247,6 +260,22 @@ enum NotificationScheduler {
         formatter.locale = Locale(identifier: "zh_CN")
         formatter.dateFormat = "MM-dd HH:mm"
         return formatter.string(from: date)
+    }
+
+    /// iOS 64 条上限内按触发时间保留最近的一批。
+    private static let maxPendingRequests = 56
+
+    private static func prioritized(_ requests: [UNNotificationRequest]) -> [UNNotificationRequest] {
+        let sorted = requests.sorted { fireDate(of: $0) < fireDate(of: $1) }
+        return Array(sorted.prefix(maxPendingRequests))
+    }
+
+    private static func fireDate(of request: UNNotificationRequest) -> Date {
+        guard let trigger = request.trigger as? UNCalendarNotificationTrigger,
+              let date = Calendar.current.date(from: trigger.dateComponents) else {
+            return .distantFuture
+        }
+        return date
     }
 
     private static func request(

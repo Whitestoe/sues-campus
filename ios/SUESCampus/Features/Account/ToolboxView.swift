@@ -114,7 +114,7 @@ struct ToolboxView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .padding(16)
+            .padding(GeneratedDesignTokens.Space.md)
         }
         .appScreen()
         .sheet(isPresented: $showingAppearance) {

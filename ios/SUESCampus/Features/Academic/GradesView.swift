@@ -24,9 +24,9 @@ struct GradesView: View {
                         .foregroundStyle(AppTheme.textSecondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
+                    .padding(GeneratedDesignTokens.Space.sm)
                     .background(
-                        RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.md, style: .continuous)
                             .fill(colorScheme == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.04))
                     )
                 }
@@ -82,7 +82,7 @@ struct GradesView: View {
                     EmptyHint(text: "该学期暂无成绩")
                 }
             }
-            .padding(16)
+            .padding(GeneratedDesignTokens.Space.md)
         }
         .appScreen()
         .onAppear {
