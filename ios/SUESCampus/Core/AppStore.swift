@@ -21,6 +21,8 @@ final class AppStore: ObservableObject {
     @Published var learningBusy = false
     @Published var learningLoggedIn = false
     @Published var learningStatus = ""
+    /// 最近一次学习通抓取时间，对应 Android 学习通页的「抓取时间」。
+    @Published var learningUpdatedAt: Date?
 
     private let secureStore = SecureStore()
     private let ujingClient = UjingClient()
@@ -203,6 +205,7 @@ final class AppStore: ObservableObject {
         let tasks = try await chaoxingClient.fetch(cookieHeader: cookieHeader)
         learningLoggedIn = true
         learningStatus = "学习通已更新"
+        learningUpdatedAt = Date()
         return tasks
     }
 
@@ -228,6 +231,7 @@ final class AppStore: ObservableObject {
         persistSnapshot()
         learningLoggedIn = true
         learningStatus = "学习通已更新"
+        learningUpdatedAt = Date()
         statusMessage = "学习通已更新"
         Task {
             await NotificationScheduler.schedule(snapshot: snapshot)
@@ -238,6 +242,7 @@ final class AppStore: ObservableObject {
         snapshot.learning = []
         learningLoggedIn = false
         learningStatus = ""
+        learningUpdatedAt = nil
         UserDefaults.standard.set(false, forKey: NotificationScheduler.Key.learning)
         persistSnapshot()
         statusMessage = "已退出学习通"
