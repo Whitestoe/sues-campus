@@ -11,9 +11,13 @@ struct AcademicSyncView: View {
         NavigationStack {
             ZStack(alignment: .top) {
                 AcademicWebView(controller: controller)
-                if controller.syncing {
+                if controller.syncing || !controller.status.isEmpty {
                     HStack(spacing: 8) {
-                        ProgressView()
+                        if controller.syncing {
+                            ProgressView()
+                        } else {
+                            Image(systemName: "info.circle")
+                        }
                         Text(controller.status)
                             .font(.caption)
                     }
@@ -30,16 +34,19 @@ struct AcademicSyncView: View {
                     Button("完成") { dismiss() }
                 }
                 ToolbarItem(placement: .bottomBar) {
-                    Button {
-                        controller.startSync()
-                    } label: {
-                        if controller.syncing {
-                            ProgressView()
-                        } else {
+                    if controller.syncing {
+                        Button(role: .cancel) {
+                            controller.cancelSync()
+                        } label: {
+                            Label("取消同步", systemImage: "xmark.circle")
+                        }
+                    } else {
+                        Button {
+                            controller.startSync()
+                        } label: {
                             Label("读取教务信息", systemImage: "arrow.down.doc.fill")
                         }
                     }
-                    .disabled(controller.syncing)
                 }
             }
             .alert("同步失败", isPresented: $controller.showingError) {
@@ -68,6 +75,15 @@ private struct AcademicWebView: UIViewRepresentable {
         let configuration = WKWebViewConfiguration()
         configuration.websiteDataStore = .default()
         configuration.defaultWebpagePreferences.allowsContentJavaScript = true
+        // 对齐 Android installViewportFix：教务页是桌面布局，不修正 viewport 会出现
+        // 文字过小、横向溢出、登录按钮跑到屏幕外等“访问教务异常”。
+        configuration.userContentController.addUserScript(
+            WKUserScript(
+                source: AcademicWebController.viewportFix,
+                injectionTime: .atDocumentEnd,
+                forMainFrameOnly: false
+            )
+        )
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = controller
         webView.allowsBackForwardNavigationGestures = true
@@ -111,6 +127,38 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         self.webView = webView
     }
 
+    /// 与 Android `installViewportFix` 等价：强制 device-width + 禁止缩放，
+    /// 并给宽表格补横向滚动，否则教务桌面版页面在 iPhone 上只能看到左上角。
+    static let viewportFix = #"""
+    (() => {
+      const content = 'width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no';
+      let meta = document.querySelector('meta[name="viewport"]');
+      if (!meta) {
+        meta = document.createElement('meta');
+        meta.name = 'viewport';
+        document.head.appendChild(meta);
+      }
+      meta.setAttribute('content', content);
+      if (!document.getElementById('__sues_academic_fit__')) {
+        const style = document.createElement('style');
+        style.id = '__sues_academic_fit__';
+        style.textContent = [
+          'html,body{min-width:0!important;max-width:100%!important;overflow-x:auto!important}',
+          'table{max-width:100%!important}',
+          'img{max-width:100%!important;height:auto!important}'
+        ].join('');
+        document.head.appendChild(style);
+      }
+    })();
+    """#
+
+    func cancelSync() {
+        guard syncing else { return }
+        syncing = false
+        status = "已取消同步"
+        webView?.stopLoading()
+    }
+
     func configure(username: String, password: String) {
         self.username = username
         self.password = password
@@ -143,8 +191,12 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
         switch phase {
         case .login:
-            if !username.isEmpty && !password.isEmpty {
-                webView.evaluateJavaScript(Self.loginScript(username: username, password: password))
+            guard !username.isEmpty && !password.isEmpty else { return }
+            webView.evaluateJavaScript(
+                Self.loginScript(username: username, password: password)
+            ) { [weak self] value, _ in
+                guard let self, Self.unwrapJavaScript(value) == "NO_FORM" else { return }
+                self.status = "未找到登录表单，请手动登录"
             }
         case .waitingCoursePage:
             phase = .pollingCourses
@@ -194,6 +246,13 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         let nsError = error as NSError
         // 被新导航取代的加载会报 -999，属于正常流程，不算失败。
         if nsError.domain == NSURLErrorDomain, nsError.code == NSURLErrorCancelled {
+            return
+        }
+        // 历史学期考试页失败时跳过该学期，而不是让整轮同步作废（Android 同语义）。
+        if phase == .waitingExamPageForHistory, historyExamIndex < historyTerms.count {
+            status = "跳过第 \(historyExamIndex + 1) 个学期的考试页"
+            historyExamIndex += 1
+            loadNextHistoryExam()
             return
         }
         fail("页面加载失败：\(error.localizedDescription)")
