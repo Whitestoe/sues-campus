@@ -218,6 +218,12 @@ private struct SidebarView: View {
         AppTheme.accent.opacity(colorScheme == .dark ? 0.22 : 0.14)
     }
 
+    private var middlePages: [AppPage] {
+        AppPage.allCases.filter { $0 != .home && $0 != .toolbox && $0 != .account }
+    }
+
+    private var bottomPages: [AppPage] { [.toolbox, .account] }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // 侧栏头部：3x18 强调条 + 20pt 标题 + 11pt 副标题，对齐 Android 侧栏头部
@@ -238,13 +244,25 @@ private struct SidebarView: View {
             }
             .padding(.horizontal, GeneratedDesignTokens.Layout.sidebarHeaderPadding)
             .padding(.top, GeneratedDesignTokens.Layout.sidebarHeaderPadding)
-            .padding(.bottom, 12)
+            .padding(.bottom, 10)
 
             Rectangle().fill(AppTheme.divider).frame(height: 1)
 
             ScrollView {
                 VStack(spacing: GeneratedDesignTokens.Layout.sidebarItemSpacing) {
-                    ForEach(AppPage.allCases) { item in
+                    // Android SidebarNavigation 顺序：首页 → 主功能 → 分隔线 → 工具箱/账户，
+                    // 分隔线让底部两项和主功能区分开。
+                    if let home = AppPage.allCases.first {
+                        sidebarRow(home)
+                    }
+                    ForEach(middlePages) { item in
+                        sidebarRow(item)
+                    }
+                    VStack(spacing: 0) {
+                        Rectangle().fill(AppTheme.divider).frame(height: 1)
+                        Spacer().frame(height: 3)
+                    }
+                    ForEach(bottomPages) { item in
                         sidebarRow(item)
                     }
                 }
@@ -277,7 +295,8 @@ private struct SidebarView: View {
         return Button {
             store.navigate(item)
         } label: {
-            HStack(spacing: 12) {
+            // Android SideNavItem：3dp 强调条 → 9dp → 13sp 文字
+            HStack(spacing: 9) {
                 RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.accentBar)
                     .fill(selected ? AppTheme.accent : Color.clear)
                     .frame(width: 3, height: 18)
