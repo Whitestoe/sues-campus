@@ -195,7 +195,7 @@ object HomeWidgetPreviewSamples {
             washStartTime = now.format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")),
             createAt = now.minusMinutes(20).format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")),
             deviceNo = "03号滚筒洗衣机",
-            storeName = "学生公寓3号楼洗衣房",
+            storeName = "学生公寓1号楼洗衣房",
             deviceTypeId = 1,
             deviceTypeName = "滚筒洗衣",
             fetchedAt = nowMillis,
@@ -205,15 +205,15 @@ object HomeWidgetPreviewSamples {
         fun daysAgo(days: Int): Long =
             (nowMillis - days * DAY_MS).coerceAtLeast(monthStart + HOUR_MS)
         val history = listOf(
-            UjingUsageRecord("u1", UjingUsageKind.WASH, "滚筒洗衣", "学生公寓3号楼洗衣房", daysAgo(1), "已完成", BigDecimal("3.50"), "元"),
+            UjingUsageRecord("u1", UjingUsageKind.WASH, "滚筒洗衣", "学生公寓1号楼洗衣房", daysAgo(1), "已完成", BigDecimal("3.50"), "元"),
             UjingUsageRecord("u2", UjingUsageKind.WATER, "饮水机出水", "教学楼饮水点", daysAgo(2), "已完成", BigDecimal("0.30"), "元"),
-            UjingUsageRecord("u3", UjingUsageKind.DRY, "烘干", "学生公寓3号楼洗衣房", daysAgo(4), "已完成", BigDecimal("2.00"), "元"),
-            UjingUsageRecord("u4", UjingUsageKind.WASH, "波轮洗衣", "学生公寓3号楼洗衣房", daysAgo(7), "已完成", BigDecimal("3.00"), "元"),
+            UjingUsageRecord("u3", UjingUsageKind.DRY, "烘干", "学生公寓1号楼洗衣房", daysAgo(4), "已完成", BigDecimal("2.00"), "元"),
+            UjingUsageRecord("u4", UjingUsageKind.WASH, "波轮洗衣", "学生公寓1号楼洗衣房", daysAgo(7), "已完成", BigDecimal("3.00"), "元"),
         )
 
         // —— 宿舍余电：剩余 36.5 度 ——
         val electricity = ElectricityReading(
-            roomName = "3号楼 302室",
+            roomName = "1号楼 101室",
             remaining = "36.5",
             fetchedAt = nowMillis - 3 * MINUTE_MS,
         )
@@ -238,7 +238,7 @@ object HomeWidgetPreviewSamples {
             expressFeatureEnabled = true,
             electricityFeatureEnabled = true,
             cardNeedsLogin = false,
-            roomPath = listOf("松江校区", "学生公寓", "3号楼", "302"),
+            roomPath = listOf("松江校区", "学生公寓", "1号楼", "101"),
             accessibilityEnabled = true,
         )
     }
