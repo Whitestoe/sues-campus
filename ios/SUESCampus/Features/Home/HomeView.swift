@@ -344,6 +344,10 @@ struct WidgetContentView: View {
             : String(format: "%.3f", store.snapshot.gpa)
     }
 
+    private var creditText: String {
+        String(format: "%.1f", store.snapshot.evaluatedCredits)
+    }
+
     /// 对齐 Android `HomeWidgetSelectors.courseTimeLabel` 的时间锚点：
     /// 「今天 · 08:15–09:00」，相对日期 + 起止时间。
     private func courseAnchor(_ course: CourseEntry, start: Date) -> String {
@@ -543,8 +547,15 @@ struct WidgetContentView: View {
                 }
             }
         case .examCompact:
-            SectionCard(title: widget.title, badge: "\(store.snapshot.exams.filter { $0.startAt > now }.count) 场") {
-                if let exam = store.nextExam(now: now) {
+            let upcoming = store.snapshot.exams
+                .filter { $0.startAt > now }
+                .sorted { $0.startAt < $1.startAt }
+            SectionCard(
+                title: widget.title,
+                badge: "\(upcoming.count) 场待考",
+                badgeColor: AppTheme.warning
+            ) {
+                if let exam = upcoming.first {
                     let countdown = Formatters.countdownParts(
                         exam.startAt,
                         now: now,
@@ -553,23 +564,33 @@ struct WidgetContentView: View {
                     MetricText(
                         value: countdown.value,
                         caption: countdown.unit.isEmpty
-                            ? "考试已开始"
+                            ? countdown.value
                             : "\(countdown.unit)后开考"
                     )
-                    Text(exam.course)
+                    Text(exam.course.isEmpty ? "考试" : exam.course)
                         .font(.callout.weight(.semibold))
                         .lineLimit(2)
-                    Text("\(exam.type) · \(exam.location)")
-                        .font(.caption)
-                        .foregroundStyle(accent)
-                        .lineLimit(1)
+                    WidgetChip(text: Formatters.dateTime.string(from: exam.startAt))
+                    if !exam.location.isEmpty {
+                        Text("地点 \(exam.location)")
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .lineLimit(2)
+                    }
                 } else {
-                    EmptyHint(text: "暂无待考考试")
+                    EmptyHint(text: "暂无待考考试\n同步教务后显示最近安排")
                 }
             }
         case .examWide:
-            SectionCard(title: widget.title, badge: store.nextExam(now: now)?.type) {
-                if let exam = store.nextExam(now: now) {
+            let upcoming = store.snapshot.exams
+                .filter { $0.startAt > now }
+                .sorted { $0.startAt < $1.startAt }
+            SectionCard(
+                title: widget.title,
+                badge: "\(upcoming.count) 场待考",
+                badgeColor: AppTheme.warning
+            ) {
+                if let exam = upcoming.first {
                     let countdown = Formatters.countdownParts(
                         exam.startAt,
                         now: now,
@@ -580,29 +601,46 @@ struct WidgetContentView: View {
                             MetricText(
                                 value: countdown.value,
                                 caption: countdown.unit.isEmpty
-                                    ? "考试已开始"
+                                    ? countdown.value
                                     : "\(countdown.unit)后开考",
                                 wide: true
                             )
+                            Text(exam.course.isEmpty ? "考试" : exam.course)
+                                .font(.callout.weight(.semibold))
+                                .lineLimit(2)
                         },
                         secondary: {
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(exam.course).lineLimit(2)
                                 Text(Formatters.dateTime.string(from: exam.startAt))
-                                Text(exam.location)
+                                    .foregroundStyle(AppTheme.accent)
+                                let place = [exam.location, exam.type]
+                                    .filter { !$0.isEmpty }
+                                    .joined(separator: " · ")
+                                if !place.isEmpty {
+                                    Text(place)
+                                }
+                                if upcoming.count > 1 {
+                                    Text("下一场：\(upcoming[1].course)")
+                                        .foregroundStyle(AppTheme.textTertiary)
+                                    Text(Formatters.dateTime.string(from: upcoming[1].startAt))
+                                        .foregroundStyle(AppTheme.textTertiary)
+                                }
                             }
                             .font(.caption)
                             .foregroundStyle(AppTheme.textSecondary)
                         }
                     )
                 } else {
-                    EmptyHint(text: "暂无待考考试")
+                    EmptyHint(text: "暂无待考考试，同步教务考试后显示最近安排")
                 }
             }
         case .gradesCompact:
             SectionCard(title: widget.title, badge: "本学期") {
                 MetricText(value: gpaText, caption: "GPA")
-                Text("\(store.snapshot.evaluatedScores.count) 门 · \(String(format: "%.1f", store.snapshot.evaluatedCredits)) 学分")
+                Text("\(store.snapshot.evaluatedScores.count) 门课程")
+                    .font(.body)
+                    .foregroundStyle(AppTheme.textPrimary)
+                Text("\(creditText) 学分")
                     .font(.caption)
                     .foregroundStyle(accent)
             }
