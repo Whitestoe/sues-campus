@@ -132,7 +132,7 @@ enum NotificationScheduler {
             let week = snapshot.courseWeek(on: day)
             guard week > 0 else { continue }
             let weekday = (calendar.component(.weekday, from: day) + 5) % 7 + 1
-            for entry in snapshot.schedule where entry.weekday == weekday && entry.occurs(inWeek: week) {
+            for entry in snapshot.courses where entry.weekday == weekday && entry.occurs(inWeek: week) {
                 guard
                     let start = AppSnapshot.combine(date: day, time: entry.startTime),
                     start > now

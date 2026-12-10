@@ -13,6 +13,30 @@ struct UjingView: View {
                         subtitle: "只读订单 · 近 30 天 · 本月 \(String(format: "¥%.2f", store.thisMonthLaundrySpend))"
                     )
 
+                    // 与 Android `MainActivity.kt:1105-1341` 的 U净头部对齐：登录态、错误/提示文案和绑定入口。
+                    SectionCard(
+                        title: "U净账号",
+                        badge: store.ujingLoggedIn ? "已登录" : "未登录",
+                        badgeColor: store.ujingLoggedIn ? AppTheme.success : AppTheme.warning
+                    ) {
+                        Text(
+                            store.ujingStatus.isEmpty
+                                ? (store.ujingLoggedIn ? "订单只读，不会操作设备。" : "登录后可查看订单与本月消费。")
+                                : store.ujingStatus
+                        )
+                        .font(.caption)
+                        .foregroundStyle(
+                            store.ujingLoggedIn ? AppTheme.textSecondary : AppTheme.warning
+                        )
+                        if !store.ujingLoggedIn {
+                            Button("前往账户页登录") {
+                                store.navigate(.account)
+                            }
+                            .appProminentButton()
+                            .tint(AppTheme.accent)
+                        }
+                    }
+
                     if let order = store.snapshot.runningLaundry {
                         SectionCard(title: "当前订单", badge: "运行中", badgeColor: AppTheme.success) {
                             HStack {

@@ -119,8 +119,8 @@ struct LearningView: View {
                         Text("\(deadlinePrefix(item.kind)) \(Formatters.dateTime.string(from: dueAt))")
                             .font(.caption.weight(.semibold))
                             .foregroundStyle(AppTheme.textPrimary)
-                        // 只让倒计时每秒刷新，避免整页列表跟着重建。
-                        TimelineView(.periodic(from: .now, by: 1)) { context in
+                        // 与 Android `LearningPage` 的 30 秒刷新对齐，倒计时按分钟级变化即可。
+                        TimelineView(.periodic(from: .now, by: 30)) { context in
                             let countdown = Formatters.countdownParts(
                                 dueAt,
                                 now: context.date,
