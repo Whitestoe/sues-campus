@@ -2,6 +2,22 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.2.5] - 2026-12-10
+
+### Functional parity with Android
+
+- Local notifications rewritten to match Android's three schedulers: all four switches default off; courses 15 minutes ahead (next 14 days, up to 80); exams and Chaoxing exams 2 hours ahead; Chaoxing homework at its deadline; Ujing at the estimated finish time; the iOS-only sign-in reminder is removed
+- Chaoxing page gains a connection card (connected / not signed in, explanation, "go to account" button); the account page gains "sign out of Chaoxing", which clears the web session and cached tasks
+- Grades default to the current semester only, GPA uses two decimals, and ungraded rows show "not graded"
+- Exams page gains the "N upcoming exams" summary row
+- Schedule course blocks show the start-end time line and a single-line course name so the 58pt cell is not clipped
+- The default home layout drops the grades card (Android defaults to five widgets) and the empty state becomes the "no modules yet" guidance card
+- The academic sync web view is hidden at 1×1 by default like Android's background fetch, with a "show page" toggle in the toolbar
+
+### Notes
+
+- iOS-only changes; Android remains the behavioral baseline
+
 ## [iOS 0.2.4] - 2026-12-10
 
 ### Functional parity with Android
