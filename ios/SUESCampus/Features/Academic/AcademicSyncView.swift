@@ -286,7 +286,20 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
             loadNextHistoryExam()
             return
         }
-        fail("页面加载失败：\(error.localizedDescription)")
+        // 与 Android `CampusNetworkProbe` 同语义：先探一次 jxfw 是否可达，
+        // 不可达时提示连校园网/VPN，而不是把原始 NSURLError 抛给用户。
+        let detail = error.localizedDescription
+        Task { [weak self] in
+            let reachable = await AcademicNetworkProbe.isAvailable()
+            await MainActor.run {
+                guard let self, self.syncing else { return }
+                if reachable {
+                    self.fail("页面加载失败：\(detail)")
+                } else {
+                    self.fail("无法访问教务系统：请连接校园网或 VPN 后重试")
+                }
+            }
+        }
     }
 
     private func pollVariable(
