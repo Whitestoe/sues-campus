@@ -83,7 +83,7 @@ struct SectionCard<Content: View>: View {
         // 卡片背景必须铺满整格；否则固定 224/212pt 的格子只画出内容高度，
         // 剩余高度会变成行与行之间的大片空白。
         .frame(
-            maxWidth: usesWidgetStyle ? .infinity : nil,
+            maxWidth: .infinity,
             maxHeight: usesWidgetStyle ? .infinity : nil,
             alignment: .topLeading
         )
