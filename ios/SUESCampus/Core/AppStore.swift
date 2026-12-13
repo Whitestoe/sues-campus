@@ -38,6 +38,25 @@ final class AppStore: ObservableObject {
     private var deviceId: String
     private static let deviceIdKey = "ios-device-id"
 
+    /// 与 Android 首页默认布局一致：校园卡、学习通、下一节课、U净、考试。
+    /// 宽卡放在第二行，避免 iOS 没有「校园快递」组件时右侧留出空洞。
+    static let defaultWidgetOrder: [HomeWidgetKind] = [
+        .campusCardCompact,
+        .learningCompact,
+        .nextClassWide,
+        .ujingCompact,
+        .examCompact
+    ]
+
+    /// 0.3.4 及以前的默认顺序，用于启动时自动迁移一次。
+    static let legacyWidgetOrder: [HomeWidgetKind] = [
+        .campusCardCompact,
+        .learningCompact,
+        .ujingCompact,
+        .nextClassWide,
+        .examCompact
+    ]
+
     init() {
         if let storedDeviceId = UserDefaults.standard.string(forKey: Self.deviceIdKey) {
             deviceId = storedDeviceId
@@ -52,13 +71,12 @@ final class AppStore: ObservableObject {
         academicHistory = AcademicHistoryStore.load()
         let storedWidgets = UserDefaults.standard.stringArray(forKey: "ios-home-widgets-v1") ?? []
         let parsed = storedWidgets.compactMap(HomeWidgetKind.init(rawValue:))
-        homeWidgets = parsed.isEmpty ? [
-            .campusCardCompact,
-            .learningCompact,
-            .ujingCompact,
-            .nextClassWide,
-            .examCompact
-        ] : parsed
+        homeWidgets = parsed.isEmpty ? Self.defaultWidgetOrder : (
+            parsed == Self.legacyWidgetOrder ? Self.defaultWidgetOrder : parsed
+        )
+        if !storedWidgets.isEmpty, parsed == Self.legacyWidgetOrder {
+            UserDefaults.standard.set(Self.defaultWidgetOrder.map(\.rawValue), forKey: "ios-home-widgets-v1")
+        }
         ujingSession = Self.loadUjingSession(secureStore: secureStore)
         ujingLoggedIn = ujingSession != nil
         perfectSession = Self.loadPerfectSession(secureStore: secureStore)
@@ -468,7 +486,7 @@ final class AppStore: ObservableObject {
         snapshot = .empty
         academicHistory = []
         AcademicHistoryStore.clear()
-        homeWidgets = [.campusCardCompact, .learningCompact, .ujingCompact, .nextClassWide, .examCompact]
+        homeWidgets = Self.defaultWidgetOrder
         homeEditing = false
         UserDefaults.standard.removeObject(forKey: snapshotKey)
         secureStore.remove("academic.username")
