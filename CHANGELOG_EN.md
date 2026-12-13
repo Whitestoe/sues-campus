@@ -2,6 +2,18 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.3.5] - 2026-12-13
+
+### Drawer and typography follow the real Android device further
+
+- The phone drawer now starts below the top bar, is 60% of the screen width, and has
+  24pt rounded corners with a shadow on the trailing side, so it no longer covers the
+  status bar; sidebar rows are 36pt high with 8pt corners and 14pt labels, header title 24pt
+- Removed the top-right refresh button (the Android top bar has no such entry; refresh is
+  pull-to-refresh only)
+- Page intro cards now use Android sizes: 24pt title, 12pt status, 11pt detail, 10pt footnote;
+  regular page cards use 18pt titles and 12pt badges (home widgets keep the 13/9 widget scale)
+
 ## [iOS 0.3.4] - 2026-12-13
 
 ### Aligned page-by-page with real Android device screenshots
