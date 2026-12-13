@@ -92,7 +92,7 @@ jobs:
       - name: Capture screenshots
         run: |
           mkdir -p ../screenshots
-          PAGES="home sidebar schedule grades exams learning quickLinks ujing campusCard toolbox account"
+          PAGES="home sidebar schedule grades exams learning quickLinks ujing campusCard toolbox account appearance"
           for MODE in light dark; do
             xcrun simctl ui "$DEVICE_NAME" appearance "$MODE"
             for PAGE in $PAGES; do

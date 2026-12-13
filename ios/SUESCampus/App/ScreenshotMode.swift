@@ -25,6 +25,10 @@ enum ScreenshotMode {
         value(for: "-uiScreenshotPage") == "sidebar"
     }
 
+    static var showsAppearance: Bool {
+        value(for: "-uiScreenshotPage") == "appearance"
+    }
+
     private static func value(for flag: String) -> String? {
         let arguments = ProcessInfo.processInfo.arguments
         guard let index = arguments.firstIndex(of: flag),

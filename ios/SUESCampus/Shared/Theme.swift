@@ -277,34 +277,70 @@ struct AppPalette {
 
 @MainActor
 enum AppTheme {
-    private static func adaptive(_ keyPath: KeyPath<AppPalette, RGBColor>) -> Color {
+    /// 主题色缓存：每个 SwiftUI body 求值都会取一次 AppTheme.*，未缓存时
+    /// 会反复做「两张调色板 + 动态 UIColor」的构造，滚动/动画时开销明显。
+    /// key 里带上主题与明暗模式，切换主题后自动失效。
+    private final class ColorCache {
+        static let shared = ColorCache()
+        private let lock = NSLock()
+        private var storage: [String: Color] = [:]
+
+        func color(_ key: String, build: () -> Color) -> Color {
+            lock.lock()
+            if let hit = storage[key] {
+                lock.unlock()
+                return hit
+            }
+            lock.unlock()
+            let value = build()
+            lock.lock()
+            if storage.count > 96 { storage.removeAll(keepingCapacity: true) }
+            storage[key] = value
+            lock.unlock()
+            return value
+        }
+    }
+
+    private static func cacheKey(_ name: String) -> String {
+        let settings = AppearanceStore.shared.settings
+        return "\(settings.themePreset.rawValue)|\(settings.appearanceMode.rawValue)|\(name)"
+    }
+
+    private static func adaptive(
+        _ name: String,
+        _ keyPath: KeyPath<AppPalette, RGBColor>
+    ) -> Color {
         let settings = AppearanceStore.shared.settings
         let dark = AppPalette.resolve(settings, mode: .dark)[keyPath: keyPath]
         let light = AppPalette.resolve(settings, mode: .light)[keyPath: keyPath]
-        return Color(uiColor: UIColor { traits in
-            let mode = settings.appearanceMode.themeMode(
-                systemDark: traits.userInterfaceStyle == .dark
-            )
-            return mode == .light ? light.uiColor : dark.uiColor
-        })
+        return ColorCache.shared.color(cacheKey(name)) {
+            Color(uiColor: UIColor { traits in
+                let mode = settings.appearanceMode.themeMode(
+                    systemDark: traits.userInterfaceStyle == .dark
+                )
+                return mode == .light ? light.uiColor : dark.uiColor
+            })
+        }
     }
 
-    static var backgroundTop: Color { adaptive(\.backgroundTop) }
-    static var background: Color { adaptive(\.background) }
-    static var surface: Color { adaptive(\.surface) }
-    static var surfaceTop: Color { adaptive(\.surfaceTop) }
-    static var surfaceRaised: Color { adaptive(\.surfaceRaised) }
-    static var accent: Color { adaptive(\.accent) }
+    static var backgroundTop: Color { adaptive("backgroundTop", \.backgroundTop) }
+    static var background: Color { adaptive("background", \.background) }
+    static var surface: Color { adaptive("surface", \.surface) }
+    static var surfaceTop: Color { adaptive("surfaceTop", \.surfaceTop) }
+    static var surfaceRaised: Color { adaptive("surfaceRaised", \.surfaceRaised) }
+    static var accent: Color { adaptive("accent", \.accent) }
     static var onAccent: Color {
         let settings = AppearanceStore.shared.settings
         let dark = AppPalette.resolve(settings, mode: .dark).onAccent
         let light = AppPalette.resolve(settings, mode: .light).onAccent
-        return Color(uiColor: UIColor { traits in
-            let mode = settings.appearanceMode.themeMode(
-                systemDark: traits.userInterfaceStyle == .dark
-            )
-            return UIColor(mode == .light ? light : dark)
-        })
+        return ColorCache.shared.color(cacheKey("onAccent")) {
+            Color(uiColor: UIColor { traits in
+                let mode = settings.appearanceMode.themeMode(
+                    systemDark: traits.userInterfaceStyle == .dark
+                )
+                return UIColor(mode == .light ? light : dark)
+            })
+        }
     }
     static var gold: Color {
         // v1.3：浅色下 accentSecondary 近白（#EBEFF4 级），用作文字 / 徽标 /
@@ -313,26 +349,28 @@ enum AppTheme {
         let settings = AppearanceStore.shared.settings
         let light = AppPalette.resolve(settings, mode: .light)
         let dark = AppPalette.resolve(settings, mode: .dark)
-        return Color(uiColor: UIColor { traits in
-            let mode = settings.appearanceMode.themeMode(
-                systemDark: traits.userInterfaceStyle == .dark
-            )
-            return (mode == .light ? light.accent : dark.accentSecondary).uiColor
-        })
+        return ColorCache.shared.color(cacheKey("gold")) {
+            Color(uiColor: UIColor { traits in
+                let mode = settings.appearanceMode.themeMode(
+                    systemDark: traits.userInterfaceStyle == .dark
+                )
+                return (mode == .light ? light.accent : dark.accentSecondary).uiColor
+            })
+        }
     }
-    static var success: Color { adaptive(\.themedSuccess) }
-    static var warning: Color { adaptive(\.themedWarning) }
-    static var danger: Color { adaptive(\.themedDanger) }
-    static var textPrimary: Color { adaptive(\.textPrimary) }
-    static var textSecondary: Color { adaptive(\.textSecondary) }
-    static var textTertiary: Color { adaptive(\.textTertiary) }
-    static var outline: Color { adaptive(\.outline) }
-    static var divider: Color { adaptive(\.divider) }
-    static var widgetSurface: Color { adaptive(\.widgetSurface) }
-    static var widgetOverlay: Color { adaptive(\.widgetOverlay) }
-    static var surfaceContainerLow: Color { adaptive(\.surfaceContainerLow) }
-    static var cardBorder: Color { adaptive(\.cardBorder) }
-    static var widgetBorder: Color { adaptive(\.widgetBorder) }
+    static var success: Color { adaptive("success", \.themedSuccess) }
+    static var warning: Color { adaptive("warning", \.themedWarning) }
+    static var danger: Color { adaptive("danger", \.themedDanger) }
+    static var textPrimary: Color { adaptive("textPrimary", \.textPrimary) }
+    static var textSecondary: Color { adaptive("textSecondary", \.textSecondary) }
+    static var textTertiary: Color { adaptive("textTertiary", \.textTertiary) }
+    static var outline: Color { adaptive("outline", \.outline) }
+    static var divider: Color { adaptive("divider", \.divider) }
+    static var widgetSurface: Color { adaptive("widgetSurface", \.widgetSurface) }
+    static var widgetOverlay: Color { adaptive("widgetOverlay", \.widgetOverlay) }
+    static var surfaceContainerLow: Color { adaptive("surfaceContainerLow", \.surfaceContainerLow) }
+    static var cardBorder: Color { adaptive("cardBorder", \.cardBorder) }
+    static var widgetBorder: Color { adaptive("widgetBorder", \.widgetBorder) }
 
     static var backgroundGradient: LinearGradient {
         LinearGradient(

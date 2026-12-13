@@ -163,6 +163,15 @@ struct RootView: View {
 
     @ViewBuilder
     private var content: some View {
+        if ScreenshotMode.showsAppearance {
+            AppearanceSettingsView()
+        } else {
+            pageContent
+        }
+    }
+
+    @ViewBuilder
+    private var pageContent: some View {
         switch store.page {
         case .home:
             HomeView()

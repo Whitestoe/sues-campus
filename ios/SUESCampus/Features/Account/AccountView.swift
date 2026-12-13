@@ -13,6 +13,7 @@ struct AccountView: View {
     @State private var showingAcademicSync = false
     @State private var showingLearningSync = false
     @State private var confirmingClear = false
+    @State private var openSyncAfterAcademicSettings = false
 
     var body: some View {
         ScrollView {
@@ -34,12 +35,16 @@ struct AccountView: View {
             .padding(.bottom, 24)
         }
         .appScreen()
-        .sheet(isPresented: $showingAcademicSettings) {
+        .sheet(isPresented: $showingAcademicSettings, onDismiss: {
+            // 先等设置页真正消失，再打开同步页，避免两个 sheet 抢同一个呈现事务。
+            if openSyncAfterAcademicSettings {
+                openSyncAfterAcademicSettings = false
+                showingAcademicSync = true
+            }
+        }) {
             AcademicAccountSheet(onOpenLogin: {
+                openSyncAfterAcademicSettings = true
                 showingAcademicSettings = false
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                    showingAcademicSync = true
-                }
             })
             .environmentObject(store)
         }

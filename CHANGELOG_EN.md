@@ -2,6 +2,16 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.3.8] - 2026-12-13
+
+### Appearance page aligned with Android + remaining performance work
+
+- Appearance header now matches Android (Reset / Appearance / Done); preview height aligned (two widgets at 132pt)
+- Background blur slider unit is dp, matching the Android copy
+- Theme colors are cached instead of rebuilding palettes and dynamic UIColors on every render
+- Background image is written off the main thread
+- The account page chains "academic settings → academic sync" via onDismiss instead of a 0.35s delay
+
 ## [iOS 0.3.7] - 2026-12-13
 
 ### Stability hardening before release

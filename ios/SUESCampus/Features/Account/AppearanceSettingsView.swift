@@ -16,12 +16,11 @@ struct AppearanceSettingsView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(spacing: 12) {
+                VStack(spacing: 10) {
                     previewCard
                     themeCard
                     backgroundCard
                     glassCard
-                    resetButton
                     if !errorMessage.isEmpty {
                         Text(errorMessage)
                             .font(.caption)
@@ -37,6 +36,11 @@ struct AppearanceSettingsView: View {
             .navigationTitle("外观")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
+                ToolbarItem(placement: .topBarLeading) {
+                    // 与 Android 外观页头部一致：左侧「重置」。
+                    Button("重置") { confirmingReset = true }
+                        .disabled(importingImage)
+                }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("完成") { dismiss() }
                         .disabled(importingImage)
@@ -94,7 +98,7 @@ struct AppearanceSettingsView: View {
                     }
             }
             VStack(alignment: .leading, spacing: 8) {
-                Text("主题预览")
+                Text("预览")
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(palette.textPrimary.color)
                 HStack(spacing: 10) {
@@ -103,11 +107,11 @@ struct AppearanceSettingsView: View {
                     WidgetContentView(widget: .campusCardCompact, now: Date())
                         .homeWidgetCategory(.CAMPUS)
                 }
-                .frame(height: 212)
+                .frame(height: 132)
             }
             .padding(GeneratedDesignTokens.Space.sm)
         }
-        .frame(height: 262)
+        .frame(height: 182)
         .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.card))
         .overlay {
             RoundedRectangle(cornerRadius: DesignTokens.Radius.card)
@@ -214,7 +218,7 @@ struct AppearanceSettingsView: View {
                 value: appearance.binding(for: \.blurRadius),
                 range: 0...24,
                 format: "%.0f",
-                suffix: "px"
+                suffix: "dp"
             )
         }
     }
@@ -234,18 +238,6 @@ struct AppearanceSettingsView: View {
                 .foregroundStyle(AppTheme.textTertiary)
 
         }
-    }
-
-    private var resetButton: some View {
-        Button(role: .destructive) {
-            confirmingReset = true
-        } label: {
-            Label("恢复默认外观", systemImage: "arrow.counterclockwise")
-                .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.bordered)
-        .tint(AppTheme.danger)
-        .disabled(importingImage)
     }
 
     private func labeledSlider(

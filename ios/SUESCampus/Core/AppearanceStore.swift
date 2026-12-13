@@ -235,12 +235,16 @@ final class AppearanceStore: ObservableObject {
         guard let storedImage = UIImage(data: data) else {
             throw ImageProcessingError.invalidImage
         }
-        try FileManager.default.createDirectory(
-            at: Self.backgroundFileURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true,
-            attributes: nil
-        )
-        try data.write(to: Self.backgroundFileURL, options: .atomic)
+        // 图片通常 1-3MB，落盘不要阻塞主线程。
+        let target = Self.backgroundFileURL
+        try await Task.detached(priority: .userInitiated) {
+            try FileManager.default.createDirectory(
+                at: target.deletingLastPathComponent(),
+                withIntermediateDirectories: true,
+                attributes: nil
+            )
+            try data.write(to: target, options: .atomic)
+        }.value
         backgroundImage = storedImage
         update {
             $0.imagePath = AppearanceFiles.background
