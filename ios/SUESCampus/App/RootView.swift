@@ -13,10 +13,12 @@ struct RootView: View {
                 screenWidth: proxy.size.width
             )
             // Android 手机端抽屉约屏宽 60%（真机 1260px 宽时抽屉 760px），
-            // 常驻侧栏仍用 128-152pt 四档，避免手机抽屉过窄导致中文被裁切。
+            // 且抽屉从顶栏下方开始，右侧圆角，不覆盖状态栏。
             let drawerWidth = expanded
                 ? sidebarWidth
-                : min(proxy.size.width * 0.6, 300)
+                : min(proxy.size.width * 0.6, 320)
+            // 顶栏高度 = 内容 44pt + 上下各 10pt 内边距。
+            let drawerTopInset: CGFloat = 64
             let editingHome = store.page == .home && store.homeEditing
             ZStack(alignment: .leading) {
                 AppearanceBackgroundView()
@@ -49,11 +51,25 @@ struct RootView: View {
                             }
                             .transition(.opacity)
 
-                        SidebarView()
-                            // 抽屉宽度与常驻侧栏同源，避免中文标签被裁切
-                            .frame(width: drawerWidth)
-                            .transition(reduceMotion ? .opacity : .move(edge: .leading))
-                            .zIndex(2)
+                        VStack(spacing: 0) {
+                            SidebarView(isDrawer: true)
+                                .frame(width: drawerWidth)
+                                .clipShape(
+                                    UnevenRoundedRectangle(
+                                        topLeadingRadius: 0,
+                                        bottomLeadingRadius: 0,
+                                        bottomTrailingRadius: 24,
+                                        topTrailingRadius: 24
+                                    )
+                                )
+                                .shadow(color: .black.opacity(0.12), radius: 18, x: 6, y: 0)
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.top, drawerTopInset)
+                        .ignoresSafeArea(edges: .bottom)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .transition(reduceMotion ? .opacity : .move(edge: .leading))
+                        .zIndex(2)
                     }
                 }
             }
@@ -138,31 +154,7 @@ struct RootView: View {
                 .background(AppTheme.accent.opacity(0.12), in: Capsule())
             }
 
-            // Android 首页顶栏只有「布局」，刷新靠下拉；其余页面保留刷新按钮。
-            if store.page != .home {
-                Button {
-                    Task {
-                        let granted = await NotificationScheduler.requestPermissionIfNeeded()
-                        await store.refreshCampusCard()
-                        await store.refreshUjing()
-                        await NotificationScheduler.schedule(snapshot: store.snapshot)
-                        store.statusMessage = granted
-                            ? "已刷新数据并重新安排提醒"
-                            : "已刷新数据，但通知权限未开启，提醒不会触发"
-                    }
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.callout.weight(.semibold))
-                        .frame(
-                            width: DesignTokens.Touch.minTarget,
-                            height: DesignTokens.Touch.minTarget
-                        )
-                        .background(
-                            AppTheme.surface,
-                            in: RoundedRectangle(cornerRadius: DesignTokens.Radius.control)
-                        )
-                }
-            }
+            // Android 顶栏没有刷新按钮，刷新一律靠下拉刷新；这里不提供额外入口。
         }
         .foregroundStyle(AppTheme.textPrimary)
         .padding(.horizontal, DesignTokens.Space.md)
@@ -227,6 +219,8 @@ struct RootView: View {
 private struct SidebarView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.colorScheme) private var colorScheme
+    /// true 时为手机抽屉：由 RootView 负责裁剪圆角与投影。
+    var isDrawer = false
 
     /// 与 Android AppearancePalette.primaryContainer 一致：
     /// 浅色用 14% 强调色叠底，深色用 22%，保证选中行在两种主题下都够显眼。
@@ -249,23 +243,20 @@ private struct SidebarView: View {
                     .frame(width: 3, height: 18)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("SUES")
-                        .font(.system(
-                            size: GeneratedDesignTokens.Typography.sidebarHeaderTitle,
-                            weight: .bold
-                        ))
+                        .font(.system(size: 24, weight: .bold))
                     Text("校园速查")
-                        .font(.system(size: GeneratedDesignTokens.Typography.sidebarHeaderSubtitle))
+                        .font(.system(size: 13))
                         .foregroundStyle(AppTheme.textTertiary)
                 }
             }
-            .padding(.horizontal, GeneratedDesignTokens.Layout.sidebarHeaderPadding)
-            .padding(.top, GeneratedDesignTokens.Layout.sidebarHeaderPadding)
+            .padding(.horizontal, 16)
+            .padding(.top, 18)
             .padding(.bottom, 10)
 
             Rectangle().fill(AppTheme.divider).frame(height: 1)
 
             ScrollView {
-                VStack(spacing: GeneratedDesignTokens.Layout.sidebarItemSpacing) {
+                VStack(spacing: 4) {
                     // Android SidebarNavigation 顺序：首页 → 主功能 → 分隔线 → 工具箱/账户，
                     // 分隔线让底部两项和主功能区分开。
                     if let home = AppPage.allCases.first {
@@ -282,7 +273,7 @@ private struct SidebarView: View {
                         sidebarRow(item)
                     }
                 }
-                .padding(.horizontal, GeneratedDesignTokens.Layout.sidebarListPadding)
+                .padding(.horizontal, 12)
                 .padding(.top, 16)
                 .padding(.bottom, 8)
             }
@@ -294,13 +285,11 @@ private struct SidebarView: View {
                 startPoint: .top,
                 endPoint: .bottom
             )
-            .ignoresSafeArea()
         )
         .overlay(alignment: .trailing) {
             Rectangle()
                 .fill(AppTheme.cardBorder)
                 .frame(width: 1)
-                .ignoresSafeArea()
         }
     }
 
@@ -318,7 +307,7 @@ private struct SidebarView: View {
                     .frame(width: 3, height: 18)
                 Text(item.title)
                     .font(.system(
-                        size: GeneratedDesignTokens.Typography.sidebarItem,
+                    size: 14,
                         weight: selected ? .semibold : .regular
                     ))
                     .lineLimit(1)
@@ -327,15 +316,15 @@ private struct SidebarView: View {
             }
             .foregroundStyle(selected ? AppTheme.textPrimary : AppTheme.textSecondary)
             .padding(.horizontal, 12)
-            .frame(height: GeneratedDesignTokens.Touch.minTarget)
+            .frame(height: 36)
             .contentShape(Rectangle())
             .background(
                 selected ? selectedFill : Color.clear,
-                in: RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.sidebarItem)
+                in: RoundedRectangle(cornerRadius: 8)
             )
             .overlay {
                 if selected {
-                    RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.sidebarItem)
+                    RoundedRectangle(cornerRadius: 8)
                         .stroke(AppTheme.accent.opacity(0.45), lineWidth: 1)
                 }
             }
