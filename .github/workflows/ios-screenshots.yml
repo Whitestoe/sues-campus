@@ -90,21 +90,28 @@ jobs:
           path: screenshots/
           if-no-files-found: error
 
-      # artifact 下载需要登录，这里再发一份到公开的 pre-release，便于无 token 直接取图。
-      - name: Publish screenshots snapshot
+      # artifact 下载需要登录，release CDN 在国内网络也常失败；
+      # 改为把压缩后的截图强推到 shots 分支，本地 git fetch 即可取图。
+      - name: Publish screenshots branch
         working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd screenshots
-          zip -qry ios-screenshots.zip .
-          if gh release view ios-screenshots >/dev/null 2>&1; then
-            gh release upload ios-screenshots ios-screenshots.zip --clobber
-            gh release edit ios-screenshots --notes "每次截图工作流成功后覆盖更新：$(date -u +%Y-%m-%dT%H:%MZ)"
-          else
-            gh release create ios-screenshots ios-screenshots.zip \
-              --target main \
-              --title "iOS 模拟器截图（最新）" \
-              --prerelease \
-              --notes "每次截图工作流成功后覆盖更新。"
-          fi
+          mkdir -p /tmp/shots
+          for f in screenshots/*.png; do
+            sips -Z 900 --setProperty format jpeg "$f" \
+              --out "/tmp/shots/$(basename "${f%.png}").jpg" >/dev/null
+          done
+          git clone --depth 1 \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/shots-repo
+          cd /tmp/shots-repo
+          git checkout --orphan shots
+          git rm -rf . >/dev/null 2>&1 || true
+          rm -rf ./*
+          mkdir screenshots
+          cp /tmp/shots/*.jpg screenshots/
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "chore: iOS 模拟器截图 $(date -u +%Y-%m-%dT%H:%MZ) (${GITHUB_SHA:0:7})"
+          git push -f origin shots
