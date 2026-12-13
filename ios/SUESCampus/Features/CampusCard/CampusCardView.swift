@@ -96,7 +96,7 @@ struct CampusCardView: View {
     /// 卡号 12sp、更新时间 10sp、分区标题 12sp medium、交易行 12/10/12。
     private var cardContent: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(String(format: "%.2f", card.balance))
+            Text("¥\(String(format: "%.2f", card.balance))")
                 .font(.system(size: 42))
                 .monospacedDigit()
             Text("校园卡余额 · 元")
@@ -172,17 +172,53 @@ struct CampusCardView: View {
         String(format: "%@¥%.2f 元", amount >= 0 ? "+" : "−", abs(amount))
     }
 
-    /// 卡号只露末四位，其余用 * 占位（与「不常驻展示完整卡号」的约定一致）。
+    /// 卡号只露末四位，前面固定 4 个星号（Android `卡号  ****1234`）。
     private func maskedCardNumber(_ number: String) -> String {
         let digits = number.filter(\.isNumber)
-        guard digits.count > 4 else { return String(repeating: "*", count: max(0, digits.count - 4)) + digits }
-        return String(repeating: "*", count: digits.count - 4) + digits.suffix(4)
+        guard digits.count > 4 else { return "****" + digits }
+        return "****" + digits.suffix(4)
     }
 
-    /// 校园卡时间形如 `2026-12-01 12:30`；解析失败时不参与「本月」筛选。
+    /// 校园卡时间可能是 `2026-12-01 12:30`、`今天 11:32`、`昨天 18:20` 或 `12-08 06:20`。
+    /// 解析失败时不参与「本月」筛选，避免把未知时间的记录算进本月。
     static func parseTime(_ raw: String) -> Date? {
         let trimmed = raw.trimmingCharacters(in: .whitespaces)
-        if let date = Formatters.day.date(from: trimmed) { return date }
-        return Formatters.day.date(from: String(trimmed.prefix(10)) + " 00:00")
+        guard !trimmed.isEmpty else { return nil }
+
+        let calendar = Calendar.current
+        let now = Date()
+
+        // `今天 11:32` / `昨天 18:20`
+        for (prefix, dayOffset) in [("今天", 0), ("昨天", -1)] where trimmed.hasPrefix(prefix) {
+            let clock = trimmed.dropFirst(prefix.count).trimmingCharacters(in: .whitespaces)
+            if let seconds = parseClock(clock),
+               let day = calendar.date(byAdding: .day, value: dayOffset, to: calendar.startOfDay(for: now)) {
+                return day.addingTimeInterval(seconds)
+            }
+        }
+
+        // `2026-12-01 12:30`
+        if let date = Formatters.fullDateTime.date(from: trimmed) { return date }
+
+        // `12-08 06:20`：补当前年份
+        let year = calendar.component(.year, from: now)
+        if let date = Formatters.dateTime.date(from: "\(year)-\(trimmed)") { return date }
+
+        // `2026-12-01`
+        let dayOnly = DateFormatter()
+        dayOnly.locale = Locale(identifier: "zh_CN")
+        dayOnly.dateFormat = "yyyy-MM-dd"
+        return dayOnly.date(from: trimmed)
+    }
+
+    /// 解析 `HH:mm` / `H:mm` 为当天秒数。
+    private static func parseClock(_ raw: String) -> TimeInterval? {
+        let parts = raw.split(separator: ":")
+        guard parts.count == 2,
+              let hour = Int(parts[0]),
+              let minute = Int(parts[1]),
+              (0..<24).contains(hour),
+              (0..<60).contains(minute) else { return nil }
+        return TimeInterval(hour * 3_600 + minute * 60)
     }
 }
