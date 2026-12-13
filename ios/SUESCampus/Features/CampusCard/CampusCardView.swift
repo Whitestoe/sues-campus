@@ -29,9 +29,15 @@ struct CampusCardView: View {
         }
     }
 
+    /// 是否有可展示的缓存：余额、卡号或任一交易记录存在即视为有缓存，
+    /// 与 Android 一致——未登录也能继续看上次同步的数据。
+    private var hasCachedCard: Bool {
+        card.balance > 0 || !card.cardNumber.isEmpty || !card.transactions.isEmpty
+    }
+
     private var statusText: String {
         if store.campusLoggedIn { return "本月余额与消费记录 · 下拉刷新" }
-        if !card.transactions.isEmpty { return "登录已失效，可继续查看上次缓存" }
+        if hasCachedCard { return "登录已失效，可继续查看上次缓存" }
         return "尚未连接完美校园"
     }
 
@@ -67,7 +73,7 @@ struct CampusCardView: View {
                 }
 
                 SectionCard {
-                    if store.campusLoggedIn {
+                    if hasCachedCard {
                         cardContent
                     } else {
                         Text("暂无校园卡缓存")

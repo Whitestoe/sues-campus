@@ -76,6 +76,7 @@ struct ExamsView: View {
                 .font(.system(size: 10))
                 .foregroundStyle(AppTheme.textSecondary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     /// 对齐 Android `CardBlock`：18sp 标题 + 12sp 说明；无数据时单独成卡。
@@ -87,6 +88,7 @@ struct ExamsView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(AppTheme.textSecondary)
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var allExams: [ExamEntry] {

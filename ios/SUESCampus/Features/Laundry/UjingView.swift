@@ -43,16 +43,33 @@ struct UjingView: View {
                         }
                     }
 
+                    // Android「本月统计」：一行三列，分类标签 + 金额 + 笔数。
                     SectionCard {
-                        Text("\(selectedKind.rawValue) · 本月花费")
-                            .font(.system(size: 10))
-                            .foregroundStyle(AppTheme.textSecondary)
-                        Text(String(format: "¥%.2f", monthlyStats(selectedKind).0))
-                            .font(.system(size: 22))
-                            .monospacedDigit()
-                        Text("最近 30 天 \(monthlyStats(selectedKind).1) 条记录")
-                            .font(.system(size: 9))
-                            .foregroundStyle(AppTheme.accent)
+                        HStack {
+                            Text("本月统计")
+                                .font(.system(size: 11, weight: .semibold))
+                            Spacer()
+                            Text("按分类")
+                                .font(.system(size: 10))
+                                .foregroundStyle(AppTheme.textSecondary)
+                        }
+                        HStack(spacing: 10) {
+                            ForEach(LaundryKind.allCases, id: \.self) { kind in
+                                let stats = monthlyStats(kind)
+                                VStack(alignment: .leading, spacing: 3) {
+                                    Text(kind.rawValue)
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(AppTheme.textSecondary)
+                                    Text(String(format: "¥%.2f", stats.0))
+                                        .font(.system(size: 13, weight: .semibold))
+                                        .monospacedDigit()
+                                    Text("\(stats.1) 笔")
+                                        .font(.system(size: 10))
+                                        .foregroundStyle(AppTheme.textTertiary)
+                                }
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                            }
+                        }
                     }
 
                     if let order = store.snapshot.runningLaundry {
@@ -90,6 +107,7 @@ struct UjingView: View {
                                     .font(.system(size: 10))
                                     .foregroundStyle(AppTheme.textSecondary)
                             }
+                            .frame(maxWidth: .infinity, alignment: .leading)
                         } else {
                             ForEach(filteredRecords) { record in
                                 historyCard(record)
