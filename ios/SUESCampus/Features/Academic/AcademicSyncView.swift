@@ -135,6 +135,8 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     private var password = ""
     /// 已自动填写过登录表单，等待教务跳转后继续同步。
     private var loginFilled = false
+    /// 登录页 JS 尚未渲染出表单时的重试次数。
+    private var loginProbeRetries = 0
 
     private enum Phase {
         case login
@@ -249,9 +251,31 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
             webView.evaluateJavaScript(Self.passwordFieldScript) { [weak self] value, _ in
                 guard let self else { return }
                 let hasPasswordField = (value as? Bool) ?? (Self.unwrapJavaScript(value) == "true")
-                if self.loginFilled && !hasPasswordField {
+                if !hasPasswordField {
+                    // 仍在登录页但表单还没渲染出来：稍等再探测，避免把“页面加载中”当成已登录。
+                    let path = webView.url?.path ?? ""
+                    if path.contains("/login"), self.loginProbeRetries < 3 {
+                        self.loginProbeRetries += 1
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                            self.webView(webView, didFinish: nil)
+                        }
+                        return
+                    }
+                    // 登录页已跳走（已登录或刚登录成功），直接进入同步，避免用户再点一次。
+                    self.loginProbeRetries = 0
                     self.loginFilled = false
-                    self.startSync()
+                    if self.syncing {
+                        self.startSync()
+                    } else {
+                        self.status = "已登录教务系统，点「读取教务信息」开始同步"
+                    }
+                    return
+                }
+                self.loginProbeRetries = 0
+                if self.loginFilled {
+                    // 填完仍停在登录页：只尝试一次，避免反复提交造成账号被锁。
+                    self.loginFilled = false
+                    self.fail("自动登录失败，请点「打开网页」手动登录后重试")
                     return
                 }
                 webView.evaluateJavaScript(
