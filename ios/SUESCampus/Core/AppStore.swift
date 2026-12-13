@@ -23,6 +23,11 @@ final class AppStore: ObservableObject {
     @Published var learningStatus = ""
     /// 最近一次学习通抓取时间，对应 Android 学习通页的「抓取时间」。
     @Published var learningUpdatedAt: Date?
+    /// 学习通账号姓名：Android 用 `sso.chaoxing.com/apis/login/userLogin4Uname.do` 的 `msg.name`，
+    /// 账户页与学习通页头直接展示。
+    @Published var learningDisplayName = ""
+    /// U净登录手机号的脱敏形式（`已登录 198****6438`），与 Android `laundryPhoneMasked` 对齐。
+    @Published var ujingPhoneMasked = ""
     /// 最近一次教务同步时间，对应 Android 课表页汇总行里的同步时间。
     @Published var academicUpdatedAt: Date?
 
@@ -37,6 +42,7 @@ final class AppStore: ObservableObject {
     private var pendingCampusLogin: PendingCampusLogin?
     private var deviceId: String
     private static let deviceIdKey = "ios-device-id"
+    private static let learningNameKey = "ios-learning-display-name"
 
     /// 与 Android 首页默认布局一致：校园卡、学习通、下一节课、U净、考试。
     /// 宽卡放在第二行，避免 iOS 没有「校园快递」组件时右侧留出空洞。
@@ -81,10 +87,12 @@ final class AppStore: ObservableObject {
         ujingLoggedIn = ujingSession != nil
         perfectSession = Self.loadPerfectSession(secureStore: secureStore)
         campusLoggedIn = perfectSession != nil
+        learningDisplayName = UserDefaults.standard.string(forKey: Self.learningNameKey) ?? ""
         // CI 截图模式：注入演示数据并固定到指定页，不写入用户存储。
         if ScreenshotMode.isEnabled {
             snapshot = .demo
             isDemoData = true
+            learningDisplayName = "杨同学"
             if let target = ScreenshotMode.page {
                 page = target
             }
@@ -241,6 +249,7 @@ final class AppStore: ObservableObject {
         learningBusy = true
         defer { learningBusy = false }
         let tasks = try await chaoxingClient.fetch(cookieHeader: cookieHeader)
+        await refreshLearningDisplayName(cookieHeader: cookieHeader)
         learningLoggedIn = true
         learningStatus = "学习通已更新"
         learningUpdatedAt = Date()
@@ -254,6 +263,7 @@ final class AppStore: ObservableObject {
             let cookies = await ChaoxingClient.cookieHeader()
             guard !cookies.isEmpty else { throw ChaoxingError.signedOut }
             let tasks = try await chaoxingClient.fetch(cookieHeader: cookies)
+            await refreshLearningDisplayName(cookieHeader: cookies)
             applyLearning(tasks)
         } catch {
             if Self.isUnauthorized(error) {
@@ -281,6 +291,8 @@ final class AppStore: ObservableObject {
         learningLoggedIn = false
         learningStatus = ""
         learningUpdatedAt = nil
+        learningDisplayName = ""
+        UserDefaults.standard.removeObject(forKey: Self.learningNameKey)
         UserDefaults.standard.set(false, forKey: NotificationScheduler.Key.learning)
         persistSnapshot()
         statusMessage = "已退出学习通"
@@ -288,6 +300,14 @@ final class AppStore: ObservableObject {
             await ChaoxingClient.clearCookies()
             await NotificationScheduler.schedule(snapshot: snapshot)
         }
+    }
+
+    /// 与 Android `ChaoxingClient.fetchDisplayName()` 对齐：失败不影响任务同步。
+    private func refreshLearningDisplayName(cookieHeader: String) async {
+        guard let name = try? await chaoxingClient.fetchDisplayName(cookieHeader: cookieHeader),
+              !name.isEmpty else { return }
+        learningDisplayName = name
+        UserDefaults.standard.set(name, forKey: Self.learningNameKey)
     }
 
     func sendUjingCode(phone: String) async {
@@ -317,6 +337,7 @@ final class AppStore: ObservableObject {
             }
             ujingSession = session
             ujingLoggedIn = true
+            ujingPhoneMasked = Self.maskPhone(phone)
             ujingStatus = "U净登录成功"
             await refreshUjing()
         } catch {
@@ -356,6 +377,7 @@ final class AppStore: ObservableObject {
     func logoutUjing() {
         ujingSession = nil
         ujingLoggedIn = false
+        ujingPhoneMasked = ""
         ujingStatus = "已退出 U净"
         secureStore.remove("ujing.session")
         snapshot.runningLaundry = nil
@@ -472,6 +494,15 @@ final class AppStore: ObservableObject {
         return false
     }
 
+    /// Android 账户页 `已登录 198****6438` 的脱敏规则：保留前 3 位与后 4 位。
+    static func maskPhone(_ phone: String) -> String {
+        let digits = phone.filter(\.isNumber)
+        guard digits.count >= 7 else { return digits }
+        let prefix = digits.prefix(3)
+        let suffix = digits.suffix(4)
+        return "\(prefix)****\(suffix)"
+    }
+
     func logoutPerfectCampus() {
         perfectSession = nil
         pendingCampusLogin = nil
@@ -503,6 +534,8 @@ final class AppStore: ObservableObject {
         learningBusy = false
         learningLoggedIn = false
         learningStatus = ""
+        learningDisplayName = ""
+        UserDefaults.standard.removeObject(forKey: Self.learningNameKey)
         QuickLinkStore.shared.clear()
         AppearanceStore.shared.clear()
         NotificationScheduler.cancelAll()

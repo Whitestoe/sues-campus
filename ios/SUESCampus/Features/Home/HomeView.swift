@@ -840,7 +840,12 @@ private struct LearningCompactHomeWidget: View {
             : candidates[rotation % candidates.count]
 
         ZStack {
-            SectionCard(title: "学习通", badge: "剩余", badgeColor: AppTheme.warning) {
+            SectionCard(
+                title: "学习通",
+                badge: selected.map { learningBadgeLabel($0.kind) }
+                    ?? (candidates.isEmpty ? "0 项" : "\(candidates.count) 项"),
+                badgeColor: AppTheme.warning
+            ) {
                 if let selected {
                     let countdown = Formatters.countdownParts(
                         selected.dueAt,
@@ -902,6 +907,15 @@ private func learningPastLabel(_ kind: LearningKind) -> String {
     case .homework: "已截止"
     case .signIn: "签到已结束"
     case .exam: "考试已开始"
+    }
+}
+
+/// Android `LearningCompactWidget` 右上角徽标 = 当前轮换事项的类型名。
+private func learningBadgeLabel(_ kind: LearningKind) -> String {
+    switch kind {
+    case .homework: "作业"
+    case .signIn: "签到"
+    case .exam: "考试"
     }
 }
 

@@ -17,7 +17,10 @@ struct LearningView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 PageIntroCard(
-                    title: "学习通",
+                    // Android `MainActivity.kt:2454-2540`：已登录显示学习通姓名，否则固定「学习通」。
+                    title: store.learningLoggedIn && !store.learningDisplayName.isEmpty
+                        ? store.learningDisplayName
+                        : "学习通",
                     status: store.learningLoggedIn ? "独立网页会话已连接" : "尚未登录学习通",
                     statusColor: store.learningLoggedIn ? AppTheme.success : AppTheme.warning,
                     detail: "独立会话，不保存密码；下拉刷新。",
@@ -60,11 +63,11 @@ struct LearningView: View {
         SectionCard {
             HStack {
                 Text(section.title)
-                    .font(.system(size: 16, weight: .semibold))
+                    .font(.system(size: 20, weight: .semibold))
                 Spacer()
                 if !section.items.isEmpty {
                     Text("\(section.items.count) 项")
-                        .font(.system(size: 10))
+                        .font(.system(size: 12))
                         .foregroundStyle(AppTheme.accent)
                 }
             }

@@ -237,7 +237,7 @@ struct TermChipRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("选择学期")
+            Text("学期")
                 .font(.system(size: 10))
                 .foregroundStyle(AppTheme.textSecondary)
             ScrollView(.horizontal, showsIndicators: false) {

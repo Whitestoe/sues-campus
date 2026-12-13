@@ -43,33 +43,18 @@ struct UjingView: View {
                         }
                     }
 
-                    // Android「本月统计」：一行三列，分类标签 + 金额 + 笔数。
+                    // Android `LaundryPage`：统计卡只展示当前分类（`洗衣 · 本月花费`）。
+                    let stats = monthlyStats(selectedKind)
                     SectionCard {
-                        HStack {
-                            Text("本月统计")
-                                .font(.system(size: 11, weight: .semibold))
-                            Spacer()
-                            Text("按分类")
-                                .font(.system(size: 10))
-                                .foregroundStyle(AppTheme.textSecondary)
-                        }
-                        HStack(spacing: 10) {
-                            ForEach(LaundryKind.allCases, id: \.self) { kind in
-                                let stats = monthlyStats(kind)
-                                VStack(alignment: .leading, spacing: 3) {
-                                    Text(kind.rawValue)
-                                        .font(.system(size: 10))
-                                        .foregroundStyle(AppTheme.textSecondary)
-                                    Text(String(format: "¥%.2f", stats.0))
-                                        .font(.system(size: 13, weight: .semibold))
-                                        .monospacedDigit()
-                                    Text("\(stats.1) 笔")
-                                        .font(.system(size: 10))
-                                        .foregroundStyle(AppTheme.textTertiary)
-                                }
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                            }
-                        }
+                        Text("\(selectedKind.rawValue) · 本月花费")
+                            .font(.system(size: 12))
+                            .foregroundStyle(AppTheme.textSecondary)
+                        Text(String(format: "¥%.2f", stats.0))
+                            .font(.system(size: 28, weight: .semibold).monospacedDigit())
+                            .foregroundStyle(AppTheme.textPrimary)
+                        Text("最近 30 天 \(stats.1) 条记录")
+                            .font(.system(size: 10))
+                            .foregroundStyle(AppTheme.textTertiary)
                     }
 
                     if let order = store.snapshot.runningLaundry {
@@ -140,16 +125,16 @@ struct UjingView: View {
             selectedKind = kind
         } label: {
             Text("\(kind.rawValue) \(count(for: kind))")
-                .font(.system(size: 12))
+                .font(.system(size: 14))
                 .frame(maxWidth: .infinity)
-                .frame(height: 44)
+                .frame(height: 48)
                 .foregroundStyle(selected ? AppTheme.onAccent : AppTheme.textPrimary)
                 .background(
                     selected ? AppTheme.accent : AppTheme.surfaceRaised,
-                    in: RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
                         .stroke(selected ? Color.clear : AppTheme.cardBorder, lineWidth: 1)
                 )
         }

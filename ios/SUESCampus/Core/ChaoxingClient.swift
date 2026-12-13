@@ -92,6 +92,25 @@ struct ChaoxingClient {
             }
     }
 
+    /// 与 Android `ChaoxingClient.fetchDisplayName()`（`data/ChaoxingClient.kt:79-87`）一致：
+    /// `sso.chaoxing.com/apis/login/userLogin4Uname.do` → `msg.name`。
+    func fetchDisplayName(cookieHeader: String) async throws -> String {
+        guard !cookieHeader.isEmpty else { throw ChaoxingError.signedOut }
+        let data = try await request(
+            url: "https://sso.chaoxing.com/apis/login/userLogin4Uname.do",
+            cookieHeader: cookieHeader,
+            referer: "https://i.chaoxing.com/base?ws=1"
+        )
+        guard
+            let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+            (root["result"] as? Int) == 1,
+            let msg = root["msg"] as? [String: Any],
+            let name = msg["name"] as? String,
+            !name.isEmpty
+        else { throw ChaoxingError.invalidData }
+        return name
+    }
+
     private func fetchCourses(cookieHeader: String) async throws -> [ChaoxingCourse] {
         let url = "https://mooc1-api.chaoxing.com/mycourse/backclazzdata" +
             "?view=json&rss=1&pageSize=100&pageIndex=1"
