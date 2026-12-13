@@ -300,19 +300,24 @@ struct PageIntroCard<Actions: View>: View {
 
     var body: some View {
         SectionCard {
-            Text(title)
-                .font(.system(size: 19, weight: .semibold))
-            if let status {
-                Text(status)
-                    .font(.system(size: 11))
-                    .foregroundStyle(statusColor ?? AppTheme.textSecondary)
+            // 卡片背景绘制在 SectionCard 内部，必须让内容本身撑满宽度，
+            // 否则外层 frame 只扩了布局宽度、卡片视觉仍是内容宽度。
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 19, weight: .semibold))
+                if let status {
+                    Text(status)
+                        .font(.system(size: 11))
+                        .foregroundStyle(statusColor ?? AppTheme.textSecondary)
+                }
+                if let detail {
+                    Text(detail)
+                        .font(.system(size: 9))
+                        .foregroundStyle(AppTheme.textSecondary)
+                }
+                actions
             }
-            if let detail {
-                Text(detail)
-                    .font(.system(size: 9))
-                    .foregroundStyle(AppTheme.textSecondary)
-            }
-            actions
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
