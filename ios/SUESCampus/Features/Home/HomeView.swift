@@ -444,13 +444,19 @@ struct WidgetContentView: View {
                     )
                     WidgetWideLayout(
                         primary: {
-                            MetricText(
-                                value: countdown.value,
-                                caption: countdown.unit.isEmpty
-                                    ? "上课中"
-                                    : "\(countdown.unit)后开课",
-                                wide: true
-                            )
+                            VStack(alignment: .leading, spacing: 4) {
+                                MetricText(
+                                    value: countdown.value,
+                                    caption: countdown.unit.isEmpty
+                                        ? "上课中"
+                                        : "\(countdown.unit)后开课",
+                                    wide: true
+                                )
+                                Text(course.name)
+                                    .font(.callout.weight(.semibold))
+                                    .foregroundStyle(AppTheme.textPrimary)
+                                    .lineLimit(2)
+                            }
                         },
                         secondary: {
                             VStack(alignment: .leading, spacing: 5) {
@@ -458,9 +464,6 @@ struct WidgetContentView: View {
                                     Text(termWeekLine)
                                         .foregroundStyle(AppTheme.textTertiary)
                                 }
-                                Text(course.name)
-                                    .font(.caption.weight(.semibold))
-                                    .lineLimit(2)
                                 WidgetChip(text: courseWhenLine(course, start: start))
                                 if !course.room.isEmpty {
                                     Text("教室 \(course.room)")
@@ -837,11 +840,18 @@ private struct LearningCompactHomeWidget: View {
             : candidates[rotation % candidates.count]
 
         ZStack {
-            SectionCard(title: "学习通", badge: "作业") {
+            SectionCard(title: "学习通", badge: "剩余", badgeColor: AppTheme.warning) {
                 if let selected {
-                    WidgetChip(
-                        text: learningCountdownLabel(selected, now: now),
-                        color: AppTheme.warning
+                    let countdown = Formatters.countdownParts(
+                        selected.dueAt,
+                        now: now,
+                        pastLabel: learningPastLabel(selected.kind)
+                    )
+                    MetricText(
+                        value: countdown.value,
+                        caption: countdown.unit.isEmpty
+                            ? learningPastLabel(selected.kind)
+                            : "\(countdown.unit)后截止"
                     )
                     Text(selected.title)
                         .font(.system(size: 16, weight: .semibold))
