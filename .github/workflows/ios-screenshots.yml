@@ -92,18 +92,26 @@ jobs:
       - name: Capture screenshots
         run: |
           mkdir -p ../screenshots
+          set +e
           PAGES="home sidebar schedule grades exams learning quickLinks ujing campusCard toolbox account appearance"
           for MODE in light dark; do
             xcrun simctl ui "$DEVICE_NAME" appearance "$MODE"
             for PAGE in $PAGES; do
               xcrun simctl terminate "$DEVICE_NAME" com.sues.campusassistant.ios >/dev/null 2>&1 || true
               xcrun simctl launch "$DEVICE_NAME" com.sues.campusassistant.ios \
-                -uiScreenshot -uiScreenshotPage "$PAGE" >/dev/null
+                -uiScreenshot -uiScreenshotPage "$PAGE" >>../screenshots/launch.log 2>&1
+              if [ $? -ne 0 ]; then
+                echo "launch failed for $MODE/$PAGE, retrying" >>../screenshots/launch.log
+                sleep 3
+                xcrun simctl launch "$DEVICE_NAME" com.sues.campusassistant.ios \
+                  -uiScreenshot -uiScreenshotPage "$PAGE" >>../screenshots/launch.log 2>&1
+              fi
               sleep 3
               xcrun simctl io "$DEVICE_NAME" screenshot \
                 "../screenshots/${MODE}-${PAGE}.png"
             done
           done
+          set -e
           ls -la ../screenshots
 
       # 自适应验证：大字体（等价 Android fontScale≈1.5）+ 小屏（iPhone SE）。
