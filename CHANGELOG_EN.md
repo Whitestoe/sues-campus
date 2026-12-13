@@ -2,6 +2,32 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.3.4] - 2026-12-13
+
+### Aligned page-by-page with real Android device screenshots
+
+- Sidebar order now matches Android: Home / Campus card / Timetable / Exams / Grades / Chaoxing /
+  U净 / Quick links / Toolbox / Account; “课程表” renamed “课表”; phone drawer width is 60% of
+  the screen, matching the Android drawer ratio
+- Grades: three-decimal GPA (`formatGpa`), “已评学分” wording, “本学期/所选学期” label, an
+  empty-term card (“xxx 暂无成绩”), and a full-card “还没有成绩缓存” hint when nothing is cached
+- Exams: pending / finished / no-data empty states now use the exact Android strings
+- Chaoxing: header shows the standalone-session note plus “更新于 MM-dd HH:mm”; the login button
+  only appears when there is no cache at all
+- Timetable: summary line adds “第 N 周 · N 门课程 · sync time”; course blocks show start and end
+  time on two lines again, as on Android
+- Home: default widget order is campus card / Chaoxing / U净 / next class / exams; the Chaoxing
+  card now shows the nearest homework (countdown badge + title + course + deadline); the next-class
+  card adds “学期 · 第 N 周”, period range and teacher; the Android-less refresh button is gone
+- Campus card: update time uses “MM-dd HH:mm”, matching Android `formatMonthDayTime`
+
+### Notes
+
+- This round used `adb` screenshots from a real device (1260x2800, Android build 1.2.2); Android
+  was not modified
+- The device disconnected mid-way, so U净 / Quick links / Toolbox / Account were aligned from
+  source only
+
 ## [iOS 0.3.3] - 2026-12-13
 
 ### Visual alignment (page-by-page against Android via simulator screenshots)
