@@ -61,6 +61,15 @@ final class AppStore: ObservableObject {
         ujingLoggedIn = ujingSession != nil
         perfectSession = Self.loadPerfectSession(secureStore: secureStore)
         campusLoggedIn = perfectSession != nil
+        // CI 截图模式：注入演示数据并固定到指定页，不写入用户存储。
+        if ScreenshotMode.isEnabled {
+            snapshot = .demo
+            isDemoData = true
+            if let target = ScreenshotMode.page {
+                page = target
+            }
+            sidebarOpen = ScreenshotMode.showsSidebar
+        }
     }
 
     var nextCourse: (CourseEntry, Date)? {

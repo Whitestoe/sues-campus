@@ -1,0 +1,91 @@
+name: iOS Simulator Screenshots
+
+# 用模拟器逐页截图，作为 iOS 与 Android 视觉对照的客观依据。
+# 手动触发，或在 ios/ 目录改动后自动跑一次。
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-screenshots.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  screenshots:
+    runs-on: macos-15
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ios
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build for simulator
+        run: |
+          xcodebuild \
+            -project SUESCampus.xcodeproj \
+            -scheme SUESCampus \
+            -configuration Debug \
+            -sdk iphonesimulator \
+            -destination "generic/platform=iOS Simulator" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Boot simulator
+        run: |
+          DEVICE_NAME="iPhone 16"
+          if ! xcrun simctl list devices available | grep -q "$DEVICE_NAME ("; then
+            DEVICE_NAME="iPhone 15"
+          fi
+          echo "DEVICE_NAME=$DEVICE_NAME" >> "$GITHUB_ENV"
+          xcrun simctl boot "$DEVICE_NAME" || true
+          xcrun simctl bootstatus "$DEVICE_NAME" -b
+          # 固定状态栏，方便和 Android 截图对照
+          xcrun simctl status_bar "$DEVICE_NAME" override \
+            --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4
+
+      - name: Install app
+        run: |
+          xcrun simctl install "$DEVICE_NAME" \
+            build/Build/Products/Debug-iphonesimulator/SUESCampus.app
+
+      - name: Capture screenshots
+        run: |
+          mkdir -p ../screenshots
+          PAGES="home sidebar schedule grades exams learning quickLinks ujing campusCard toolbox account"
+          for MODE in light dark; do
+            xcrun simctl ui "$DEVICE_NAME" appearance "$MODE"
+            for PAGE in $PAGES; do
+              xcrun simctl terminate "$DEVICE_NAME" com.sues.campusassistant.ios >/dev/null 2>&1 || true
+              xcrun simctl launch "$DEVICE_NAME" com.sues.campusassistant.ios \
+                -uiScreenshot -uiScreenshotPage "$PAGE" >/dev/null
+              sleep 3
+              xcrun simctl io "$DEVICE_NAME" screenshot \
+                "../screenshots/${MODE}-${PAGE}.png"
+            done
+          done
+          ls -la ../screenshots
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ios-screenshots
+          path: screenshots/
+          if-no-files-found: error
