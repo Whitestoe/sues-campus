@@ -1,11 +1,10 @@
 import SwiftUI
 
-/// 校园卡页：对应 Android `Page.CAMPUS_CARD`（MainActivity 独立页）。
-/// 余额 + 分类统计 + 全部交易明细；登录入口复用完美校园短信登录。
+/// 校园卡页：对应 Android `MainActivity.kt:2388-2449` 的 `CampusCardPage`。
+/// 结构：状态卡（标题/状态/未登录按钮）+ 单张内容卡（余额/卡号/更新时间/本月交易/全部明细）。
+/// 登录入口只在账户页，本页不重复渲染登录表单（Android 同）。
 struct CampusCardView: View {
     @EnvironmentObject private var store: AppStore
-    @State private var phone = ""
-    @State private var code = ""
 
     private var card: CampusCardSnapshot { store.snapshot.card }
 
@@ -30,167 +29,141 @@ struct CampusCardView: View {
         }
     }
 
+    private var statusText: String {
+        if store.campusLoggedIn { return "本月余额与消费记录 · 下拉刷新" }
+        if !card.transactions.isEmpty { return "登录已失效，可继续查看上次缓存" }
+        return "尚未连接完美校园"
+    }
+
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                PageIntroCard(
-                    title: "校园卡",
-                    status: store.campusLoggedIn ? "已登录，可刷新余额与交易" : "未登录，登录后读取余额",
-                    statusColor: store.campusLoggedIn ? AppTheme.success : AppTheme.warning,
-                    detail: "只读取余额与交易明细"
-                ) {
-                    if !store.campusLoggedIn {
-                        Button("前往账户页登录") {
-                            store.navigate(.account)
+                SectionCard {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("校园卡")
+                            .font(.system(size: 19, weight: .semibold))
+                        Text(statusText)
+                            .font(.system(size: 11))
+                            .foregroundStyle(store.campusLoggedIn ? AppTheme.success : AppTheme.warning)
+                        if !store.campusLoggedIn {
+                            Button {
+                                store.navigate(.account)
+                            } label: {
+                                Text("前往账户页登录")
+                                    .font(.system(size: 14))
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.vertical, 10)
+                            }
+                            .buttonStyle(.plain)
+                            .foregroundStyle(AppTheme.accent)
+                            .overlay(
+                                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                                    .stroke(AppTheme.accent.opacity(0.72), lineWidth: 1)
+                            )
+                            .padding(.top, 8)
                         }
-                        .appProminentButton()
-                        .tint(AppTheme.accent)
                     }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                SectionCard(
-                    title: "余额",
-                    badge: store.campusLoggedIn ? Formatters.fullDateTime.string(from: card.fetchedAt) : nil
-                ) {
+                SectionCard {
                     if store.campusLoggedIn {
-                        HStack(alignment: .firstTextBaseline, spacing: 8) {
-                            Text(String(format: "¥%.2f", card.balance))
-                                .font(.system(size: GeneratedDesignTokens.Typography.widgetPrimaryCompact, weight: .bold))
-                                .monospacedDigit()
-                            Text("元")
-                                .font(.caption)
-                                .foregroundStyle(AppTheme.textSecondary)
-                            Spacer()
-                            Button {
-                                Task { await store.refreshCampusCard() }
-                            } label: {
-                                if store.campusBusy {
-                                    ProgressView().controlSize(.small)
-                                } else {
-                                    Text("刷新")
-                                }
-                            }
-                            .buttonStyle(.bordered)
-                            .tint(AppTheme.accent)
-                            .disabled(store.campusBusy)
-                        }
-                        if let number = card.cardNumber, !number.isEmpty {
-                            // 与 Android 校园卡卡号一致：只显示末四位，避免完整卡号常驻界面。
-                            Text("卡号 \(maskedCardNumber(number))")
-                                .font(.caption)
-                                .foregroundStyle(AppTheme.textTertiary)
-                        }
-                        Text("本月 \(monthTransactions.count) 笔 · 更新于 \(Formatters.fullDateTime.string(from: card.fetchedAt))")
-                            .font(.caption)
-                            .foregroundStyle(AppTheme.textTertiary)
-                        Button("退出完美校园", role: .destructive) {
-                            store.logoutPerfectCampus()
-                        }
-                        .font(.caption)
+                        cardContent
                     } else {
-                        campusLogin
-                    }
-                    if !store.campusStatus.isEmpty {
-                        Text(store.campusStatus)
-                            .font(.caption)
+                        Text("暂无校园卡缓存")
+                            .font(.system(size: 16, weight: .semibold))
+                        Text("连接完美校园并下拉更新成功后，本月消费会保存在本机。")
+                            .font(.system(size: 11))
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
-
-                if store.campusLoggedIn {
-                    SectionCard(title: "分类统计", badge: "\(card.transactions.count) 笔") {
-                        if categorySummary.isEmpty {
-                            Text("同步后显示消费分类")
-                                .font(.caption)
-                                .foregroundStyle(AppTheme.textSecondary)
-                        } else {
-                            ForEach(categorySummary, id: \.category) { item in
-                                HStack {
-                                    Text(item.category)
-                                        .font(.caption.weight(.medium))
-                                    Spacer()
-                                    Text("\(item.count) 笔")
-                                        .font(.caption)
-                                        .foregroundStyle(AppTheme.textSecondary)
-                                    Text(String(format: "¥%.2f", item.total))
-                                        .font(.caption.weight(.semibold))
-                                        .monospacedDigit()
-                                }
-                            }
-                        }
-                    }
-
-                    SectionCard(title: "交易明细", badge: card.transactions.isEmpty ? nil : "共 \(card.transactions.count) 笔") {
-                        if card.transactions.isEmpty {
-                            Text("暂无交易记录")
-                                .font(.caption)
-                                .foregroundStyle(AppTheme.textSecondary)
-                        } else {
-                            ForEach(card.transactions) { transaction in
-                                transactionRow(transaction)
-                                if transaction.id != card.transactions.last?.id {
-                                    Divider().overlay(AppTheme.divider)
-                                }
-                            }
-                        }
-                    }
-                }
             }
-            .padding(.horizontal, GeneratedDesignTokens.Widget.screenPadding)
-            .padding(.vertical, 12)
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 24)
         }
-        .background(AppTheme.background.ignoresSafeArea())
+        .appScreen()
+        .refreshable { await store.refreshCampusCard() }
     }
 
-    private var campusLogin: some View {
+    /// 对齐 Android `CardContent`（`MainActivity.kt:2986-3045`）：余额 42sp、标签 12sp、
+    /// 卡号 12sp、更新时间 10sp、分区标题 12sp medium、交易行 12/10/12。
+    private var cardContent: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("完美校园只允许一个有效会话，本 App 登录可能使官方 App 下线。")
-                .font(.caption)
+            Text(String(format: "%.2f", card.balance))
+                .font(.system(size: 42))
+                .monospacedDigit()
+            Text("校园卡余额 · 元")
+                .font(.system(size: 12))
                 .foregroundStyle(AppTheme.textSecondary)
-            TextField("完美校园手机号", text: $phone)
-                .keyboardType(.phonePad)
-                .textFieldStyle(.roundedBorder)
-            HStack {
-                TextField("短信验证码", text: $code)
-                    .keyboardType(.numberPad)
-                    .textFieldStyle(.roundedBorder)
-                Button("发送") {
-                    Task { await store.sendPerfectCampusCode(phone: phone) }
+            if let number = card.cardNumber, !number.isEmpty {
+                Text("卡号  \(maskedCardNumber(number))")
+                    .font(.system(size: 12))
+            }
+            Text("更新时间  \(Formatters.fullDateTime.string(from: card.fetchedAt))")
+                .font(.system(size: 10))
+                .foregroundStyle(AppTheme.textTertiary)
+
+            Divider().overlay(AppTheme.divider)
+
+            Text("本月交易")
+                .font(.system(size: 12, weight: .medium))
+            if monthTransactions.isEmpty {
+                Text("没有读取到消费记录")
+                    .font(.system(size: 12))
+                    .foregroundStyle(AppTheme.textSecondary)
+            } else {
+                Text("共 \(monthTransactions.count) 笔")
+                    .font(.system(size: 10))
+                    .foregroundStyle(AppTheme.textTertiary)
+                ForEach(categorySummary, id: \.category) { item in
+                    HStack {
+                        Text("\(item.category)  \(item.count) 笔")
+                            .font(.system(size: 12))
+                        Spacer()
+                        Text(signedAmount(item.total))
+                            .font(.system(size: 12))
+                            .foregroundStyle(item.total >= 0 ? AppTheme.success : AppTheme.textPrimary)
+                            .monospacedDigit()
+                    }
                 }
-                .buttonStyle(.bordered)
-                .tint(AppTheme.accent)
             }
-            Button("登录完美校园") {
-                Task { await store.loginPerfectCampus(phone: phone, code: code) }
+
+            Divider().overlay(AppTheme.divider)
+
+            Text("全部明细")
+                .font(.system(size: 12, weight: .medium))
+            if card.transactions.isEmpty {
+                Text("没有读取到消费记录")
+                    .font(.system(size: 12))
+                    .foregroundStyle(AppTheme.textSecondary)
+            } else {
+                ForEach(card.transactions) { transaction in
+                    HStack(alignment: .center, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(transaction.place.isEmpty ? "未知地点" : transaction.place)
+                                .font(.system(size: 12))
+                                .lineLimit(1)
+                            Text(
+                                "\(transaction.time) · \(transaction.category.isEmpty ? "其他" : transaction.category) · \(transaction.isExpense ? "支出" : "入账")"
+                            )
+                            .font(.system(size: 10))
+                            .foregroundStyle(AppTheme.textTertiary)
+                        }
+                        Spacer()
+                        Text(transaction.amount.map(signedAmount) ?? "金额未识别")
+                            .font(.system(size: 12))
+                            .foregroundStyle(transaction.isExpense ? AppTheme.textPrimary : AppTheme.success)
+                            .monospacedDigit()
+                    }
+                    .padding(.vertical, 4)
+                }
             }
-            .appProminentButton()
-            .tint(AppTheme.accent)
-            .disabled(phone.isEmpty || code.isEmpty || store.campusBusy)
         }
     }
 
-    private func transactionRow(_ transaction: CardTransaction) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(transaction.place.isEmpty ? "未知地点" : transaction.place)
-                    .font(.footnote)
-                    .lineLimit(1)
-                Text(transaction.time)
-                    .font(.caption2)
-                    .foregroundStyle(AppTheme.textTertiary)
-            }
-            Spacer()
-            if let amount = transaction.amount {
-                Text(
-                    (transaction.isExpense ? "−" : "+")
-                        + String(format: "¥%.2f", abs(amount))
-                )
-                .font(.footnote.weight(.semibold))
-                .foregroundStyle(transaction.isExpense ? AppTheme.textPrimary : AppTheme.success)
-                .monospacedDigit()
-            }
-        }
-        .padding(.vertical, 4)
+    private func signedAmount(_ amount: Double) -> String {
+        String(format: "%@¥%.2f 元", amount >= 0 ? "+" : "−", abs(amount))
     }
 
     /// 卡号只露末四位，其余用 * 占位（与「不常驻展示完整卡号」的约定一致）。

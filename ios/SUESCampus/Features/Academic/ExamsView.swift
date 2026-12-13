@@ -8,40 +8,34 @@ struct ExamsView: View {
         ScrollView {
             VStack(spacing: 10) {
                 // 与 Android `AcademicPages.kt:654-669` 一致：先状态切换，再汇总行，不渲染页面大标题。
-                Picker("考试状态", selection: $showFinished) {
-                    Text("待考 \(pending.count)").tag(false)
-                    Text("已完成 \(finished.count)").tag(true)
-                }
-                .pickerStyle(.segmented)
-
-                Text(
-                    showFinished
-                        ? "共 \(visible.count) 场已结束"
-                        : "共 \(visible.count) 场待考 · 全部 \(allExams.count) 场"
-                )
-                .font(.system(size: 11))
-                .foregroundStyle(AppTheme.textSecondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-                ForEach(visible) { exam in
-                    SectionCard(
-                        title: exam.course,
-                        badge: exam.startAt < Date() ? "已结束" : Formatters.relative(exam.startAt),
-                        badgeColor: exam.startAt < Date() ? AppTheme.textTertiary : AppTheme.gold
-                    ) {
-                        HStack {
-                            Label(exam.type, systemImage: "doc.text")
-                            Spacer()
-                            Label(exam.location, systemImage: "mappin.and.ellipse")
+                if !allExams.isEmpty {
+                    HStack(spacing: 8) {
+                        filterChip(title: "待考 \(pending.count)", selected: !showFinished) {
+                            showFinished = false
                         }
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.textSecondary)
-                        Text(Formatters.dateTime.string(from: exam.startAt))
-                            .font(.title3.weight(.semibold))
+                        filterChip(title: "已完成 \(finished.count)", selected: showFinished) {
+                            showFinished = true
+                        }
+                        Spacer()
                     }
-                }
-                if visible.isEmpty {
-                    EmptyHint(text: showFinished ? "暂无已结束的考试" : "暂无待考安排")
+                    Text(
+                        showFinished
+                            ? "共 \(visible.count) 场已结束"
+                            : "共 \(visible.count) 场待考 · 全部 \(allExams.count) 场"
+                    )
+                    .font(.system(size: 11))
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                    if visible.isEmpty {
+                        emptyCard(title: showFinished ? "暂无已结束的考试" : "暂无待考安排",
+                                  detail: showFinished ? "已结束的考试会在这里按时间列出。" : "同步教务后显示最近安排。")
+                    }
+                    ForEach(visible) { exam in
+                        examCard(exam)
+                    }
+                } else {
+                    emptyCard(title: "暂无考试安排", detail: "同步教务后显示最近安排。")
                 }
             }
             .padding(.horizontal, 14)
@@ -49,6 +43,50 @@ struct ExamsView: View {
             .padding(.bottom, 24)
         }
         .appScreen()
+    }
+
+    /// Android `ExamFilterRow`：11sp 胶囊、选中主色底、未选 SurfaceVariant 底。
+    private func filterChip(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? AppTheme.onAccent : AppTheme.textSecondary)
+                .padding(.horizontal, 14)
+                .padding(.vertical, 8)
+                .background(
+                    selected ? AppTheme.accent : AppTheme.surfaceRaised,
+                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                )
+        }
+        .buttonStyle(.plain)
+    }
+
+    /// 对齐 Android `AcademicPages.kt:692-718`：课程 16sp semibold、类型 10sp、时间 12sp 主色、地点 10sp。
+    private func examCard(_ exam: ExamEntry) -> some View {
+        SectionCard {
+            Text(exam.course.isEmpty ? "未命名考试" : exam.course)
+                .font(.system(size: 16, weight: .semibold))
+            Text(exam.type.isEmpty ? (exam.startAt < Date() ? "已结束" : "待考") : exam.type)
+                .font(.system(size: 10))
+                .foregroundStyle(AppTheme.textSecondary)
+            Text(Formatters.dateTime.string(from: exam.startAt))
+                .font(.system(size: 12))
+                .foregroundStyle(AppTheme.accent)
+            Text(exam.location)
+                .font(.system(size: 10))
+                .foregroundStyle(AppTheme.textSecondary)
+        }
+    }
+
+    /// 对齐 Android `CardBlock`：18sp 标题 + 12sp 说明；无数据时单独成卡。
+    private func emptyCard(title: String, detail: String) -> some View {
+        SectionCard {
+            Text(title)
+                .font(.system(size: 18, weight: .semibold))
+            Text(detail)
+                .font(.system(size: 12))
+                .foregroundStyle(AppTheme.textSecondary)
+        }
     }
 
     private var allExams: [ExamEntry] {

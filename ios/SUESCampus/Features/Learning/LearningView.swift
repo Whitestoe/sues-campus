@@ -1,5 +1,7 @@
 import SwiftUI
 
+/// 学习通页：对应 Android `MainActivity.kt:2454-2821` 的 `LearningPage`。
+/// 头部状态卡 + 三段（待交作业/考试/签到），每段是同一张卡：16sp 标题 + 计数 + 行内小圆点。
 struct LearningView: View {
     @EnvironmentObject private var store: AppStore
 
@@ -14,8 +16,6 @@ struct LearningView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                // 与 Android `MainActivity.kt:2454+` 的 LearningPage 头部卡一致：
-                // 标题 + 登录态 + 说明 + 入口，不再重复渲染页面大标题。
                 PageIntroCard(
                     title: "学习通",
                     status: store.learningLoggedIn ? "独立网页会话已连接" : "尚未登录学习通",
@@ -25,41 +25,22 @@ struct LearningView: View {
                         : "\(store.learningStatus)\(store.learningUpdatedAt.map { " · 抓取于 \(Formatters.dateTime.string(from: $0))" } ?? "")"
                 ) {
                     if !store.learningLoggedIn {
-                        Button("前往账户页登录") {
+                        Button {
                             store.navigate(.account)
+                        } label: {
+                            Text("前往账户页登录")
+                                .font(.system(size: 14))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 10)
                         }
-                        .appProminentButton()
-                        .tint(AppTheme.accent)
+                        .buttonStyle(.plain)
+                        .foregroundStyle(AppTheme.onAccent)
+                        .background(AppTheme.accent, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
                     }
                 }
-                if store.snapshot.learning.isEmpty {
-                    EmptyHint(text: "暂无学习通事项")
-                } else {
-                    ForEach(sections) { section in
-                        VStack(alignment: .leading, spacing: 8) {
-                            HStack {
-                                Text(section.title)
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(AppTheme.textSecondary)
-                                Spacer()
-                                Text("\(section.items.count)")
-                                    .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(AppTheme.textTertiary)
-                            }
-                            .padding(.horizontal, 2)
 
-                            if section.items.isEmpty {
-                                Text(section.emptyText)
-                                    .font(.caption)
-                                    .foregroundStyle(AppTheme.textTertiary)
-                                    .padding(.vertical, 2)
-                            } else {
-                                ForEach(section.items) { item in
-                                    itemCard(item)
-                                }
-                            }
-                        }
-                    }
+                ForEach(sections) { section in
+                    sectionCard(section)
                 }
             }
             .padding(.horizontal, 16)
@@ -70,6 +51,81 @@ struct LearningView: View {
         .refreshable {
             await store.refreshLearning()
         }
+    }
+
+    /// 对齐 Android `LearningSection`：一张卡里放段标题、计数和全部行。
+    private func sectionCard(_ section: TaskSection) -> some View {
+        SectionCard {
+            HStack {
+                Text(section.title)
+                    .font(.system(size: 16, weight: .semibold))
+                Spacer()
+                if !section.items.isEmpty {
+                    Text("\(section.items.count) 项")
+                        .font(.system(size: 10))
+                        .foregroundStyle(AppTheme.accent)
+                }
+            }
+            if section.items.isEmpty {
+                Text(section.emptyText)
+                    .font(.system(size: 11))
+                    .foregroundStyle(AppTheme.textTertiary)
+            } else {
+                ForEach(Array(section.items.enumerated()), id: \.element.id) { index, item in
+                    if index > 0 {
+                        Divider().overlay(AppTheme.divider)
+                    }
+                    itemRow(item)
+                }
+            }
+        }
+    }
+
+    /// 对齐 Android `LearningSection` 行：7pt 圆点 + 13sp 标题 + 10sp 课程/状态 + 10sp 截止时间与倒计时。
+    private func itemRow(_ item: LearningTask) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Circle()
+                .fill(dotColor(item))
+                .frame(width: 7, height: 7)
+                .padding(.top, 4)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(item.title.isEmpty ? item.kind.rawValue : item.title)
+                    .font(.system(size: 13))
+                Text(
+                    [item.course, item.status]
+                        .filter { !$0.isEmpty }
+                        .joined(separator: " · ")
+                )
+                .font(.system(size: 10))
+                .foregroundStyle(item.active ? AppTheme.success : AppTheme.textSecondary)
+                if let dueAt = item.dueAt {
+                    Text("\(deadlinePrefix(item.kind)) \(Formatters.dateTime.string(from: dueAt))")
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(AppTheme.textPrimary)
+                    TimelineView(.periodic(from: .now, by: 30)) { context in
+                        let countdown = Formatters.countdownParts(
+                            dueAt,
+                            now: context.date,
+                            pastLabel: pastLabel(item.kind)
+                        )
+                        Text(
+                            countdown.unit.isEmpty
+                                ? countdown.value
+                                : "剩余 \(countdown.value)\(countdown.unit)"
+                        )
+                        .font(.system(size: 10, weight: .medium))
+                        .foregroundStyle(dueAt > context.date ? AppTheme.accent : AppTheme.textTertiary)
+                    }
+                }
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private func dotColor(_ item: LearningTask) -> Color {
+        if item.active && item.kind == .signIn { return AppTheme.textSecondary }
+        if item.active { return AppTheme.accent }
+        return AppTheme.textTertiary
     }
 
     /// 与 Android `LearningPage` 一致：作业/考试/签到三段，前两类按截止时间升序、同学期再按课程名，
@@ -99,49 +155,6 @@ struct LearningView: View {
     private func signInSort(_ lhs: LearningTask, _ rhs: LearningTask) -> Bool {
         if lhs.active != rhs.active { return lhs.active }
         return pendingSort(lhs, rhs)
-    }
-
-    private func itemCard(_ item: LearningTask) -> some View {
-        SectionCard(
-            title: item.course,
-            badge: item.kind.rawValue,
-            badgeColor: item.active ? AppTheme.accent : AppTheme.textTertiary
-        ) {
-            HStack(alignment: .top) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(item.title)
-                        .font(.callout.weight(.medium))
-                    Text(item.status)
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.textSecondary)
-                    if let dueAt = item.dueAt {
-                        Text("\(deadlinePrefix(item.kind)) \(Formatters.dateTime.string(from: dueAt))")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(AppTheme.textPrimary)
-                        // 与 Android `LearningPage` 的 30 秒刷新对齐，倒计时按分钟级变化即可。
-                        TimelineView(.periodic(from: .now, by: 30)) { context in
-                            let countdown = Formatters.countdownParts(
-                                dueAt,
-                                now: context.date,
-                                pastLabel: pastLabel(item.kind)
-                            )
-                            Text(
-                                countdown.unit.isEmpty
-                                    ? countdown.value
-                                    : "剩余 \(countdown.value)\(countdown.unit)"
-                            )
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(
-                                    dueAt > context.date
-                                        ? AppTheme.accent
-                                        : AppTheme.textTertiary
-                                )
-                        }
-                    }
-                }
-                Spacer()
-            }
-        }
     }
 
     private func deadlinePrefix(_ kind: LearningKind) -> String {

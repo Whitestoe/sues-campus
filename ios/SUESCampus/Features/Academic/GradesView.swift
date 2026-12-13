@@ -79,32 +79,47 @@ struct GradesView: View {
     }
 
     private var scoresCard: some View {
-        SectionCard(
-            title: activeTermName.isEmpty ? "成绩" : activeTermName,
-            badge: String(format: "%.2f GPA", activeGPA)
-        ) {
-            ForEach(activeScores) { score in
-                HStack(alignment: .center) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(score.course)
-                            .font(.system(size: 13, weight: .medium))
-                        Text(
-                            String(
-                                format: "%.1f 学分 · 绩点 %.1f",
-                                score.credit,
-                                score.gradePoint
-                            )
-                        )
-                        .font(.system(size: 10))
-                        .foregroundStyle(AppTheme.textTertiary)
+        // 对齐 Android `AcademicPages.kt:543-571`：学期名 14sp semibold + 「x.xx GPA」11sp 主色，
+        // 无强调条；行内课程 12sp、学分绩点 9sp 三级色、分数 13sp semibold。
+        SectionCard {
+            HStack {
+                Text(activeTermName.isEmpty ? "成绩" : activeTermName)
+                    .font(.system(size: 14, weight: .semibold))
+                Spacer()
+                Text(String(format: "%.2f GPA", activeGPA))
+                    .font(.system(size: 11))
+                    .foregroundStyle(AppTheme.accent)
+            }
+            if activeScores.isEmpty {
+                Text("该学期暂无成绩")
+                    .font(.system(size: 12))
+                    .foregroundStyle(AppTheme.textSecondary)
+            } else {
+                ForEach(activeScores) { score in
+                    if score.id != activeScores.first?.id {
+                        Divider().overlay(AppTheme.divider)
                     }
-                    Spacer()
-                    Text(score.grade.isEmpty ? "未出分" : score.grade)
-                        .font(.system(size: 20, weight: .bold))
-                        .foregroundStyle(score.evaluated ? AppTheme.accent : AppTheme.warning)
-                }
-                if score.id != activeScores.last?.id {
-                    Divider().overlay(AppTheme.divider)
+                    HStack(alignment: .center) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(score.course)
+                                .font(.system(size: 12))
+                                .lineLimit(2)
+                            Text(
+                                String(
+                                    format: "%.1f 学分 · 绩点 %.1f",
+                                    score.credit,
+                                    score.gradePoint
+                                )
+                            )
+                            .font(.system(size: 9))
+                            .foregroundStyle(AppTheme.textTertiary)
+                        }
+                        Spacer()
+                        Text(score.grade.isEmpty ? "未出分" : score.grade)
+                            .font(.system(size: 13, weight: .semibold))
+                            .foregroundStyle(score.evaluated ? AppTheme.textPrimary : AppTheme.warning)
+                    }
+                    .padding(.vertical, 5)
                 }
             }
         }
