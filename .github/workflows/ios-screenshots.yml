@@ -12,7 +12,7 @@ on:
       - ".github/workflows/ios-screenshots.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   screenshots:
@@ -89,3 +89,22 @@ jobs:
           name: ios-screenshots
           path: screenshots/
           if-no-files-found: error
+
+      # artifact 下载需要登录，这里再发一份到公开的 pre-release，便于无 token 直接取图。
+      - name: Publish screenshots snapshot
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd screenshots
+          zip -qry ios-screenshots.zip .
+          if gh release view ios-screenshots >/dev/null 2>&1; then
+            gh release upload ios-screenshots ios-screenshots.zip --clobber
+            gh release edit ios-screenshots --notes "每次截图工作流成功后覆盖更新：$(date -u +%Y-%m-%dT%H:%MZ)"
+          else
+            gh release create ios-screenshots ios-screenshots.zip \
+              --target main \
+              --title "iOS 模拟器截图（最新）" \
+              --prerelease \
+              --notes "每次截图工作流成功后覆盖更新。"
+          fi
