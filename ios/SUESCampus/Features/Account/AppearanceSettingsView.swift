@@ -30,6 +30,7 @@ struct AppearanceSettingsView: View {
                     }
                 }
                 .padding(14)
+                .padding(.top, 12)
                 .padding(.bottom, 24)
             }
             .appScreen(standalone: true)
@@ -107,11 +108,11 @@ struct AppearanceSettingsView: View {
                     WidgetContentView(widget: .campusCardCompact, now: Date())
                         .homeWidgetCategory(.CAMPUS)
                 }
-                .frame(height: 132)
+                .frame(height: 150)
             }
             .padding(GeneratedDesignTokens.Space.sm)
         }
-        .frame(height: 182)
+        .frame(height: 200)
         .clipShape(RoundedRectangle(cornerRadius: DesignTokens.Radius.card))
         .overlay {
             RoundedRectangle(cornerRadius: DesignTokens.Radius.card)
