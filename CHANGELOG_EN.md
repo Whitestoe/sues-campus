@@ -2,6 +2,15 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.3.9] - 2026-12-14
+
+### Dynamic type support + screenshot-based visual checks
+
+- All typography now follows the system text size via `UIFontMetrics` (equivalent to Android sp/`fontScale`), so larger text settings scale widgets, lists and buttons
+- Widget header rows grow with the font size; home widget heights increase accordingly so content does not collide when text is enlarged
+- Quick-link tiles grow with the font size (equivalent to Android `fontExtra`), avoiding clipping at accessibility sizes
+- Screenshot pipeline now also captures accessibility text sizes and iPhone SE (small screen) for adaptive-layout regression checks
+
 ## [iOS 0.3.8] - 2026-12-13
 
 ### Appearance page aligned with Android + remaining performance work
