@@ -267,14 +267,14 @@ struct TermChipRow: View {
 struct PageIntroCard<Actions: View>: View {
     let title: String
     var status: String? = nil
-    var statusColor: Color = AppTheme.textSecondary
+    var statusColor: Color? = nil
     var detail: String? = nil
     @ViewBuilder var actions: Actions
 
     init(
         title: String,
         status: String? = nil,
-        statusColor: Color = AppTheme.textSecondary,
+        statusColor: Color? = nil,
         detail: String? = nil
     ) where Actions == EmptyView {
         self.title = title
@@ -287,7 +287,7 @@ struct PageIntroCard<Actions: View>: View {
     init(
         title: String,
         status: String? = nil,
-        statusColor: Color = AppTheme.textSecondary,
+        statusColor: Color? = nil,
         detail: String? = nil,
         @ViewBuilder actions: () -> Actions
     ) {
@@ -305,7 +305,7 @@ struct PageIntroCard<Actions: View>: View {
             if let status {
                 Text(status)
                     .font(.system(size: 11))
-                    .foregroundStyle(statusColor)
+                    .foregroundStyle(statusColor ?? AppTheme.textSecondary)
             }
             if let detail {
                 Text(detail)
