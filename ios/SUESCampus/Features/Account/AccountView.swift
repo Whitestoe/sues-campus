@@ -1,5 +1,8 @@
 import SwiftUI
 
+/// 账户页：对应 Android `MainActivity.kt:1380-1600` 的 `AccountPage`。
+/// 结构是「无页面大标题 + 若干卡片」，每张卡 18sp 半粗标题、12sp 状态、10sp 说明，
+/// 主按钮 44pt 填充、次按钮 44pt 描边、危险按钮浅红底。
 struct AccountView: View {
     @EnvironmentObject private var store: AppStore
     @State private var username = ""
@@ -12,190 +15,175 @@ struct AccountView: View {
     @State private var showingLearningSync = false
     @State private var confirmingClear = false
 
-    /// 应用内展示版本号：真机反馈曾无法确认装的是哪一版。
-    private static var versionText: String {
-        let info = Bundle.main.infoDictionary
-        let version = info?["CFBundleShortVersionString"] as? String ?? "—"
-        let build = info?["CFBundleVersion"] as? String ?? "—"
-        return "\(version) (\(build))"
-    }
-
     var body: some View {
         ScrollView {
-            VStack(spacing: 14) {
-                SectionCard(title: "教务账号", badge: "Keychain") {
+            VStack(alignment: .leading, spacing: 14) {
+                accountCard("教务账号") {
+                    let hasSavedAccount = !store.savedAcademicUsername.isEmpty
+                    accountStatus(
+                        hasSavedAccount ? "已保存账号，可拉取教务数据" : "未保存账号",
+                        active: hasSavedAccount
+                    )
+                    accountDescription("账号只保存在系统 Keychain；密码不参与自动登录。")
                     TextField("学号或账号", text: $username)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
                         .textFieldStyle(.roundedBorder)
                     SecureField("密码", text: $password)
                         .textFieldStyle(.roundedBorder)
-                    HStack {
+                    HStack(spacing: 10) {
                         Button("保存到 Keychain") {
                             store.saveAcademicCredentials(username: username, password: password)
                             password = ""
                         }
-                        .appProminentButton()
-                        .tint(AppTheme.accent)
+                        .modifier(AccountSecondaryButtonStyle())
                         .disabled(
                             username.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
                                 password.isEmpty
                         )
-                        Spacer()
                         Button("打开教务登录") {
                             showingAcademicSync = true
                         }
-                        .buttonStyle(.bordered)
-                        .tint(AppTheme.accent)
+                        .modifier(AccountPrimaryButtonStyle())
                     }
                 }
 
-                SectionCard(title: "学习通", badge: "独立网页会话") {
-                    Text("在 App 内完成一次网页登录，Cookie 由系统 WebView 保存。本版本不读取密码，也不会自动签到或交卷。")
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.textSecondary)
-                    Button {
-                        showingLearningSync = true
-                    } label: {
-                        Label("打开学习通登录", systemImage: "graduationcap.fill")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .appProminentButton()
-                    .tint(AppTheme.accent)
-                    // 与 Android `MainActivity.kt` 账户页的「退出学习通」对齐：
-                    // 清空学习通 Cookie 与快照，避免退出后仍显示上次抓取的事项。
+                accountCard("学习通") {
+                    accountStatus(
+                        store.learningLoggedIn ? "独立网页会话已连接" : "尚未登录学习通",
+                        active: store.learningLoggedIn
+                    )
+                    accountDescription("在 App 内完成一次网页登录，Cookie 由系统 WebView 保存。本版本不读取密码，也不会自动签到或交卷。")
                     if store.learningLoggedIn {
-                        Button("退出学习通", role: .destructive) {
-                            store.logoutLearning()
+                        HStack(spacing: 10) {
+                            Button("打开学习通登录") {
+                                showingLearningSync = true
+                            }
+                            .modifier(AccountSecondaryButtonStyle())
+                            Button("退出学习通") {
+                                store.logoutLearning()
+                            }
+                            .modifier(AccountDangerButtonStyle())
                         }
+                    } else {
+                        Button("打开学习通登录") {
+                            showingLearningSync = true
+                        }
+                        .modifier(AccountPrimaryButtonStyle())
                     }
                 }
 
-                SectionCard(
-                    title: "完美校园",
-                    badge: store.campusLoggedIn ? "已登录" : "短信登录",
-                    badgeColor: store.campusLoggedIn ? AppTheme.success : AppTheme.accent
-                ) {
-                    Text("只读取校园卡余额和交易。完美校园只允许一个有效会话，本 App 登录可能使官方 App 下线。")
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.textSecondary)
+                accountCard("完美校园") {
+                    accountStatus(
+                        store.campusLoggedIn ? "已登录，可读取余额与交易" : "未登录，只显示缓存",
+                        active: store.campusLoggedIn
+                    )
+                    accountDescription("只读取校园卡余额和交易。完美校园只允许一个有效会话，本 App 登录可能使官方 App 下线。")
                     if store.campusLoggedIn {
-                        HStack {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text(String(format: "¥%.2f", store.snapshot.card.balance))
-                                    .font(.title3.weight(.semibold))
-                                Text("校园卡余额")
-                                    .font(.caption)
-                                    .foregroundStyle(AppTheme.textSecondary)
-                            }
-                            Spacer()
-                            Button("刷新") {
+                        Text(String(format: "¥%.2f", store.snapshot.card.balance))
+                            .font(.system(size: 22, weight: .semibold))
+                        HStack(spacing: 10) {
+                            Button("刷新余额") {
                                 Task { await store.refreshCampusCard() }
                             }
-                            .appProminentButton()
-                            .tint(AppTheme.accent)
-                        }
-                        Button("退出完美校园", role: .destructive) {
-                            store.logoutPerfectCampus()
+                            .modifier(AccountSecondaryButtonStyle())
+                            Button("退出完美校园") {
+                                store.logoutPerfectCampus()
+                            }
+                            .modifier(AccountDangerButtonStyle())
                         }
                     } else {
                         TextField("完美校园手机号", text: $campusPhone)
                             .keyboardType(.phonePad)
                             .textFieldStyle(.roundedBorder)
-                        HStack {
+                        HStack(spacing: 10) {
                             TextField("短信验证码", text: $campusCode)
                                 .keyboardType(.numberPad)
                                 .textFieldStyle(.roundedBorder)
                             Button("发送") {
                                 Task { await store.sendPerfectCampusCode(phone: campusPhone) }
                             }
-                            .buttonStyle(.bordered)
-                            .tint(AppTheme.accent)
+                            .modifier(AccountSecondaryButtonStyle())
                         }
                         Button("登录完美校园") {
                             Task {
                                 await store.loginPerfectCampus(phone: campusPhone, code: campusCode)
                             }
                         }
-                        .appProminentButton()
-                        .tint(AppTheme.accent)
+                        .modifier(AccountPrimaryButtonStyle())
                         .disabled(campusPhone.isEmpty || campusCode.isEmpty || store.campusBusy)
                     }
                     if !store.campusStatus.isEmpty {
                         Text(store.campusStatus)
-                            .font(.caption)
+                            .font(.system(size: 10))
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
 
-                SectionCard(
-                    title: "U净",
-                    badge: store.ujingLoggedIn ? "已登录" : "短信登录",
-                    badgeColor: store.ujingLoggedIn ? AppTheme.success : AppTheme.accent
-                ) {
+                accountCard("U净") {
+                    accountStatus(
+                        store.ujingLoggedIn ? "已登录，可查看订单与消费" : "未登录，只显示缓存",
+                        active: store.ujingLoggedIn
+                    )
+                    accountDescription("会话保存在 Keychain，只读取订单和近 30 天记录。")
                     if store.ujingLoggedIn {
-                        Text("会话已保存在 Keychain，只读取订单和近 30 天记录。")
-                            .font(.caption)
-                            .foregroundStyle(AppTheme.textSecondary)
-                        HStack {
+                        HStack(spacing: 10) {
                             Button("刷新 U净") {
                                 Task { await store.refreshUjing() }
                             }
-                            .appProminentButton()
-                            .tint(AppTheme.accent)
-                            Button("退出", role: .destructive) {
+                            .modifier(AccountSecondaryButtonStyle())
+                            Button("退出 U净") {
                                 store.logoutUjing()
                             }
+                            .modifier(AccountDangerButtonStyle())
                         }
                     } else {
                         TextField("U净绑定手机号", text: $ujingPhone)
                             .keyboardType(.phonePad)
                             .textFieldStyle(.roundedBorder)
-                        HStack {
+                        HStack(spacing: 10) {
                             TextField("短信验证码", text: $ujingCode)
                                 .keyboardType(.numberPad)
                                 .textFieldStyle(.roundedBorder)
                             Button("发送") {
                                 Task { await store.sendUjingCode(phone: ujingPhone) }
                             }
-                            .buttonStyle(.bordered)
-                            .tint(AppTheme.accent)
+                            .modifier(AccountSecondaryButtonStyle())
                         }
                         Button("登录 U净") {
                             Task { await store.loginUjing(phone: ujingPhone, code: ujingCode) }
                         }
-                        .appProminentButton()
-                        .tint(AppTheme.accent)
+                        .modifier(AccountPrimaryButtonStyle())
                         .disabled(ujingPhone.isEmpty || ujingCode.isEmpty || store.ujingBusy)
                     }
                     if !store.ujingStatus.isEmpty {
                         Text(store.ujingStatus)
-                            .font(.caption)
+                            .font(.system(size: 10))
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
 
-                SectionCard(title: "VPN 与校园网", badge: "手动连接") {
-                    Text("校园网可直连时无需 VPN；校外无法直连时，请先在奇安信 VPN 官方 App 中连接，再返回更新教务信息。")
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.textSecondary)
+                accountCard("VPN 与校园网") {
+                    accountDescription("校园网可直连时无需 VPN；校外无法直连时，请先在奇安信 VPN 官方 App 中连接，再返回更新教务信息。")
                 }
 
-                SectionCard(title: "本机数据", badge: store.isDemoData ? "演示" : "已缓存") {
-                    Button(role: .destructive) {
+                accountCard("本机数据") {
+                    accountDescription("清除后课程、成绩、校园卡缓存、首页布局、外观图片和 Keychain 账号都会被删除。")
+                    Button {
                         confirmingClear = true
                     } label: {
-                        Label("清除全部本地数据", systemImage: "trash")
+                        Text("清除全部本地数据")
+                            .frame(maxWidth: .infinity)
                     }
+                    .modifier(AccountDangerButtonStyle())
                 }
 
                 if !store.statusMessage.isEmpty {
                     Text(store.statusMessage)
-                        .font(.caption)
+                        .font(.system(size: 10))
                         .foregroundStyle(AppTheme.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
-
             }
             .padding(.horizontal, 16)
             .padding(.top, 4)
@@ -229,5 +217,72 @@ struct AccountView: View {
         } message: {
             Text("课程、成绩、校园卡缓存、首页布局、外观图片和 Keychain 账号都会被删除。")
         }
+    }
+
+    /// Android `CardBlock { AccountSectionTitle; ... }`：卡片标题 18sp 半粗，无强调条与右上角徽标。
+    private func accountCard<Content: View>(
+        _ title: String,
+        @ViewBuilder content: () -> Content
+    ) -> some View {
+        SectionCard {
+            Text(title)
+                .font(.system(size: 18, weight: .semibold))
+            content()
+        }
+    }
+
+    /// Android `AccountStatusText`：12sp 半粗，已连接用成功色、未连接用提醒色。
+    private func accountStatus(_ text: String, active: Bool) -> some View {
+        Text(text)
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(active ? AppTheme.success : AppTheme.warning)
+    }
+
+    /// Android `AccountDescription`：10sp 二级文字。
+    private func accountDescription(_ text: String) -> some View {
+        Text(text)
+            .font(.system(size: 10))
+            .foregroundStyle(AppTheme.textSecondary)
+    }
+}
+
+/// Android `AccountPrimaryButton`：44dp 高、胶囊、Primary 填充。
+private struct AccountPrimaryButtonStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(AppTheme.onAccent)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(AppTheme.accent, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+    }
+}
+
+/// Android `AccountSecondaryButton`：44dp 高、胶囊、SurfaceVariant 底 + Primary 描边。
+private struct AccountSecondaryButtonStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(AppTheme.accent)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(AppTheme.surfaceRaised, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(AppTheme.accent.opacity(0.72), lineWidth: 1)
+            }
+    }
+}
+
+/// Android `AccountDangerButton`：44dp 高、胶囊、错误色 12% 底 + 错误色描边。
+private struct AccountDangerButtonStyle: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.system(size: 12, weight: .medium))
+            .foregroundStyle(AppTheme.danger)
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .background(AppTheme.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .stroke(AppTheme.danger.opacity(0.6), lineWidth: 1)
+            }
     }
 }
