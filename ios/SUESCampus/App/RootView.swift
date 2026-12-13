@@ -93,15 +93,12 @@ struct RootView: View {
                         store.sidebarOpen.toggle()
                     }
                 } label: {
-                    Image(systemName: "line.3.horizontal")
-                        .font(.title3.weight(.semibold))
+                    // Android `MainActivity.kt:668-679`：导航图标是纯字符「☰ / ✕」，无底色。
+                    Text(store.sidebarOpen ? "✕" : "☰")
+                        .font(.system(size: 21))
                         .frame(
                             width: DesignTokens.Touch.minTarget,
                             height: DesignTokens.Touch.minTarget
-                        )
-                        .background(
-                            AppTheme.surface,
-                            in: RoundedRectangle(cornerRadius: DesignTokens.Radius.control)
                         )
                 }
             }
@@ -142,14 +139,10 @@ struct RootView: View {
                         store.homeEditing = true
                     }
                 }
-                .font(.system(
-                    size: GeneratedDesignTokens.Typography.topBarAction,
-                    weight: .semibold
-                ))
+                // Android `MainActivity.kt:697-699`：TextButton + 12sp，无胶囊底色。
+                .font(.system(size: 12))
                 .foregroundStyle(AppTheme.accent)
-                .padding(.horizontal, 12)
                 .frame(height: DesignTokens.Touch.minTarget)
-                .background(AppTheme.accent.opacity(0.12), in: Capsule())
             }
 
             // Android 顶栏没有刷新按钮，刷新一律靠下拉刷新；这里不提供额外入口。

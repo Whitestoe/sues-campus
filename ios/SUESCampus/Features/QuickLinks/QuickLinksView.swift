@@ -48,7 +48,7 @@ struct QuickLinksView: View {
                                     ? "点击图标编辑，长按图标拖动排序，点击 × 删除。"
                                     : "每行三个入口；自定义网站可设置图片和 VPN 要求。"
                             )
-                            .font(.system(size: 9))
+                            .font(.system(size: 11))
                             .foregroundStyle(AppTheme.textSecondary)
                         }
                         Spacer(minLength: 8)
@@ -61,31 +61,13 @@ struct QuickLinksView: View {
                     }
                 }
 
-                LazyVGrid(columns: columns, spacing: 10) {
+                LazyVGrid(columns: columns, spacing: 12) {
                     // 与 Android `WebShortcutsPage.kt:203-226` 一致：内置「完美校园 / 奇安信 VPN / U净」三个入口，
                     // 点击跳到 App 内的对应页面，而不是外链网页。
                     ForEach(builtinEntries, id: \.name) { entry in
-                        Button {
+                        QuickLaunchTile(name: entry.name, symbol: entry.symbol) {
                             store.navigate(entry.page)
-                        } label: {
-                            VStack(spacing: 8) {
-                                Text(entry.symbol)
-                                    .font(.title3.weight(.bold))
-                                    .foregroundStyle(AppTheme.accent)
-                                    .frame(width: 44, height: 44)
-                                    .background(AppTheme.accent.opacity(0.12))
-                                    .clipShape(RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.md))
-                                Text(entry.name)
-                                    .font(.caption)
-                                    .foregroundStyle(AppTheme.textPrimary)
-                                    .lineLimit(1)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 10)
-                            .background(AppTheme.surface)
-                            .clipShape(RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.md))
                         }
-                        .buttonStyle(.plain)
                     }
                 }
 
@@ -96,7 +78,7 @@ struct QuickLinksView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                LazyVGrid(columns: columns, spacing: 10) {
+                LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(links.items) { item in
                         QuickLinkTile(
                             item: item,
@@ -307,6 +289,38 @@ struct QuickLinksView: View {
             return
         }
         UIApplication.shared.open(url)
+    }
+}
+
+/// Android `QuickLaunchTile`：内置入口与自定义入口同尺寸（宽高比 0.82、最小 136pt）。
+private struct QuickLaunchTile: View {
+    let name: String
+    let symbol: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            VStack(spacing: 7) {
+                Text(symbol)
+                    .font(.system(size: 24, weight: .bold))
+                    .foregroundStyle(AppTheme.accent)
+                    .frame(width: 56, height: 56)
+                    .background(AppTheme.accent.opacity(0.16))
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                Text(name)
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .buttonStyle(.plain)
+        .aspectRatio(0.82, contentMode: .fit)
+        .frame(minHeight: 136)
+        .background(QuickLinkCardBackground())
     }
 }
 

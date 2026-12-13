@@ -32,11 +32,13 @@ struct ToolboxView: View {
                     Button {
                         showingAppearance = true
                     } label: {
-                        Label("打开外观设置", systemImage: "paintpalette.fill")
+                        Text("打开外观设置")
+                            .font(.system(size: 14))
                             .frame(maxWidth: .infinity)
                     }
                     .appProminentButton()
                     .tint(AppTheme.accent)
+                    .frame(height: 42)
                 }
 
                 SectionCard(title: "权限管理", badge: "系统设置") {
@@ -159,29 +161,15 @@ struct ToolboxView: View {
             Toggle("洗衣结束提醒", isOn: $laundryReminders)
                 .tint(AppTheme.accent)
                 .onChange(of: laundryReminders) { _, _ in reschedule() }
-            Button {
-                Task {
-                    let granted = await NotificationScheduler.requestPermissionIfNeeded()
-                    if granted {
-                        await NotificationScheduler.schedule(snapshot: store.snapshot)
-                        message = "已重新安排本地提醒"
-                        messageIsError = false
-                    } else {
-                        message = "请在系统设置中允许通知"
-                        messageIsError = true
-                    }
-                }
-            } label: {
-                Label("重新安排提醒", systemImage: "bell.badge.fill")
-                    .frame(maxWidth: .infinity)
-            }
-            .appProminentButton()
-            .tint(AppTheme.accent)
         }
     }
 
     private func reschedule() {
         Task { @MainActor in
+            // 与 Android 一致：开关打开时若尚未授权，先申请通知权限再排期。
+            if !(await NotificationScheduler.authorizationGranted()) {
+                _ = await NotificationScheduler.requestPermissionIfNeeded()
+            }
             await NotificationScheduler.schedule(snapshot: store.snapshot)
         }
     }
