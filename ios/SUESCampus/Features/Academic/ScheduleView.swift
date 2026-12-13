@@ -121,9 +121,9 @@ struct ScheduleView: View {
     private var headerCard: some View {
         SectionCard {
             Text(termTitle)
-                .font(.system(size: 18, weight: .semibold))
+                .font(.app(18, weight: .semibold))
             Text(summaryLine)
-                .font(.system(size: 10))
+                .font(.app(10))
                 .foregroundStyle(AppTheme.textSecondary)
             if termChips.count > 1 {
                 TermChipRow(terms: termChips, activeId: selectedTermId) { id in
@@ -139,7 +139,7 @@ struct ScheduleView: View {
                 .pickerStyle(.segmented)
             }
             Text(hintText)
-                .font(.system(size: 9))
+                .font(.app(9))
                 .foregroundStyle(AppTheme.textTertiary)
         }
     }
@@ -248,14 +248,14 @@ struct ScheduleView: View {
     private func headerRow(dayWidths: [CGFloat]) -> some View {
         HStack(spacing: 0) {
             Text("节次")
-                .font(.system(size: TimetableMetrics.header))
+                .font(.app(TimetableMetrics.header))
                 .foregroundStyle(AppTheme.textTertiary)
                 .frame(width: TimetableMetrics.periodWidth, height: TimetableMetrics.headerHeight)
                 .background(AppTheme.widgetSurface)
                 .overlay(cellBorder)
             ForEach(1...7, id: \.self) { weekday in
                 Text(Self.weekdayName(weekday))
-                    .font(.system(size: TimetableMetrics.header, weight: .semibold))
+                    .font(.app(TimetableMetrics.header, weight: .semibold))
                     .foregroundStyle(AppTheme.textPrimary)
                     .frame(width: dayWidths[weekday - 1], height: TimetableMetrics.headerHeight)
                     .background(AppTheme.widgetSurface)
@@ -266,7 +266,7 @@ struct ScheduleView: View {
 
     private func periodCell(_ period: Int) -> some View {
         Text("\(period)")
-            .font(.system(size: TimetableMetrics.periodIndex, weight: .semibold))
+            .font(.app(TimetableMetrics.periodIndex, weight: .semibold))
             .foregroundStyle(AppTheme.textSecondary)
             .frame(width: TimetableMetrics.periodWidth, height: TimetableMetrics.rowHeight)
             .background(AppTheme.surface)
@@ -287,23 +287,23 @@ struct ScheduleView: View {
 
         return VStack(alignment: .leading, spacing: 0) {
             Text(entry.name)
-                .font(.system(size: TimetableMetrics.name, weight: .medium))
+                .font(.app(TimetableMetrics.name, weight: .medium))
                 .lineLimit(2)
                 .foregroundStyle(AppTheme.textPrimary)
             if !entry.startTime.isEmpty || !entry.endTime.isEmpty {
                 // Android `TimetableGrid.kt` 课程块：起止时间上下两行，不是一行区间。
                 Text("\(entry.startTime)\n\(entry.endTime)")
-                    .font(.system(size: TimetableMetrics.meta))
+                    .font(.app(TimetableMetrics.meta))
                     .lineLimit(2)
                     .foregroundStyle(AppTheme.textTertiary)
             }
             Text(entry.room)
-                .font(.system(size: TimetableMetrics.meta))
+                .font(.app(TimetableMetrics.meta))
                 .lineLimit(1)
                 .foregroundStyle(AppTheme.textSecondary)
             if block.entries.count > 1 {
                 Text("等 \(block.entries.count) 条")
-                    .font(.system(size: TimetableMetrics.conflictBadge))
+                    .font(.app(TimetableMetrics.conflictBadge))
                     .foregroundStyle(AppTheme.warning)
                     .frame(maxWidth: .infinity, alignment: .trailing)
             }

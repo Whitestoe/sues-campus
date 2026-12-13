@@ -37,7 +37,7 @@ struct LearningView: View {
                             store.navigate(.account)
                         } label: {
                             Text("前往账户页登录")
-                                .font(.system(size: 14))
+                                .font(.app(14))
                                 .frame(maxWidth: .infinity)
                                 .padding(.vertical, 10)
                         }
@@ -66,17 +66,17 @@ struct LearningView: View {
         SectionCard {
             HStack {
                 Text(section.title)
-                    .font(.system(size: 20, weight: .semibold))
+                    .font(.app(20, weight: .semibold))
                 Spacer()
                 if !section.items.isEmpty {
                     Text("\(section.items.count) 项")
-                        .font(.system(size: 12))
+                        .font(.app(12))
                         .foregroundStyle(AppTheme.accent)
                 }
             }
             if section.items.isEmpty {
                 Text(section.emptyText)
-                    .font(.system(size: 11))
+                    .font(.app(11))
                     .foregroundStyle(AppTheme.textTertiary)
             } else {
                 ForEach(Array(section.items.enumerated()), id: \.element.id) { index, item in
@@ -98,17 +98,17 @@ struct LearningView: View {
                 .padding(.top, 4)
             VStack(alignment: .leading, spacing: 2) {
                 Text(item.title.isEmpty ? item.kind.rawValue : item.title)
-                    .font(.system(size: 13))
+                    .font(.app(13))
                 Text(
                     [item.course, item.status]
                         .filter { !$0.isEmpty }
                         .joined(separator: " · ")
                 )
-                .font(.system(size: 10))
+                .font(.app(10))
                 .foregroundStyle(item.active ? AppTheme.success : AppTheme.textSecondary)
                 if let dueAt = item.dueAt {
                     Text("\(deadlinePrefix(item.kind)) \(Formatters.dateTime.string(from: dueAt))")
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.app(10, weight: .medium))
                         .foregroundStyle(AppTheme.textPrimary)
                     TimelineView(.periodic(from: .now, by: 30)) { context in
                         let countdown = Formatters.countdownParts(
@@ -121,7 +121,7 @@ struct LearningView: View {
                                 ? countdown.value
                                 : "剩余 \(countdown.value)\(countdown.unit)"
                         )
-                        .font(.system(size: 10, weight: .medium))
+                        .font(.app(10, weight: .medium))
                         .foregroundStyle(dueAt > context.date ? AppTheme.accent : AppTheme.textTertiary)
                     }
                 }

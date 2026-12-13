@@ -14,9 +14,9 @@ struct GradesView: View {
                     // Android `AcademicPages.kt:449-470`：完全无成绩缓存时只显示整卡提示。
                     SectionCard {
                         Text("还没有成绩缓存")
-                            .font(.system(size: 18, weight: .semibold))
+                            .font(.app(18, weight: .semibold))
                         Text("下拉页面可单独刷新本学期及历史成绩，不会覆盖课表或考试。")
-                            .font(.system(size: 12))
+                            .font(.app(12))
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                 } else {
@@ -39,33 +39,33 @@ struct GradesView: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(store.snapshot.student?.name ?? "同学")
-                        .font(.system(size: 24, weight: .semibold))
+                        .font(.app(24, weight: .semibold))
                     if let student = store.snapshot.student {
                         Text(
                             [student.studentNo, student.major, student.adminClass]
                                 .filter { !$0.isEmpty }
                                 .joined(separator: " · ")
                         )
-                        .font(.system(size: 11))
+                        .font(.app(11))
                         .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
                 Spacer()
                 Text("累计 GPA \(Formatters.gpa(store.snapshot.gpa))")
-                    .font(.system(size: 12))
+                    .font(.app(12))
                     .foregroundStyle(AppTheme.accent)
             }
 
             HStack(spacing: 20) {
                 // Android `str_0629/0630`：当前学期显示「本学期」，历史学期显示「所选学期」。
                 Text(activeTermName == currentSemesterName ? "本学期" : "所选学期")
-                    .font(.system(size: 11))
+                    .font(.app(11))
                     .foregroundStyle(AppTheme.textSecondary)
                 Text("GPA \(Formatters.gpa(activeGPA))")
-                    .font(.system(size: 11))
+                    .font(.app(11))
                     .foregroundStyle(AppTheme.success)
                 Text("已评学分 \(Formatters.credit(activeCredits))")
-                    .font(.system(size: 11))
+                    .font(.app(11))
                     .foregroundStyle(AppTheme.textSecondary)
             }
 
@@ -92,15 +92,15 @@ struct GradesView: View {
         SectionCard {
             HStack {
                 Text(activeTermName.isEmpty ? "成绩" : activeTermName)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.app(14, weight: .semibold))
                 Spacer()
                 Text("\(Formatters.gpa(activeGPA)) GPA")
-                    .font(.system(size: 11))
+                    .font(.app(11))
                     .foregroundStyle(AppTheme.accent)
             }
             if activeScores.isEmpty {
                 Text("\(activeTermName) 暂无成绩")
-                    .font(.system(size: 12))
+                    .font(.app(12))
                     .foregroundStyle(AppTheme.textSecondary)
             } else {
                 ForEach(activeScores) { score in
@@ -110,15 +110,15 @@ struct GradesView: View {
                     HStack(alignment: .center) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(score.course)
-                                .font(.system(size: 12))
+                                .font(.app(12))
                                 .lineLimit(2)
                             Text("\(Formatters.credit(score.credit)) 学分 · 绩点 \(Formatters.gpa(score.gradePoint))")
-                                .font(.system(size: 9))
+                                .font(.app(9))
                                 .foregroundStyle(AppTheme.textTertiary)
                         }
                         Spacer()
                         Text(score.grade.isEmpty ? "未出分" : score.grade)
-                            .font(.system(size: 13, weight: .semibold))
+                            .font(.app(13, weight: .semibold))
                             .foregroundStyle(score.evaluated ? AppTheme.textPrimary : AppTheme.warning)
                     }
                     .padding(.vertical, 5)

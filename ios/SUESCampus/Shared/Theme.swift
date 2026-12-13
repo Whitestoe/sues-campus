@@ -1,6 +1,24 @@
 import SwiftUI
 import UIKit
 
+extension Font {
+    /// Android 的 sp 会跟随系统字体缩放；iOS 固定 pt 不会。
+    /// 这里统一走 UIFontMetrics，让所有固定字号也能响应动态字体，
+    /// 对齐 Android `LocalDensity.fontScale` 的行为。
+    static func app(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
+        .system(size: scaledValue(size), weight: weight)
+    }
+
+    static func scaledValue(_ size: CGFloat) -> CGFloat {
+        UIFontMetrics(forTextStyle: .body).scaledValue(for: size)
+    }
+
+    /// Android `calculatedEntryTileHeight` 的字体增量：`(fontScale - 1) * 56dp`。
+    static var entryTileFontExtra: CGFloat {
+        max(0, scaledValue(56) - 56)
+    }
+}
+
 struct RGBColor {
     var red: Double
     var green: Double

@@ -106,6 +106,39 @@ jobs:
           done
           ls -la ../screenshots
 
+      # 自适应验证：大字体（等价 Android fontScale≈1.5）+ 小屏（iPhone SE）。
+      # 只截关键几页，确认组件不会因文字变大/屏幕变窄而互相挤压或裁切。
+      - name: Capture adaptive screenshots
+        run: |
+          xcrun simctl ui "$DEVICE_NAME" appearance light
+          for PAGE in home schedule learning; do
+            xcrun simctl terminate "$DEVICE_NAME" com.sues.campusassistant.ios >/dev/null 2>&1 || true
+            xcrun simctl launch "$DEVICE_NAME" com.sues.campusassistant.ios \
+              -uiScreenshot -uiScreenshotPage "$PAGE" \
+              -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL >/dev/null
+            sleep 3
+            xcrun simctl io "$DEVICE_NAME" screenshot \
+              "../screenshots/a11y-${PAGE}.png"
+          done
+
+      - name: Capture small-screen screenshots
+        run: |
+          SE_NAME="iPhone SE (3rd generation)"
+          xcrun simctl boot "$SE_NAME" || true
+          xcrun simctl bootstatus "$SE_NAME" -b
+          xcrun simctl install "$SE_NAME" \
+            build/Build/Products/Debug-iphonesimulator/SUESCampus.app
+          xcrun simctl status_bar "$SE_NAME" override \
+            --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4
+          for PAGE in home schedule quickLinks learning; do
+            xcrun simctl terminate "$SE_NAME" com.sues.campusassistant.ios >/dev/null 2>&1 || true
+            xcrun simctl launch "$SE_NAME" com.sues.campusassistant.ios \
+              -uiScreenshot -uiScreenshotPage "$PAGE" >/dev/null
+            sleep 3
+            xcrun simctl io "$SE_NAME" screenshot \
+              "../screenshots/se-${PAGE}.png"
+          done
+
       - name: Upload screenshots
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

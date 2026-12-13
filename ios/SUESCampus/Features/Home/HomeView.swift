@@ -30,7 +30,7 @@ struct HomeView: View {
                 if store.isDemoData {
                     // Android HomeScreen：演示提示是一行 12sp 文本，不是独立卡片
                     Text("当前为演示数据；接入账户后可替换为真实教务、校园卡和 U净数据。")
-                        .font(.system(size: GeneratedDesignTokens.Typography.widgetBadge))
+                        .font(.app(GeneratedDesignTokens.Typography.widgetBadge))
                         .foregroundStyle(AppTheme.gold)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.top, 4)
@@ -858,11 +858,11 @@ private struct LearningCompactHomeWidget: View {
                             : "\(countdown.unit)后截止"
                     )
                     Text(selected.title)
-                        .font(.system(size: 16, weight: .semibold))
+                        .font(.app(16, weight: .semibold))
                         .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(2)
                     Text(selected.course)
-                        .font(.system(size: 12))
+                        .font(.app(12))
                         .foregroundStyle(AppTheme.textSecondary)
                         .lineLimit(2)
                     if let due = selected.dueAt {

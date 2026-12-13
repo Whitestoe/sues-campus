@@ -23,7 +23,7 @@ struct ExamsView: View {
                             ? "共 \(visible.count) 场已结束"
                             : "共 \(visible.count) 场待考 · 全部 \(allExams.count) 场"
                     )
-                    .font(.system(size: 11))
+                    .font(.app(11))
                     .foregroundStyle(AppTheme.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -54,7 +54,7 @@ struct ExamsView: View {
     private func filterChip(title: String, selected: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 11, weight: selected ? .semibold : .regular))
+                .font(.app(11, weight: selected ? .semibold : .regular))
                 .foregroundStyle(selected ? AppTheme.onAccent : AppTheme.textSecondary)
                 .padding(.horizontal, 14)
                 .padding(.vertical, 8)
@@ -72,15 +72,15 @@ struct ExamsView: View {
         let now = Date()
         return SectionCard {
             Text(exam.course.isEmpty ? "未命名考试" : exam.course)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.app(16, weight: .semibold))
             Text(exam.type.isEmpty ? (exam.startAt < now ? "已结束" : "待考") : exam.type)
-                .font(.system(size: 10))
+                .font(.app(10))
                 .foregroundStyle(AppTheme.textSecondary)
             Text(Formatters.dateTime.string(from: exam.startAt))
-                .font(.system(size: 12))
+                .font(.app(12))
                 .foregroundStyle(AppTheme.accent)
             Text(exam.location)
-                .font(.system(size: 10))
+                .font(.app(10))
                 .foregroundStyle(AppTheme.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -90,9 +90,9 @@ struct ExamsView: View {
     private func emptyCard(title: String, detail: String) -> some View {
         SectionCard {
             Text(title)
-                .font(.system(size: 18, weight: .semibold))
+                .font(.app(18, weight: .semibold))
             Text(detail)
-                .font(.system(size: 12))
+                .font(.app(12))
                 .foregroundStyle(AppTheme.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)

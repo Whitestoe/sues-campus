@@ -33,7 +33,7 @@ struct ToolboxView: View {
                         showingAppearance = true
                     } label: {
                         Text("打开外观设置")
-                            .font(.system(size: 14))
+                            .font(.app(14))
                             .frame(maxWidth: .infinity)
                     }
                     .appProminentButton()

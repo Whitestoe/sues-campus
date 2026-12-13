@@ -25,7 +25,7 @@ struct AccountView: View {
                 localDataCard
                 if !store.statusMessage.isEmpty {
                     Text(store.statusMessage)
-                        .font(.system(size: 10))
+                        .font(.app(10))
                         .foregroundStyle(AppTheme.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -136,7 +136,7 @@ struct AccountView: View {
             accountDescription("单会话登录，可能使官方完美校园下线。")
             if !store.campusStatus.isEmpty {
                 Text(store.campusStatus)
-                    .font(.system(size: 10))
+                    .font(.app(10))
                     .foregroundStyle(AppTheme.textSecondary)
             }
         }
@@ -164,7 +164,7 @@ struct AccountView: View {
             }
             if !store.ujingStatus.isEmpty {
                 Text(store.ujingStatus)
-                    .font(.system(size: 10))
+                    .font(.app(10))
                     .foregroundStyle(AppTheme.textSecondary)
             }
         }
@@ -192,7 +192,7 @@ struct AccountView: View {
     ) -> some View {
         SectionCard {
             Text(title)
-                .font(.system(size: 18, weight: .semibold))
+                .font(.app(18, weight: .semibold))
             content()
         }
     }
@@ -200,7 +200,7 @@ struct AccountView: View {
     /// Android `AccountStatusText`：12sp 半粗，已连接成功色、未连接提醒色。
     private func accountStatus(_ text: String, active: Bool) -> some View {
         Text(text)
-            .font(.system(size: 12, weight: .medium))
+            .font(.app(12, weight: .medium))
             .foregroundStyle(active ? AppTheme.success : AppTheme.warning)
             .lineLimit(2)
     }
@@ -208,7 +208,7 @@ struct AccountView: View {
     /// Android `AccountDescription`：10sp 二级文字。
     private func accountDescription(_ text: String) -> some View {
         Text(text)
-            .font(.system(size: 10))
+            .font(.app(10))
             .foregroundStyle(AppTheme.textSecondary)
     }
 }
@@ -227,7 +227,7 @@ private struct AcademicAccountSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("账号仅用于自动填写，密码加密保存在本机 Keychain。")
-                        .font(.system(size: 11))
+                        .font(.app(11))
                         .foregroundStyle(AppTheme.textSecondary)
                     TextField("学号或账号", text: $username)
                         .textInputAutocapitalization(.never)
@@ -279,7 +279,7 @@ private struct CampusLoginSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("完美校园只允许一个有效会话，本 App 登录可能使官方 App 下线。")
-                        .font(.system(size: 11))
+                        .font(.app(11))
                         .foregroundStyle(AppTheme.textSecondary)
                     TextField("完美校园手机号", text: $phone)
                         .keyboardType(.phonePad)
@@ -305,7 +305,7 @@ private struct CampusLoginSheet: View {
                     .disabled(phone.isEmpty || code.isEmpty || store.campusBusy)
                     if !store.campusStatus.isEmpty {
                         Text(store.campusStatus)
-                            .font(.system(size: 10))
+                            .font(.app(10))
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
@@ -335,7 +335,7 @@ private struct UjingLoginSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("会话保存在 Keychain，只读取订单和近 30 天记录。")
-                        .font(.system(size: 11))
+                        .font(.app(11))
                         .foregroundStyle(AppTheme.textSecondary)
                     TextField("U净绑定手机号", text: $phone)
                         .keyboardType(.phonePad)
@@ -361,7 +361,7 @@ private struct UjingLoginSheet: View {
                     .disabled(phone.isEmpty || code.isEmpty || store.ujingBusy)
                     if !store.ujingStatus.isEmpty {
                         Text(store.ujingStatus)
-                            .font(.system(size: 10))
+                            .font(.app(10))
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
@@ -384,7 +384,7 @@ private struct UjingLoginSheet: View {
 private struct AccountPrimaryButtonStyle: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .font(.system(size: 12, weight: .medium))
+            .font(.app(12, weight: .medium))
             .foregroundStyle(AppTheme.onAccent)
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(AppTheme.accent, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -395,7 +395,7 @@ private struct AccountPrimaryButtonStyle: ViewModifier {
 private struct AccountSecondaryButtonStyle: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .font(.system(size: 12, weight: .medium))
+            .font(.app(12, weight: .medium))
             .foregroundStyle(AppTheme.accent)
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(AppTheme.surfaceRaised, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -410,7 +410,7 @@ private struct AccountSecondaryButtonStyle: ViewModifier {
 private struct AccountDangerButtonStyle: ViewModifier {
     func body(content: Content) -> some View {
         content
-            .font(.system(size: 12, weight: .medium))
+            .font(.app(12, weight: .medium))
             .foregroundStyle(AppTheme.danger)
             .frame(maxWidth: .infinity, minHeight: 44)
             .background(AppTheme.danger.opacity(0.12), in: RoundedRectangle(cornerRadius: 22, style: .continuous))

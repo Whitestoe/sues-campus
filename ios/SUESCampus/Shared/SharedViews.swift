@@ -52,27 +52,23 @@ struct SectionCard<Content: View>: View {
                                     height: GeneratedDesignTokens.Widget.accentBarHeight
                                 )
                             Text(title)
-                                .font(.system(
-                                    size: usesWidgetStyle
+                                .font(.app(usesWidgetStyle
                                         ? GeneratedDesignTokens.Typography.widgetTitle
                                         : 18,
-                                    weight: usesWidgetStyle ? .medium : .semibold
-                                ))
+                                    weight: usesWidgetStyle ? .medium : .semibold))
                                 .foregroundStyle(AppTheme.textSecondary)
                         }
                     }
                     Spacer()
                     if let badge {
                         Text(badge)
-                            .font(.system(
-                                size: usesWidgetStyle
+                            .font(.app(usesWidgetStyle
                                     ? GeneratedDesignTokens.Typography.widgetBadge
-                                    : 12
-                            ))
+                                    : 12))
                             .foregroundStyle(badgeColor ?? AppTheme.accent(for: category))
                     }
                 }
-                .frame(minHeight: GeneratedDesignTokens.Widget.titleRowHeight)
+                .frame(minHeight: Font.scaledValue(GeneratedDesignTokens.Widget.titleRowHeight))
             }
             content
                 // Android 内容区顶部额外 4pt
@@ -183,13 +179,14 @@ struct MetricText: View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value)
                 // Android 主数值未设置 fontFamily，两端统一使用系统字体
+                // compactSize/wideSize 已经是 @ScaledMetric，别再二次缩放
                 .font(.system(size: wide ? wideSize : compactSize, weight: .semibold))
                 .monospacedDigit()
                 .foregroundStyle(color ?? AppTheme.textPrimary)
                 .lineLimit(DesignTokens.Typography.maxLinesPrimaryValue)
                 .minimumScaleFactor(0.7)
             Text(caption)
-                .font(.system(size: DesignTokens.Typography.widgetUnit))
+                .font(.app(DesignTokens.Typography.widgetUnit))
                 .foregroundStyle(AppTheme.textSecondary)
                 .lineLimit(2)
         }
@@ -216,7 +213,7 @@ struct WidgetChip: View {
     var body: some View {
         // 与 Android `AtomicWidgetSurface.kt:114-119` 一致：徽标是纯文字，不加胶囊底色。
         Text(text)
-            .font(.system(size: GeneratedDesignTokens.Typography.widgetTertiary))
+            .font(.app(GeneratedDesignTokens.Typography.widgetTertiary))
             .foregroundStyle(color)
             .lineLimit(2)
     }
@@ -238,7 +235,7 @@ struct TermChipRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("学期")
-                .font(.system(size: 10))
+                .font(.app(10))
                 .foregroundStyle(AppTheme.textSecondary)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -248,7 +245,7 @@ struct TermChipRow: View {
                             onSelect(term.id)
                         } label: {
                             Text(term.label)
-                                .font(.system(size: 10))
+                                .font(.app(10))
                                 .lineLimit(1)
                                 .foregroundStyle(active ? AppTheme.onAccent : AppTheme.textSecondary)
                                 .padding(.horizontal, 12)
@@ -313,21 +310,21 @@ struct PageIntroCard<Actions: View>: View {
             // 否则外层 frame 只扩了布局宽度、卡片视觉仍是内容宽度。
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.system(size: 24, weight: .semibold))
+                    .font(.app(24, weight: .semibold))
                 if let status {
                     Text(status)
-                        .font(.system(size: 12))
+                        .font(.app(12))
                         .foregroundStyle(statusColor ?? AppTheme.textSecondary)
                 }
                 if let detail {
                     Text(detail)
-                        .font(.system(size: 11))
+                        .font(.app(11))
                         .foregroundStyle(AppTheme.textSecondary)
                 }
                 actions
                 if let footnote {
                     Text(footnote)
-                        .font(.system(size: 10))
+                        .font(.app(10))
                         .foregroundStyle(AppTheme.textTertiary)
                         .padding(.top, 2)
                 }

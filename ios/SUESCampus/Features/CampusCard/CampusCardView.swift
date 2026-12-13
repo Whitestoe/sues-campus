@@ -48,16 +48,16 @@ struct CampusCardView: View {
                 SectionCard {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("校园卡")
-                            .font(.system(size: 19, weight: .semibold))
+                            .font(.app(19, weight: .semibold))
                         Text(statusText)
-                            .font(.system(size: 11))
+                            .font(.app(11))
                             .foregroundStyle(store.campusLoggedIn ? AppTheme.success : AppTheme.warning)
                         if !store.campusLoggedIn {
                             Button {
                                 store.navigate(.account)
                             } label: {
                                 Text("前往账户页登录")
-                                    .font(.system(size: 14))
+                                    .font(.app(14))
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 10)
                             }
@@ -78,9 +78,9 @@ struct CampusCardView: View {
                         cardContent
                     } else {
                         Text("暂无校园卡缓存")
-                            .font(.system(size: 16, weight: .semibold))
+                            .font(.app(16, weight: .semibold))
                         Text("连接完美校园并下拉更新成功后，本月消费会保存在本机。")
-                            .font(.system(size: 11))
+                            .font(.app(11))
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
@@ -98,39 +98,39 @@ struct CampusCardView: View {
     private var cardContent: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text("¥\(String(format: "%.2f", card.balance))")
-                .font(.system(size: 42))
+                .font(.app(42))
                 .monospacedDigit()
             Text("校园卡余额 · 元")
-                .font(.system(size: 12))
+                .font(.app(12))
                 .foregroundStyle(AppTheme.textSecondary)
             if let number = card.cardNumber, !number.isEmpty {
                 Text("卡号  \(maskedCardNumber(number))")
-                    .font(.system(size: 12))
+                    .font(.app(12))
             }
             // Android `str_0272` + `formatMonthDayTime`：MM-dd HH:mm。
             Text("更新时间 \(Formatters.dateTime.string(from: card.fetchedAt))")
-                .font(.system(size: 10))
+                .font(.app(10))
                 .foregroundStyle(AppTheme.textTertiary)
 
             Divider().overlay(AppTheme.divider)
 
             Text("本月交易")
-                .font(.system(size: 12, weight: .medium))
+                .font(.app(12, weight: .medium))
             if monthTransactions.isEmpty {
                 Text("没有读取到消费记录")
-                    .font(.system(size: 12))
+                    .font(.app(12))
                     .foregroundStyle(AppTheme.textSecondary)
             } else {
                 Text("共 \(monthTransactions.count) 笔")
-                    .font(.system(size: 10))
+                    .font(.app(10))
                     .foregroundStyle(AppTheme.textTertiary)
                 ForEach(categorySummary, id: \.category) { item in
                     HStack {
                         Text("\(item.category)  \(item.count) 笔")
-                            .font(.system(size: 12))
+                            .font(.app(12))
                         Spacer()
                         Text(signedAmount(item.total))
-                            .font(.system(size: 12))
+                            .font(.app(12))
                             .foregroundStyle(item.total >= 0 ? AppTheme.success : AppTheme.textPrimary)
                             .monospacedDigit()
                     }
@@ -140,27 +140,27 @@ struct CampusCardView: View {
             Divider().overlay(AppTheme.divider)
 
             Text("全部明细")
-                .font(.system(size: 12, weight: .medium))
+                .font(.app(12, weight: .medium))
             if card.transactions.isEmpty {
                 Text("没有读取到消费记录")
-                    .font(.system(size: 12))
+                    .font(.app(12))
                     .foregroundStyle(AppTheme.textSecondary)
             } else {
                 ForEach(card.transactions) { transaction in
                     HStack(alignment: .center, spacing: 10) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(transaction.place.isEmpty ? "未知地点" : transaction.place)
-                                .font(.system(size: 12))
+                                .font(.app(12))
                                 .lineLimit(1)
                             Text(
                                 "\(transaction.time) · \(transaction.category.isEmpty ? "其他" : transaction.category) · \(transaction.isExpense ? "支出" : "入账")"
                             )
-                            .font(.system(size: 10))
+                            .font(.app(10))
                             .foregroundStyle(AppTheme.textTertiary)
                         }
                         Spacer()
                         Text(transaction.amount.map(signedAmount) ?? "金额未识别")
-                            .font(.system(size: 12))
+                            .font(.app(12))
                             .foregroundStyle(transaction.isExpense ? AppTheme.textPrimary : AppTheme.success)
                             .monospacedDigit()
                     }

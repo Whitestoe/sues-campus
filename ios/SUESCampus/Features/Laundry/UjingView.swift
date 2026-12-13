@@ -21,7 +21,7 @@ struct UjingView: View {
                                 store.navigate(.account)
                             } label: {
                                 Text("前往账户登录")
-                                    .font(.system(size: 14))
+                                    .font(.app(14))
                                     .frame(maxWidth: .infinity)
                                     .padding(.vertical, 10)
                             }
@@ -31,7 +31,7 @@ struct UjingView: View {
                         }
                         if !store.ujingStatus.isEmpty {
                             Text(store.ujingStatus)
-                                .font(.system(size: 10))
+                                .font(.app(10))
                                 .foregroundStyle(AppTheme.accent)
                         }
                     }
@@ -47,13 +47,13 @@ struct UjingView: View {
                     let stats = monthlyStats(selectedKind)
                     SectionCard {
                         Text("\(selectedKind.rawValue) · 本月花费")
-                            .font(.system(size: 12))
+                            .font(.app(12))
                             .foregroundStyle(AppTheme.textSecondary)
                         Text(String(format: "¥%.2f", stats.0))
-                            .font(.system(size: 28, weight: .semibold).monospacedDigit())
+                            .font(.app(28, weight: .semibold).monospacedDigit())
                             .foregroundStyle(AppTheme.textPrimary)
                         Text("最近 30 天 \(stats.1) 条记录")
-                            .font(.system(size: 10))
+                            .font(.app(10))
                             .foregroundStyle(AppTheme.textTertiary)
                     }
 
@@ -62,18 +62,18 @@ struct UjingView: View {
                             HStack(alignment: .center) {
                                 VStack(alignment: .leading, spacing: 4) {
                                     Text("\(order.kind.rawValue) · \(order.deviceNo)")
-                                        .font(.system(size: 15, weight: .semibold))
+                                        .font(.app(15, weight: .semibold))
                                     Text(order.storeName)
-                                        .font(.system(size: 11))
+                                        .font(.app(11))
                                         .foregroundStyle(AppTheme.accent)
                                 }
                                 Spacer()
                                 Text(countdown(order.estimatedEnd, now: context.date))
-                                    .font(.system(size: 20, weight: .semibold).monospacedDigit())
+                                    .font(.app(20, weight: .semibold).monospacedDigit())
                                     .foregroundStyle(AppTheme.success)
                             }
                             Text("预计结束 \(Formatters.dateTime.string(from: order.estimatedEnd))")
-                                .font(.system(size: 10))
+                                .font(.app(10))
                                 .foregroundStyle(AppTheme.textTertiary)
                         }
                     }
@@ -81,16 +81,16 @@ struct UjingView: View {
                     // 未登录但有缓存时也展示记录，与 Android 一致（登录失效仍可查看历史）。
                     if store.ujingLoggedIn || !store.snapshot.laundry.isEmpty {
                         Text("\(selectedKind.rawValue)记录")
-                            .font(.system(size: 11, weight: .semibold))
+                            .font(.app(11, weight: .semibold))
                             .foregroundStyle(AppTheme.textSecondary)
                             .frame(maxWidth: .infinity, alignment: .leading)
 
                         if filteredRecords.isEmpty {
                             SectionCard {
                                 Text("暂无\(selectedKind.rawValue)记录")
-                                    .font(.system(size: 16, weight: .semibold))
+                                    .font(.app(16, weight: .semibold))
                                 Text("近 30 天同步后会在这里显示。")
-                                    .font(.system(size: 10))
+                                    .font(.app(10))
                                     .foregroundStyle(AppTheme.textSecondary)
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -127,7 +127,7 @@ struct UjingView: View {
             selectedKind = kind
         } label: {
             Text("\(kind.rawValue) \(count(for: kind))")
-                .font(.system(size: 14))
+                .font(.app(14))
                 .frame(maxWidth: .infinity)
                 .frame(height: 48)
                 .foregroundStyle(selected ? AppTheme.onAccent : AppTheme.textPrimary)
@@ -148,23 +148,23 @@ struct UjingView: View {
         SectionCard {
             HStack {
                 Text(record.title.isEmpty ? "U净记录" : record.title)
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.app(14, weight: .semibold))
                 Spacer()
                 Text(record.kind.rawValue)
-                    .font(.system(size: 12))
+                    .font(.app(12))
                     .foregroundStyle(record.kind == .water ? AppTheme.accent : AppTheme.textSecondary)
             }
             if !record.location.isEmpty {
                 Text(record.location)
-                    .font(.system(size: 11))
+                    .font(.app(11))
                     .foregroundStyle(AppTheme.accent)
             }
             Text(Formatters.dateTime.string(from: record.createdAt))
-                .font(.system(size: 10))
+                .font(.app(10))
                 .foregroundStyle(AppTheme.textTertiary)
             if let amount = record.amount {
                 Text(String(format: "¥%.2f", amount))
-                    .font(.system(size: 10))
+                    .font(.app(10))
                     .foregroundStyle(AppTheme.success)
             }
         }

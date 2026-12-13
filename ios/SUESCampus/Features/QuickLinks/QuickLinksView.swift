@@ -42,13 +42,13 @@ struct QuickLinksView: View {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("便捷入口")
-                                .font(.system(size: 19, weight: .semibold))
+                                .font(.app(19, weight: .semibold))
                             Text(
                                 editing
                                     ? "点击图标编辑，长按图标拖动排序，点击 × 删除。"
                                     : "每行三个入口；自定义网站可设置图片和 VPN 要求。"
                             )
-                            .font(.system(size: 11))
+                            .font(.app(11))
                             .foregroundStyle(AppTheme.textSecondary)
                         }
                         Spacer(minLength: 8)
@@ -73,7 +73,7 @@ struct QuickLinksView: View {
 
                 // Android `WebShortcutsPage.kt:227-234`：自定义网站小节标题始终展示。
                 Text("自定义网站")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.app(12, weight: .semibold))
                     .foregroundStyle(AppTheme.textSecondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
@@ -285,13 +285,13 @@ private struct QuickLaunchTile: View {
                 let compact = width < 96
                 VStack(spacing: compact ? 5 : 7) {
                     Text(symbol)
-                        .font(.system(size: 22, weight: .semibold))
+                        .font(.app(22, weight: .semibold))
                         .foregroundStyle(AppTheme.accent)
                         .frame(width: iconSize, height: iconSize)
                         .background(AppTheme.accent.opacity(0.16))
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                     Text(name)
-                        .font(.system(size: 13))
+                        .font(.app(13))
                         .foregroundStyle(AppTheme.textPrimary)
                         .lineLimit(2)
                         .multilineTextAlignment(.center)
@@ -301,7 +301,7 @@ private struct QuickLaunchTile: View {
                 .frame(width: proxy.size.width, height: proxy.size.height)
             }
             .aspectRatio(0.82, contentMode: .fit)
-            .frame(minHeight: 136)
+            .frame(minHeight: 136 + Font.entryTileFontExtra)
             .background(QuickLinkCardBackground())
         }
         .buttonStyle(.plain)
@@ -319,19 +319,19 @@ private struct QuickLinkAddTile: View {
                 let iconSize: CGFloat = width < 120 ? 40 : 56
                 VStack(spacing: 7) {
                     Text("＋")
-                        .font(.system(size: 26, weight: .semibold))
+                        .font(.app(26, weight: .semibold))
                         .foregroundStyle(AppTheme.accent)
                         .frame(width: iconSize, height: iconSize)
                         .background(AppTheme.accent.opacity(0.16))
                         .clipShape(RoundedRectangle(cornerRadius: 14))
                     Text("添加网站")
-                        .font(.system(size: 13))
+                        .font(.app(13))
                         .foregroundStyle(AppTheme.accent)
                 }
                 .frame(width: proxy.size.width, height: proxy.size.height)
             }
             .aspectRatio(0.82, contentMode: .fit)
-            .frame(minHeight: 136)
+            .frame(minHeight: 136 + Font.entryTileFontExtra)
             .background(QuickLinkCardBackground())
         }
         .buttonStyle(.plain)
@@ -366,7 +366,7 @@ private struct QuickLinkTile: View {
                                 ZStack {
                                     AppTheme.accent.opacity(0.16)
                                     Text(String(item.name.prefix(1)).uppercased())
-                                        .font(.system(size: iconSize * 0.4, weight: .semibold))
+                                        .font(.app(iconSize * 0.4, weight: .semibold))
                                         .foregroundStyle(AppTheme.accent)
                                 }
                             }
@@ -375,7 +375,7 @@ private struct QuickLinkTile: View {
                         .clipShape(RoundedRectangle(cornerRadius: 14))
 
                         Text(item.name)
-                            .font(.system(size: 13))
+                            .font(.app(13))
                             .foregroundStyle(AppTheme.textPrimary)
                             .lineLimit(DesignTokens.Typography.maxLinesEntryName)
                             .multilineTextAlignment(.center)
@@ -384,10 +384,8 @@ private struct QuickLinkTile: View {
                         ZStack {
                             if item.requiresVpn {
                                 Text("需 VPN")
-                                    .font(.system(
-                                        size: DesignTokens.Typography.entryStatus,
-                                        weight: .semibold
-                                    ))
+                                    .font(.app(DesignTokens.Typography.entryStatus,
+                                        weight: .semibold))
                                     .foregroundStyle(AppTheme.textSecondary)
                                     .padding(.horizontal, 5)
                                     .padding(.vertical, 2)
@@ -404,7 +402,7 @@ private struct QuickLinkTile: View {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 .aspectRatio(0.82, contentMode: .fit)
-                .frame(minHeight: minimumTileHeight)
+                .frame(minHeight: minimumTileHeight + Font.entryTileFontExtra)
                 .background(QuickLinkCardBackground())
             }
             .buttonStyle(.plain)

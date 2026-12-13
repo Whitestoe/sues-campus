@@ -104,7 +104,7 @@ struct RootView: View {
                 } label: {
                     // Android `MainActivity.kt:668-679`：导航图标是纯字符「☰ / ✕」，无底色。
                     Text(store.sidebarOpen ? "✕" : "☰")
-                        .font(.system(size: 21))
+                        .font(.app(21))
                         .frame(
                             width: DesignTokens.Touch.minTarget,
                             height: DesignTokens.Touch.minTarget
@@ -114,12 +114,10 @@ struct RootView: View {
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(store.page.title)
-                    .font(.system(
-                        size: GeneratedDesignTokens.Typography.topBarTitle,
-                        weight: .semibold
-                    ))
+                    .font(.app(GeneratedDesignTokens.Typography.topBarTitle,
+                        weight: .semibold))
                 Text("SUES 校园通")
-                    .font(.system(size: GeneratedDesignTokens.Typography.topBarSubtitle))
+                    .font(.app(GeneratedDesignTokens.Typography.topBarSubtitle))
                     .foregroundStyle(AppTheme.textSecondary)
             }
 
@@ -149,7 +147,7 @@ struct RootView: View {
                     }
                 }
                 // Android `MainActivity.kt:697-699`：TextButton + 12sp，无胶囊底色。
-                .font(.system(size: 12))
+                .font(.app(12))
                 .foregroundStyle(AppTheme.accent)
                 .frame(height: DesignTokens.Touch.minTarget)
             }
@@ -252,9 +250,9 @@ private struct SidebarView: View {
                     .frame(width: 3, height: 18)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("SUES")
-                        .font(.system(size: 24, weight: .bold))
+                        .font(.app(24, weight: .bold))
                     Text("校园速查")
-                        .font(.system(size: 13))
+                        .font(.app(13))
                         .foregroundStyle(AppTheme.textTertiary)
                 }
             }
@@ -315,10 +313,8 @@ private struct SidebarView: View {
                     .fill(selected ? AppTheme.accent : Color.clear)
                     .frame(width: 3, height: 18)
                 Text(item.title)
-                    .font(.system(
-                    size: 14,
-                        weight: selected ? .semibold : .regular
-                    ))
+                    .font(.app(14,
+                        weight: selected ? .semibold : .regular))
                     .lineLimit(1)
                     .minimumScaleFactor(0.9)
                 Spacer(minLength: 0)
