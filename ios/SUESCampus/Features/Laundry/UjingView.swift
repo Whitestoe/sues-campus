@@ -93,7 +93,8 @@ struct UjingView: View {
                         }
                     }
 
-                    if store.ujingLoggedIn {
+                    // 未登录但有缓存时也展示记录，与 Android 一致（登录失效仍可查看历史）。
+                    if store.ujingLoggedIn || !store.snapshot.laundry.isEmpty {
                         Text("\(selectedKind.rawValue)记录")
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(AppTheme.textSecondary)
