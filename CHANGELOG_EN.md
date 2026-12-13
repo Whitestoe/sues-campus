@@ -2,6 +2,20 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.3.6] - 2026-12-13
+
+### Academic sync flow fixes
+
+- After a successful academic login the sync continues automatically; users no longer
+  have to tap "Load academic data" a second time
+- When the academic session expires the saved account is used to sign in again; without a
+  saved account the app now says "open the page and sign in", instead of the misleading
+  "academic page returned no data"
+- The sync watchdog was raised from 180 s to 420 s so the serial multi-semester pass
+  (5 semesters x timetable/exams/scores) is not killed prematurely
+- Verified with a real account: current semester, 4 courses in week 13, 6 courses for the
+  semester, weighted GPA 3.310 over 54 grades and 25 finished exams all match the Android device
+
 ## [iOS 0.3.5] - 2026-12-13
 
 ### Drawer and typography follow the real Android device further

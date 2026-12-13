@@ -133,6 +133,8 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     private var skippedTerms: [String] = []
     private var username = ""
     private var password = ""
+    /// 已自动填写过登录表单，等待教务跳转后继续同步。
+    private var loginFilled = false
 
     private enum Phase {
         case login
@@ -213,7 +215,9 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         historyTerms = []
         historyExamIndex = 0
         pollCount = 0
-        armWatchdog()
+        loginFilled = false
+        // 整轮包含 5 个学期 × 3 类页面，180s 会误杀正常流程。
+        armWatchdog(420)
         status = "正在打开课程表页面"
         phase = .waitingCoursePage
         webView.load(URLRequest(url: URL(string: "https://jxfw.sues.edu.cn/student/for-std/course-table")!))
@@ -221,7 +225,7 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
 
     /// 整轮同步的兜底超时：多学期串行 + 轮询在网络抖动/未连 VPN 时可能长时间无进展，
     /// Android 侧依靠轮询上限失败，这里用独立看门狗保证界面一定能退出 loading。
-    private func armWatchdog(_ seconds: TimeInterval = 180) {
+    private func armWatchdog(_ seconds: TimeInterval = 420) {
         watchdog?.cancel()
         let item = DispatchWorkItem { [weak self] in
             guard let self, self.syncing else { return }
@@ -240,11 +244,28 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         switch phase {
         case .login:
             guard !username.isEmpty && !password.isEmpty else { return }
-            webView.evaluateJavaScript(
-                Self.loginScript(username: username, password: password)
-            ) { [weak self] value, _ in
-                guard let self, Self.unwrapJavaScript(value) == "NO_FORM" else { return }
-                self.status = "未找到登录表单，请手动登录"
+            // 刚自动填写过登录表单：等跳转完成、页面上没有密码框，说明已登录成功，
+            // 直接续跑同步，用户不需要再点一次「读取教务信息」。
+            webView.evaluateJavaScript(Self.passwordFieldScript) { [weak self] value, _ in
+                guard let self else { return }
+                let hasPasswordField = (value as? Bool) ?? (Self.unwrapJavaScript(value) == "true")
+                if self.loginFilled && !hasPasswordField {
+                    self.loginFilled = false
+                    self.startSync()
+                    return
+                }
+                webView.evaluateJavaScript(
+                    Self.loginScript(username: self.username, password: self.password)
+                ) { [weak self] value, _ in
+                    guard let self else { return }
+                    let result = Self.unwrapJavaScript(value)
+                    if result == "FILLED" {
+                        self.loginFilled = true
+                        self.status = "已自动填写账号，等待登录完成…"
+                    } else if result == "NO_FORM" {
+                        self.status = "未找到登录表单，请点「打开网页」手动登录"
+                    }
+                }
             }
         case .waitingCoursePage:
             phase = .pollingCourses
@@ -344,6 +365,30 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     }
 
     private func finishCourses(_ encoded: String, webView: WKWebView) {
+        if encoded == "NEED_LOGIN" {
+            // 会话过期：有已保存账号就自动重登一次，登完由 didFinish(.login) 续跑同步；
+            // 没保存账号则明确提示去网页登录，避免“输出未返回数据”误导。
+            guard !username.isEmpty, !password.isEmpty else {
+                fail("教务登录已失效，请点「打开网页」手动登录后重试")
+                return
+            }
+            syncing = true
+            phase = .login
+            loginFilled = false
+            status = "教务登录已失效，正在重新登录"
+            webView.evaluateJavaScript(
+                Self.loginScript(username: username, password: password)
+            ) { [weak self] value, _ in
+                guard let self else { return }
+                if Self.unwrapJavaScript(value) == "FILLED" {
+                    self.loginFilled = true
+                    self.status = "已自动填写账号，等待登录完成…"
+                } else {
+                    self.fail("教务登录已失效，请点「打开网页」手动登录后重试")
+                }
+            }
+            return
+        }
         guard encoded != "ERROR",
               let parsed = try? AcademicParser.parseCourses(base64: encoded) else {
             fail("课程表数据无法识别")
@@ -507,6 +552,8 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         return String(describing: value)
     }
 
+    private static let passwordFieldScript = "!!document.querySelector('input[type=password]')"
+
     private static func loginScript(username: String, password: String) -> String {
         let values = try? JSONSerialization.data(withJSONObject: [username, password])
         let json = values.flatMap { String(data: $0, encoding: .utf8) } ?? "[\"\",\"\"]"
@@ -555,6 +602,12 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     private static let courseScript = #"""
     window.__suesCourseData = '';
     (async () => {
+      // 会话失效时服务端会 302 到登录页，此时页面是登录表单，直接标记需要重登，
+      // 而不是空等 30 秒后报“教务页面未返回数据”。
+      if (document.querySelector('input[type=password]')) {
+        window.__suesCourseData = 'NEED_LOGIN';
+        return;
+      }
       for (let attempt = 0; attempt < 30; attempt++) {
         const resource = performance.getEntriesByType('resource')
           .map(entry => entry.name)
