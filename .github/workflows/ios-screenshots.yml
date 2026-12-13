@@ -36,6 +36,7 @@ jobs:
 
       - name: Build for simulator
         run: |
+          set -o pipefail
           xcodebuild \
             -project SUESCampus.xcodeproj \
             -scheme SUESCampus \
@@ -46,7 +47,29 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY="" \
-            build
+            build 2>&1 | tee build.log
+
+      # 构建失败时把日志推到 ci-log 分支，本地 git fetch 即可看编译错误。
+      - name: Publish build log on failure
+        if: failure()
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ ! -f ios/build.log ]; then exit 0; fi
+          tail -c 400000 ios/build.log > /tmp/build.log
+          git clone --depth 1 \
+            "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" /tmp/ci-log-repo
+          cd /tmp/ci-log-repo
+          git checkout --orphan ci-log
+          git rm -rf . >/dev/null 2>&1 || true
+          rm -rf ./*
+          cp /tmp/build.log build.log
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "ci: 构建日志 ${GITHUB_SHA:0:7} $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -f origin ci-log
 
       - name: Boot simulator
         run: |

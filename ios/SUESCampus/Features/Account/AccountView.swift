@@ -181,18 +181,6 @@ struct AccountView: View {
                         .foregroundStyle(AppTheme.textSecondary)
                 }
 
-                SectionCard(title: "关于", badge: "SUESCampus") {
-                    HStack {
-                        Text("版本")
-                        Spacer()
-                        Text(Self.versionText)
-                            .foregroundStyle(AppTheme.textSecondary)
-                    }
-                    Text("非官方校园客户端；教务、学习通、校园卡与 U净数据仅缓存在本机。")
-                        .font(.caption)
-                        .foregroundStyle(AppTheme.textSecondary)
-                }
-
                 SectionCard(title: "本机数据", badge: store.isDemoData ? "演示" : "已缓存") {
                     Button(role: .destructive) {
                         confirmingClear = true
@@ -208,10 +196,6 @@ struct AccountView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                Text("SUES 校园通 \(Self.versionText)")
-                    .font(.system(size: 10))
-                    .foregroundStyle(AppTheme.textTertiary)
-                    .frame(maxWidth: .infinity, alignment: .center)
             }
             .padding(.horizontal, 16)
             .padding(.top, 4)
