@@ -112,7 +112,9 @@ struct UjingView: View {
         }
         .task(id: runningOrderTaskId) {
             guard let order = store.snapshot.runningLaundry else { return }
-            let wait = max(2, order.estimatedEnd.timeIntervalSinceNow + 2)
+            // 服务端在预计结束后仍可能返回 status 40；这里至少等 30s，
+            // 避免订单“已到点但未完成”时每 2s 轮询一次形成忙循环。
+            let wait = max(30, order.estimatedEnd.timeIntervalSinceNow + 2)
             try? await Task.sleep(for: .seconds(wait))
             guard store.snapshot.runningLaundry?.orderId == order.orderId else { return }
             await store.refreshUjing()

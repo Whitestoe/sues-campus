@@ -157,9 +157,8 @@ struct HomeView: View {
                 .environmentObject(AppearanceStore.shared)
                 .presentationDetents([.medium, .large])
         }
-        .onDisappear {
-            store.homeEditing = false
-        }
+        // 注意：不要在这里重置 homeEditing——宽屏布局切换会销毁并重建本视图，
+        // 那会把刚进入的编辑态立刻关掉。离开首页时由 RootView 统一清理。
     }
 
     /// 按最窄单元格和系统字号计算统一高度，避免窄屏或大字体裁切截止时间。

@@ -83,6 +83,11 @@ struct RootView: View {
             let snapshot = store.snapshot
             Task { await NotificationScheduler.schedule(snapshot: snapshot) }
         }
+        .onChange(of: store.page) { _, _ in
+            // 首页编辑态只在首页有效；离开首页时统一收尾（而不是依赖 HomeView.onDisappear，
+            // 宽屏布局切换也会触发 onDisappear，会把编辑态误关）。
+            store.homeEditing = false
+        }
     }
 
     private func topBar(showMenu: Bool) -> some View {
@@ -307,7 +312,7 @@ private struct SidebarView: View {
             }
             .foregroundStyle(selected ? AppTheme.textPrimary : AppTheme.textSecondary)
             .padding(.horizontal, 12)
-            .frame(height: 36)
+            .frame(minHeight: 44)
             .contentShape(Rectangle())
             .background(
                 selected ? selectedFill : Color.clear,

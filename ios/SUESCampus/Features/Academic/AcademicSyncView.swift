@@ -50,7 +50,10 @@ struct AcademicSyncView: View {
                     }
                 }
                 ToolbarItem(placement: .topBarTrailing) {
-                    Button("完成") { dismiss() }
+                    Button("完成") {
+                        controller.cancelSync()
+                        dismiss()
+                    }
                 }
                 ToolbarItem(placement: .bottomBar) {
                     if controller.syncing {
@@ -61,7 +64,7 @@ struct AcademicSyncView: View {
                         }
                     } else {
                         Button {
-                            controller.startSync()
+                            controller.startSync(userInitiated: true)
                         } label: {
                             Label("读取教务信息", systemImage: "arrow.down.doc.fill")
                         }
@@ -79,6 +82,9 @@ struct AcademicSyncView: View {
                 username: store.savedAcademicUsername,
                 password: store.savedAcademicPassword
             )
+        }
+        .onDisappear {
+            controller.cancelSync()
         }
         .onReceive(controller.$result.compactMap { $0 }) { result in
             store.applyAcademic(result)
@@ -107,7 +113,9 @@ private struct AcademicWebView: UIViewRepresentable {
         webView.navigationDelegate = controller
         webView.allowsBackForwardNavigationGestures = true
         controller.attach(webView)
-        webView.load(URLRequest(url: URL(string: "https://jxfw.sues.edu.cn/student/login")!))
+        if let url = AcademicWebController.academicURL("/student/login") {
+            webView.load(URLRequest(url: url))
+        }
         return webView
     }
 
@@ -137,6 +145,10 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     private var loginFilled = false
     /// 登录页 JS 尚未渲染出表单时的重试次数。
     private var loginProbeRetries = 0
+    /// 每轮同步的代际号：取消或重新开始都会 +1，旧轮询回调据此直接丢弃。
+    private var generation = 0
+    /// 会话失效后的自动重登次数：整轮最多 1 次，避免反复重放密码触发锁定。
+    private var reloginAttempts = 0
 
     private enum Phase {
         case login
@@ -152,6 +164,10 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
 
     func attach(_ webView: WKWebView) {
         self.webView = webView
+    }
+
+    static func academicURL(_ path: String) -> URL? {
+        URL(string: "https://jxfw.sues.edu.cn\(path)")
     }
 
     /// 与 Android `installViewportFix` 等价：强制 device-width + 禁止缩放，
@@ -182,6 +198,8 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     func cancelSync() {
         guard syncing else { return }
         syncing = false
+        generation += 1
+        pollCount = 60 * 1024
         disarmWatchdog()
         status = "已取消同步"
         webView?.stopLoading()
@@ -208,8 +226,11 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         decisionHandler(allowed ? .allow : .cancel)
     }
 
-    func startSync() {
+    func startSync(userInitiated: Bool = false) {
         guard let webView else { return }
+        generation += 1
+        if userInitiated { reloginAttempts = 0 }
+        loginProbeRetries = 0
         // 重新同步必须清掉上一轮残留，否则半途失败会把旧学期/旧成绩混进这次结果。
         syncing = true
         skippedTerms = []
@@ -222,7 +243,9 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         armWatchdog(420)
         status = "正在打开课程表页面"
         phase = .waitingCoursePage
-        webView.load(URLRequest(url: URL(string: "https://jxfw.sues.edu.cn/student/for-std/course-table")!))
+        if let url = Self.academicURL("/student/for-std/course-table") {
+            webView.load(URLRequest(url: url))
+        }
     }
 
     /// 整轮同步的兜底超时：多学期串行 + 轮询在网络抖动/未连 VPN 时可能长时间无进展，
@@ -372,9 +395,10 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         completion: @escaping (String) -> Void
     ) {
         guard let webView else { return }
+        let gen = generation
         pollCount += 1
         webView.evaluateJavaScript("window['\(name)'] || ''") { [weak self] value, _ in
-            guard let self else { return }
+            guard let self, self.generation == gen, self.syncing else { return }
             let text = Self.unwrapJavaScript(value)
             if !text.isEmpty {
                 completion(text)
@@ -389,6 +413,7 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     }
 
     private func finishCourses(_ encoded: String, webView: WKWebView) {
+        guard syncing else { return }
         if encoded == "NEED_LOGIN" {
             // 会话过期：有已保存账号就自动重登一次，登完由 didFinish(.login) 续跑同步；
             // 没保存账号则明确提示去网页登录，避免“输出未返回数据”误导。
@@ -396,6 +421,11 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
                 fail("教务登录已失效，请点「打开网页」手动登录后重试")
                 return
             }
+            guard reloginAttempts < 1 else {
+                fail("教务登录状态异常，请点「打开网页」手动登录后重试")
+                return
+            }
+            reloginAttempts += 1
             syncing = true
             phase = .login
             loginFilled = false
@@ -448,21 +478,27 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     private func beginExams(_ webView: WKWebView) {
         phase = .waitingExamPage
         status = "课程表已读取，正在打开考试页面"
-        webView.load(URLRequest(url: URL(string: "https://jxfw.sues.edu.cn/student/for-std/exam-arrange")!))
+        if let url = Self.academicURL("/student/for-std/exam-arrange") {
+            webView.load(URLRequest(url: url))
+        }
     }
 
     private func finishExams(_ encoded: String, webView: WKWebView) {
-        guard encoded != "ERROR",
-              let data = Data(base64Encoded: encoded),
-              let html = String(data: data, encoding: .utf8),
-              var result = parsedCourses else {
-            fail("考试数据无法识别")
+        guard syncing else { return }
+        guard var result = parsedCourses else {
+            fail("课程数据缺失，请重试")
             return
         }
-        if let exams = try? AcademicParser.parseExams(html: html), !exams.isEmpty {
+        // 考试页只是整轮的一部分：解码/解析失败时保留已读到的课程与历史，
+        // 不能因为一个页面把整轮结果作废。
+        if encoded != "ERROR",
+           let data = Data(base64Encoded: encoded),
+           let html = String(data: data, encoding: .utf8),
+           let exams = try? AcademicParser.parseExams(html: html),
+           !exams.isEmpty {
             result.exams = exams
         } else {
-            status = "考试页解析为空，保留原有考试"
+            status = "考试页无法解析，保留原有考试"
         }
         parsedCourses = result
         if !result.studentInternalId.isEmpty && !result.semesterIds.isEmpty {

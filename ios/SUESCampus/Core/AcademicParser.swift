@@ -40,7 +40,9 @@ enum AcademicParser {
         let lessons = root["lessons"] as? [[String: Any]] ?? []
         let semester = string(root["semester"])
         let startText = string(root["startDate"])
-        let date = parseStartDate(startText) ?? Calendar.current.date(byAdding: .weekOfYear, value: -1, to: Date()) ?? Date()
+        // 解析不到开学日时用“不可信”的下限值（AppSnapshot.semesterStartFloor），
+        // 而不是伪造“一周前”——伪锚点会让周次计算稳定错一周。
+        let date = parseStartDate(startText) ?? AppSnapshot.semesterStartFloor
         let currentWeek = int(root["currentWeek"])
         let semesterIds = (root["semesterIds"] as? [String]) ?? []
         let studentInternalId = string(root["studentInternalId"])
@@ -300,7 +302,7 @@ enum AcademicParser {
                     string(row["semester"]),
                     "当前学期"
                 ),
-                evaluated: !grade.contains("评教")
+                evaluated: !grade.isEmpty && !grade.contains("评教")
             ))
         }
         var seen = Set<String>()

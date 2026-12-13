@@ -166,8 +166,9 @@ struct ToolboxView: View {
 
     private func reschedule() {
         Task { @MainActor in
-            // 与 Android 一致：开关打开时若尚未授权，先申请通知权限再排期。
-            if !(await NotificationScheduler.authorizationGranted()) {
+            // 只有真的有开关打开时才申请权限；全部关闭时不该弹系统授权框。
+            let anyOn = courseReminders || examReminders || learningReminders || laundryReminders
+            if anyOn, !(await NotificationScheduler.authorizationGranted()) {
                 _ = await NotificationScheduler.requestPermissionIfNeeded()
             }
             await NotificationScheduler.schedule(snapshot: store.snapshot)

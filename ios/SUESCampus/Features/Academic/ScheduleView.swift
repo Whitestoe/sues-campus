@@ -70,13 +70,22 @@ struct ScheduleView: View {
     }
 
     private var termChips: [TermChipRow.Term] {
-        historyTerms.map { term in
+        // 历史列表里排除了当前学期（sync 时 currentId 被跳过），
+        // 必须显式补一个「当前学期」入口，否则选到历史学期后无法回来。
+        let terms = historyTerms
+        var chips: [TermChipRow.Term] = []
+        let currentName = store.snapshot.semester
+        if !currentName.isEmpty {
+            chips.append(TermChipRow.Term(id: "", name: currentName, isCurrent: true))
+        }
+        chips += terms.map { term in
             TermChipRow.Term(
                 id: term.id,
                 name: term.name,
-                isCurrent: term.name == store.snapshot.semester
+                isCurrent: false
             )
         }
+        return chips
     }
 
     var body: some View {

@@ -102,6 +102,7 @@ final class QuickLinkStore: ObservableObject {
     }
 
     private func saveIcon(_ image: UIImage, id: UUID) -> String? {
+        guard image.size.width > 0, image.size.height > 0 else { return nil }
         try? FileManager.default.createDirectory(
             at: iconDirectory,
             withIntermediateDirectories: true,

@@ -2,6 +2,20 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.3.7] - 2026-12-13
+
+### Stability hardening before release
+
+- Demo data can no longer leak into real caches; a corrupted local snapshot is backed up before reset
+- Signing out of Chaoxing/Ujing/campus card clears the previously shown name, phone and data
+- An empty array no longer counts as a completed sync: schedule, grades and exams show a sync prompt instead of empty data
+- Leaving the academic sync screen cancels the run; stale polling callbacks are dropped by generation number
+- A failed exam page no longer discards the course and history data already read
+- Chaoxing no longer clears the cache when every sub-request fails; a missing campus-card balance is an error instead of ¥0
+- Notification scheduling is serialized; permission is requested only while a reminder switch is on
+- Same course with different rooms is no longer merged into one cell; transparent widget images keep their alpha
+- Smaller fixes: permission status display, credential-save failure message, sidebar hit area, home edit-mode exit
+
 ## [iOS 0.3.6] - 2026-12-13
 
 ### Academic sync flow fixes

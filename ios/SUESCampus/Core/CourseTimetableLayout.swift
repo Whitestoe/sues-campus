@@ -29,75 +29,49 @@ enum CourseTimetableLayout {
     }
 
     static func blocks(for courses: [CourseEntry]) -> [CourseTimetableBlock] {
-        Dictionary(grouping: courses, by: \.weekday)
+        // 同一门课（同一课程代码 + 同一节次 + 同一周次）只合并教室/周次；
+        // 不同课程即使时间重叠也必须保持独立 block，交给渲染层分道，
+        // 否则重叠课程会被合成一块、只剩第一门课名可见。
+        Dictionary(grouping: courses.filter { (1...7).contains($0.weekday) }, by: \.weekday)
             .flatMap { weekday, entries -> [CourseTimetableBlock] in
-                let sorted = entries
-                    .filter { (1...7).contains($0.weekday) }
-                    .sorted {
-                        if $0.startPeriod != $1.startPeriod {
-                            return $0.startPeriod < $1.startPeriod
-                        }
-                        if $0.endPeriod != $1.endPeriod {
-                            return $0.endPeriod < $1.endPeriod
-                        }
-                        return $0.name.localizedStandardCompare($1.name) == .orderedAscending
+                let groups = Dictionary(grouping: entries) { entry in
+                    let code = entry.courseCode?
+                        .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                    if !code.isEmpty {
+                        return "code:\(code)|\(entry.startPeriod)|\(entry.endPeriod)|\(entry.weeks)"
                     }
-                var merged: [(start: Int, end: Int, entries: [CourseEntry])] = []
-                for entry in sorted {
-                    if let current = merged.last, entry.startPeriod <= current.end {
-                        merged[merged.count - 1] = (
-                            current.start,
-                            max(current.end, entry.endPeriod),
-                            current.entries + [entry]
-                        )
-                    } else {
-                        merged.append((entry.startPeriod, entry.endPeriod, [entry]))
-                    }
+                    return [
+                        "missing",
+                        entry.name,
+                        entry.teacher,
+                        entry.weeks,
+                        "\(entry.startPeriod)",
+                        "\(entry.endPeriod)",
+                    ].joined(separator: "|")
                 }
-                return merged.map { value in
-                    let entries = Dictionary(grouping: value.entries) { entry in
-                        let code = entry.courseCode?
-                            .trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-                        if !code.isEmpty {
-                            return "code:\(code)"
-                        }
-                        return [
-                            "missing",
-                            entry.name,
-                            entry.teacher,
-                            entry.weeks,
-                            "\(entry.startPeriod)",
-                            entry.room,
-                        ].joined(separator: "|")
-                    }.values.map { grouped -> CourseEntry in
-                        var merged = grouped[0]
-                        merged.room = grouped.map(\.room)
-                            .filter { !$0.isEmpty }
-                            .uniqued()
-                            .joined(separator: " / ")
-                        merged.weeks = grouped.map(\.weeks)
-                            .filter { !$0.isEmpty }
-                            .uniqued()
-                            .joined(separator: " / ")
-                        return merged
-                    }.sorted {
-                        if $0.name != $1.name {
-                            return $0.name < $1.name
-                        }
-                        return $0.room < $1.room
-                    }
+                return groups.values.compactMap { grouped -> CourseTimetableBlock? in
+                    guard let first = grouped.first else { return nil }
+                    var merged = first
+                    merged.room = grouped.map(\.room)
+                        .filter { !$0.isEmpty }
+                        .uniqued()
+                        .joined(separator: " / ")
+                    merged.weeks = grouped.map(\.weeks)
+                        .filter { !$0.isEmpty }
+                        .uniqued()
+                        .joined(separator: " / ")
                     let id = [
                         "\(weekday)",
-                        "\(value.start)",
-                        "\(value.end)",
-                        entries.map { $0.id.uuidString }.joined(separator: "-"),
+                        "\(first.startPeriod)",
+                        "\(first.endPeriod)",
+                        merged.id.uuidString,
                     ].joined(separator: ":")
                     return CourseTimetableBlock(
                         id: id,
                         weekday: weekday,
-                        startPeriod: value.start,
-                        endPeriod: value.end,
-                        entries: entries
+                        startPeriod: first.startPeriod,
+                        endPeriod: first.endPeriod,
+                        entries: [merged]
                     )
                 }
             }

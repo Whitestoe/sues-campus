@@ -67,10 +67,9 @@ enum ImageProcessing {
         )
         let format = UIGraphicsImageRendererFormat()
         format.scale = 1
-        format.opaque = true
+        // 保留 alpha：组件图片经常是透明 PNG，填充黑色会把它变成黑块。
+        format.opaque = false
         return UIGraphicsImageRenderer(size: target, format: format).image { context in
-            context.cgContext.setFillColor(UIColor.black.cgColor)
-            context.cgContext.fill(CGRect(origin: .zero, size: target))
             image.draw(in: CGRect(origin: .zero, size: target))
         }
     }

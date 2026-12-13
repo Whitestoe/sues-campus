@@ -68,10 +68,12 @@ struct ExamsView: View {
 
     /// 对齐 Android `AcademicPages.kt:692-718`：课程 16sp semibold、类型 10sp、时间 12sp 主色、地点 10sp。
     private func examCard(_ exam: ExamEntry) -> some View {
-        SectionCard {
+        // 同一帧内只取一次 now，避免展示状态与分组过滤跨开考时刻不一致。
+        let now = Date()
+        return SectionCard {
             Text(exam.course.isEmpty ? "未命名考试" : exam.course)
                 .font(.system(size: 16, weight: .semibold))
-            Text(exam.type.isEmpty ? (exam.startAt < Date() ? "已结束" : "待考") : exam.type)
+            Text(exam.type.isEmpty ? (exam.startAt < now ? "已结束" : "待考") : exam.type)
                 .font(.system(size: 10))
                 .foregroundStyle(AppTheme.textSecondary)
             Text(Formatters.dateTime.string(from: exam.startAt))
@@ -102,15 +104,17 @@ struct ExamsView: View {
 
     /// 默认只看待考，已结束的折叠起来，避免历史考试把近期安排压在下面。
     private var pending: [ExamEntry] {
-        allExams
-            .filter { $0.startAt >= Date() }
+        let now = Date()
+        return allExams
+            .filter { $0.startAt >= now }
             .sorted { $0.startAt < $1.startAt }
     }
 
     /// 与 Android `AcademicPages.kt:614` 一致：已结束也按开始时间升序。
     private var finished: [ExamEntry] {
-        allExams
-            .filter { $0.startAt < Date() }
+        let now = Date()
+        return allExams
+            .filter { $0.startAt < now }
             .sorted { $0.startAt < $1.startAt }
     }
 

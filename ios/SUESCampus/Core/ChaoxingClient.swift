@@ -69,16 +69,34 @@ struct ChaoxingClient {
         guard !cookieHeader.isEmpty else { throw ChaoxingError.signedOut }
         let courses = try await fetchCourses(cookieHeader: cookieHeader)
         var tasks: [LearningTask] = []
+        var attempts = 0
+        var failures = 0
         for course in courses.prefix(20) {
-            if let items = try? await fetchHomework(course, cookieHeader: cookieHeader) {
+            attempts += 1
+            do {
+                let items = try await fetchHomework(course, cookieHeader: cookieHeader)
                 tasks += items
+            } catch {
+                failures += 1
             }
-            if let items = try? await fetchExams(course, cookieHeader: cookieHeader) {
+            attempts += 1
+            do {
+                let items = try await fetchExams(course, cookieHeader: cookieHeader)
                 tasks += items
+            } catch {
+                failures += 1
             }
-            if let items = try? await fetchSignIns(course, cookieHeader: cookieHeader) {
+            attempts += 1
+            do {
+                let items = try await fetchSignIns(course, cookieHeader: cookieHeader)
                 tasks += items
+            } catch {
+                failures += 1
             }
+        }
+        // 全部子请求都失败时不能返回空数组：否则上层会把它当成“真的没有任务”并清空缓存。
+        if attempts > 0, failures == attempts {
+            throw ChaoxingError.invalidData
         }
         var seen = Set<String>()
         return tasks
@@ -302,14 +320,17 @@ struct ChaoxingClient {
     }
 
     private func parseEventTime(_ value: String) -> Date? {
-        if let relative = value.range(
-            of: #"剩余\s*(?:(\d+)\s*天)?\s*(?:(\d+)\s*小时)?\s*(?:(\d+)\s*分钟)?"#,
-            options: .regularExpression
-        )?.description {
-            let numbers = regexNumbers(relative)
-            let days = numbers.indices.contains(0) ? numbers[0] : 0
-            let hours = numbers.indices.contains(1) ? numbers[1] : 0
-            let minutes = numbers.indices.contains(2) ? numbers[2] : 0
+        if let regex = try? NSRegularExpression(
+            pattern: #"剩余\s*(?:(\d+)\s*天)?\s*(?:(\d+)\s*小时)?\s*(?:(\d+)\s*分钟)?"#
+        ), let match = regex.firstMatch(in: value, range: NSRange(value.startIndex..., in: value)) {
+            func group(_ index: Int) -> Int {
+                guard index < match.numberOfRanges,
+                      let range = Range(match.range(at: index), in: value) else { return 0 }
+                return Int(value[range]) ?? 0
+            }
+            let days = group(1)
+            let hours = group(2)
+            let minutes = group(3)
             let seconds = (days * 86_400) + (hours * 3_600) + (minutes * 60)
             if seconds > 0 { return Date().addingTimeInterval(TimeInterval(seconds)) }
         }

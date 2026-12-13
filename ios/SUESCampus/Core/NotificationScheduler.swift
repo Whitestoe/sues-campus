@@ -57,7 +57,29 @@ enum NotificationScheduler {
         UserDefaults.standard.object(forKey: key) as? Bool ?? false
     }
 
+    /// 串行化排期：并发调用会互相删除对方刚挂上的 pending 请求。
+    private actor Gate {
+        static let shared = Gate()
+        private var busy = false
+
+        func enter() -> Bool {
+            if busy { return false }
+            busy = true
+            return true
+        }
+
+        func leave() {
+            busy = false
+        }
+    }
+
     static func schedule(snapshot: AppSnapshot) async {
+        guard await Gate.shared.enter() else { return }
+        await performSchedule(snapshot: snapshot)
+        await Gate.shared.leave()
+    }
+
+    private static func performSchedule(snapshot: AppSnapshot) async {
         guard await authorizationGranted() else {
             // 权限被拒绝或撤销后，旧请求不会消失；留着会让用户重新授权时
             // 收到与当前课表/考试不一致的过期提醒，这里一并清空待发请求。

@@ -21,8 +21,11 @@ struct LearningView: View {
                     title: store.learningLoggedIn && !store.learningDisplayName.isEmpty
                         ? store.learningDisplayName
                         : "学习通",
-                    status: store.learningLoggedIn ? "独立网页会话已连接" : "尚未登录学习通",
-                    statusColor: store.learningLoggedIn ? AppTheme.success : AppTheme.warning,
+                    status: store.learningStatusIsError && !store.learningStatus.isEmpty
+                        ? store.learningStatus
+                        : (store.learningLoggedIn ? "独立网页会话已连接" : "尚未登录学习通"),
+                    statusColor: store.learningLoggedIn && !store.learningStatusIsError
+                        ? AppTheme.success : AppTheme.warning,
                     detail: "独立会话，不保存密码；下拉刷新。",
                     footnote: store.learningUpdatedAt.map {
                         "更新于 \(Formatters.dateTime.string(from: $0))"

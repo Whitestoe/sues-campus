@@ -4,7 +4,9 @@ import WebKit
 
 @MainActor
 final class AppStore: ObservableObject {
-    @Published var page: AppPage = .home
+    @Published var page: AppPage = .home {
+        didSet { UserDefaults.standard.set(page.rawValue, forKey: Self.pageKey) }
+    }
     @Published var sidebarOpen = false
     @Published var homeEditing = false
     @Published var snapshot: AppSnapshot
@@ -21,6 +23,7 @@ final class AppStore: ObservableObject {
     @Published var learningBusy = false
     @Published var learningLoggedIn = false
     @Published var learningStatus = ""
+    @Published var learningStatusIsError = false
     /// 最近一次学习通抓取时间，对应 Android 学习通页的「抓取时间」。
     @Published var learningUpdatedAt: Date?
     /// 学习通账号姓名：Android 用 `sso.chaoxing.com/apis/login/userLogin4Uname.do` 的 `msg.name`，
@@ -43,6 +46,8 @@ final class AppStore: ObservableObject {
     private var deviceId: String
     private static let deviceIdKey = "ios-device-id"
     private static let learningNameKey = "ios-learning-display-name"
+    private static let ujingPhoneKey = "ios-ujing-phone-masked"
+    private static let pageKey = "ios-app-page"
 
     /// 与 Android 首页默认布局一致：校园卡、学习通、下一节课、U净、考试。
     /// 宽卡放在第二行，避免 iOS 没有「校园快递」组件时右侧留出空洞。
@@ -71,20 +76,32 @@ final class AppStore: ObservableObject {
             UserDefaults.standard.set(generated, forKey: Self.deviceIdKey)
             deviceId = generated
         }
-        let stored = Self.load(AppSnapshot.self, key: "ios-app-snapshot-v1")
+        // 解码失败不能当成“首次安装”：把损坏的原始字节备份一份，方便排查/恢复。
+        let storedData = UserDefaults.standard.data(forKey: "ios-app-snapshot-v1")
+        let stored = storedData.flatMap { try? JSONDecoder().decode(AppSnapshot.self, from: $0) }
+        if let storedData, stored == nil {
+            UserDefaults.standard.set(storedData, forKey: "ios-app-snapshot-v1.corrupt")
+            NSLog("[Snapshot] 本机快照解码失败，已备份原始数据")
+        }
         snapshot = stored ?? .demo
         isDemoData = stored == nil
         academicHistory = AcademicHistoryStore.load()
-        let storedWidgets = UserDefaults.standard.stringArray(forKey: "ios-home-widgets-v1") ?? []
-        let parsed = storedWidgets.compactMap(HomeWidgetKind.init(rawValue:))
-        homeWidgets = parsed.isEmpty ? Self.defaultWidgetOrder : (
+        let storedWidgets = UserDefaults.standard.stringArray(forKey: "ios-home-widgets-v1")
+        let parsed = (storedWidgets ?? []).compactMap(HomeWidgetKind.init(rawValue:))
+        // 只有“从未存储过”才回填默认布局；用户显式删空（[]）时保持为空。
+        homeWidgets = storedWidgets == nil ? Self.defaultWidgetOrder : (
             parsed == Self.legacyWidgetOrder ? Self.defaultWidgetOrder : parsed
         )
-        if !storedWidgets.isEmpty, parsed == Self.legacyWidgetOrder {
+        if storedWidgets != nil, parsed == Self.legacyWidgetOrder {
             UserDefaults.standard.set(Self.defaultWidgetOrder.map(\.rawValue), forKey: "ios-home-widgets-v1")
         }
         ujingSession = Self.loadUjingSession(secureStore: secureStore)
         ujingLoggedIn = ujingSession != nil
+        ujingPhoneMasked = UserDefaults.standard.string(forKey: Self.ujingPhoneKey) ?? ""
+        if let savedPage = UserDefaults.standard.string(forKey: Self.pageKey),
+           let restored = AppPage(rawValue: savedPage) {
+            page = restored
+        }
         perfectSession = Self.loadPerfectSession(secureStore: secureStore)
         campusLoggedIn = perfectSession != nil
         learningDisplayName = UserDefaults.standard.string(forKey: Self.learningNameKey) ?? ""
@@ -206,6 +223,7 @@ final class AppStore: ObservableObject {
             statusMessage = "教务数据解析为空，已保留原有内容"
             return
         }
+        beginRealSessionIfNeeded()
         if !result.semester.isEmpty {
             snapshot.semester = result.semester
         }
@@ -252,6 +270,7 @@ final class AppStore: ObservableObject {
         await refreshLearningDisplayName(cookieHeader: cookieHeader)
         learningLoggedIn = true
         learningStatus = "学习通已更新"
+        learningStatusIsError = false
         learningUpdatedAt = Date()
         return tasks
     }
@@ -270,15 +289,17 @@ final class AppStore: ObservableObject {
                 learningLoggedIn = false
             }
             learningStatus = error.localizedDescription
+            learningStatusIsError = true
         }
     }
 
     func applyLearning(_ tasks: [LearningTask]) {
+        beginRealSessionIfNeeded()
         snapshot.learning = tasks
-        isDemoData = false
         persistSnapshot()
         learningLoggedIn = true
         learningStatus = "学习通已更新"
+        learningStatusIsError = false
         learningUpdatedAt = Date()
         statusMessage = "学习通已更新"
         Task {
@@ -290,6 +311,7 @@ final class AppStore: ObservableObject {
         snapshot.learning = []
         learningLoggedIn = false
         learningStatus = ""
+        learningStatusIsError = false
         learningUpdatedAt = nil
         learningDisplayName = ""
         UserDefaults.standard.removeObject(forKey: Self.learningNameKey)
@@ -338,6 +360,7 @@ final class AppStore: ObservableObject {
             ujingSession = session
             ujingLoggedIn = true
             ujingPhoneMasked = Self.maskPhone(phone)
+            UserDefaults.standard.set(ujingPhoneMasked, forKey: Self.ujingPhoneKey)
             ujingStatus = "U净登录成功"
             await refreshUjing()
         } catch {
@@ -351,10 +374,12 @@ final class AppStore: ObservableObject {
             ujingStatus = "请先登录 U净"
             return
         }
+        guard !ujingBusy else { return }
         ujingBusy = true
         defer { ujingBusy = false }
         do {
             let result = try await ujingClient.fetch(session: session)
+            beginRealSessionIfNeeded()
             snapshot.runningLaundry = result.running
             let cutoff = Date().addingTimeInterval(-30 * 86_400)
             snapshot.laundry = Array(
@@ -365,6 +390,7 @@ final class AppStore: ObservableObject {
             )
             persistSnapshot()
             ujingStatus = "U净已更新"
+            isDemoData = false
             await NotificationScheduler.schedule(snapshot: snapshot)
         } catch {
             if Self.isUnauthorized(error) {
@@ -378,6 +404,7 @@ final class AppStore: ObservableObject {
         ujingSession = nil
         ujingLoggedIn = false
         ujingPhoneMasked = ""
+        UserDefaults.standard.removeObject(forKey: Self.ujingPhoneKey)
         ujingStatus = "已退出 U净"
         secureStore.remove("ujing.session")
         snapshot.runningLaundry = nil
@@ -534,7 +561,11 @@ final class AppStore: ObservableObject {
         learningBusy = false
         learningLoggedIn = false
         learningStatus = ""
+        learningUpdatedAt = nil
         learningDisplayName = ""
+        ujingPhoneMasked = ""
+        academicUpdatedAt = nil
+        UserDefaults.standard.removeObject(forKey: Self.ujingPhoneKey)
         UserDefaults.standard.removeObject(forKey: Self.learningNameKey)
         QuickLinkStore.shared.clear()
         AppearanceStore.shared.clear()
@@ -559,13 +590,16 @@ final class AppStore: ObservableObject {
         statusMessage = "已载入演示数据，重启 App 后恢复真实数据"
     }
 
-    func saveAcademicCredentials(username: String, password: String) {
+    @discardableResult
+    func saveAcademicCredentials(username: String, password: String) -> Bool {
         do {
             try secureStore.set(username, for: "academic.username")
             try secureStore.set(password, for: "academic.password")
             statusMessage = "教务账号已保存到 Keychain"
+            return true
         } catch {
             statusMessage = "账号保存失败：\(error.localizedDescription)"
+            return false
         }
     }
 
@@ -585,6 +619,13 @@ final class AppStore: ObservableObject {
         // 演示数据只在本会话内展示，绝不写盘覆盖真实数据。
         guard !isDemoData else { return }
         Self.save(snapshot, key: snapshotKey)
+    }
+
+    /// 真实数据第一次落地前，把演示快照整体清掉，避免演示的课表/校园卡混进真实缓存。
+    private func beginRealSessionIfNeeded() {
+        guard isDemoData else { return }
+        snapshot = .empty
+        isDemoData = false
     }
 
     private static func loadUjingSession(secureStore: SecureStore) -> UjingSession? {

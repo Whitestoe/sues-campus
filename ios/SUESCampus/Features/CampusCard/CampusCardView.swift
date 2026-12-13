@@ -9,7 +9,8 @@ struct CampusCardView: View {
     private var card: CampusCardSnapshot { store.snapshot.card }
 
     private var categorySummary: [(category: String, count: Int, total: Double)] {
-        Dictionary(grouping: card.transactions, by: { $0.category.isEmpty ? "其他" : $0.category })
+        // 与「本月交易 · 共 N 笔」保持同一口径，否则金额与笔数对不上。
+        Dictionary(grouping: monthTransactions, by: { $0.category.isEmpty ? "其他" : $0.category })
             .map { (category, items) in
                 (
                     category,
@@ -201,9 +202,8 @@ struct CampusCardView: View {
         // `2026-12-01 12:30`
         if let date = Formatters.fullDateTime.date(from: trimmed) { return date }
 
-        // `12-08 06:20`：补当前年份
-        let year = calendar.component(.year, from: now)
-        if let date = Formatters.dateTime.date(from: "\(year)-\(trimmed)") { return date }
+        // `12-08 06:20`
+        if let date = Formatters.dateTime.date(from: trimmed) { return date }
 
         // `2026-12-01`
         let dayOnly = DateFormatter()

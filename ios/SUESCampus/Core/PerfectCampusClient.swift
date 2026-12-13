@@ -172,7 +172,12 @@ struct PerfectCampusClient {
         }
         let main = decimal(body, "mainFare") ?? 0
         let subsidy = decimal(body, "subsidyFare") ?? 0
-        let balance = decimal(body, "balance", "cardBalance", "money") ?? main + subsidy
+        // 余额缺失时不能静默回落成 0 元：那是“查询成功但没数据”的假象。
+        guard let balance = decimal(body, "balance", "cardBalance", "money")
+            ?? (decimal(body, "mainFare") == nil && decimal(body, "subsidyFare") == nil
+                ? nil : main + subsidy) else {
+            throw PerfectCampusError.invalidResponse
+        }
         let formatter = DateFormatter()
         formatter.dateFormat = "yyyy-MM-dd"
         let today = Date()
@@ -375,7 +380,14 @@ struct PerfectCampusClient {
     }
 
     private func requireCampusSuccess(_ root: [String: Any], fallback: String) throws {
-        if let result = root["result_"] as? Bool, !result {
+        guard let rawValue = root["result_"] else { return }
+        if let boolean = rawValue as? Bool {
+            if !boolean { throw PerfectCampusError.failed(firstNonEmpty(string(root, "message_"), fallback)) }
+            return
+        }
+        let raw = string(root, "result_").lowercased()
+        let ok = raw == "true" || raw == "1"
+        if !ok {
             throw PerfectCampusError.failed(firstNonEmpty(string(root, "message_"), fallback))
         }
     }

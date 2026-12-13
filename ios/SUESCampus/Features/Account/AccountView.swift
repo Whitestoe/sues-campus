@@ -231,9 +231,10 @@ private struct AcademicAccountSheet: View {
                     SecureField("密码", text: $password)
                         .textFieldStyle(.roundedBorder)
                     Button("保存账号") {
-                        store.saveAcademicCredentials(username: username, password: password)
-                        password = ""
-                        dismiss()
+                        if store.saveAcademicCredentials(username: username, password: password) {
+                            password = ""
+                            dismiss()
+                        }
                     }
                     .modifier(AccountPrimaryButtonStyle())
                     .disabled(
@@ -287,6 +288,7 @@ private struct CampusLoginSheet: View {
                         }
                         .modifier(AccountSecondaryButtonStyle())
                         .frame(width: 90)
+                        .disabled(phone.isEmpty || store.campusBusy)
                     }
                     Button("连接账号") {
                         Task {
@@ -342,6 +344,7 @@ private struct UjingLoginSheet: View {
                         }
                         .modifier(AccountSecondaryButtonStyle())
                         .frame(width: 90)
+                        .disabled(phone.isEmpty || store.ujingBusy)
                     }
                     Button("登录 U净") {
                         Task {
