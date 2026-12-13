@@ -149,7 +149,11 @@ struct ScheduleView: View {
         } else {
             parts.append("周次未确定")
         }
-        parts.append("\(distinctCourseCount) 门")
+        // Android `AcademicPages.kt:296-303`：周次 · N 门课程 · 同步时间。
+        parts.append("\(distinctCourseCount) 门课程")
+        if let updatedAt = store.academicUpdatedAt {
+            parts.append(Formatters.dateTime.string(from: updatedAt))
+        }
         return parts.joined(separator: " · ")
     }
 
@@ -278,10 +282,10 @@ struct ScheduleView: View {
                 .lineLimit(2)
                 .foregroundStyle(AppTheme.textPrimary)
             if !entry.startTime.isEmpty || !entry.endTime.isEmpty {
-                Text("\(entry.startTime)-\(entry.endTime)")
+                // Android `TimetableGrid.kt` 课程块：起止时间上下两行，不是一行区间。
+                Text("\(entry.startTime)\n\(entry.endTime)")
                     .font(.system(size: TimetableMetrics.meta))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .lineLimit(2)
                     .foregroundStyle(AppTheme.textTertiary)
             }
             Text(entry.room)

@@ -372,7 +372,22 @@ struct WidgetContentView: View {
                 .dateTime.month().day().locale(Locale(identifier: "zh_CN"))
             )
         }
-        return "\(day) · \(course.startTime)–\(course.endTime)"
+        return "\(day) · \(course.startTime) - \(course.endTime)"
+    }
+
+    /// Android `HomeWidgetSelectors`：下一节课右列第一行「学期 · 第 N 周」。
+    private var termWeekLine: String {
+        let week = store.snapshot.currentWeek
+        let semester = store.snapshot.semester
+        guard !semester.isEmpty else { return week > 0 ? "第 \(week) 周" : "" }
+        return week > 0 ? "\(semester) · 第 \(week) 周" : semester
+    }
+
+    /// Android 下一节课卡片：`明天 · 13:20 - 14:40 · 6~7节`。
+    private func courseWhenLine(_ course: CourseEntry, start: Date) -> String {
+        let anchor = courseAnchor(course, start: start)
+        guard course.startPeriod > 0, course.endPeriod >= course.startPeriod else { return anchor }
+        return "\(anchor) · \(course.startPeriod)~\(course.endPeriod)节"
     }
 
     var body: some View {
@@ -439,14 +454,20 @@ struct WidgetContentView: View {
                         },
                         secondary: {
                             VStack(alignment: .leading, spacing: 5) {
+                                if !termWeekLine.isEmpty {
+                                    Text(termWeekLine)
+                                        .foregroundStyle(AppTheme.textTertiary)
+                                }
                                 Text(course.name)
                                     .font(.caption.weight(.semibold))
                                     .lineLimit(2)
-                                WidgetChip(text: courseAnchor(course, start: start))
+                                WidgetChip(text: courseWhenLine(course, start: start))
                                 if !course.room.isEmpty {
                                     Text("教室 \(course.room)")
                                 }
-                                Text(course.teacher)
+                                if !course.teacher.isEmpty {
+                                    Text("教师 \(course.teacher)")
+                                }
                             }
                             .font(.caption)
                             .foregroundStyle(AppTheme.textSecondary)
@@ -807,34 +828,29 @@ private struct LearningCompactHomeWidget: View {
     @State private var rotation = 0
 
     var body: some View {
-        let candidates = store.learningCandidates(now: now)
-        let counts = store.learningCounts(now: now)
+        // Android `LearningCompactWidget`：首页小卡只展示最近截止的作业，不展示签到/考试。
+        let allCandidates = store.learningCandidates(now: now)
+        let homeworkOnly = allCandidates.filter { $0.kind == .homework }
+        let candidates = homeworkOnly.isEmpty ? allCandidates : homeworkOnly
         let selected = candidates.isEmpty
             ? nil
             : candidates[rotation % candidates.count]
-        let countdown = Formatters.countdownParts(
-            selected?.dueAt,
-            now: now,
-            pastLabel: selected.map { learningPastLabel($0.kind) } ?? "已结束"
-        )
 
         ZStack {
-            SectionCard(title: "学习通", badge: selected?.kind.rawValue ?? "\(counts.total) 项") {
+            SectionCard(title: "学习通", badge: "作业") {
                 if let selected {
-                    MetricText(
-                        value: countdown.value,
-                        caption: countdown.unit.isEmpty
-                            ? selected.kind.rawValue
-                            : "\(countdown.unit)后\(selected.kind == .homework ? "截止" : "到期")"
+                    WidgetChip(
+                        text: learningCountdownLabel(selected, now: now),
+                        color: AppTheme.warning
                     )
                     Text(selected.title)
-                        .font(.footnote.weight(.semibold))
+                        .font(.system(size: 16, weight: .semibold))
                         .foregroundStyle(AppTheme.textPrimary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                     Text(selected.course)
-                        .font(.caption2)
+                        .font(.system(size: 12))
                         .foregroundStyle(AppTheme.textSecondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                     if let due = selected.dueAt {
                         WidgetChip(
                             text: "\(learningDeadlinePrefix(selected.kind)) \(Formatters.dateTime.string(from: due))",
@@ -877,6 +893,20 @@ private func learningPastLabel(_ kind: LearningKind) -> String {
     case .signIn: "签到已结束"
     case .exam: "考试已开始"
     }
+}
+
+/// Android `LearningCompactWidget` 的倒计时徽标：「1天1小时后截止」。
+private func learningCountdownLabel(_ task: LearningTask, now: Date) -> String {
+    guard let dueAt = task.dueAt else { return "截止时间待确认" }
+    let seconds = Int(dueAt.timeIntervalSince(now))
+    if seconds <= 0 { return learningPastLabel(task.kind) }
+    let days = seconds / 86_400
+    let hours = seconds % 86_400 / 3_600
+    let minutes = seconds % 3_600 / 60
+    let suffix = task.kind == .homework ? "截止" : "到期"
+    if days > 0 { return "\(days)天\(hours)小时后\(suffix)" }
+    if hours > 0 { return "\(hours)小时\(minutes)分后\(suffix)" }
+    return "\(minutes)分钟后\(suffix)"
 }
 
 private func learningDeadlinePrefix(_ kind: LearningKind) -> String {

@@ -23,6 +23,8 @@ final class AppStore: ObservableObject {
     @Published var learningStatus = ""
     /// 最近一次学习通抓取时间，对应 Android 学习通页的「抓取时间」。
     @Published var learningUpdatedAt: Date?
+    /// 最近一次教务同步时间，对应 Android 课表页汇总行里的同步时间。
+    @Published var academicUpdatedAt: Date?
 
     private let secureStore = SecureStore()
     private let ujingClient = UjingClient()
@@ -51,10 +53,10 @@ final class AppStore: ObservableObject {
         let storedWidgets = UserDefaults.standard.stringArray(forKey: "ios-home-widgets-v1") ?? []
         let parsed = storedWidgets.compactMap(HomeWidgetKind.init(rawValue:))
         homeWidgets = parsed.isEmpty ? [
-            .nextClassWide,
             .campusCardCompact,
-            .ujingCompact,
             .learningCompact,
+            .ujingCompact,
+            .nextClassWide,
             .examCompact
         ] : parsed
         ujingSession = Self.loadUjingSession(secureStore: secureStore)
@@ -196,6 +198,7 @@ final class AppStore: ObservableObject {
         if !result.exams.isEmpty {
             snapshot.exams = result.exams
         }
+        academicUpdatedAt = Date()
         if !result.scores.isEmpty {
             snapshot.scores = result.scores
         }
@@ -465,7 +468,7 @@ final class AppStore: ObservableObject {
         snapshot = .empty
         academicHistory = []
         AcademicHistoryStore.clear()
-        homeWidgets = [.nextClassWide]
+        homeWidgets = [.campusCardCompact, .learningCompact, .ujingCompact, .nextClassWide, .examCompact]
         homeEditing = false
         UserDefaults.standard.removeObject(forKey: snapshotKey)
         secureStore.remove("academic.username")

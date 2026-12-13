@@ -106,7 +106,8 @@ struct CampusCardView: View {
                 Text("卡号  \(maskedCardNumber(number))")
                     .font(.system(size: 12))
             }
-            Text("更新时间  \(Formatters.fullDateTime.string(from: card.fetchedAt))")
+            // Android `str_0272` + `formatMonthDayTime`：MM-dd HH:mm。
+            Text("更新时间 \(Formatters.dateTime.string(from: card.fetchedAt))")
                 .font(.system(size: 10))
                 .foregroundStyle(AppTheme.textTertiary)
 

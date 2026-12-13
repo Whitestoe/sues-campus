@@ -2,13 +2,13 @@ import Foundation
 
 enum AppPage: String, CaseIterable, Identifiable {
     case home
-    case schedule
-    case grades
-    case exams
-    case learning
-    case quickLinks
-    case ujing
     case campusCard
+    case schedule
+    case exams
+    case grades
+    case learning
+    case ujing
+    case quickLinks
     case toolbox
     case account
 
@@ -17,13 +17,13 @@ enum AppPage: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .home: "首页"
-        case .schedule: "课程表"
+        case .campusCard: "校园卡"
+        case .schedule: "课表"
         case .grades: "成绩"
         case .exams: "考试"
         case .learning: "学习通"
-        case .quickLinks: "便捷入口"
         case .ujing: "U净"
-        case .campusCard: "校园卡"
+        case .quickLinks: "便捷入口"
         case .toolbox: "工具箱"
         case .account: "账户"
         }

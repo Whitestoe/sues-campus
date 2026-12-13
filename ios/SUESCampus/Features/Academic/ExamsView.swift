@@ -28,14 +28,19 @@ struct ExamsView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
 
                     if visible.isEmpty {
-                        emptyCard(title: showFinished ? "暂无已结束的考试" : "暂无待考安排",
-                                  detail: showFinished ? "已结束的考试会在这里按时间列出。" : "同步教务后显示最近安排。")
+                        // Android `AcademicPages.kt:675-718` 的三套空态文案。
+                        emptyCard(
+                            title: showFinished ? "暂无已完成考试" : "待考考试已全部结束",
+                            detail: showFinished
+                                ? "切回「待考」可以查看后续安排。"
+                                : "可切换到「已完成」查看历史考试。"
+                        )
                     }
                     ForEach(visible) { exam in
                         examCard(exam)
                     }
                 } else {
-                    emptyCard(title: "暂无考试安排", detail: "同步教务后显示最近安排。")
+                    emptyCard(title: "暂无待考安排", detail: "下拉页面可单独刷新考试安排。")
                 }
             }
             .padding(.horizontal, 14)

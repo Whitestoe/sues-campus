@@ -10,10 +10,17 @@ struct GradesView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                studentCard
-                if activeScores.isEmpty {
-                    EmptyHint(text: selectedTerm.isEmpty ? "暂无成绩" : "该学期暂无成绩")
+                if store.snapshot.scores.isEmpty && store.academicHistory.isEmpty {
+                    // Android `AcademicPages.kt:449-470`：完全无成绩缓存时只显示整卡提示。
+                    SectionCard {
+                        Text("还没有成绩缓存")
+                            .font(.system(size: 18, weight: .semibold))
+                        Text("下拉页面可单独刷新本学期及历史成绩，不会覆盖课表或考试。")
+                            .font(.system(size: 12))
+                            .foregroundStyle(AppTheme.textSecondary)
+                    }
                 } else {
+                    studentCard
                     scoresCard
                 }
             }
@@ -32,31 +39,32 @@ struct GradesView: View {
             HStack(alignment: .firstTextBaseline) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(store.snapshot.student?.name ?? "同学")
-                        .font(.system(size: 18, weight: .semibold))
+                        .font(.system(size: 24, weight: .semibold))
                     if let student = store.snapshot.student {
                         Text(
                             [student.studentNo, student.major, student.adminClass]
                                 .filter { !$0.isEmpty }
                                 .joined(separator: " · ")
                         )
-                        .font(.system(size: 10))
+                        .font(.system(size: 11))
                         .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
                 Spacer()
-                Text(String(format: "累计 GPA %.2f", store.snapshot.gpa))
+                Text("累计 GPA \(Formatters.gpa(store.snapshot.gpa))")
                     .font(.system(size: 12))
                     .foregroundStyle(AppTheme.accent)
             }
 
             HStack(spacing: 20) {
-                Text(activeTermName == currentSemesterName ? "本学期" : activeTermName)
+                // Android `str_0629/0630`：当前学期显示「本学期」，历史学期显示「所选学期」。
+                Text(activeTermName == currentSemesterName ? "本学期" : "所选学期")
                     .font(.system(size: 11))
                     .foregroundStyle(AppTheme.textSecondary)
-                Text(String(format: "GPA %.2f", activeGPA))
+                Text("GPA \(Formatters.gpa(activeGPA))")
                     .font(.system(size: 11))
                     .foregroundStyle(AppTheme.success)
-                Text(String(format: "%.1f 学分", activeCredits))
+                Text("已评学分 \(Formatters.credit(activeCredits))")
                     .font(.system(size: 11))
                     .foregroundStyle(AppTheme.textSecondary)
             }
@@ -79,19 +87,19 @@ struct GradesView: View {
     }
 
     private var scoresCard: some View {
-        // 对齐 Android `AcademicPages.kt:543-571`：学期名 14sp semibold + 「x.xx GPA」11sp 主色，
-        // 无强调条；行内课程 12sp、学分绩点 9sp 三级色、分数 13sp semibold。
+        // 对齐 Android `AcademicPages.kt:543-571`：学期名 14sp semibold + 「x.xxx GPA」11sp 主色，
+        // 无强调条；行内课程 12sp、学分绩点 9sp 三级色、分数 13sp semibold；空学期也给一张卡。
         SectionCard {
             HStack {
                 Text(activeTermName.isEmpty ? "成绩" : activeTermName)
                     .font(.system(size: 14, weight: .semibold))
                 Spacer()
-                Text(String(format: "%.2f GPA", activeGPA))
+                Text("\(Formatters.gpa(activeGPA)) GPA")
                     .font(.system(size: 11))
                     .foregroundStyle(AppTheme.accent)
             }
             if activeScores.isEmpty {
-                Text("该学期暂无成绩")
+                Text("\(activeTermName) 暂无成绩")
                     .font(.system(size: 12))
                     .foregroundStyle(AppTheme.textSecondary)
             } else {
@@ -104,15 +112,9 @@ struct GradesView: View {
                             Text(score.course)
                                 .font(.system(size: 12))
                                 .lineLimit(2)
-                            Text(
-                                String(
-                                    format: "%.1f 学分 · 绩点 %.1f",
-                                    score.credit,
-                                    score.gradePoint
-                                )
-                            )
-                            .font(.system(size: 9))
-                            .foregroundStyle(AppTheme.textTertiary)
+                            Text("\(Formatters.credit(score.credit)) 学分 · 绩点 \(Formatters.gpa(score.gradePoint))")
+                                .font(.system(size: 9))
+                                .foregroundStyle(AppTheme.textTertiary)
                         }
                         Spacer()
                         Text(score.grade.isEmpty ? "未出分" : score.grade)

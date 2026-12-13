@@ -20,11 +20,13 @@ struct LearningView: View {
                     title: "学习通",
                     status: store.learningLoggedIn ? "独立网页会话已连接" : "尚未登录学习通",
                     statusColor: store.learningLoggedIn ? AppTheme.success : AppTheme.warning,
-                    detail: store.learningStatus.isEmpty
-                        ? "独立会话，不保存密码；下拉刷新。"
-                        : "\(store.learningStatus)\(store.learningUpdatedAt.map { " · 抓取于 \(Formatters.dateTime.string(from: $0))" } ?? "")"
+                    detail: "独立会话，不保存密码；下拉刷新。",
+                    footnote: store.learningUpdatedAt.map {
+                        "更新于 \(Formatters.dateTime.string(from: $0))"
+                    }
                 ) {
-                    if !store.learningLoggedIn {
+                    // Android `MainActivity.kt:2454-2540`：只有完全没有快照时才显示整行登录按钮。
+                    if store.snapshot.learning.isEmpty && store.learningUpdatedAt == nil {
                         Button {
                             store.navigate(.account)
                         } label: {

@@ -269,18 +269,21 @@ struct PageIntroCard<Actions: View>: View {
     var status: String? = nil
     var statusColor: Color? = nil
     var detail: String? = nil
+    var footnote: String? = nil
     @ViewBuilder var actions: Actions
 
     init(
         title: String,
         status: String? = nil,
         statusColor: Color? = nil,
-        detail: String? = nil
+        detail: String? = nil,
+        footnote: String? = nil
     ) where Actions == EmptyView {
         self.title = title
         self.status = status
         self.statusColor = statusColor
         self.detail = detail
+        self.footnote = footnote
         self.actions = EmptyView()
     }
 
@@ -289,12 +292,14 @@ struct PageIntroCard<Actions: View>: View {
         status: String? = nil,
         statusColor: Color? = nil,
         detail: String? = nil,
+        footnote: String? = nil,
         @ViewBuilder actions: () -> Actions
     ) {
         self.title = title
         self.status = status
         self.statusColor = statusColor
         self.detail = detail
+        self.footnote = footnote
         self.actions = actions()
     }
 
@@ -312,10 +317,16 @@ struct PageIntroCard<Actions: View>: View {
                 }
                 if let detail {
                     Text(detail)
-                        .font(.system(size: 9))
+                        .font(.system(size: 10))
                         .foregroundStyle(AppTheme.textSecondary)
                 }
                 actions
+                if let footnote {
+                    Text(footnote)
+                        .font(.system(size: 9))
+                        .foregroundStyle(AppTheme.textTertiary)
+                        .padding(.top, 2)
+                }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
@@ -396,5 +407,15 @@ enum Formatters {
         if days > 0 { return ("\(days)", "天\(hours)小时") }
         if hours > 0 { return ("\(hours)", "小时\(minutes)分") }
         return ("\(minutes)", "分钟")
+    }
+
+    /// 对齐 Android `HomeWidgetText.formatGpa`：>0 输出三位小数，否则「—」。
+    static func gpa(_ value: Double) -> String {
+        value > 0 ? String(format: "%.3f", value) : "—"
+    }
+
+    /// 对齐 Android `HomeWidgetText.formatCredit`：>0 输出一位小数，否则「0」。
+    static func credit(_ value: Double) -> String {
+        value > 0 ? String(format: "%.1f", value) : "0"
     }
 }
