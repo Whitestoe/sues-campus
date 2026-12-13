@@ -2,6 +2,36 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.3.3] - 2026-12-13
+
+### Visual alignment (page-by-page against Android via simulator screenshots)
+
+- Removed duplicated in-content page titles; pages now use the Android-style header card
+  (19sp title + 11sp status + 9sp detail)
+- `SectionCard` now always fills the available width, fixing shrunk cards on campus card,
+  U净, exams and Chaoxing pages
+- Grades: student card + single-line "term / GPA / credits" + 13sp score rows (evaluated in
+  primary color, pending in notice color)
+- Exams: left-aligned filter chips (`ExamFilterRow`) + 16sp exam cards + empty-state card;
+  removed the per-page term filter that Android does not have
+- Campus card: status card + a single content card (42sp balance, card number, updated time,
+  monthly transactions, category summary, all records); cached data stays visible when the
+  session expired, and the in-page login form was removed (login lives on the account page)
+- U净: status card + three equal-width kind buttons + three-column monthly stats + running
+  order countdown + record list
+- Chaoxing: one card per section (16sp title + item count + 7pt dot rows), matching
+  `LearningSection`
+- Account: dropped accent bars and corner badges; titles 18sp semibold, status 12sp, detail
+  10sp, all buttons 44pt (filled / outlined / danger tint), and removed the "About" card
+  Android does not have
+- Timetable: course-block time is now a single `HH:mm-HH:mm` line instead of three lines
+
+### Notes
+
+- iOS only; Android remains the baseline and is unchanged
+- Added the `ios-screenshots` workflow: every push to main renders all 11 pages in light and
+  dark mode on a macOS simulator and force-updates the `shots` branch for side-by-side review
+
 ## [iOS 0.3.2] - 2026-12-10
 
 ### Home and appearance
