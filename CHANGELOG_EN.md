@@ -6,13 +6,22 @@
 
 ### Drawer and typography follow the real Android device further
 
-- The phone drawer now starts below the top bar, is 60% of the screen width, and has
+- The phone drawer now starts below the top bar and uses the Android `sidebarWidth` token
+  (144dp on a 360dp screen, roughly 37% of the width), and has
   24pt rounded corners with a shadow on the trailing side, so it no longer covers the
   status bar; sidebar rows are 36pt high with 8pt corners and 14pt labels, header title 24pt
 - Removed the top-right refresh button (the Android top bar has no such entry; refresh is
   pull-to-refresh only)
 - Page intro cards now use Android sizes: 24pt title, 12pt status, 11pt detail, 10pt footnote;
   regular page cards use 18pt titles and 12pt badges (home widgets keep the 13/9 widget scale)
+- Account rebuilt to match Android: academic account = status + "Configure account" sheet;
+  Chaoxing = name + switch/sign-out; Perfect Campus = connect/relogin/disconnect;
+  Uclean = masked phone + relogin/sign-out; local data on its own card
+- Chaoxing page header shows the Chaoxing user name once signed in (same `userLogin4Uname.do`
+  endpoint as Android); section titles are 20pt
+- Uclean statistics card shows only the selected category (monthly spend + record count);
+  segmented buttons are 48pt high with 14pt labels
+- Home Chaoxing card badge now shows the task type (Assignment/Check-in/Exam) like Android
 
 ## [iOS 0.3.4] - 2026-12-13
 
