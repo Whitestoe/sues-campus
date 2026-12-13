@@ -71,12 +71,11 @@ struct QuickLinksView: View {
                     }
                 }
 
-                if !links.items.isEmpty {
-                    Text("自定义网站")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(AppTheme.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
+                // Android `WebShortcutsPage.kt:227-234`：自定义网站小节标题始终展示。
+                Text("自定义网站")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
 
                 LazyVGrid(columns: columns, spacing: 12) {
                     ForEach(links.items) { item in
@@ -109,24 +108,7 @@ struct QuickLinksView: View {
                     }
 
                     if !editing || links.items.isEmpty {
-                        Button {
-                            showingAdd = true
-                        } label: {
-                            VStack(spacing: 8) {
-                                Text("＋")
-                                    .font(.largeTitle.weight(.light))
-                                    .foregroundStyle(AppTheme.accent)
-                                Text("添加网站")
-                                    .font(.caption)
-                                    .foregroundStyle(AppTheme.accent)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .aspectRatio(0.82, contentMode: .fit)
-                            .background(
-                                QuickLinkCardBackground()
-                            )
-                        }
-                        .buttonStyle(.plain)
+                        QuickLinkAddTile { showingAdd = true }
                     }
                 }
 
@@ -141,9 +123,6 @@ struct QuickLinksView: View {
                         .onTapGesture { self.vpnHint = nil }
                 }
 
-                if links.items.isEmpty {
-                    EmptyHint(text: "还没有自定义网站，点击「添加网站」创建。")
-                }
             }
             .padding(.horizontal, 16)
             .padding(.top, 4)
@@ -300,27 +279,62 @@ private struct QuickLaunchTile: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 7) {
-                Text(symbol)
-                    .font(.system(size: 24, weight: .bold))
-                    .foregroundStyle(AppTheme.accent)
-                    .frame(width: 56, height: 56)
-                    .background(AppTheme.accent.opacity(0.16))
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
-                Text(name)
-                    .font(.caption)
-                    .foregroundStyle(AppTheme.textPrimary)
-                    .lineLimit(2)
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            GeometryReader { proxy in
+                let width = proxy.size.width
+                let iconSize: CGFloat = width < 120 ? 40 : 56
+                let compact = width < 96
+                VStack(spacing: compact ? 5 : 7) {
+                    Text(symbol)
+                        .font(.system(size: 22, weight: .semibold))
+                        .foregroundStyle(AppTheme.accent)
+                        .frame(width: iconSize, height: iconSize)
+                        .background(AppTheme.accent.opacity(0.16))
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                    Text(name)
+                        .font(.system(size: 13))
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .lineLimit(2)
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .padding(12)
+                .frame(width: proxy.size.width, height: proxy.size.height)
             }
-            .padding(12)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .aspectRatio(0.82, contentMode: .fit)
+            .frame(minHeight: 136)
+            .background(QuickLinkCardBackground())
         }
         .buttonStyle(.plain)
-        .aspectRatio(0.82, contentMode: .fit)
-        .frame(minHeight: 136)
-        .background(QuickLinkCardBackground())
+    }
+}
+
+/// Android `AddShortcutTile`：与普通入口同尺寸卡片；图标容器 + 26sp「＋」+ 13sp 文案。
+private struct QuickLinkAddTile: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            GeometryReader { proxy in
+                let width = proxy.size.width
+                let iconSize: CGFloat = width < 120 ? 40 : 56
+                VStack(spacing: 7) {
+                    Text("＋")
+                        .font(.system(size: 26, weight: .semibold))
+                        .foregroundStyle(AppTheme.accent)
+                        .frame(width: iconSize, height: iconSize)
+                        .background(AppTheme.accent.opacity(0.16))
+                        .clipShape(RoundedRectangle(cornerRadius: 14))
+                    Text("添加网站")
+                        .font(.system(size: 13))
+                        .foregroundStyle(AppTheme.accent)
+                }
+                .frame(width: proxy.size.width, height: proxy.size.height)
+            }
+            .aspectRatio(0.82, contentMode: .fit)
+            .frame(minHeight: 136)
+            .background(QuickLinkCardBackground())
+        }
+        .buttonStyle(.plain)
     }
 }
 
@@ -337,7 +351,8 @@ private struct QuickLinkTile: View {
         ZStack(alignment: .topTrailing) {
             Button(action: editing ? onEdit : onOpen) {
                 GeometryReader { proxy in
-                    let iconSize = min(max(proxy.size.width * 0.42, 40), 56)
+                    // Android `WebShortcutsPage.kt:432-433`：窄卡用 40dp，宽卡 56dp。
+                    let iconSize: CGFloat = proxy.size.width < 120 ? 40 : 56
                     let compact = proxy.size.width < 96
                     // v1.3 三段固定结构：图标固定 / 名称吃掉剩余空间最多两行 /
                     // VPN 独立不可压缩状态行。长名称不再把标签挤出卡片。
@@ -360,7 +375,7 @@ private struct QuickLinkTile: View {
                         .clipShape(RoundedRectangle(cornerRadius: 14))
 
                         Text(item.name)
-                            .font(.caption)
+                            .font(.system(size: 13))
                             .foregroundStyle(AppTheme.textPrimary)
                             .lineLimit(DesignTokens.Typography.maxLinesEntryName)
                             .multilineTextAlignment(.center)
