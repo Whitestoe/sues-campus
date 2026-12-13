@@ -11,6 +11,7 @@
 - Theme colors are cached instead of rebuilding palettes and dynamic UIColors on every render
 - Background image is written off the main thread
 - The account page chains "academic settings → academic sync" via onDismiss instead of a 0.35s delay
+- Quick links "Add website" now uses the same card size as entries (icon container, 13pt label); the "Custom sites" section title is always shown
 
 ## [iOS 0.3.7] - 2026-12-13
 
