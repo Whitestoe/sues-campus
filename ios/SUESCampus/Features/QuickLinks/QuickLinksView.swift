@@ -37,18 +37,28 @@ struct QuickLinksView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                PageIntroCard(
-                    title: "便捷入口",
-                    detail: editing
-                        ? "点击图标编辑，长按图标拖动排序，点击 × 删除。"
-                        : "每行三个入口；自定义网站可设置图片和 VPN 要求。"
-                ) {
-                    Button(editing ? "完成" : "管理") {
-                        editing.toggle()
+                // 与 Android `WebShortcutsPage.kt:159-202` 一致：标题卡右侧放「管理」。
+                SectionCard {
+                    HStack(alignment: .top) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("便捷入口")
+                                .font(.system(size: 19, weight: .semibold))
+                            Text(
+                                editing
+                                    ? "点击图标编辑，长按图标拖动排序，点击 × 删除。"
+                                    : "每行三个入口；自定义网站可设置图片和 VPN 要求。"
+                            )
+                            .font(.system(size: 9))
+                            .foregroundStyle(AppTheme.textSecondary)
+                        }
+                        Spacer(minLength: 8)
+                        Button(editing ? "完成" : "管理") {
+                            editing.toggle()
+                        }
+                        .buttonStyle(.borderless)
+                        .foregroundStyle(AppTheme.accent)
+                        .disabled(links.items.isEmpty && !editing)
                     }
-                    .buttonStyle(.borderless)
-                    .foregroundStyle(AppTheme.accent)
-                    .disabled(links.items.isEmpty && !editing)
                 }
 
                 LazyVGrid(columns: columns, spacing: 10) {

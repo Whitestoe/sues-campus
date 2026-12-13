@@ -278,9 +278,10 @@ struct ScheduleView: View {
                 .lineLimit(2)
                 .foregroundStyle(AppTheme.textPrimary)
             if !entry.startTime.isEmpty || !entry.endTime.isEmpty {
-                Text("\(entry.startTime)\n\(entry.endTime)")
+                Text("\(entry.startTime)-\(entry.endTime)")
                     .font(.system(size: TimetableMetrics.meta))
-                    .lineLimit(2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
                     .foregroundStyle(AppTheme.textTertiary)
             }
             Text(entry.room)

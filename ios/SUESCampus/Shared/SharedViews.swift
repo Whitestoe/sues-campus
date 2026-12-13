@@ -314,6 +314,7 @@ struct PageIntroCard<Actions: View>: View {
             }
             actions
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
