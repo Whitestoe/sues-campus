@@ -12,6 +12,11 @@ struct RootView: View {
             let sidebarWidth = GeneratedDesignTokens.Layout.sidebarWidth(
                 screenWidth: proxy.size.width
             )
+            // Android 手机端抽屉约屏宽 60%（真机 1260px 宽时抽屉 760px），
+            // 常驻侧栏仍用 128-152pt 四档，避免手机抽屉过窄导致中文被裁切。
+            let drawerWidth = expanded
+                ? sidebarWidth
+                : min(proxy.size.width * 0.6, 300)
             let editingHome = store.page == .home && store.homeEditing
             ZStack(alignment: .leading) {
                 AppearanceBackgroundView()
@@ -46,7 +51,7 @@ struct RootView: View {
 
                         SidebarView()
                             // 抽屉宽度与常驻侧栏同源，避免中文标签被裁切
-                            .frame(width: sidebarWidth)
+                            .frame(width: drawerWidth)
                             .transition(reduceMotion ? .opacity : .move(edge: .leading))
                             .zIndex(2)
                     }
@@ -133,7 +138,8 @@ struct RootView: View {
                 .background(AppTheme.accent.opacity(0.12), in: Capsule())
             }
 
-            if store.page != .home || !store.homeEditing {
+            // Android 首页顶栏只有「布局」，刷新靠下拉；其余页面保留刷新按钮。
+            if store.page != .home {
                 Button {
                     Task {
                         let granted = await NotificationScheduler.requestPermissionIfNeeded()
