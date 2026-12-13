@@ -32,7 +32,7 @@ struct CampusCardView: View {
     /// 是否有可展示的缓存：余额、卡号或任一交易记录存在即视为有缓存，
     /// 与 Android 一致——未登录也能继续看上次同步的数据。
     private var hasCachedCard: Bool {
-        card.balance > 0 || !card.cardNumber.isEmpty || !card.transactions.isEmpty
+        card.balance > 0 || card.cardNumber?.isEmpty == false || !card.transactions.isEmpty
     }
 
     private var statusText: String {
