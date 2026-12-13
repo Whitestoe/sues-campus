@@ -12,11 +12,9 @@ struct RootView: View {
             let sidebarWidth = GeneratedDesignTokens.Layout.sidebarWidth(
                 screenWidth: proxy.size.width
             )
-            // Android 手机端抽屉约屏宽 60%（真机 1260px 宽时抽屉 760px），
-            // 且抽屉从顶栏下方开始，右侧圆角，不覆盖状态栏。
-            let drawerWidth = expanded
-                ? sidebarWidth
-                : min(proxy.size.width * 0.6, 320)
+            // Android `SuesDesignTokens.Space.sidebarWidth`：手机端固定 128~152dp 四档，
+            // 360dp 屏宽时 144dp（约屏宽 40%），抽屉与常驻侧栏同宽。
+            let drawerWidth = sidebarWidth
             // 顶栏高度 = 内容 44pt + 上下各 10pt 内边距。
             let drawerTopInset: CGFloat = 64
             let editingHome = store.page == .home && store.homeEditing
