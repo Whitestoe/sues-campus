@@ -7,27 +7,16 @@ struct UjingView: View {
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
             ScrollView {
-                VStack(spacing: 13) {
-                    PageHeader(
+                VStack(spacing: 12) {
+                    // 与 Android `MainActivity.kt:1153-1173` 的头部卡一致：标题、登录态、说明、入口。
+                    PageIntroCard(
                         title: "U净",
-                        subtitle: "只读订单 · 近 30 天 · 本月 \(String(format: "¥%.2f", store.thisMonthLaundrySpend))"
-                    )
-
-                    // 与 Android `MainActivity.kt:1105-1341` 的 U净头部对齐：登录态、错误/提示文案和绑定入口。
-                    SectionCard(
-                        title: "U净账号",
-                        badge: store.ujingLoggedIn ? "已登录" : "未登录",
-                        badgeColor: store.ujingLoggedIn ? AppTheme.success : AppTheme.warning
+                        status: store.ujingStatus.isEmpty
+                            ? (store.ujingLoggedIn ? "已登录，订单只读" : "未登录，登录后可查看订单")
+                            : store.ujingStatus,
+                        statusColor: store.ujingLoggedIn ? AppTheme.success : AppTheme.warning,
+                        detail: "只读订单 · 近 30 天 · 本月 \(String(format: "¥%.2f", store.thisMonthLaundrySpend))"
                     ) {
-                        Text(
-                            store.ujingStatus.isEmpty
-                                ? (store.ujingLoggedIn ? "订单只读，不会操作设备。" : "登录后可查看订单与本月消费。")
-                                : store.ujingStatus
-                        )
-                        .font(.caption)
-                        .foregroundStyle(
-                            store.ujingLoggedIn ? AppTheme.textSecondary : AppTheme.warning
-                        )
                         if !store.ujingLoggedIn {
                             Button("前往账户页登录") {
                                 store.navigate(.account)
@@ -106,7 +95,9 @@ struct UjingView: View {
                         EmptyHint(text: "近 30 天暂无记录")
                     }
                 }
-                .padding(GeneratedDesignTokens.Space.md)
+                .padding(.horizontal, 16)
+                .padding(.top, 4)
+                .padding(.bottom, 24)
             }
             .appScreen()
         }

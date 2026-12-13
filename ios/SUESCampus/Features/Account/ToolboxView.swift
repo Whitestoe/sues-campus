@@ -17,9 +17,11 @@ struct ToolboxView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
-                PageHeader(title: "工具箱", subtitle: "提醒、外观、权限和本机数据")
-
+            VStack(spacing: 14) {
+                PageIntroCard(
+                    title: "工具箱",
+                    detail: "集中放置常用入口和需要手动开启的扩展功能。"
+                )
                 // 与 Android `MainActivity.kt:1681-2352` 的分组顺序一致：事项提醒排在最前。
                 remindersSection
 
@@ -114,7 +116,9 @@ struct ToolboxView: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .padding(GeneratedDesignTokens.Space.md)
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 24)
         }
         .appScreen()
         .sheet(isPresented: $showingAppearance) {

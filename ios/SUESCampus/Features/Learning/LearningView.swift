@@ -14,23 +14,16 @@ struct LearningView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                PageHeader(title: "学习通事项", subtitle: "作业、考试和签到 · 独立网页会话")
-                // 与 Android `LearningPage` 的状态卡对齐：显示登录态、说明和入口。
-                SectionCard(
+                // 与 Android `MainActivity.kt:2454+` 的 LearningPage 头部卡一致：
+                // 标题 + 登录态 + 说明 + 入口，不再重复渲染页面大标题。
+                PageIntroCard(
                     title: "学习通",
-                    badge: store.learningLoggedIn ? "已连接" : "未登录",
-                    badgeColor: store.learningLoggedIn ? AppTheme.success : AppTheme.warning
+                    status: store.learningLoggedIn ? "独立网页会话已连接" : "尚未登录学习通",
+                    statusColor: store.learningLoggedIn ? AppTheme.success : AppTheme.warning,
+                    detail: store.learningStatus.isEmpty
+                        ? "独立会话，不保存密码；下拉刷新。"
+                        : "\(store.learningStatus)\(store.learningUpdatedAt.map { " · 抓取于 \(Formatters.dateTime.string(from: $0))" } ?? "")"
                 ) {
-                    Text(store.learningLoggedIn ? "独立网页会话已连接" : "尚未登录学习通")
-                        .font(.caption)
-                        .foregroundStyle(store.learningLoggedIn ? AppTheme.success : AppTheme.warning)
-                    Text(
-                        store.learningStatus.isEmpty
-                            ? "独立会话，不保存密码；下拉刷新。"
-                            : "\(store.learningStatus)\(store.learningUpdatedAt.map { " · 抓取于 \(Formatters.dateTime.string(from: $0))" } ?? "")"
-                    )
-                    .font(.caption2)
-                    .foregroundStyle(AppTheme.textSecondary)
                     if !store.learningLoggedIn {
                         Button("前往账户页登录") {
                             store.navigate(.account)
@@ -69,7 +62,9 @@ struct LearningView: View {
                     }
                 }
             }
-            .padding(GeneratedDesignTokens.Space.md)
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 24)
         }
         .appScreen()
         .refreshable {

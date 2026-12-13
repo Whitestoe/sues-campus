@@ -210,32 +210,110 @@ struct WidgetChip: View {
     var color: Color = AppTheme.accent
 
     var body: some View {
+        // 与 Android `AtomicWidgetSurface.kt:114-119` 一致：徽标是纯文字，不加胶囊底色。
         Text(text)
             .font(.system(size: GeneratedDesignTokens.Typography.widgetTertiary))
             .foregroundStyle(color)
             .lineLimit(2)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(
-                AppTheme.widgetOverlay,
-                in: RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.chip)
-            )
     }
 }
 
-struct PageHeader: View {
-    let title: String
-    let subtitle: String
+/// 学期 chips：与 Android `AcademicPages.kt:949-989` 的 `TermSelector` 同构。
+struct TermChipRow: View {
+    struct Term: Identifiable {
+        let id: String
+        let name: String
+        var isCurrent = false
+        var label: String { isCurrent ? "\(name) · 当前" : name }
+    }
+
+    let terms: [Term]
+    let activeId: String
+    let onSelect: (String) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title)
-                .font(.title2.weight(.bold))
-            Text(subtitle)
-                .font(.caption)
+        VStack(alignment: .leading, spacing: 6) {
+            Text("选择学期")
+                .font(.system(size: 10))
                 .foregroundStyle(AppTheme.textSecondary)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(terms) { term in
+                        let active = term.id == activeId
+                        Button {
+                            onSelect(term.id)
+                        } label: {
+                            Text(term.label)
+                                .font(.system(size: 10))
+                                .lineLimit(1)
+                                .foregroundStyle(active ? AppTheme.onAccent : AppTheme.textSecondary)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 8)
+                                .background(
+                                    active ? AppTheme.accent : AppTheme.surface.opacity(0.9),
+                                    in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+                                )
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// 页面头部卡：对应 Android 各页首个 `CardBlock`（标题 19sp、状态 11sp、说明 9sp），
+/// 顶栏已有页面名，内容区不再渲染重复的大标题。
+struct PageIntroCard<Actions: View>: View {
+    let title: String
+    var status: String? = nil
+    var statusColor: Color = AppTheme.textSecondary
+    var detail: String? = nil
+    @ViewBuilder var actions: Actions
+
+    init(
+        title: String,
+        status: String? = nil,
+        statusColor: Color = AppTheme.textSecondary,
+        detail: String? = nil
+    ) where Actions == EmptyView {
+        self.title = title
+        self.status = status
+        self.statusColor = statusColor
+        self.detail = detail
+        self.actions = EmptyView()
+    }
+
+    init(
+        title: String,
+        status: String? = nil,
+        statusColor: Color = AppTheme.textSecondary,
+        detail: String? = nil,
+        @ViewBuilder actions: () -> Actions
+    ) {
+        self.title = title
+        self.status = status
+        self.statusColor = statusColor
+        self.detail = detail
+        self.actions = actions()
+    }
+
+    var body: some View {
+        SectionCard {
+            Text(title)
+                .font(.system(size: 19, weight: .semibold))
+            if let status {
+                Text(status)
+                    .font(.system(size: 11))
+                    .foregroundStyle(statusColor)
+            }
+            if let detail {
+                Text(detail)
+                    .font(.system(size: 9))
+                    .foregroundStyle(AppTheme.textSecondary)
+            }
+            actions
+        }
     }
 }
 

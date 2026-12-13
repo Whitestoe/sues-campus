@@ -37,27 +37,18 @@ struct QuickLinksView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                SectionCard(usesWidgetSurface: true) {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text("便捷入口")
-                                .font(.title3.weight(.bold))
-                            Text(
-                                editing
-                                    ? "点击图标编辑，长按图标拖动排序，点击 × 删除。"
-                                    : "每行三个入口；自定义网站可设置图片和 VPN 要求。"
-                            )
-                                .font(.caption)
-                                .foregroundStyle(AppTheme.textSecondary)
-                        }
-                        Spacer()
-                        Button(editing ? "完成" : "管理") {
-                            editing.toggle()
-                        }
-                        .buttonStyle(.bordered)
-                        .tint(AppTheme.accent)
-                        .disabled(links.items.isEmpty && !editing)
+                PageIntroCard(
+                    title: "便捷入口",
+                    detail: editing
+                        ? "点击图标编辑，长按图标拖动排序，点击 × 删除。"
+                        : "每行三个入口；自定义网站可设置图片和 VPN 要求。"
+                ) {
+                    Button(editing ? "完成" : "管理") {
+                        editing.toggle()
                     }
+                    .buttonStyle(.borderless)
+                    .foregroundStyle(AppTheme.accent)
+                    .disabled(links.items.isEmpty && !editing)
                 }
 
                 LazyVGrid(columns: columns, spacing: 10) {
@@ -86,6 +77,16 @@ struct QuickLinksView: View {
                         }
                         .buttonStyle(.plain)
                     }
+                }
+
+                if !links.items.isEmpty {
+                    Text("自定义网站")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+
+                LazyVGrid(columns: columns, spacing: 10) {
                     ForEach(links.items) { item in
                         QuickLinkTile(
                             item: item,
@@ -115,7 +116,7 @@ struct QuickLinksView: View {
                         }
                     }
 
-                    if !editing {
+                    if !editing || links.items.isEmpty {
                         Button {
                             showingAdd = true
                         } label: {
@@ -149,10 +150,12 @@ struct QuickLinksView: View {
                 }
 
                 if links.items.isEmpty {
-                    EmptyHint(text: "还没有网站，点击加号添加。")
+                    EmptyHint(text: "还没有自定义网站，点击「添加网站」创建。")
                 }
             }
-            .padding(GeneratedDesignTokens.Space.md)
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 24)
         }
         .appScreen()
         .sheet(isPresented: $showingAdd) {

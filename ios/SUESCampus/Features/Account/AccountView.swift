@@ -22,9 +22,7 @@ struct AccountView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
-                PageHeader(title: "账户与登录", subtitle: "账号资料只保存在本机")
-
+            VStack(spacing: 14) {
                 SectionCard(title: "教务账号", badge: "Keychain") {
                     TextField("学号或账号", text: $username)
                         .textInputAutocapitalization(.never)
@@ -209,8 +207,15 @@ struct AccountView: View {
                         .foregroundStyle(AppTheme.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
+
+                Text("SUES 校园通 \(Self.versionText)")
+                    .font(.system(size: 10))
+                    .foregroundStyle(AppTheme.textTertiary)
+                    .frame(maxWidth: .infinity, alignment: .center)
             }
-            .padding(GeneratedDesignTokens.Space.md)
+            .padding(.horizontal, 16)
+            .padding(.top, 4)
+            .padding(.bottom, 24)
         }
         .appScreen()
         .onAppear {

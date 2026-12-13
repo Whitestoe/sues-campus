@@ -6,24 +6,22 @@ struct ExamsView: View {
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 12) {
-                // 与 Android `AcademicPages.kt:612-614` 一致：考试不按学期拆分，只展示当前抓取到的安排。
-                PageHeader(title: "考试安排", subtitle: "开始前 2 小时本地提醒")
-
-                if !pending.isEmpty {
-                    // 与 Android `AcademicPages.kt:662-669` 的「共 N 场待考」汇总行对齐。
-                    Text("共 \(pending.count) 场待考")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(AppTheme.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, 2)
-                }
-
+            VStack(spacing: 10) {
+                // 与 Android `AcademicPages.kt:654-669` 一致：先状态切换，再汇总行，不渲染页面大标题。
                 Picker("考试状态", selection: $showFinished) {
                     Text("待考 \(pending.count)").tag(false)
                     Text("已完成 \(finished.count)").tag(true)
                 }
                 .pickerStyle(.segmented)
+
+                Text(
+                    showFinished
+                        ? "共 \(visible.count) 场已结束"
+                        : "共 \(visible.count) 场待考 · 全部 \(allExams.count) 场"
+                )
+                .font(.system(size: 11))
+                .foregroundStyle(AppTheme.textSecondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
 
                 ForEach(visible) { exam in
                     SectionCard(
@@ -46,7 +44,9 @@ struct ExamsView: View {
                     EmptyHint(text: showFinished ? "暂无已结束的考试" : "暂无待考安排")
                 }
             }
-            .padding(GeneratedDesignTokens.Space.md)
+            .padding(.horizontal, 14)
+            .padding(.top, 4)
+            .padding(.bottom, 24)
         }
         .appScreen()
     }

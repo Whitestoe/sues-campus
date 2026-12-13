@@ -33,12 +33,24 @@ struct CampusCardView: View {
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                PageHeader(title: "校园卡", subtitle: "只读取余额与交易明细")
+                PageIntroCard(
+                    title: "校园卡",
+                    status: store.campusLoggedIn ? "已登录，可刷新余额与交易" : "未登录，登录后读取余额",
+                    statusColor: store.campusLoggedIn ? AppTheme.success : AppTheme.warning,
+                    detail: "只读取余额与交易明细"
+                ) {
+                    if !store.campusLoggedIn {
+                        Button("前往账户页登录") {
+                            store.navigate(.account)
+                        }
+                        .appProminentButton()
+                        .tint(AppTheme.accent)
+                    }
+                }
 
                 SectionCard(
                     title: "余额",
-                    badge: store.campusLoggedIn ? "已登录" : "需登录",
-                    badgeColor: store.campusLoggedIn ? AppTheme.success : AppTheme.warning
+                    badge: store.campusLoggedIn ? Formatters.fullDateTime.string(from: card.fetchedAt) : nil
                 ) {
                     if store.campusLoggedIn {
                         HStack(alignment: .firstTextBaseline, spacing: 8) {

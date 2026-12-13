@@ -1,13 +1,26 @@
 import SwiftUI
 
-/// 课表网格里的微型字号：属于表格排版，不在通用 Typography 令牌里。
+/// 课表网格常量与 Android `TimetableGrid`（AcademicPages.kt:1026-1187）逐项对齐：
+/// 节次列 34、表头 34、行高 50、课程块课名 7sp / 时间·教室 6sp、圆角 8、1dp 描边。
 private enum TimetableMetrics {
-    /// 节次时间、星期日期、课程时间/教室
-    static let meta: CGFloat = 8
-    /// 节次序号
-    static let periodIndex: CGFloat = 10
-    /// 冲突课程角标
-    static let conflictBadge: CGFloat = 7
+    static let periodWidth: CGFloat = 34
+    static let headerHeight: CGFloat = 34
+    static let rowHeight: CGFloat = 50
+    static let periodRowCount = 15
+    static let name: CGFloat = 7
+    static let meta: CGFloat = 6
+    static let periodIndex: CGFloat = 9
+    static let header: CGFloat = 9
+    static let conflictBadge: CGFloat = 6
+    static let corner: CGFloat = 8
+    static let blockGap: CGFloat = 3
+    static let horizontalPadding: CGFloat = 16
+}
+
+private struct TimetableDayLayout {
+    let lanes: Int
+    let width: CGFloat
+    let laneIndex: [String: Int]
 }
 
 struct ScheduleView: View {
@@ -15,12 +28,6 @@ struct ScheduleView: View {
     @State private var scope: CourseScheduleScope = .currentWeek
     @State private var selectedCourse: CourseEntry?
     @State private var selectedTermId = ""
-
-    private let periods = [
-        "08:15", "08:55", "09:55", "10:35", "11:15",
-        "13:20", "14:00", "15:00", "15:40", "16:20",
-        "18:00", "18:40", "19:35", "20:20", "21:00"
-    ]
 
     private var currentWeek: Int {
         store.snapshot.currentWeek
@@ -62,47 +69,36 @@ struct ScheduleView: View {
         CourseTimetableLayout.blocks(for: visibleCourses)
     }
 
+    private var termChips: [TermChipRow.Term] {
+        historyTerms.map { term in
+            TermChipRow.Term(
+                id: term.id,
+                name: term.name,
+                isCurrent: term.name == store.snapshot.semester
+            )
+        }
+    }
+
     var body: some View {
         GeometryReader { proxy in
-            let base = baseColumnWidth(totalWidth: proxy.size.width)
-            VStack(spacing: 0) {
-                scheduleHeader
-                ScrollView([.horizontal, .vertical]) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    headerCard
                     if visibleCourses.isEmpty {
                         EmptyHint(
                             text: isHistoryTerm
                                 ? "该学期没有课程"
                                 : (effectiveScope == .wholeSemester ? "本学期没有课程" : "本周没有课程")
                         )
-                            .padding(GeneratedDesignTokens.Space.xl)
                     } else {
-                        VStack(spacing: 1) {
-                            weekdayHeader(base: base)
-                            ForEach(Array(periods.enumerated()), id: \.offset) { index, time in
-                                HStack(spacing: 1) {
-                                    VStack(spacing: 1) {
-                                        Text("\(index + 1)")
-                                            .font(.caption2.weight(.semibold))
-                                        Text(time)
-                                            .font(.system(size: TimetableMetrics.meta))
-                                            .foregroundStyle(AppTheme.textTertiary)
-                                    }
-                                    .frame(width: 46, height: 58)
-                                    .background(AppTheme.surface)
-
-                                    ForEach(1...7, id: \.self) { weekday in
-                                        cell(weekday: weekday, period: index + 1)
-                                            .frame(
-                                                width: columnWidth(weekday: weekday, base: base),
-                                                height: 58
-                                            )
-                                    }
-                                }
-                            }
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            grid(base: baseColumnWidth(totalWidth: proxy.size.width))
                         }
-                        .padding(GeneratedDesignTokens.Space.sm)
                     }
                 }
+                .padding(.horizontal, TimetableMetrics.horizontalPadding)
+                .padding(.top, 4)
+                .padding(.bottom, 24)
             }
         }
         .appScreen()
@@ -112,27 +108,20 @@ struct ScheduleView: View {
         }
     }
 
-    private var scheduleHeader: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if !historyTerms.isEmpty {
-                Picker("学期", selection: $selectedTermId) {
-                    Text("当前学期").tag("")
-                    ForEach(historyTerms) { term in
-                        Text(term.name).tag(term.id)
-                    }
+    // 与 Android `AcademicPages.kt:283-339` 的首卡一致：学期名 18sp、周次/门数 10sp、学期 chips、范围切换、9sp 提示。
+    private var headerCard: some View {
+        SectionCard {
+            Text(termTitle)
+                .font(.system(size: 18, weight: .semibold))
+            Text(summaryLine)
+                .font(.system(size: 10))
+                .foregroundStyle(AppTheme.textSecondary)
+            if termChips.count > 1 {
+                TermChipRow(terms: termChips, activeId: selectedTermId) { id in
+                    selectedTermId = id
                 }
-                .pickerStyle(.menu)
             }
-
-            if isHistoryTerm {
-                Text("历史学期 · 整学期课程")
-                    .font(.caption)
-                    .foregroundStyle(AppTheme.textSecondary)
-            } else if currentWeek <= 0 {
-                Text("未获取到学期开始日与教学周，已切换为整学期视图")
-                    .font(.caption)
-                    .foregroundStyle(AppTheme.warning)
-            } else {
+            if !isHistoryTerm, currentWeek > 0 {
                 Picker("课表范围", selection: $scope) {
                     ForEach(CourseScheduleScope.allCases) { item in
                         Text(item.title).tag(item)
@@ -140,101 +129,198 @@ struct ScheduleView: View {
                 }
                 .pickerStyle(.segmented)
             }
-
-            HStack {
-                Text(summaryText)
-                    .font(.caption)
-                    .foregroundStyle(AppTheme.textSecondary)
-                Spacer()
-                if !visibleCourses.isEmpty {
-                    Text("\(distinctCourseCount) 门")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(AppTheme.accent)
-                }
-            }
-
             Text(hintText)
-                .font(.caption2)
+                .font(.system(size: 9))
                 .foregroundStyle(AppTheme.textTertiary)
-        }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 10)
-        .background(AppTheme.backgroundTop.opacity(0.94))
-        .overlay(alignment: .bottom) {
-            Rectangle().fill(AppTheme.divider).frame(height: 1)
         }
     }
 
-    private func weekdayHeader(base: CGFloat) -> some View {
-        HStack(spacing: 1) {
-            Text("节次")
-                .font(.caption2)
-                .foregroundStyle(AppTheme.textTertiary)
-                .frame(width: 46, height: 38)
-                .background(AppTheme.surface)
-            ForEach(
-                Array(["一", "二", "三", "四", "五", "六", "日"].enumerated()),
-                id: \.offset
-            ) { index, day in
-                VStack(spacing: 1) {
-                    Text("周\(day)")
-                        .font(.caption2.weight(.semibold))
-                    Text(dateLabel(weekday: index + 1))
-                        .font(.system(size: TimetableMetrics.meta))
-                        .foregroundStyle(AppTheme.textTertiary)
+    private var termTitle: String {
+        if let term = activeHistoryTerm { return term.name }
+        return store.snapshot.semester.isEmpty ? "当前学期" : store.snapshot.semester
+    }
+
+    private var summaryLine: String {
+        var parts: [String] = []
+        if isHistoryTerm {
+            parts.append("全学期")
+        } else if currentWeek > 0 {
+            parts.append("第 \(currentWeek) 周")
+        } else {
+            parts.append("周次未确定")
+        }
+        parts.append("\(distinctCourseCount) 门")
+        return parts.joined(separator: " · ")
+    }
+
+    /// 与 Android `TimetableGrid` 一致：表头 + 15 行；列宽按屏宽等分，只有当天有并行课时才加宽。
+    private func baseColumnWidth(totalWidth: CGFloat) -> CGFloat {
+        let available = totalWidth - TimetableMetrics.horizontalPadding * 2 - TimetableMetrics.periodWidth
+        return max(30, available / 7)
+    }
+
+    private func dayLayouts(base: CGFloat) -> [Int: TimetableDayLayout] {
+        var result: [Int: TimetableDayLayout] = [:]
+        for weekday in 1...7 {
+            let dayBlocks = blocks
+                .filter { $0.weekday == weekday }
+                .sorted { $0.startPeriod < $1.startPeriod }
+            var laneEnds: [Int] = []
+            var laneIndex: [String: Int] = [:]
+            for block in dayBlocks {
+                if let lane = laneEnds.firstIndex(where: { $0 < block.startPeriod }) {
+                    laneEnds[lane] = block.endPeriod
+                    laneIndex[block.id] = lane
+                } else {
+                    laneIndex[block.id] = laneEnds.count
+                    laneEnds.append(block.endPeriod)
                 }
-                .frame(width: columnWidth(weekday: index + 1, base: base), height: 38)
-                .background(
-                    index + 1 == currentWeekday
-                        ? AppTheme.accent.opacity(0.15)
-                        : AppTheme.surface
-                )
             }
+            let lanes = max(1, laneEnds.count)
+            result[weekday] = TimetableDayLayout(
+                lanes: lanes,
+                width: base * CGFloat(lanes),
+                laneIndex: laneIndex
+            )
         }
+        return result
     }
 
-    @ViewBuilder
-    private func cell(weekday: Int, period: Int) -> some View {
-        let starting = blocks.first {
-            $0.weekday == weekday && $0.startPeriod == period
-        }
-        let covered = blocks.contains {
-            $0.weekday == weekday && period > $0.startPeriod && period <= $0.endPeriod
-        }
+    private func grid(base: CGFloat) -> some View {
+        let layouts = dayLayouts(base: base)
+        let dayWidths = (1...7).map { layouts[$0]?.width ?? base }
+        let totalWidth = TimetableMetrics.periodWidth + dayWidths.reduce(0, +)
+        let totalHeight = TimetableMetrics.headerHeight
+            + TimetableMetrics.rowHeight * CGFloat(TimetableMetrics.periodRowCount)
 
-        if let block = starting {
-            let entries = block.entries
-            let overlapping = entries.count > 1
-            if overlapping {
-                // 与 Android `CourseTimetableGrid` 一致：冲突课程并排显示，所在列随之加宽（外层支持横向拖动）。
-                HStack(spacing: 1) {
-                    ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                        courseCell(entry: entry, position: "\(index + 1)/\(entries.count)")
+        return ZStack(alignment: .topLeading) {
+            VStack(spacing: 0) {
+                headerRow(dayWidths: dayWidths)
+                ForEach(1...TimetableMetrics.periodRowCount, id: \.self) { period in
+                    HStack(spacing: 0) {
+                        periodCell(period)
+                        ForEach(1...7, id: \.self) { weekday in
+                            Color.clear
+                                .frame(
+                                    width: dayWidths[weekday - 1],
+                                    height: TimetableMetrics.rowHeight
+                                )
+                                .overlay(cellBorder)
+                        }
                     }
                 }
-            } else if let entry = entries.first {
-                courseCell(entry: entry, position: nil)
             }
-        } else if covered {
-            AppTheme.accent.opacity(0.08)
-        } else {
-            AppTheme.surface.opacity(0.55)
+            ForEach(blocks) { block in
+                if let layout = layouts[block.weekday] {
+                    courseBlock(
+                        block,
+                        layout: layout,
+                        dayOffset: dayOffset(weekday: block.weekday, dayWidths: dayWidths)
+                    )
+                }
+            }
+        }
+        .frame(width: totalWidth, height: totalHeight, alignment: .topLeading)
+    }
+
+    private func dayOffset(weekday: Int, dayWidths: [CGFloat]) -> CGFloat {
+        TimetableMetrics.periodWidth + dayWidths.prefix(max(0, weekday - 1)).reduce(0, +)
+    }
+
+    private var cellBorder: some View {
+        Rectangle()
+            .stroke(AppTheme.divider.opacity(0.85), lineWidth: 0.5)
+    }
+
+    private func headerRow(dayWidths: [CGFloat]) -> some View {
+        HStack(spacing: 0) {
+            Text("节次")
+                .font(.system(size: TimetableMetrics.header))
+                .foregroundStyle(AppTheme.textTertiary)
+                .frame(width: TimetableMetrics.periodWidth, height: TimetableMetrics.headerHeight)
+                .background(AppTheme.widgetSurface)
+                .overlay(cellBorder)
+            ForEach(1...7, id: \.self) { weekday in
+                Text(Self.weekdayName(weekday))
+                    .font(.system(size: TimetableMetrics.header, weight: .semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .frame(width: dayWidths[weekday - 1], height: TimetableMetrics.headerHeight)
+                    .background(AppTheme.widgetSurface)
+                    .overlay(cellBorder)
+            }
         }
     }
 
-    /// 列宽按屏宽等分（与 Android `weight(1f)` 一致），只有当天存在冲突时才按冲突数加宽；
-    /// 加宽后超出屏宽的部分由外层横向滚动承载。
-    private func baseColumnWidth(totalWidth: CGFloat) -> CGFloat {
-        let available = totalWidth - 46 - 7 - 24
-        return max(40, min(78, available / 7))
+    private func periodCell(_ period: Int) -> some View {
+        Text("\(period)")
+            .font(.system(size: TimetableMetrics.periodIndex, weight: .semibold))
+            .foregroundStyle(AppTheme.textSecondary)
+            .frame(width: TimetableMetrics.periodWidth, height: TimetableMetrics.rowHeight)
+            .background(AppTheme.surface)
+            .overlay(cellBorder)
     }
 
-    private func columnWidth(weekday: Int, base: CGFloat) -> CGFloat {
-        let overlap = blocks
-            .filter { $0.weekday == weekday }
-            .map(\.entries.count)
-            .max() ?? 1
-        return base * CGFloat(max(1, min(overlap, 3)))
+    private func courseBlock(
+        _ block: CourseTimetableBlock,
+        layout: TimetableDayLayout,
+        dayOffset: CGFloat
+    ) -> some View {
+        let entry = block.entries[0]
+        let tint = courseColor(entry.name)
+        let laneWidth = layout.width / CGFloat(layout.lanes)
+        let lane = CGFloat(layout.laneIndex[block.id] ?? 0)
+        let height = TimetableMetrics.rowHeight * CGFloat(block.endPeriod - block.startPeriod + 1)
+            - TimetableMetrics.blockGap
+
+        return VStack(alignment: .leading, spacing: 0) {
+            Text(entry.name)
+                .font(.system(size: TimetableMetrics.name, weight: .medium))
+                .lineLimit(2)
+                .foregroundStyle(AppTheme.textPrimary)
+            if !entry.startTime.isEmpty || !entry.endTime.isEmpty {
+                Text("\(entry.startTime)\n\(entry.endTime)")
+                    .font(.system(size: TimetableMetrics.meta))
+                    .lineLimit(2)
+                    .foregroundStyle(AppTheme.textTertiary)
+            }
+            Text(entry.room)
+                .font(.system(size: TimetableMetrics.meta))
+                .lineLimit(1)
+                .foregroundStyle(AppTheme.textSecondary)
+            if block.entries.count > 1 {
+                Text("等 \(block.entries.count) 条")
+                    .font(.system(size: TimetableMetrics.conflictBadge))
+                    .foregroundStyle(AppTheme.warning)
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+        }
+        .padding(2)
+        .frame(width: laneWidth - TimetableMetrics.blockGap, height: height, alignment: .topLeading)
+        .background(
+            RoundedRectangle(cornerRadius: TimetableMetrics.corner, style: .continuous)
+                .fill(AppTheme.surface)
+        )
+        .background(
+            RoundedRectangle(cornerRadius: TimetableMetrics.corner, style: .continuous)
+                .fill(tint.opacity(0.18))
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: TimetableMetrics.corner, style: .continuous)
+                .stroke(tint.opacity(0.88), lineWidth: 1)
+        )
+        .contentShape(RoundedRectangle(cornerRadius: TimetableMetrics.corner, style: .continuous))
+        .onTapGesture { selectedCourse = entry }
+        .accessibilityLabel(
+            block.entries.count > 1
+                ? "\(entry.name)，同一时段共 \(block.entries.count) 门课"
+                : entry.name
+        )
+        .offset(
+            x: dayOffset + lane * laneWidth + TimetableMetrics.blockGap / 2,
+            y: TimetableMetrics.headerHeight
+                + CGFloat(block.startPeriod - 1) * TimetableMetrics.rowHeight
+                + TimetableMetrics.blockGap / 2
+        )
     }
 
     private func courseColor(_ name: String) -> Color {
@@ -252,118 +338,25 @@ struct ScheduleView: View {
         return palette[key % palette.count]
     }
 
-    private func courseCell(entry: CourseEntry, position: String?) -> some View {
-        // 与 Android `CourseVisuals.kt:15-25` 一致：按课名哈希取色，同一门课在课表与详情里颜色相同。
-        let tint = courseColor(entry.name)
-        return VStack(alignment: .leading, spacing: 1) {
-            HStack(alignment: .top, spacing: 2) {
-                Text(entry.name)
-                    .font(.system(size: TimetableMetrics.periodIndex, weight: .semibold))
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                if let position {
-                    Text(position)
-                        .font(.system(size: TimetableMetrics.conflictBadge, weight: .semibold))
-                        .foregroundStyle(AppTheme.warning)
-                }
-            }
-            // 与 Android `AcademicPages.kt:1148-1172` 对齐：课名 / 起止时间 / 教室。
-            Text("\(entry.startTime)-\(entry.endTime)")
-                .font(.system(size: TimetableMetrics.meta))
-                .foregroundStyle(AppTheme.textSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-            Text(entry.room)
-                .font(.system(size: TimetableMetrics.meta))
-                .foregroundStyle(tint)
-                .lineLimit(1)
-        }
-        .foregroundStyle(AppTheme.textPrimary)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .padding(6)
-        .background(AppTheme.surface)
-        .overlay {
-            RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.chip)
-                .fill(tint.opacity(0.12))
-        }
-        .clipShape(RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.chip))
-        .overlay {
-            RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.chip)
-                .stroke(tint.opacity(0.72), lineWidth: 1)
-        }
-        .contentShape(Rectangle())
-        .onTapGesture {
-            selectedCourse = entry
-        }
-        .accessibilityLabel(
-            position == nil ? entry.name : "\(entry.name)，重叠课程 \(position ?? "")"
-        )
-    }
-
-    private var summaryText: String {
-        if let term = activeHistoryTerm {
-            return "\(term.name) · 全学期课程"
-        }
-        if scope == .wholeSemester {
-            return "全学期课程"
-        }
-        if currentWeek <= 0 {
-            return "周次未确定，暂显示全部课程"
-        }
-        return "第 \(currentWeek) 周课程"
+    private static func weekdayName(_ weekday: Int) -> String {
+        ["周一", "周二", "周三", "周四", "周五", "周六", "周日"][max(0, min(6, weekday - 1))]
     }
 
     private var hintText: String {
         if isHistoryTerm {
-            return "历史学期只读展示；点击课程查看周次、教室和教师。"
+            return "历史学期按全学期显示；同一时段的多门课并排展示，横向拖动可查看整周。"
         }
         if currentWeek <= 0 {
-            return "教务未返回学期开始日与教学周，暂按整学期显示；重新同步教务后恢复本周视图。"
+            return "当前周次尚未确定，暂显示全部课程。"
         }
         if scope == .wholeSemester {
-            return "重叠课程并排显示；点击课程查看周次、教室和教师。"
+            return "已显示本学期全部课程；同一时段的多门课并排展示，点开可翻阅全部。"
         }
-        return "默认仅显示本周；重叠课程并排显示。"
+        return "默认只显示本周；同一时段的多门课并排展示，点开可翻阅全部。"
     }
 
     private var distinctCourseCount: Int {
         Set(visibleCourses.map(\.name)).count
-    }
-
-    private var mondayOfCurrentWeek: Date {
-        Self.monday(of: Date())
-    }
-
-    private var referenceMonday: Date {
-        if let term = activeHistoryTerm {
-            return Self.monday(of: term.startDate)
-        }
-        return mondayOfCurrentWeek
-    }
-
-    private static func monday(of date: Date) -> Date {
-        let calendar = Calendar.current
-        let day = calendar.startOfDay(for: date)
-        let weekday = calendar.component(.weekday, from: day)
-        let offset = weekday == 1 ? -6 : 2 - weekday
-        return calendar.date(byAdding: .day, value: offset, to: day) ?? day
-    }
-
-    private var currentWeekday: Int {
-        guard !isHistoryTerm else { return 0 }
-        let weekday = Calendar.current.component(.weekday, from: Date())
-        return weekday == 1 ? 7 : weekday - 1
-    }
-
-    private func dateLabel(weekday: Int) -> String {
-        let date = Calendar.current.date(
-            byAdding: .day,
-            value: weekday - 1,
-            to: referenceMonday
-        ) ?? Date()
-        let formatter = DateFormatter()
-        formatter.dateFormat = "M/d"
-        return formatter.string(from: date)
     }
 }
 
