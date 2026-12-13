@@ -398,9 +398,9 @@ struct AppSnapshot: Codable {
                 )
             ],
             scores: [
-                ScoreEntry(course: "高等数学A", credit: 4, gradePoint: 4.0, grade: "96", semester: "2026-2027-1", evaluated: true),
-                ScoreEntry(course: "大学物理", credit: 3, gradePoint: 3.7, grade: "87", semester: "2026-2027-1", evaluated: true),
-                ScoreEntry(course: "Java程序设计", credit: 3, gradePoint: 3.8, grade: "89", semester: "2026-2027-1", evaluated: true)
+                ScoreEntry(course: "高等数学A", credit: 4, gradePoint: 4.0, grade: "96", semester: "2026-2027学年第1学期", evaluated: true),
+                ScoreEntry(course: "大学物理", credit: 3, gradePoint: 3.7, grade: "87", semester: "2026-2027学年第1学期", evaluated: true),
+                ScoreEntry(course: "Java程序设计", credit: 3, gradePoint: 3.8, grade: "89", semester: "2026-2027学年第1学期", evaluated: true)
             ],
             learning: [
                 LearningTask(
