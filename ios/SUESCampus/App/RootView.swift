@@ -26,15 +26,19 @@ struct RootView: View {
                         SidebarView()
                             // 与 Android SuesDesignTokens.Space.sidebarWidth 同源，
                             // 宽度随屏宽 128/136/144/152pt 四档变化
-                            .frame(width: sidebarWidth)
+                        .frame(width: sidebarWidth)
                         VStack(spacing: 0) {
-                            topBar(showMenu: false)
+                            if !ScreenshotMode.showsAppearance {
+                                topBar(showMenu: false)
+                            }
                             pageContent
                         }
                     }
                 } else {
                     VStack(spacing: 0) {
-                        topBar(showMenu: !editingHome)
+                        if !ScreenshotMode.showsAppearance {
+                            topBar(showMenu: !editingHome)
+                        }
                         pageContent
                     }
 
