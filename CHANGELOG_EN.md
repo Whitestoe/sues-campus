@@ -2,6 +2,13 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.3.11] - 2026-12-14
+
+### Fixed Perfect Campus failing before sending the SMS code
+
+- The key-exchange response is now read and decrypted as plain-text Base64 instead of being parsed as JSON, which caused "unrecognized data" when tapping Send
+- The login bootstrap now matches Android so the SMS code and sign-in steps can proceed
+
 ## [iOS 0.3.10] - 2026-12-14
 
 ### Fixed missing even-week classes and skipped next class

@@ -73,12 +73,11 @@ struct PerfectCampusClient {
             0x00
         ])
         let publicBase64 = (header + publicData).base64EncodedString()
-        let first = try await postJSON(
+        let encrypted = try await postText(
             url: loginBase.appendingPathComponent("exchangeSecretkey.action"),
             payload: ["key": publicBase64]
         )
-        guard let encrypted = first as? String,
-              let encryptedData = Data(base64Encoded: encrypted.trimmingCharacters(in: .whitespacesAndNewlines)) else {
+        guard let encryptedData = Data(base64Encoded: encrypted) else {
             throw PerfectCampusError.invalidResponse
         }
         guard let decryptedRepresentation = SecKeyCreateDecryptedData(
@@ -234,7 +233,8 @@ struct PerfectCampusClient {
         return try jsonObject(data)
     }
 
-    private func postJSON(url: URL, payload: [String: Any]) async throws -> Any {
+    /// 密钥交换接口返回的是纯文本 Base64，不是 JSON；解析成 JSON 会在发送验证码前就报“无法识别的数据”。
+    private func postText(url: URL, payload: [String: Any]) async throws -> String {
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.httpBody = try JSONSerialization.data(withJSONObject: payload)
@@ -244,12 +244,13 @@ struct PerfectCampusClient {
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
             throw PerfectCampusError.failed("完美校园服务暂不可用")
         }
-        do {
-            return try JSONSerialization.jsonObject(with: data)
-        } catch {
-            Self.logBody(data, where: "postJSON \(url.path)")
+        guard let text = String(data: data, encoding: .utf8) else {
+            Self.logBody(data, where: "postText \(url.path)")
             throw PerfectCampusError.invalidResponse
         }
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { throw PerfectCampusError.failed("完美校园返回了空响应") }
+        return trimmed
     }
 
     private func cardRequest(
