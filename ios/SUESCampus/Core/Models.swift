@@ -105,19 +105,23 @@ struct CourseEntry: Identifiable, Codable, Hashable {
     func occurs(inWeek week: Int) -> Bool {
         let normalized = weeks.replacingOccurrences(of: " ", with: "")
         guard !normalized.isEmpty, week > 0 else { return normalized.isEmpty }
-        if normalized.contains("单") && week.isMultiple(of: 2) { return false }
-        if normalized.contains("双") && !week.isMultiple(of: 2) { return false }
 
-        let pattern = #"(\d{1,2})(?:-(\d{1,2}))?"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return true }
-        let range = NSRange(normalized.startIndex..., in: normalized)
-        return regex.matches(in: normalized, range: range).contains { match in
-            guard let startRange = Range(match.range(at: 1), in: normalized) else { return false }
-            let start = Int(normalized[startRange]) ?? -1
-            if match.range(at: 2).location == NSNotFound { return start == week }
-            guard let endRange = Range(match.range(at: 2), in: normalized) else { return false }
-            let end = Int(normalized[endRange]) ?? start
-            return (start...max(start, end)).contains(week)
+        // 单双标记只约束所在分段，不能污染整行。教务原文可能是
+        // “1~5(单),6~16周”：前 5 周只上单周，第 6 周起每周都上。
+        // 按逗号逐段判断，与 Android AcademicRules.occursInWeek 保持一致。
+        return normalized.components(separatedBy: CharacterSet(charactersIn: ",，")).contains { rawToken in
+            let token = rawToken.trimmingCharacters(in: .whitespacesAndNewlines)
+            let numbers = token
+                .split(whereSeparator: { !$0.isASCII || !$0.isNumber })
+                .compactMap { Int($0) }
+            guard let start = numbers.first else { return false }
+            let end = numbers.dropFirst().first ?? start
+            if token.contains("单") {
+                guard !week.isMultiple(of: 2) else { return false }
+            } else if token.contains("双") {
+                guard week.isMultiple(of: 2) else { return false }
+            }
+            return week >= start && week <= end
         }
     }
 }

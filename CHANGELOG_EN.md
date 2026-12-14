@@ -2,6 +2,13 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [iOS 0.3.10] - 2026-12-14
+
+### Fixed missing even-week classes and skipped next class
+
+- Odd/even week markers are now evaluated per comma-separated section, so `1~5(单),6~16周` no longer hides all even weeks in 6–16 (including week 14)
+- This one rule also drives the current-week timetable, whole-semester view, home next-class card and course notifications; existing cached schedules recover without a resync
+
 ## [iOS 0.3.9] - 2026-12-14
 
 ### Dynamic type support + screenshot-based visual checks
