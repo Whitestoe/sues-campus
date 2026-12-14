@@ -174,7 +174,17 @@ final class ThemeParityTests: XCTestCase {
             let raw = rawPalette(for: vector)
             let name = label(vector)
             assertColor(raw.accent, vector.rawAccent, "\(name).rawAccent")
-            assertColor(raw.success, vector.mode == .dark ? "83D8B0" : "2F9364", "\(name).rawSuccess", file: #filePath, line: #line)
+            let rawSuccess: String
+            if vector.mode == .dark {
+                rawSuccess = "83D8B0"
+            } else if vector.preset == .deepBlue || vector.preset == .iris {
+                // These two light presets use a darker raw green in Android's
+                // AppearancePalettes; the remaining light presets share 2F9364.
+                rawSuccess = "2D8F62"
+            } else {
+                rawSuccess = "2F9364"
+            }
+            assertColor(raw.success, rawSuccess, "\(name).rawSuccess", file: #filePath, line: #line)
         }
         assertColor(AppPalette.deepBlueLight.success, "2D8F62", "deepBlueLight.rawSuccess")
         assertColor(AppPalette.irisLight.success, "2D8F62", "irisLight.rawSuccess")
