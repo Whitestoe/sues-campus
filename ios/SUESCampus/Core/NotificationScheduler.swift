@@ -57,26 +57,39 @@ enum NotificationScheduler {
         UserDefaults.standard.object(forKey: key) as? Bool ?? false
     }
 
-    /// 串行化排期：并发调用会互相删除对方刚挂上的 pending 请求。
-    private actor Gate {
-        static let shared = Gate()
-        private var busy = false
-
-        func enter() -> Bool {
-            if busy { return false }
-            busy = true
-            return true
-        }
-
-        func leave() {
-            busy = false
+    /// 清空四个提醒开关（与工具箱 @AppStorage 共用同一批 key）。
+    /// 调用方清空后应再 `await NotificationScheduler.schedule(snapshot:)` 以撤下旧提醒。
+    static func clearPreferences() {
+        let defaults = UserDefaults.standard
+        for key in [Key.course, Key.exam, Key.learning, Key.laundry] {
+            defaults.removeObject(forKey: key)
         }
     }
 
+    /// 单飞 + 最新值合并：执行期间的多次提交只保留最后一份，结束后补跑一次。
+    /// 既保证并发排期串行，也不会丢最后一次开关/刷新状态或堆积无界任务。
+    actor LatestTaskRunner {
+        private var pending: (() async -> Void)?
+        private var running = false
+
+        func submit(_ work: @escaping () async -> Void) async {
+            pending = work
+            guard !running else { return }
+            running = true
+            defer { running = false }
+            while let next = pending {
+                pending = nil
+                await next()
+            }
+        }
+    }
+
+    private static let runner = LatestTaskRunner()
+
     static func schedule(snapshot: AppSnapshot) async {
-        guard await Gate.shared.enter() else { return }
-        await performSchedule(snapshot: snapshot)
-        await Gate.shared.leave()
+        await runner.submit {
+            await performSchedule(snapshot: snapshot)
+        }
     }
 
     private static func performSchedule(snapshot: AppSnapshot) async {

@@ -1,5 +1,6 @@
 import PhotosUI
 import SwiftUI
+import UIKit
 import UniformTypeIdentifiers
 
 struct QuickLinksView: View {
@@ -13,26 +14,15 @@ struct QuickLinksView: View {
     @State private var checkingLinkId: UUID?
     @State private var vpnWaitTask: Task<Void, Never>?
     @State private var vpnHint: String?
+    @State private var openingExternalApp: BuiltinExternalApp?
+    @State private var externalAppFailure: BuiltinExternalApp?
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private let columns = Array(
         repeating: GridItem(.flexible(), spacing: 10),
         count: 3
     )
-
-    private struct BuiltinEntry {
-        let name: String
-        let symbol: String
-        let page: AppPage
-    }
-
-    private var builtinEntries: [BuiltinEntry] {
-        [
-            BuiltinEntry(name: "完美校园", symbol: "完", page: .campusCard),
-            BuiltinEntry(name: "奇安信VPN", symbol: "V", page: .account),
-            BuiltinEntry(name: "U净", symbol: "U", page: .ujing)
-        ]
-    }
 
     var body: some View {
         ScrollView {
@@ -62,13 +52,21 @@ struct QuickLinksView: View {
                 }
 
                 LazyVGrid(columns: columns, spacing: 12) {
-                    // 与 Android `WebShortcutsPage.kt:203-226` 一致：内置「完美校园 / 奇安信 VPN / U净」三个入口，
-                    // 点击跳到 App 内的对应页面，而不是外链网页。
-                    ForEach(builtinEntries, id: \.name) { entry in
-                        QuickLaunchTile(name: entry.name, symbol: entry.symbol) {
-                            store.navigate(entry.page)
+                    // 与 Android `WebShortcutsPage.kt:203-226`、`MainActivity.kt:833-840` 一致：
+                    // 内置三个入口唤起各自的外部 App，不经过站内路由。
+                    ForEach(BuiltinExternalApp.allCases) { entry in
+                        QuickLaunchTile(name: entry.displayName, symbol: entry.symbol) {
+                            open(target: entry.target)
                         }
                     }
+                }
+
+                if let externalAppFailure {
+                    QuickLinkExternalAppFailureBanner(
+                        app: externalAppFailure,
+                        onOpenAppStore: { openAppStore(for: externalAppFailure) },
+                        onDismiss: { self.externalAppFailure = nil }
+                    )
                 }
 
                 // Android `WebShortcutsPage.kt:227-234`：自定义网站小节标题始终展示。
@@ -89,8 +87,23 @@ struct QuickLinksView: View {
                         )
                         .if(editing) { view in
                             view
+                                .scaleEffect(isDragged(item) && !reduceMotion ? 1.04 : 1)
+                                .shadow(
+                                    color: .black.opacity(
+                                        isDragged(item) ? (reduceMotion ? 0.16 : 0.22) : 0
+                                    ),
+                                    radius: isDragged(item) ? 12 : 0,
+                                    x: 0,
+                                    y: isDragged(item) ? 6 : 0
+                                )
+                                .zIndex(isDragged(item) ? 1 : 0)
+                                .animation(dragAnimation, value: isDragged(item))
                                 .onDrag {
-                                    dragging = item
+                                    // 拖拽视觉只由 @State dragging 驱动；减弱动态效果时不播放过渡动画。
+                                    withAnimation(dragAnimation) {
+                                        dragging = item
+                                    }
+                                    QuickLinkDragFeedback.start()
                                     return NSItemProvider(object: item.id.uuidString as NSString)
                                 }
                                 .onDrop(
@@ -99,9 +112,21 @@ struct QuickLinksView: View {
                                         target: item,
                                         source: { dragging },
                                         move: { source, target in
-                                            links.move(from: source, to: target)
+                                            // 只把数组重排放进动画事务；数据仍由 QuickLinkStore.move 负责。
+                                            withAnimation(dragAnimation) {
+                                                links.move(from: source, to: target)
+                                            }
+                                            QuickLinkDragFeedback.reorder()
                                         },
-                                        finish: { dragging = nil }
+                                        finish: {
+                                            guard dragging != nil else { return }
+                                            withAnimation(
+                                                reduceMotion ? nil : .easeOut(duration: 0.18)
+                                            ) {
+                                                dragging = nil
+                                            }
+                                            QuickLinkDragFeedback.drop()
+                                        }
                                     )
                                 )
                         }
@@ -193,10 +218,34 @@ struct QuickLinksView: View {
             if phase == .active, pendingVpnLink != nil {
                 startVpnWait()
             }
+            // 拖拽被系统取消（例如落在任何卡片之外）时没有 performDrop 回调，
+            // 回到前台时清掉抬起状态，避免卡片一直放大/带阴影。
+            if phase == .active, dragging != nil {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+                    dragging = nil
+                }
+            }
+        }
+        .onChange(of: editing) { _, isEditing in
+            if !isEditing, dragging != nil {
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.18)) {
+                    dragging = nil
+                }
+            }
         }
         .onDisappear {
             vpnWaitTask?.cancel()
+            dragging = nil
         }
+    }
+
+    /// 只有真正的拖拽状态才让对应卡片放大并显示阴影。
+    private func isDragged(_ item: QuickLink) -> Bool {
+        dragging?.id == item.id
+    }
+
+    private var dragAnimation: Animation? {
+        reduceMotion ? nil : .spring(response: 0.28, dampingFraction: 0.8)
     }
 
     /// 弹窗出现后每 3 秒探测一次，最多等 30 秒；连上即自动打开，超时给提示。
@@ -223,22 +272,76 @@ struct QuickLinksView: View {
         }
     }
 
-    /// 尝试用官方 App 的 scheme 拉起奇安信 VPN；全部失败时给安装提示。
+    /// 尝试拉起奇安信 VPN（沿用既有的三个候选手写）；全部失败时显示安装/手动打开提示。
     private func openQaxVpn() {
         vpnHint = nil
-        tryOpenScheme(["qaxvpn://", "qax://", "qaxsecure://"])
+        openExternalApp(.qiAnXinVPN)
     }
 
-    private func tryOpenScheme(_ candidates: [String]) {
-        guard let raw = candidates.first, let url = URL(string: raw) else {
-            vpnHint = "未检测到奇安信 VPN App；请先在 App Store 安装并连接，再返回本页。"
+    /// 目标分派：只有 `.inApp` 才能调用 `store.navigate`；外部 App 永不落入站内路由。
+    private func open(target: QuickLaunchTarget) {
+        switch target {
+        case .inApp(let page):
+            store.navigate(page)
+        case .externalApp(let app):
+            openExternalApp(app)
+        }
+    }
+
+    /// 统一的外部 App 打开入口。
+    ///
+    /// 只有 `UIApplication.open` 完成回调报告 `opened == true` 才算成功。没有已验证的
+    /// 候选地址，或所有候选都失败时，只显示失败提示，绝不静默跳转到无关站内页。
+    private func openExternalApp(_ app: BuiltinExternalApp) {
+        guard openingExternalApp == nil else { return }
+        externalAppFailure = nil
+        let plan = app.launchPlan
+        guard let firstURL = plan.firstURL else {
+            showExternalAppFailure(app)
             return
         }
+        openingExternalApp = app
+        attemptExternalAppOpen(app, url: firstURL, remainingURLs: Array(plan.urls.dropFirst()))
+    }
+
+    private func attemptExternalAppOpen(
+        _ app: BuiltinExternalApp,
+        url: URL,
+        remainingURLs: [URL]
+    ) {
         UIApplication.shared.open(url, options: [:]) { opened in
-            if !opened {
-                tryOpenScheme(Array(candidates.dropFirst()))
+            let decision = ExternalAppLaunchPolicy.decision(
+                opened: opened,
+                remainingURLs: remainingURLs
+            )
+            // UIKit 不保证完成回调在主线程；状态变更与后续尝试统一回到主线程。
+            DispatchQueue.main.async {
+                switch decision {
+                case .opened:
+                    if openingExternalApp == app {
+                        openingExternalApp = nil
+                    }
+                case .tryNext(let nextURL):
+                    attemptExternalAppOpen(
+                        app,
+                        url: nextURL,
+                        remainingURLs: Array(remainingURLs.dropFirst())
+                    )
+                case .failed:
+                    showExternalAppFailure(app)
+                }
             }
         }
+    }
+
+    private func showExternalAppFailure(_ app: BuiltinExternalApp) {
+        openingExternalApp = nil
+        externalAppFailure = app
+    }
+
+    private func openAppStore(for app: BuiltinExternalApp) {
+        guard let url = app.appStoreURL else { return }
+        UIApplication.shared.open(url)
     }
 
     private func open(_ item: QuickLink) {
@@ -488,11 +591,85 @@ private struct QuickLinkCardBackground: View {
     }
 }
 
+/// 外部 App 打开失败提示：常驻在入口网格下方，给出安装/手动打开指引与 App Store 兜底入口。
+private struct QuickLinkExternalAppFailureBanner: View {
+    let app: BuiltinExternalApp
+    let onOpenAppStore: () -> Void
+    let onDismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.app(15, weight: .semibold))
+                .foregroundStyle(AppTheme.warning)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(ExternalAppLaunchPolicy.failureTitle(for: app))
+                    .font(.app(13, weight: .semibold))
+                    .foregroundStyle(AppTheme.textPrimary)
+                Text(ExternalAppLaunchPolicy.failureHint(for: app))
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 16) {
+                    if app.appStoreURL != nil {
+                        Button("前往 App Store", action: onOpenAppStore)
+                            .font(.app(12, weight: .semibold))
+                            .foregroundStyle(AppTheme.accent)
+                            .buttonStyle(.borderless)
+                    }
+                    Button("关闭", action: onDismiss)
+                        .font(.app(12, weight: .semibold))
+                        .foregroundStyle(AppTheme.textSecondary)
+                        .buttonStyle(.borderless)
+                }
+                .padding(.top, 2)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(
+            RoundedRectangle(cornerRadius: DesignTokens.Radius.card)
+                .fill(AppTheme.warning.opacity(0.12))
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: DesignTokens.Radius.card)
+                .stroke(AppTheme.warning.opacity(0.35), lineWidth: 1)
+        }
+    }
+}
+
+/// 拖拽触觉：起拖、跨过其他入口、落点。UIKit 生成器可在当前 iOS 17 目标上直接使用。
+@MainActor
+private enum QuickLinkDragFeedback {
+    static func start() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+    }
+
+    static func reorder() {
+        UIImpactFeedbackGenerator(style: .light).impactOccurred(intensity: 0.7)
+    }
+
+    static func drop() {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred(intensity: 0.9)
+    }
+}
+
 private struct QuickLinkDropDelegate: DropDelegate {
     let target: QuickLink
     let source: () -> QuickLink?
     let move: (QuickLink, QuickLink) -> Void
     let finish: () -> Void
+
+    /// 只接受本页正在拖动的入口；其他来源的文本拖入不处理。
+    func validateDrop(info: DropInfo) -> Bool {
+        source() != nil
+    }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: .move)
+    }
 
     func dropEntered(info: DropInfo) {
         guard let source = source(), source != target else { return }

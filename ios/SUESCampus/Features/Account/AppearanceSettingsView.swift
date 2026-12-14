@@ -225,7 +225,8 @@ struct AppearanceSettingsView: View {
     }
 
     private var glassCard: some View {
-        AppearanceCard(title: "组件玻璃") {
+        let usesImageBackground = appearance.settings.backgroundMode == .IMAGE
+        return AppearanceCard(title: "组件玻璃") {
             labeledSlider(
                 "透明度",
                 value: appearance.binding(for: \.widgetOpacity),
@@ -234,7 +235,13 @@ struct AppearanceSettingsView: View {
                 multiplier: 100,
                 suffix: "%"
             )
-            Text("数值越低组件越通透，最低可设置为 50%。")
+            .disabled(usesImageBackground)
+            .opacity(usesImageBackground ? DesignTokens.Opacity.stateDisabled : 1)
+            Text(
+                usesImageBackground
+                    ? "自定义图片模式下组件保持不透明，以确保任意照片上的文字可读；切回主题背景后可继续调节。"
+                    : "数值越低组件越通透，最低可设置为 50%。"
+            )
                 .font(.caption2)
                 .foregroundStyle(AppTheme.textTertiary)
 

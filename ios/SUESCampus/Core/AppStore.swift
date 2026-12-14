@@ -44,6 +44,18 @@ final class AppStore: ObservableObject {
     private var perfectSession: PerfectCampusSession?
     private var pendingCampusLogin: PendingCampusLogin?
     private var deviceId: String
+    /// 每个域的会话代次：退出/清空时递增，在途响应即使返回也不能再写入状态。
+    private var learningEpoch = 0
+    private var ujingEpoch = 0
+    private var campusEpoch = 0
+    /// 同一域内最新一次请求的令牌：后发请求覆盖前一次，旧请求不得复位 busy。
+    private var learningRequestToken = 0
+    private var ujingRequestToken = 0
+    private var campusRequestToken = 0
+    private var learningRefreshTask: Task<Void, Never>?
+    private var learningSyncTask: Task<[LearningTask], Error>?
+    private var ujingRefreshTask: Task<Void, Never>?
+    private var campusRefreshTask: Task<Void, Never>?
     private static let deviceIdKey = "ios-device-id"
     private static let learningNameKey = "ios-learning-display-name"
     private static let ujingPhoneKey = "ios-ujing-phone-masked"
@@ -251,10 +263,12 @@ final class AppStore: ObservableObject {
             AcademicHistoryStore.save(academicHistory)
         }
         isDemoData = false
-        persistSnapshot()
-        statusMessage = result.diagnostics.isEmpty
+        let saved = persistSnapshot()
+        let updatedMessage = result.diagnostics.isEmpty
             ? "教务信息已更新"
             : "教务信息已更新 · \(result.diagnostics)"
+        // 保存失败时不能报“已更新”成功态；内存里仍展示本次已解析的数据。
+        statusMessage = saved ? updatedMessage : "教务信息已更新，但本机保存失败，请重试"
         if !result.diagnostics.isEmpty {
             NSLog("[Academic] %@", result.diagnostics)
         }
@@ -264,50 +278,155 @@ final class AppStore: ObservableObject {
     }
 
     func syncLearning(cookieHeader: String) async throws -> [LearningTask] {
-        learningBusy = true
-        defer { learningBusy = false }
-        let tasks = try await chaoxingClient.fetch(cookieHeader: cookieHeader)
-        await refreshLearningDisplayName(cookieHeader: cookieHeader)
-        learningLoggedIn = true
-        learningStatus = "学习通已更新"
-        learningStatusIsError = false
-        learningUpdatedAt = Date()
-        return tasks
+        cancelLearningTasks()
+        let epoch = learningEpoch
+        learningRequestToken += 1
+        let token = learningRequestToken
+        let task = Task { [weak self] () throws -> [LearningTask] in
+            guard let self else { throw ChaoxingError.staleSession }
+            return try await self.performSyncLearning(
+                cookieHeader: cookieHeader,
+                epoch: epoch,
+                token: token
+            )
+        }
+        learningSyncTask = task
+        return try await withTaskCancellationHandler(operation: {
+            try await task.value
+        }, onCancel: {
+            task.cancel()
+        })
     }
 
     func refreshLearning() async {
+        cancelLearningTasks()
+        let epoch = learningEpoch
+        learningRequestToken += 1
+        let token = learningRequestToken
+        let task = Task { [weak self] in
+            guard let self else { return }
+            await self.performRefreshLearning(epoch: epoch, token: token)
+        }
+        learningRefreshTask = task
+        await withTaskCancellationHandler(operation: {
+            await task.value
+        }, onCancel: {
+            task.cancel()
+        })
+    }
+
+    private func cancelLearningTasks() {
+        learningRefreshTask?.cancel()
+        learningRefreshTask = nil
+        learningSyncTask?.cancel()
+        learningSyncTask = nil
+    }
+
+    private func performRefreshLearning(epoch: Int, token: Int) async {
+        guard epoch == learningEpoch, token == learningRequestToken else { return }
         learningBusy = true
-        defer { learningBusy = false }
+        defer {
+            if token == learningRequestToken { learningBusy = false }
+        }
         do {
             let cookies = await ChaoxingClient.cookieHeader()
+            // 每个 await 之后都校验会话与请求令牌，旧响应不得写回。
+            guard epoch == learningEpoch, token == learningRequestToken else { return }
             guard !cookies.isEmpty else { throw ChaoxingError.signedOut }
-            let tasks = try await chaoxingClient.fetch(cookieHeader: cookies)
-            await refreshLearningDisplayName(cookieHeader: cookies)
-            applyLearning(tasks)
+            let result = try await chaoxingClient.fetch(cookieHeader: cookies)
+            guard epoch == learningEpoch, token == learningRequestToken else { return }
+            await refreshLearningDisplayName(cookieHeader: cookies, epoch: epoch)
+            guard epoch == learningEpoch, token == learningRequestToken else { return }
+            applyLearningResult(result)
         } catch {
-            if Self.isUnauthorized(error) {
-                learningLoggedIn = false
-            }
+            guard epoch == learningEpoch, token == learningRequestToken else { return }
+            if Task.isCancelled { return }
+            if Self.isUnauthorized(error) { learningLoggedIn = false }
             learningStatus = error.localizedDescription
             learningStatusIsError = true
         }
     }
 
+    private func performSyncLearning(
+        cookieHeader: String,
+        epoch: Int,
+        token: Int
+    ) async throws -> [LearningTask] {
+        guard epoch == learningEpoch, token == learningRequestToken else {
+            throw ChaoxingError.staleSession
+        }
+        learningBusy = true
+        defer {
+            if token == learningRequestToken { learningBusy = false }
+        }
+        do {
+            let result = try await chaoxingClient.fetch(cookieHeader: cookieHeader)
+            guard epoch == learningEpoch, token == learningRequestToken else {
+                throw ChaoxingError.staleSession
+            }
+            let merged = applyLearningResult(result)
+            await refreshLearningDisplayName(cookieHeader: cookieHeader, epoch: epoch)
+            guard epoch == learningEpoch, token == learningRequestToken else {
+                throw ChaoxingError.staleSession
+            }
+            // 部分范围未知时可信数据已合并，但要让同步页看到失败提示而不是“全量成功”。
+            if result.hasUnknownScopes { throw ChaoxingError.partial }
+            return merged
+        } catch {
+            guard epoch == learningEpoch, token == learningRequestToken else {
+                throw ChaoxingError.staleSession
+            }
+            if Task.isCancelled { throw CancellationError() }
+            if Self.isUnauthorized(error) { learningLoggedIn = false }
+            learningStatus = error.localizedDescription
+            learningStatusIsError = true
+            throw error
+        }
+    }
+
+    /// 只合并本轮可信范围（课程 × 类型），未知/失败范围沿用旧缓存。
+    @discardableResult
+    private func applyLearningResult(_ result: ChaoxingFetchResult) -> [LearningTask] {
+        let existing = isDemoData ? [] : snapshot.learning
+        let merged = result.merged(with: existing)
+        beginRealSessionIfNeeded()
+        snapshot.learning = merged
+        let saved = persistSnapshot()
+        learningLoggedIn = true
+        if result.hasUnknownScopes {
+            learningStatus = "学习通部分数据未能更新，已保留旧缓存"
+            learningStatusIsError = true
+            statusMessage = saved
+                ? "学习通部分更新，部分旧数据已保留"
+                : "学习通部分更新，但本机保存失败，请重试"
+        } else {
+            learningStatus = saved ? "学习通已更新" : "学习通已更新，但本机保存失败，请重试"
+            learningStatusIsError = !saved
+            learningUpdatedAt = Date()
+            statusMessage = learningStatus
+        }
+        Task {
+            await NotificationScheduler.schedule(snapshot: snapshot)
+        }
+        return merged
+    }
+
     func applyLearning(_ tasks: [LearningTask]) {
         beginRealSessionIfNeeded()
         snapshot.learning = tasks
-        persistSnapshot()
+        let saved = persistSnapshot()
         learningLoggedIn = true
-        learningStatus = "学习通已更新"
-        learningStatusIsError = false
+        learningStatus = saved ? "学习通已更新" : "学习通已更新，但本机保存失败，请重试"
+        learningStatusIsError = !saved
         learningUpdatedAt = Date()
-        statusMessage = "学习通已更新"
+        statusMessage = learningStatus
         Task {
             await NotificationScheduler.schedule(snapshot: snapshot)
         }
     }
 
     func logoutLearning() {
+        invalidateLearningRequests()
         snapshot.learning = []
         learningLoggedIn = false
         learningStatus = ""
@@ -316,8 +435,8 @@ final class AppStore: ObservableObject {
         learningDisplayName = ""
         UserDefaults.standard.removeObject(forKey: Self.learningNameKey)
         UserDefaults.standard.set(false, forKey: NotificationScheduler.Key.learning)
-        persistSnapshot()
-        statusMessage = "已退出学习通"
+        let saved = persistSnapshot()
+        statusMessage = saved ? "已退出学习通" : "已退出学习通，但本机数据保存失败"
         Task {
             await ChaoxingClient.clearCookies()
             await NotificationScheduler.schedule(snapshot: snapshot)
@@ -325,33 +444,45 @@ final class AppStore: ObservableObject {
     }
 
     /// 与 Android `ChaoxingClient.fetchDisplayName()` 对齐：失败不影响任务同步。
-    private func refreshLearningDisplayName(cookieHeader: String) async {
+    private func refreshLearningDisplayName(cookieHeader: String, epoch: Int) async {
         guard let name = try? await chaoxingClient.fetchDisplayName(cookieHeader: cookieHeader),
-              !name.isEmpty else { return }
+              !name.isEmpty,
+              epoch == learningEpoch else { return }
         learningDisplayName = name
         UserDefaults.standard.set(name, forKey: Self.learningNameKey)
     }
 
     func sendUjingCode(phone: String) async {
+        let context = beginUjingOperation()
         ujingBusy = true
-        defer { ujingBusy = false }
+        defer {
+            if context.token == ujingRequestToken { ujingBusy = false }
+        }
         do {
             try await ujingClient.sendCode(phone: phone.trimmingCharacters(in: .whitespacesAndNewlines))
+            guard context.epoch == ujingEpoch, context.token == ujingRequestToken else { return }
             ujingStatus = "验证码已发送"
         } catch {
+            guard context.epoch == ujingEpoch, context.token == ujingRequestToken else { return }
             ujingStatus = error.localizedDescription
         }
     }
 
     func loginUjing(phone: String, code: String) async {
+        let context = beginUjingOperation()
         ujingBusy = true
-        defer { ujingBusy = false }
+        defer {
+            if context.token == ujingRequestToken { ujingBusy = false }
+        }
         do {
             let session = try await ujingClient.login(
                 phone: phone.trimmingCharacters(in: .whitespacesAndNewlines),
                 code: code.trimmingCharacters(in: .whitespacesAndNewlines)
             )
+            guard context.epoch == ujingEpoch, context.token == ujingRequestToken else { return }
             guard saveUjingSession(session) else {
+                // 保存失败时清掉钥匙串里的旧会话，避免下次启动“复活”成上一账号。
+                secureStore.remove("ujing.session")
                 ujingSession = nil
                 ujingLoggedIn = false
                 ujingStatus = "登录成功但会话保存失败，请重试"
@@ -364,43 +495,79 @@ final class AppStore: ObservableObject {
             ujingStatus = "U净登录成功"
             await refreshUjing()
         } catch {
+            guard context.epoch == ujingEpoch, context.token == ujingRequestToken else { return }
             ujingStatus = error.localizedDescription
         }
     }
 
     func refreshUjing() async {
+        ujingRefreshTask?.cancel()
+        ujingRefreshTask = nil
+        ujingRequestToken += 1
+        let epoch = ujingEpoch
+        let token = ujingRequestToken
+        let task = Task { [weak self] in
+            guard let self else { return }
+            await self.performRefreshUjing(epoch: epoch, token: token)
+        }
+        ujingRefreshTask = task
+        await withTaskCancellationHandler(operation: {
+            await task.value
+        }, onCancel: {
+            task.cancel()
+        })
+    }
+
+    private func performRefreshUjing(epoch: Int, token: Int) async {
+        guard epoch == ujingEpoch, token == ujingRequestToken else { return }
         guard let session = ujingSession else {
             ujingLoggedIn = false
             ujingStatus = "请先登录 U净"
             return
         }
-        guard !ujingBusy else { return }
         ujingBusy = true
-        defer { ujingBusy = false }
+        defer {
+            if token == ujingRequestToken { ujingBusy = false }
+        }
         do {
             let result = try await ujingClient.fetch(session: session)
+            // await 之后确认会话没有退出、也没有被新的登录/刷新取代。
+            guard epoch == ujingEpoch, token == ujingRequestToken,
+                  ujingSession?.token == session.token,
+                  ujingSession?.savedAt == session.savedAt else { return }
+            let runningState = result.runningState
+            let history = result.history
+            guard runningState != .unknown || history != nil else {
+                ujingStatus = "U净数据未能确认，已保留旧缓存"
+                return
+            }
+            // 演示快照不能混入真实结果：先取出要沿用的旧缓存，再开始真实会话。
+            let cachedRunning = isDemoData ? nil : snapshot.runningLaundry
+            let cachedHistory = isDemoData ? [] : snapshot.laundry
             beginRealSessionIfNeeded()
-            snapshot.runningLaundry = result.running
-            let cutoff = Date().addingTimeInterval(-30 * 86_400)
-            snapshot.laundry = Array(
-                result.history
-                    .filter { $0.createdAt >= cutoff }
-                    .sorted { $0.createdAt > $1.createdAt }
-                    .prefix(60)
-            )
-            persistSnapshot()
-            ujingStatus = "U净已更新"
-            isDemoData = false
+            // 演示快照被清空后，先把旧缓存放回，再由三态合并决定是否替换。
+            snapshot.runningLaundry = cachedRunning
+            snapshot.laundry = cachedHistory
+            let partial = snapshot.mergeUjing(result)
+            let saved = persistSnapshot()
+            if partial {
+                ujingStatus = saved
+                    ? "U净部分数据已更新，未能确认的部分保留旧缓存"
+                    : "U净部分数据已更新，但本机保存失败，请重试"
+            } else {
+                ujingStatus = saved ? "U净已更新" : "U净已更新，但本机保存失败，请重试"
+            }
             await NotificationScheduler.schedule(snapshot: snapshot)
         } catch {
-            if Self.isUnauthorized(error) {
-                ujingLoggedIn = false
-            }
+            guard epoch == ujingEpoch, token == ujingRequestToken else { return }
+            if Task.isCancelled { return }
+            if Self.isUnauthorized(error) { ujingLoggedIn = false }
             ujingStatus = error.localizedDescription
         }
     }
 
     func logoutUjing() {
+        invalidateUjingRequests()
         ujingSession = nil
         ujingLoggedIn = false
         ujingPhoneMasked = ""
@@ -408,38 +575,50 @@ final class AppStore: ObservableObject {
         ujingStatus = "已退出 U净"
         secureStore.remove("ujing.session")
         snapshot.runningLaundry = nil
-        persistSnapshot()
+        if !persistSnapshot() {
+            statusMessage = "已退出 U净，但本机数据保存失败"
+        }
         Task {
             await NotificationScheduler.schedule(snapshot: snapshot)
         }
     }
 
     func sendPerfectCampusCode(phone: String) async {
+        let context = beginCampusOperation()
         campusBusy = true
-        defer { campusBusy = false }
+        defer {
+            if context.token == campusRequestToken { campusBusy = false }
+        }
         do {
             let pending = try await perfectCampusClient.beginLogin(deviceId: deviceId)
+            guard context.epoch == campusEpoch, context.token == campusRequestToken else { return }
             pendingCampusLogin = pending
             try await perfectCampusClient.sendCode(
                 pending: pending,
                 phone: phone.trimmingCharacters(in: .whitespacesAndNewlines)
             )
+            guard context.epoch == campusEpoch, context.token == campusRequestToken else { return }
             campusStatus = "完美校园验证码已发送"
         } catch {
+            guard context.epoch == campusEpoch, context.token == campusRequestToken else { return }
             pendingCampusLogin = nil
             campusStatus = Self.campusMessage(error)
         }
     }
 
     func loginPerfectCampus(phone: String, code: String) async {
+        let context = beginCampusOperation()
         campusBusy = true
-        defer { campusBusy = false }
+        defer {
+            if context.token == campusRequestToken { campusBusy = false }
+        }
         do {
             let pending: PendingCampusLogin
             if let current = pendingCampusLogin {
                 pending = current
             } else {
                 pending = try await perfectCampusClient.beginLogin(deviceId: deviceId)
+                guard context.epoch == campusEpoch, context.token == campusRequestToken else { return }
                 pendingCampusLogin = pending
             }
             let session = try await perfectCampusClient.loginWithSms(
@@ -447,7 +626,9 @@ final class AppStore: ObservableObject {
                 phone: phone.trimmingCharacters(in: .whitespacesAndNewlines),
                 code: code.trimmingCharacters(in: .whitespacesAndNewlines)
             )
+            guard context.epoch == campusEpoch, context.token == campusRequestToken else { return }
             guard savePerfectSession(session) else {
+                secureStore.remove("perfect-campus.session")
                 perfectSession = nil
                 campusLoggedIn = false
                 pendingCampusLogin = nil
@@ -460,24 +641,52 @@ final class AppStore: ObservableObject {
             campusStatus = "完美校园登录成功"
             await refreshCampusCard()
         } catch {
+            guard context.epoch == campusEpoch, context.token == campusRequestToken else { return }
             campusStatus = Self.campusMessage(error)
         }
     }
 
     func refreshCampusCard() async {
+        campusRefreshTask?.cancel()
+        campusRefreshTask = nil
+        campusRequestToken += 1
+        let epoch = campusEpoch
+        let token = campusRequestToken
+        let task = Task { [weak self] in
+            guard let self else { return }
+            await self.performRefreshCampusCard(epoch: epoch, token: token)
+        }
+        campusRefreshTask = task
+        await withTaskCancellationHandler(operation: {
+            await task.value
+        }, onCancel: {
+            task.cancel()
+        })
+    }
+
+    private func performRefreshCampusCard(epoch: Int, token: Int) async {
+        guard epoch == campusEpoch, token == campusRequestToken else { return }
         guard let session = perfectSession else {
             campusLoggedIn = false
             campusStatus = "请先登录完美校园"
             return
         }
         campusBusy = true
-        defer { campusBusy = false }
+        defer {
+            if token == campusRequestToken { campusBusy = false }
+        }
         do {
-            snapshot.card = try await perfectCampusClient.fetchCard(session: session)
-            isDemoData = false
-            persistSnapshot()
-            campusStatus = "校园卡已更新"
+            let card = try await perfectCampusClient.fetchCard(session: session)
+            guard epoch == campusEpoch, token == campusRequestToken,
+                  perfectSession?.sessionId == session.sessionId,
+                  perfectSession?.deviceId == session.deviceId else { return }
+            beginRealSessionIfNeeded()
+            snapshot.card = card
+            let saved = persistSnapshot()
+            campusStatus = saved ? "校园卡已更新" : "校园卡已更新，但本机保存失败，请重试"
         } catch {
+            guard epoch == campusEpoch, token == campusRequestToken else { return }
+            if Task.isCancelled { return }
             if Self.isUnauthorized(error) {
                 perfectSession = nil
                 campusLoggedIn = false
@@ -531,16 +740,23 @@ final class AppStore: ObservableObject {
     }
 
     func logoutPerfectCampus() {
+        invalidateCampusRequests()
         perfectSession = nil
         pendingCampusLogin = nil
         campusLoggedIn = false
         campusStatus = "已退出完美校园"
         secureStore.remove("perfect-campus.session")
         snapshot.card.needsLogin = true
-        persistSnapshot()
+        if !persistSnapshot() {
+            statusMessage = "已退出完美校园，但本机数据保存失败"
+        }
     }
 
     func clearAllData() {
+        // 先让在途请求失效并取消，再清内存与磁盘，旧响应不得在清空后写回。
+        invalidateLearningRequests()
+        invalidateUjingRequests()
+        invalidateCampusRequests()
         snapshot = .empty
         academicHistory = []
         AcademicHistoryStore.clear()
@@ -570,6 +786,8 @@ final class AppStore: ObservableObject {
         QuickLinkStore.shared.clear()
         AppearanceStore.shared.clear()
         NotificationScheduler.cancelAll()
+        NotificationScheduler.clearPreferences()
+        NavigationPreferencesStore.shared.reset()
         WKWebsiteDataStore.default().removeData(
             ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(),
             modifiedSince: .distantPast
@@ -580,6 +798,10 @@ final class AppStore: ObservableObject {
         persistWidgets()
         isDemoData = false
         statusMessage = "本地数据已清空"
+        // 让排期器在已失效的旧排期之后补跑一次空快照，确保清空后没有残留提醒。
+        Task {
+            await NotificationScheduler.schedule(snapshot: .empty)
+        }
     }
 
     func restoreDemo() {
@@ -592,14 +814,35 @@ final class AppStore: ObservableObject {
 
     @discardableResult
     func saveAcademicCredentials(username: String, password: String) -> Bool {
+        let oldUsername = secureStore.string(for: "academic.username")
+        let oldPassword = secureStore.string(for: "academic.password")
         do {
             try secureStore.set(username, for: "academic.username")
             try secureStore.set(password, for: "academic.password")
+            // 两把钥匙串条目无法组成事务：写入后必须读回校验，
+            // 失败时恢复旧值，避免账号与密码错配。
+            guard savedAcademicUsername == username, savedAcademicPassword == password else {
+                throw NSError(
+                    domain: "AppStore.Keychain",
+                    code: 1,
+                    userInfo: [NSLocalizedDescriptionKey: "钥匙串写入校验失败，请重试"]
+                )
+            }
             statusMessage = "教务账号已保存到 Keychain"
             return true
         } catch {
+            restoreCredential(oldUsername, key: "academic.username")
+            restoreCredential(oldPassword, key: "academic.password")
             statusMessage = "账号保存失败：\(error.localizedDescription)"
             return false
+        }
+    }
+
+    private func restoreCredential(_ value: String?, key: String) {
+        if let value {
+            try? secureStore.set(value, for: key)
+        } else {
+            secureStore.remove(key)
         }
     }
 
@@ -615,10 +858,11 @@ final class AppStore: ObservableObject {
         UserDefaults.standard.set(homeWidgets.map(\.rawValue), forKey: widgetsKey)
     }
 
-    private func persistSnapshot() {
+    @discardableResult
+    private func persistSnapshot() -> Bool {
         // 演示数据只在本会话内展示，绝不写盘覆盖真实数据。
-        guard !isDemoData else { return }
-        Self.save(snapshot, key: snapshotKey)
+        guard !isDemoData else { return true }
+        return Self.save(snapshot, key: snapshotKey)
     }
 
     /// 真实数据第一次落地前，把演示快照整体清掉，避免演示的课表/校园卡混进真实缓存。
@@ -626,6 +870,51 @@ final class AppStore: ObservableObject {
         guard isDemoData else { return }
         snapshot = .empty
         isDemoData = false
+    }
+
+    private struct RequestContext {
+        let epoch: Int
+        let token: Int
+    }
+
+    private func beginUjingOperation() -> RequestContext {
+        ujingRefreshTask?.cancel()
+        ujingRefreshTask = nil
+        ujingRequestToken += 1
+        return RequestContext(epoch: ujingEpoch, token: ujingRequestToken)
+    }
+
+    private func beginCampusOperation() -> RequestContext {
+        campusRefreshTask?.cancel()
+        campusRefreshTask = nil
+        campusRequestToken += 1
+        return RequestContext(epoch: campusEpoch, token: campusRequestToken)
+    }
+
+    private func invalidateLearningRequests() {
+        learningEpoch += 1
+        learningRequestToken += 1
+        learningRefreshTask?.cancel()
+        learningRefreshTask = nil
+        learningSyncTask?.cancel()
+        learningSyncTask = nil
+        learningBusy = false
+    }
+
+    private func invalidateUjingRequests() {
+        ujingEpoch += 1
+        ujingRequestToken += 1
+        ujingRefreshTask?.cancel()
+        ujingRefreshTask = nil
+        ujingBusy = false
+    }
+
+    private func invalidateCampusRequests() {
+        campusEpoch += 1
+        campusRequestToken += 1
+        campusRefreshTask?.cancel()
+        campusRefreshTask = nil
+        campusBusy = false
     }
 
     private static func loadUjingSession(secureStore: SecureStore) -> UjingSession? {
@@ -672,10 +961,13 @@ final class AppStore: ObservableObject {
     }
 
     @discardableResult
-    private static func save<T: Encodable>(_ value: T, key: String) -> Bool {
+    private static func save<T: Codable>(_ value: T, key: String) -> Bool {
         guard let data = try? JSONEncoder().encode(value) else { return false }
-        UserDefaults.standard.set(data, forKey: key)
-        return UserDefaults.standard.data(forKey: key) != nil
+        let defaults = UserDefaults.standard
+        defaults.set(data, forKey: key)
+        // UserDefaults.set 没有返回值：读回比对并尝试解码，才能发现写入失败或不完整。
+        guard let readBack = defaults.data(forKey: key), readBack == data else { return false }
+        return (try? JSONDecoder().decode(T.self, from: readBack)) != nil
     }
 }
 

@@ -28,12 +28,30 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: NO
+  SUESCampusTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: SUESCampusTests
+    dependencies:
+      - target: SUESCampus
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.sues.campusassistant.ios.tests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_HOST: "$(BUILT_PRODUCTS_DIR)/SUESCampus.app/SUESCampus"
+        BUNDLE_LOADER: "$(TEST_HOST)"
 schemes:
   SUESCampus:
     build:
       targets:
         SUESCampus: all
+        SUESCampusTests: [test]
     run:
       config: Debug
+    test:
+      config: Debug
+      targets:
+        - SUESCampusTests
     archive:
       config: Release

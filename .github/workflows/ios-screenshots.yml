@@ -91,39 +91,58 @@ jobs:
 
       - name: Capture screenshots
         run: |
+          set -euo pipefail
           mkdir -p ../screenshots
-          set +e
           PAGES="home sidebar schedule grades exams learning quickLinks ujing campusCard toolbox account appearance"
           for MODE in light dark; do
             xcrun simctl ui "$DEVICE_NAME" appearance "$MODE"
             for PAGE in $PAGES; do
               xcrun simctl terminate "$DEVICE_NAME" com.sues.campusassistant.ios >/dev/null 2>&1 || true
-              xcrun simctl launch "$DEVICE_NAME" com.sues.campusassistant.ios \
-                -uiScreenshot -uiScreenshotPage "$PAGE" >>../screenshots/launch.log 2>&1
-              if [ $? -ne 0 ]; then
-                echo "launch failed for $MODE/$PAGE, retrying" >>../screenshots/launch.log
+              LAUNCHED=0
+              for ATTEMPT in 1 2 3; do
+                if xcrun simctl launch "$DEVICE_NAME" com.sues.campusassistant.ios \
+                  -uiScreenshot -uiScreenshotPage "$PAGE" >>../screenshots/launch.log 2>&1; then
+                  LAUNCHED=1
+                  break
+                fi
+                echo "launch failed for $MODE/$PAGE (attempt $ATTEMPT)" >>../screenshots/launch.log
                 sleep 3
-                xcrun simctl launch "$DEVICE_NAME" com.sues.campusassistant.ios \
-                  -uiScreenshot -uiScreenshotPage "$PAGE" >>../screenshots/launch.log 2>&1
+              done
+              if [ "$LAUNCHED" -ne 1 ]; then
+                echo "Could not launch $MODE/$PAGE after 3 attempts; refusing to publish blank screenshots." >&2
+                exit 1
               fi
               sleep 3
               xcrun simctl io "$DEVICE_NAME" screenshot \
                 "../screenshots/${MODE}-${PAGE}.png"
             done
           done
-          set -e
           ls -la ../screenshots
 
       # 自适应验证：大字体（等价 Android fontScale≈1.5）+ 小屏（iPhone SE）。
       # 只截关键几页，确认组件不会因文字变大/屏幕变窄而互相挤压或裁切。
       - name: Capture adaptive screenshots
         run: |
+          set -euo pipefail
           xcrun simctl ui "$DEVICE_NAME" appearance light
           for PAGE in home schedule learning; do
             xcrun simctl terminate "$DEVICE_NAME" com.sues.campusassistant.ios >/dev/null 2>&1 || true
-            xcrun simctl launch "$DEVICE_NAME" com.sues.campusassistant.ios \
-              -uiScreenshot -uiScreenshotPage "$PAGE" \
-              -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL >/dev/null
+            LAUNCHED=0
+            for ATTEMPT in 1 2 3; do
+              if xcrun simctl launch "$DEVICE_NAME" com.sues.campusassistant.ios \
+                -uiScreenshot -uiScreenshotPage "$PAGE" \
+                -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL \
+                >>../screenshots/launch.log 2>&1; then
+                LAUNCHED=1
+                break
+              fi
+              echo "adaptive launch failed for $PAGE (attempt $ATTEMPT)" >>../screenshots/launch.log
+              sleep 3
+            done
+            if [ "$LAUNCHED" -ne 1 ]; then
+              echo "Could not launch adaptive/$PAGE after 3 attempts." >&2
+              exit 1
+            fi
             sleep 3
             xcrun simctl io "$DEVICE_NAME" screenshot \
               "../screenshots/a11y-${PAGE}.png"
@@ -131,6 +150,7 @@ jobs:
 
       - name: Capture small-screen screenshots
         run: |
+          set -euo pipefail
           SE_NAME="iPhone SE (3rd generation)"
           xcrun simctl boot "$SE_NAME" || true
           xcrun simctl bootstatus "$SE_NAME" -b
@@ -140,8 +160,20 @@ jobs:
             --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4
           for PAGE in home schedule quickLinks learning; do
             xcrun simctl terminate "$SE_NAME" com.sues.campusassistant.ios >/dev/null 2>&1 || true
-            xcrun simctl launch "$SE_NAME" com.sues.campusassistant.ios \
-              -uiScreenshot -uiScreenshotPage "$PAGE" >/dev/null
+            LAUNCHED=0
+            for ATTEMPT in 1 2 3; do
+              if xcrun simctl launch "$SE_NAME" com.sues.campusassistant.ios \
+                -uiScreenshot -uiScreenshotPage "$PAGE" >>../screenshots/launch.log 2>&1; then
+                LAUNCHED=1
+                break
+              fi
+              echo "small-screen launch failed for $PAGE (attempt $ATTEMPT)" >>../screenshots/launch.log
+              sleep 3
+            done
+            if [ "$LAUNCHED" -ne 1 ]; then
+              echo "Could not launch small-screen/$PAGE after 3 attempts." >&2
+              exit 1
+            fi
             sleep 3
             xcrun simctl io "$SE_NAME" screenshot \
               "../screenshots/se-${PAGE}.png"

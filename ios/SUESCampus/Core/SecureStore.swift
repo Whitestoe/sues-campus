@@ -14,16 +14,21 @@ struct SecureStore {
         // 先尝试原地更新，不存在再新增：避免“删除成功、新增失败”时把旧凭据弄丢。
         let update: [String: Any] = [kSecValueData as String: data]
         let updateStatus = SecItemUpdate(query as CFDictionary, update as CFDictionary)
-        if updateStatus == errSecSuccess { return }
-        guard updateStatus == errSecItemNotFound else {
-            throw NSError(domain: NSOSStatusErrorDomain, code: Int(updateStatus))
+        if updateStatus != errSecSuccess {
+            guard updateStatus == errSecItemNotFound else {
+                throw NSError(domain: NSOSStatusErrorDomain, code: Int(updateStatus))
+            }
+            var item = query
+            item[kSecValueData as String] = data
+            item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            let addStatus = SecItemAdd(item as CFDictionary, nil)
+            guard addStatus == errSecSuccess else {
+                throw NSError(domain: NSOSStatusErrorDomain, code: Int(addStatus))
+            }
         }
-        var item = query
-        item[kSecValueData as String] = data
-        item[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        let addStatus = SecItemAdd(item as CFDictionary, nil)
-        guard addStatus == errSecSuccess else {
-            throw NSError(domain: NSOSStatusErrorDomain, code: Int(addStatus))
+        // 写入后读回校验，避免钥匙串静默失败被上层当成保存成功。
+        guard string(for: key) == value else {
+            throw NSError(domain: NSOSStatusErrorDomain, code: Int(errSecIO))
         }
     }
 

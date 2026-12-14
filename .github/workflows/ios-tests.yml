@@ -1,0 +1,69 @@
+name: iOS Unit Tests
+
+# 颜色派生、快捷入口和导航偏好都在这里做无截图的确定性回归；
+# 真机/模拟器上的排版与手势仍由 ios-screenshots.yml 截图验证。
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-tests.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "ios/**"
+      - ".github/workflows/ios-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: macos-15
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: ios
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Run unit tests
+        run: |
+          set -o pipefail
+          DEVICE_NAME="iPhone 16"
+          if ! xcrun simctl list devices available | grep -q "$DEVICE_NAME ("; then
+            DEVICE_NAME="iPhone 15"
+          fi
+          if ! xcrun simctl list devices available | grep -q "$DEVICE_NAME ("; then
+            echo "No suitable iPhone simulator runtime is installed." >&2
+            exit 1
+          fi
+          xcodebuild \
+            -project SUESCampus.xcodeproj \
+            -scheme SUESCampus \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,name=$DEVICE_NAME" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            test 2>&1 | tee test.log
+
+      - name: Upload test log
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ios-test-log
+          path: ios/test.log
+          if-no-files-found: ignore

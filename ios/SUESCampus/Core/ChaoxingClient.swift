@@ -14,15 +14,56 @@ struct ChaoxingCourse {
     }
 }
 
-enum ChaoxingError: LocalizedError {
+enum ChaoxingError: LocalizedError, Equatable {
     case signedOut
     case invalidData
+    case partial
+    case staleSession
 
     var errorDescription: String? {
         switch self {
         case .signedOut: "学习通登录已失效，请重新登录"
         case .invalidData: "学习通返回的数据无法识别"
+        case .partial: "学习通部分数据未能更新，已保留原有缓存"
+        case .staleSession: "学习通登录状态已变化，请重新同步"
         }
+    }
+}
+
+/// 一次抓取的结构化结果：只有 `trustedScopes` 内的结果才允许替换旧缓存。
+struct ChaoxingFetchResult {
+    struct Scope: Hashable {
+        let course: String
+        let kind: LearningKind
+    }
+
+    /// 可信范围内的任务；空数组代表服务端明确返回“没有事项”，而不是解析失败。
+    var tasks: [LearningTask]
+    var trustedScopes: Set<Scope>
+    /// 本次实际请求过的课程名（受前 20 门上限约束）。
+    var attemptedCourses: Set<String>
+    /// 课程列表是否已完整取回；为真时才可清理已不在列表里的旧课程任务。
+    var isCourseListComplete: Bool
+    /// 是否有范围无法确认（成功但解析为空、或子请求失败）。
+    var hasUnknownScopes: Bool
+
+    /// 只替换可信范围，未知/失败范围沿用旧任务；避免把“无法确认”当成“没有”。
+    func merged(with existing: [LearningTask]) -> [LearningTask] {
+        var result = existing.filter { task in
+            if isCourseListComplete, !attemptedCourses.contains(task.course) { return false }
+            return !trustedScopes.contains(Scope(course: task.course, kind: task.kind))
+        }
+        result += tasks
+        var seen = Set<String>()
+        return result
+            .filter {
+                seen.insert("\($0.kind.rawValue)|\($0.title)|\($0.course)|\($0.dueAt?.timeIntervalSince1970 ?? 0)")
+                    .inserted
+            }
+            .sorted {
+                if $0.active != $1.active { return $0.active }
+                return ($0.dueAt ?? .distantFuture) < ($1.dueAt ?? .distantFuture)
+            }
     }
 }
 
@@ -65,49 +106,58 @@ struct ChaoxingClient {
         }
     }
 
-    func fetch(cookieHeader: String) async throws -> [LearningTask] {
+    func fetch(cookieHeader: String) async throws -> ChaoxingFetchResult {
         guard !cookieHeader.isEmpty else { throw ChaoxingError.signedOut }
         let courses = try await fetchCourses(cookieHeader: cookieHeader)
+        let requested = Array(courses.prefix(20))
         var tasks: [LearningTask] = []
-        var attempts = 0
-        var failures = 0
-        for course in courses.prefix(20) {
-            attempts += 1
-            do {
-                let items = try await fetchHomework(course, cookieHeader: cookieHeader)
+        var trustedScopes = Set<ChaoxingFetchResult.Scope>()
+        var unknownCount = 0
+        for course in requested {
+            func record(_ items: [LearningTask]?, kind: LearningKind) {
+                guard let items else {
+                    unknownCount += 1
+                    return
+                }
+                trustedScopes.insert(ChaoxingFetchResult.Scope(course: course.name, kind: kind))
                 tasks += items
-            } catch {
-                failures += 1
             }
-            attempts += 1
             do {
-                let items = try await fetchExams(course, cookieHeader: cookieHeader)
-                tasks += items
+                record(try await fetchHomework(course, cookieHeader: cookieHeader), kind: .homework)
+            } catch let error as ChaoxingError where error == .signedOut {
+                throw error
             } catch {
-                failures += 1
+                if Task.isCancelled { throw CancellationError() }
+                unknownCount += 1
             }
-            attempts += 1
             do {
-                let items = try await fetchSignIns(course, cookieHeader: cookieHeader)
-                tasks += items
+                record(try await fetchExams(course, cookieHeader: cookieHeader), kind: .exam)
+            } catch let error as ChaoxingError where error == .signedOut {
+                throw error
             } catch {
-                failures += 1
+                if Task.isCancelled { throw CancellationError() }
+                unknownCount += 1
+            }
+            do {
+                record(try await fetchSignIns(course, cookieHeader: cookieHeader), kind: .signIn)
+            } catch let error as ChaoxingError where error == .signedOut {
+                throw error
+            } catch {
+                if Task.isCancelled { throw CancellationError() }
+                unknownCount += 1
             }
         }
-        // 全部子请求都失败时不能返回空数组：否则上层会把它当成“真的没有任务”并清空缓存。
-        if attempts > 0, failures == attempts {
+        // 没有任何可信范围（全部失败，或全部成功但无法解析）时按失败处理。
+        if requested.isEmpty || trustedScopes.isEmpty {
             throw ChaoxingError.invalidData
         }
-        var seen = Set<String>()
-        return tasks
-            .filter {
-                seen.insert("\($0.kind.rawValue)|\($0.title)|\($0.course)|\($0.dueAt?.timeIntervalSince1970 ?? 0)")
-                    .inserted
-            }
-            .sorted {
-                if $0.active != $1.active { return $0.active }
-                return ($0.dueAt ?? .distantFuture) < ($1.dueAt ?? .distantFuture)
-            }
+        return ChaoxingFetchResult(
+            tasks: tasks,
+            trustedScopes: trustedScopes,
+            attemptedCourses: Set(requested.map(\.name)),
+            isCourseListComplete: courses.count <= 20,
+            hasUnknownScopes: unknownCount > 0
+        )
     }
 
     /// 与 Android `ChaoxingClient.fetchDisplayName()`（`data/ChaoxingClient.kt:79-87`）一致：
@@ -178,7 +228,7 @@ struct ChaoxingClient {
     private func fetchHomework(
         _ course: ChaoxingCourse,
         cookieHeader: String
-    ) async throws -> [LearningTask] {
+    ) async throws -> [LearningTask]? {
         let url = "https://mooc1.chaoxing.com/mooc2/work/list" +
             "?courseId=\(course.courseId)&classId=\(course.classId)" +
             "&cpi=\(course.cpi)&ut=s"
@@ -187,13 +237,13 @@ struct ChaoxingClient {
             cookieHeader: cookieHeader,
             referer: course.pageURL
         )
-        return parseList(html: text(data), kind: .homework, course: course.name)
+        return try parseList(html: text(data), kind: .homework, course: course.name)
     }
 
     private func fetchExams(
         _ course: ChaoxingCourse,
         cookieHeader: String
-    ) async throws -> [LearningTask] {
+    ) async throws -> [LearningTask]? {
         let url = "https://mooc1.chaoxing.com/exam-ans/mooc2/exam/exam-list" +
             "?courseid=\(course.courseId)&clazzid=\(course.classId)" +
             "&cpi=\(course.cpi)&ut=s"
@@ -202,13 +252,13 @@ struct ChaoxingClient {
             cookieHeader: cookieHeader,
             referer: course.pageURL
         )
-        return parseList(html: text(data), kind: .exam, course: course.name)
+        return try parseList(html: text(data), kind: .exam, course: course.name)
     }
 
     private func fetchSignIns(
         _ course: ChaoxingCourse,
         cookieHeader: String
-    ) async throws -> [LearningTask] {
+    ) async throws -> [LearningTask]? {
         let timestamp = Int(Date().timeIntervalSince1970 * 1000)
         let url = "https://mobilelearn.chaoxing.com/v2/apis/active/student/activelist" +
             "?fid=0&courseId=\(course.courseId)&classId=\(course.classId)&_=\(timestamp)"
@@ -221,7 +271,8 @@ struct ChaoxingClient {
               int(root["result"]) == 1,
               let body = root["data"] as? [String: Any],
               let items = body["activeList"] as? [[String: Any]] else {
-            return []
+            // 结构不符/result!=1 时无法确认“没有签到”，返回 nil 让上层保留旧缓存。
+            return nil
         }
         let cutoff = Date().addingTimeInterval(-7 * 86_400)
         return items.compactMap { item in
@@ -273,14 +324,19 @@ struct ChaoxingClient {
         return data
     }
 
-    private func parseList(html: String, kind: LearningKind, course: String) -> [LearningTask] {
-        guard !html.isEmpty, !html.contains("passport2.chaoxing.com") else { return [] }
+    /// 返回 nil 表示响应成功但无法确认结果（空页面/结构不符），调用方必须保留旧缓存。
+    private func parseList(html: String, kind: LearningKind, course: String) throws -> [LearningTask]? {
+        if html.contains("passport2.chaoxing.com") { throw ChaoxingError.signedOut }
+        guard !html.isEmpty else { return nil }
         guard let rowRegex = try? NSRegularExpression(
             pattern: #"<li\b([^>]*)>(.*?)</li>"#,
             options: [.caseInsensitive, .dotMatchesLineSeparators]
-        ) else { return [] }
+        ) else { return nil }
         let range = NSRange(html.startIndex..., in: html)
-        return rowRegex.matches(in: html, range: range).compactMap { match -> LearningTask? in
+        let matches = rowRegex.matches(in: html, range: range)
+        // 一行都没有匹配到时，无法区分“真的没有”与页面改版/风控页，按未知处理。
+        guard !matches.isEmpty else { return nil }
+        return matches.compactMap { match -> LearningTask? in
             guard let bodyRange = Range(match.range(at: 2), in: html) else { return nil }
             let rawBody = String(html[bodyRange])
             let body = cleanHTML(rawBody)

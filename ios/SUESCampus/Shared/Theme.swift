@@ -1,6 +1,20 @@
 import SwiftUI
 import UIKit
 
+extension RGBColor {
+    var color: Color {
+        Color(.sRGB, red: red, green: green, blue: blue, opacity: alpha)
+    }
+
+    var uiColor: UIColor {
+        UIColor(red: red, green: green, blue: blue, alpha: alpha)
+    }
+
+    var readableForeground: Color {
+        ColorDerivation.readableForeground(self).color
+    }
+}
+
 extension Font {
     /// Android 的 sp 会跟随系统字体缩放；iOS 固定 pt 不会。
     /// 这里统一走 UIFontMetrics，让所有固定字号也能响应动态字体，
@@ -17,77 +31,6 @@ extension Font {
     static var entryTileFontExtra: CGFloat {
         max(0, scaledValue(56) - 56)
     }
-}
-
-struct RGBColor {
-    var red: Double
-    var green: Double
-    var blue: Double
-    var alpha: Double
-
-    init(red: Double, green: Double, blue: Double, alpha: Double = 1) {
-        self.red = red
-        self.green = green
-        self.blue = blue
-        self.alpha = alpha
-    }
-
-    init?(hex: String) {
-        var text = hex.trimmingCharacters(in: .whitespacesAndNewlines)
-        if text.hasPrefix("#") { text.removeFirst() }
-        guard text.count == 6 || text.count == 8,
-              let value = UInt64(text, radix: 16) else { return nil }
-        alpha = 1
-        if text.count == 6 {
-            red = Double((value >> 16) & 0xFF) / 255
-            green = Double((value >> 8) & 0xFF) / 255
-            blue = Double(value & 0xFF) / 255
-        } else {
-            alpha = Double((value >> 24) & 0xFF) / 255
-            red = Double((value >> 16) & 0xFF) / 255
-            green = Double((value >> 8) & 0xFF) / 255
-            blue = Double(value & 0xFF) / 255
-        }
-    }
-
-    var color: Color {
-        Color(.sRGB, red: red, green: green, blue: blue, opacity: alpha)
-    }
-
-    var uiColor: UIColor {
-        UIColor(red: red, green: green, blue: blue, alpha: alpha)
-    }
-
-    func mixed(with other: RGBColor, amount: Double) -> RGBColor {
-        RGBColor(
-            red: red + (other.red - red) * amount,
-            green: green + (other.green - green) * amount,
-            blue: blue + (other.blue - blue) * amount,
-            alpha: alpha + (other.alpha - alpha) * amount
-        )
-    }
-
-    func contrast(with other: RGBColor) -> Double {
-        let bright = max(luminance, other.luminance)
-        let dark = min(luminance, other.luminance)
-        return (bright + 0.05) / (dark + 0.05)
-    }
-
-    var readableForeground: Color {
-        contrast(with: .black) >= contrast(with: .white) ? .black : .white
-    }
-
-    private var luminance: Double {
-        0.2126 * Self.linear(red) + 0.7152 * Self.linear(green) +
-            0.0722 * Self.linear(blue)
-    }
-
-    private static func linear(_ value: Double) -> Double {
-        value <= 0.04045 ? value / 12.92 : pow((value + 0.055) / 1.055, 2.4)
-    }
-
-    private static let white = RGBColor(red: 1, green: 1, blue: 1)
-    private static let black = RGBColor(red: 0, green: 0, blue: 0)
 }
 
 private func rgb(_ hex: String) -> RGBColor {
@@ -115,12 +58,20 @@ struct AppPalette {
     var widgetOverlay: RGBColor
     var cardBorder: RGBColor
     var widgetBorder: RGBColor
+    /// Raw Android `notice` semantic hue. Defaults to the dark-preset input so
+    /// existing memberwise construction stays source-compatible; every preset
+    /// below passes its exact raw value.
+    var notice: RGBColor = RGBColor(
+        red: 141.0 / 255.0, green: 205.0 / 255.0, blue: 236.0 / 255.0
+    )
+    /// True only for palettes produced by `derived()`.
+    var isDerived = false
 
     var surfaceRaised: RGBColor {
         surfaceTop
     }
 
-    var onAccent: Color { accent.readableForeground }
+    var onAccent: Color { ColorDerivation.onAccent(background: accent).color }
 
     var backgroundGradient: LinearGradient {
         LinearGradient(
@@ -151,27 +102,45 @@ struct AppPalette {
         )
     }
 
-    // v1.4：语义状态色按主题单独校准（对齐 Android SuesColors.themedStatus）：
-    // 先向 accent 混 12% 保留本主题色相，再按 surface 对比度 4.5:1 提亮或加深，
-    // 避免六套深色主题共用同一组绿/黄/红。
-    var themedSuccess: RGBColor { themed(success) }
-    var themedWarning: RGBColor { themed(warning) }
-    var themedDanger: RGBColor { themed(danger) }
+    // v1.5：完整对齐 Android AppearancePalettes.palette() 的最终语义色。
+    // 12 个 static preset 仍是 raw 输入（身份不变），最终值由 derived() 一次算出：
+    // accent 归一化到固定亮度并保证 4.5:1，正文按主题重染色，状态色按 accent
+    // 饱和度重算 S/L，最终 accent 再生成 tinted onAccent。
+    var themedSuccess: RGBColor { derived().success }
+    var themedWarning: RGBColor { derived().warning }
+    var themedDanger: RGBColor { derived().danger }
+    var themedNotice: RGBColor { derived().notice }
 
-    private func themed(_ base: RGBColor) -> RGBColor {
-        contrastAdjusted(base.mixed(with: accent, amount: 0.12), minimum: 4.5)
-    }
-
-    private func contrastAdjusted(_ color: RGBColor, minimum: Double) -> RGBColor {
-        guard color.contrast(with: surface) < minimum else { return color }
-        let target = isLight
-            ? RGBColor(red: 0, green: 0, blue: 0)
-            : RGBColor(red: 1, green: 1, blue: 1)
-        var result = color
-        for step in 1...12 {
-            result = color.mixed(with: target, amount: Double(step) * 0.07)
-            if result.contrast(with: surface) >= minimum { break }
-        }
+    /// Android `AppearancePalettes.palette()` 的最终结果。
+    /// 对已派生的 palette 调用直接返回自身，避免二次 tint。
+    func derived() -> AppPalette {
+        if isDerived { return self }
+        var result = self
+        let themedAccent = ColorDerivation.adaptTone(foreground: accent, background: surface)
+        result.accent = themedAccent
+        result.accentSecondary = ColorDerivation.adaptTone(foreground: accentSecondary, background: surface)
+        result.textPrimary = ColorDerivation.themedText(
+            base: textPrimary, surface: surface, accent: accent, minimum: 4.5, tint: 0.10
+        )
+        result.textSecondary = ColorDerivation.themedText(
+            base: textSecondary, surface: surface, accent: accent, minimum: 4.5, tint: 0.16
+        )
+        result.textTertiary = ColorDerivation.themedText(
+            base: textTertiary, surface: surface, accent: accent, minimum: 4.0, tint: 0.12
+        )
+        result.success = ColorDerivation.themedStatus(
+            base: success, surface: surface, accent: themedAccent, minimum: 4.5, tint: 0.14
+        )
+        result.warning = ColorDerivation.themedStatus(
+            base: warning, surface: surface, accent: themedAccent, minimum: 4.5, tint: 0.06
+        )
+        result.danger = ColorDerivation.themedStatus(
+            base: danger, surface: surface, accent: themedAccent, minimum: 4.5, tint: 0.06
+        )
+        result.notice = ColorDerivation.themedStatus(
+            base: notice, surface: surface, accent: themedAccent, minimum: 4.5, tint: 0.10
+        )
+        result.isDerived = true
         return result
     }
 
@@ -181,6 +150,7 @@ struct AppPalette {
         warning: rgb("F6C879"), danger: rgb("F68B84"), textPrimary: rgb("F1F2F3"), textSecondary: rgb("C6C8D2"),
         textTertiary: rgb("9FA3B7"), outline: rgb("454B68"), divider: rgb("2D3143"), widgetSurface: rgb("161822"),
         widgetOverlay: rgb("7E9BFC"), cardBorder: rgb("454B68"), widgetBorder: rgb("454B68"),
+        notice: rgb("8DCDEC")
     )
 
     static let graphite = AppPalette(
@@ -189,6 +159,7 @@ struct AppPalette {
         warning: rgb("F6C879"), danger: rgb("F68B84"), textPrimary: rgb("F1F2F3"), textSecondary: rgb("C6CAD2"),
         textTertiary: rgb("9FA7B7"), outline: rgb("52555B"), divider: rgb("35373B"), widgetSurface: rgb("1B1C1D"),
         widgetOverlay: rgb("B9BDC3"), cardBorder: rgb("52555B"), widgetBorder: rgb("52555B"),
+        notice: rgb("8DCDEC")
     )
 
     static let warmSand = AppPalette(
@@ -197,6 +168,7 @@ struct AppPalette {
         warning: rgb("F6C879"), danger: rgb("F68B84"), textPrimary: rgb("F3F3F1"), textSecondary: rgb("D2CEC6"),
         textTertiary: rgb("B7AF9F"), outline: rgb("5D5951"), divider: rgb("3C3934"), widgetSurface: rgb("1E1D1A"),
         widgetOverlay: rgb("F4D185"), cardBorder: rgb("5D5951"), widgetBorder: rgb("5D5951"),
+        notice: rgb("8DCDEC")
     )
 
     static let oceanBlue = AppPalette(
@@ -205,6 +177,7 @@ struct AppPalette {
         warning: rgb("F6C879"), danger: rgb("F68B84"), textPrimary: rgb("F1F3F3"), textSecondary: rgb("C6CED2"),
         textTertiary: rgb("9FAFB7"), outline: rgb("445D6A"), divider: rgb("2C3C44"), widgetSurface: rgb("161E22"),
         widgetOverlay: rgb("82D2F7"), cardBorder: rgb("445D6A"), widgetBorder: rgb("445D6A"),
+        notice: rgb("8DCDEC")
     )
 
     static let iris = AppPalette(
@@ -213,6 +186,7 @@ struct AppPalette {
         warning: rgb("F6C879"), danger: rgb("F68B84"), textPrimary: rgb("F2F1F3"), textSecondary: rgb("CCC6D2"),
         textTertiary: rgb("AB9FB7"), outline: rgb("574766"), divider: rgb("382E42"), widgetSurface: rgb("1C1721"),
         widgetOverlay: rgb("AC7EFC"), cardBorder: rgb("574766"), widgetBorder: rgb("574766"),
+        notice: rgb("8DCDEC")
     )
 
     static let clay = AppPalette(
@@ -221,6 +195,7 @@ struct AppPalette {
         warning: rgb("F6C879"), danger: rgb("F68B84"), textPrimary: rgb("F3F2F1"), textSecondary: rgb("D2C9C6"),
         textTertiary: rgb("B7A59F"), outline: rgb("655049"), divider: rgb("41342F"), widgetSurface: rgb("211A18"),
         widgetOverlay: rgb("F3A086"), cardBorder: rgb("655049"), widgetBorder: rgb("655049"),
+        notice: rgb("8DCDEC")
     )
 
     static let deepBlueLight = AppPalette(
@@ -229,6 +204,7 @@ struct AppPalette {
         warning: rgb("B1740B"), danger: rgb("DA1E10"), textPrimary: rgb("2D2F39"), textSecondary: rgb("4E515F"),
         textTertiary: rgb("5E6378"), outline: rgb("A9AEC6"), divider: rgb("D4D7E2"), widgetSurface: rgb("F6F6F9"),
         widgetOverlay: rgb("274ECE"), cardBorder: rgb("B6BACE"), widgetBorder: rgb("A3A8C2"),
+        notice: rgb("1F88BD")
     )
 
     static let graphiteLight = AppPalette(
@@ -237,6 +213,7 @@ struct AppPalette {
         warning: rgb("B1740B"), danger: rgb("DA1E10"), textPrimary: rgb("2D3139"), textSecondary: rgb("4E545F"),
         textTertiary: rgb("5E6778"), outline: rgb("B4B6BB"), divider: rgb("DADBDD"), widgetSurface: rgb("F7F7F8"),
         widgetOverlay: rgb("4F5359"), cardBorder: rgb("BFC1C5"), widgetBorder: rgb("AFB1B6"),
+        notice: rgb("1F8BC1")
     )
 
     static let warmSandLight = AppPalette(
@@ -245,6 +222,7 @@ struct AppPalette {
         warning: rgb("B1740B"), danger: rgb("DA1E10"), textPrimary: rgb("39352D"), textSecondary: rgb("5F5A4E"),
         textTertiary: rgb("6D6555"), outline: rgb("BDB9B3"), divider: rgb("DEDCD9"), widgetSurface: rgb("F8F8F7"),
         widgetOverlay: rgb("7F611F"), cardBorder: rgb("C6C3BE"), widgetBorder: rgb("B8B4AD"),
+        notice: rgb("1F8BC1")
     )
 
     static let oceanBlueLight = AppPalette(
@@ -253,6 +231,7 @@ struct AppPalette {
         warning: rgb("B1740B"), danger: rgb("DA1E10"), textPrimary: rgb("2D3539"), textSecondary: rgb("4E5A5F"),
         textTertiary: rgb("58676F"), outline: rgb("A8BDC7"), divider: rgb("D3DEE3"), widgetSurface: rgb("F6F8F9"),
         widgetOverlay: rgb("216E92"), cardBorder: rgb("B4C6CF"), widgetBorder: rgb("A2B8C3"),
+        notice: rgb("1F8BC1")
     )
 
     static let irisLight = AppPalette(
@@ -261,6 +240,7 @@ struct AppPalette {
         warning: rgb("B1740B"), danger: rgb("DA1E10"), textPrimary: rgb("332D39"), textSecondary: rgb("574E5F"),
         textTertiary: rgb("6E607B"), outline: rgb("B8ABC4"), divider: rgb("DBD5E2"), widgetSurface: rgb("F7F6F9"),
         widgetOverlay: rgb("6427CE"), cardBorder: rgb("C2B7CD"), widgetBorder: rgb("B2A5C0"),
+        notice: rgb("1F88BD")
     )
 
     static let clayLight = AppPalette(
@@ -269,26 +249,42 @@ struct AppPalette {
         warning: rgb("B1740B"), danger: rgb("DA1E10"), textPrimary: rgb("39302D"), textSecondary: rgb("5F524E"),
         textTertiary: rgb("75625C"), outline: rgb("C3B2AC"), divider: rgb("E1D8D6"), widgetSurface: rgb("F9F7F6"),
         widgetOverlay: rgb("A6482B"), cardBorder: rgb("CCBDB8"), widgetBorder: rgb("BFACA6"),
+        notice: rgb("1F8BC1")
     )
+
+    // 最终（等价 Android palette()）色板：懒加载一次并缓存，避免每次
+    // AppTheme.adaptive 求值都重复做 HSL/WCAG 计算。
+    private static let deepBlueDerived = deepBlue.derived()
+    private static let graphiteDerived = graphite.derived()
+    private static let warmSandDerived = warmSand.derived()
+    private static let oceanBlueDerived = oceanBlue.derived()
+    private static let irisDerived = iris.derived()
+    private static let clayDerived = clay.derived()
+    private static let deepBlueLightDerived = deepBlueLight.derived()
+    private static let graphiteLightDerived = graphiteLight.derived()
+    private static let warmSandLightDerived = warmSandLight.derived()
+    private static let oceanBlueLightDerived = oceanBlueLight.derived()
+    private static let irisLightDerived = irisLight.derived()
+    private static let clayLightDerived = clayLight.derived()
 
     static func resolve(_ settings: AppearanceSettings, mode: ThemeMode = .dark) -> AppPalette {
         if mode == .light {
             switch settings.themePreset {
-            case .graphite: return .graphiteLight
-            case .warmSand: return .warmSandLight
-            case .deepBlue: return .deepBlueLight
-            case .oceanBlue: return .oceanBlueLight
-            case .iris: return .irisLight
-            case .clay: return .clayLight
+            case .graphite: return .graphiteLightDerived
+            case .warmSand: return .warmSandLightDerived
+            case .deepBlue: return .deepBlueLightDerived
+            case .oceanBlue: return .oceanBlueLightDerived
+            case .iris: return .irisLightDerived
+            case .clay: return .clayLightDerived
             }
         }
         switch settings.themePreset {
-        case .graphite: return .graphite
-        case .warmSand: return .warmSand
-        case .deepBlue: return .deepBlue
-        case .oceanBlue: return .oceanBlue
-        case .iris: return .iris
-        case .clay: return .clay
+        case .graphite: return .graphiteDerived
+        case .warmSand: return .warmSandDerived
+        case .deepBlue: return .deepBlueDerived
+        case .oceanBlue: return .oceanBlueDerived
+        case .iris: return .irisDerived
+        case .clay: return .clayDerived
         }
     }
 }
@@ -361,9 +357,8 @@ enum AppTheme {
         }
     }
     static var gold: Color {
-        // v1.3：浅色下 accentSecondary 近白（#EBEFF4 级），用作文字 / 徽标 /
-        // 状态标记时在浅底与浅卡上完全不可读。浅色改用 accent（六套均 >=5.3:1，
-        // 且仍带各自主题色相），深色保持 accentSecondary 原值，零漂移。
+        // 浅色用派生后的 accent（不再近白，均 >=4.5:1），深色用派生后的
+        // accentSecondary（主题校准后的浅金色，而不是近白的 raw 值）。
         let settings = AppearanceStore.shared.settings
         let light = AppPalette.resolve(settings, mode: .light)
         let dark = AppPalette.resolve(settings, mode: .dark)
@@ -376,9 +371,10 @@ enum AppTheme {
             })
         }
     }
-    static var success: Color { adaptive("success", \.themedSuccess) }
-    static var warning: Color { adaptive("warning", \.themedWarning) }
-    static var danger: Color { adaptive("danger", \.themedDanger) }
+    static var success: Color { adaptive("success", \.success) }
+    static var warning: Color { adaptive("warning", \.warning) }
+    static var danger: Color { adaptive("danger", \.danger) }
+    static var notice: Color { adaptive("notice", \.notice) }
     static var textPrimary: Color { adaptive("textPrimary", \.textPrimary) }
     static var textSecondary: Color { adaptive("textSecondary", \.textSecondary) }
     static var textTertiary: Color { adaptive("textTertiary", \.textTertiary) }

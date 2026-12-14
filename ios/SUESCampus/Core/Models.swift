@@ -104,7 +104,8 @@ struct CourseEntry: Identifiable, Codable, Hashable {
 
     func occurs(inWeek week: Int) -> Bool {
         let normalized = weeks.replacingOccurrences(of: " ", with: "")
-        guard !normalized.isEmpty, week > 0 else { return normalized.isEmpty }
+        // 空周次无法确认上课周，不能当成“每周都上”；周次未知（<=0）同样不匹配。
+        guard !normalized.isEmpty, week > 0 else { return false }
 
         // 单双标记只约束所在分段，不能污染整行。教务原文可能是
         // “1~5(单),6~16周”：前 5 周只上单周，第 6 周起每周都上。
@@ -123,6 +124,19 @@ struct CourseEntry: Identifiable, Codable, Hashable {
             }
             return week >= start && week <= end
         }
+    }
+}
+
+/// 学期周次状态：未配置开始日（未知）、尚未开学、或已进入第 N 周。
+enum SemesterWeekState: Equatable {
+    case unknown
+    case beforeStart
+    case week(Int)
+
+    /// 周次数字；未开学或未知时为 0，调用方据此回退“整学期”或“周次未确定”。
+    var number: Int {
+        if case .week(let week) = self { return week }
+        return 0
     }
 }
 
@@ -275,23 +289,33 @@ struct AppSnapshot: Codable {
         return calendar.date(byAdding: .weekOfYear, value: -(serverCurrentWeek - 1), to: monday) ?? monday
     }
 
-    /// 周次未知时返回 0，由界面展示「周次未确定」而不是错误的第 1 周。
-    var currentWeek: Int {
-        if !hasReliableSemesterStart, let serverCurrentWeek, serverCurrentWeek > 0 {
-            return serverCurrentWeek
-        }
-        guard effectiveSemesterStart > Self.semesterStartFloor else { return 0 }
-        let days = Calendar.current.dateComponents(
+    /// 指定日期相对学期的状态；开学前返回 `.beforeStart`，开始日不可用时返回 `.unknown`。
+    func weekState(on date: Date) -> SemesterWeekState {
+        guard effectiveSemesterStart > Self.semesterStartFloor else { return .unknown }
+        let calendar = Calendar.current
+        let days = calendar.dateComponents(
             [.day],
-            from: Calendar.current.startOfDay(for: effectiveSemesterStart),
-            to: Calendar.current.startOfDay(for: Date())
+            from: calendar.startOfDay(for: effectiveSemesterStart),
+            to: calendar.startOfDay(for: date)
         ).day ?? 0
-        return max(1, days / 7 + 1)
+        // Swift 整数除法向零截断：开学前 -1..-6 天会得到 0，必须先判负。
+        if days < 0 { return .beforeStart }
+        return .week(days / 7 + 1)
+    }
+
+    var semesterWeekState: SemesterWeekState {
+        weekState(on: Date())
+    }
+
+    /// 周次未知/未开学时返回 0，由界面展示「周次未确定」而不是错误的第 1 周。
+    var currentWeek: Int {
+        semesterWeekState.number
     }
 
     static let empty = AppSnapshot(
         semester: "",
-        semesterStart: Date(),
+        // 空快照没有可信开始日，不能用“今天”冒充已同步的学期。
+        semesterStart: .distantPast,
         serverCurrentWeek: nil,
         student: nil,
         courses: [],
@@ -513,14 +537,7 @@ extension AppSnapshot {
     }
 
     func courseWeek(on date: Date) -> Int {
-        guard effectiveSemesterStart > Self.semesterStartFloor else { return 0 }
-        let calendar = Calendar.current
-        let days = calendar.dateComponents(
-            [.day],
-            from: calendar.startOfDay(for: effectiveSemesterStart),
-            to: calendar.startOfDay(for: date)
-        ).day ?? 0
-        return max(0, days / 7 + 1)
+        weekState(on: date).number
     }
 
     static func combine(date: Date, time: String) -> Date? {

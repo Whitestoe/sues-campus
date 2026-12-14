@@ -5,15 +5,20 @@ struct RootView: View {
     @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @StateObject private var navigation = NavigationPreferencesStore.shared
 
     var body: some View {
         GeometryReader { proxy in
             let expanded = proxy.size.width >= GeneratedDesignTokens.Layout.sidebarBreakpoint
-            let sidebarWidth = GeneratedDesignTokens.Layout.sidebarWidth(
+            let baseSidebarWidth = GeneratedDesignTokens.Layout.sidebarWidth(
                 screenWidth: proxy.size.width
             )
-            // Android `SuesDesignTokens.Space.sidebarWidth`：手机端固定 128~152dp 四档，
-            // 360dp 屏宽时 144dp（约屏宽 40%），抽屉与常驻侧栏同宽。
+            let sidebarWidth = scaledSidebarWidth(
+                base: baseSidebarWidth,
+                availableWidth: proxy.size.width
+            )
+            // 默认沿用 Android 四档宽度；辅助功能字号下增宽，抽屉与常驻侧栏同宽。
             let drawerWidth = sidebarWidth
             // 顶栏高度 = 内容 44pt + 上下各 10pt 内边距。
             let drawerTopInset: CGFloat = 64
@@ -80,6 +85,10 @@ struct RootView: View {
             .foregroundStyle(AppTheme.textPrimary)
             .tint(AppTheme.accent)
         }
+        .environmentObject(navigation)
+        .onAppear {
+            ensureVisibleCurrentPage()
+        }
         // iOS 只保留 64 条待发提醒：每次回前台按当前数据重排，
         // 让「最近 56 条」滚动窗口始终覆盖即将到来的课程/考试/作业。
         .onChange(of: scenePhase) { _, phase in
@@ -91,7 +100,31 @@ struct RootView: View {
             // 首页编辑态只在首页有效；离开首页时统一收尾（而不是依赖 HomeView.onDisappear，
             // 宽屏布局切换也会触发 onDisappear，会把编辑态误关）。
             store.homeEditing = false
+            ensureVisibleCurrentPage()
         }
+        .onChange(of: navigation.hiddenPages) { _, _ in
+            ensureVisibleCurrentPage()
+        }
+    }
+
+    /// 默认四档侧栏宽度不变；辅助功能字号按档增宽，同时给小屏留出页面区域。
+    private func scaledSidebarWidth(base: CGFloat, availableWidth: CGFloat) -> CGFloat {
+        let scale: CGFloat
+        switch dynamicTypeSize {
+        case .accessibility1: scale = 1.35
+        case .accessibility2: scale = 1.5
+        case .accessibility3: scale = 1.65
+        case .accessibility4: scale = 1.8
+        case .accessibility5: scale = 1.95
+        default: scale = 1
+        }
+        return min(base * scale, max(base, availableWidth * 0.72))
+    }
+
+    /// 启动恢复、组件跳转或偏好变更落到已隐藏页面时，统一回到固定可见的首页。
+    private func ensureVisibleCurrentPage() {
+        guard !navigation.isVisible(store.page) else { return }
+        store.navigate(.home)
     }
 
     private func topBar(showMenu: Bool) -> some View {
@@ -225,7 +258,9 @@ struct RootView: View {
 
 private struct SidebarView: View {
     @EnvironmentObject private var store: AppStore
+    @EnvironmentObject private var navigation: NavigationPreferencesStore
     @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     /// true 时为手机抽屉：由 RootView 负责裁剪圆角与投影。
     var isDrawer = false
 
@@ -236,10 +271,14 @@ private struct SidebarView: View {
     }
 
     private var middlePages: [AppPage] {
-        AppPage.allCases.filter { $0 != .home && $0 != .toolbox && $0 != .account }
+        navigation.visiblePages.filter {
+            !NavigationPreferencesStore.fixedPages.contains($0)
+        }
     }
 
-    private var bottomPages: [AppPage] { [.toolbox, .account] }
+    private var bottomPages: [AppPage] {
+        navigation.visiblePages.filter { $0 == .toolbox || $0 == .account }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -264,9 +303,8 @@ private struct SidebarView: View {
 
             ScrollView {
                 VStack(spacing: 4) {
-                    // Android SidebarNavigation 顺序：首页 → 主功能 → 分隔线 → 工具箱/账户，
-                    // 分隔线让底部两项和主功能区分开。
-                    if let home = AppPage.allCases.first {
+                    // 首页固定在最前，主功能按导航偏好重排/过滤，工具箱与账户固定在末尾。
+                    if let home = navigation.visiblePages.first(where: { $0 == .home }) {
                         sidebarRow(home)
                     }
                     ForEach(middlePages) { item in
@@ -315,8 +353,9 @@ private struct SidebarView: View {
                 Text(item.title)
                     .font(.app(14,
                         weight: selected ? .semibold : .regular))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.9)
+                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+                    .minimumScaleFactor(dynamicTypeSize.isAccessibilitySize ? 1 : 0.9)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 0)
             }
             .foregroundStyle(selected ? AppTheme.textPrimary : AppTheme.textSecondary)

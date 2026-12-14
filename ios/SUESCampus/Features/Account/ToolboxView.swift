@@ -4,10 +4,12 @@ import UIKit
 struct ToolboxView: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var appearance: AppearanceStore
+    @EnvironmentObject private var navigation: NavigationPreferencesStore
     @Environment(\.scenePhase) private var scenePhase
     @State private var message = ""
     @State private var messageIsError = false
     @State private var showingAppearance = false
+    @State private var showingNavigation = false
     @State private var notificationsAllowed = false
     @State private var knownNotificationPermission: Bool?
     @AppStorage(NotificationScheduler.Key.course) private var courseReminders = false
@@ -33,6 +35,22 @@ struct ToolboxView: View {
                         showingAppearance = true
                     } label: {
                         Text("打开外观设置")
+                            .font(.app(14))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .appProminentButton()
+                    .tint(AppTheme.accent)
+                    .frame(height: 42)
+                }
+
+                SectionCard(title: "导航设置", badge: "侧栏与抽屉") {
+                    Text("调整功能页顺序，或隐藏不常用的页面。首页、工具箱与账户始终保留。")
+                        .font(.caption)
+                        .foregroundStyle(AppTheme.textSecondary)
+                    Button {
+                        showingNavigation = true
+                    } label: {
+                        Text("管理导航页面")
                             .font(.app(14))
                             .frame(maxWidth: .infinity)
                     }
@@ -129,6 +147,12 @@ struct ToolboxView: View {
                 .environmentObject(appearance)
                 .presentationDetents([.medium, .large])
         }
+        .sheet(isPresented: $showingNavigation) {
+            NavigationPreferencesView()
+                .environmentObject(appearance)
+                .environmentObject(navigation)
+                .presentationDetents([.medium, .large])
+        }
         .onChange(of: store.statusMessage) { _, value in
             guard !value.isEmpty else { return }
             message = value
@@ -219,7 +243,7 @@ struct ToolboxView: View {
                 ### 环境
                 - 平台：iOS \(system)
                 - App 版本：\(version)
-                """,
+                """
             ),
         ]
         guard let url = components?.url else {
@@ -233,6 +257,128 @@ struct ToolboxView: View {
     private static func isFailureMessage(_ text: String) -> Bool {
         let markers = ["失败", "不可用", "请先", "异常", "超时", "错误", "无法", "未"]
         return markers.contains { text.contains($0) }
+    }
+}
+
+/// 只管理可隐藏、可排序的主功能；首页、工具箱与账户固定在边界，避免出现无入口的导航。
+private struct NavigationPreferencesView: View {
+    @EnvironmentObject private var navigation: NavigationPreferencesStore
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var optionalPages: [AppPage] {
+        navigation.order.filter { !NavigationPreferencesStore.fixedPages.contains($0) }
+    }
+
+    private var isDefault: Bool {
+        navigation.order == NavigationPreferencesStore.defaultOrder
+            && navigation.hiddenPages.isEmpty
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    SectionCard(title: "显示与排序", badge: "上下移动") {
+                        Text("开关控制是否显示在导航中；首页、工具箱和账户始终保留，避免隐藏后无法返回或进入设置。")
+                            .font(.caption)
+                            .foregroundStyle(AppTheme.textSecondary)
+                        ForEach(optionalPages) { page in
+                            NavigationPreferenceRow(page: page)
+                        }
+                    }
+
+                    Button {
+                        withAnimation(reduceMotion ? nil : .snappy(
+                            duration: DesignTokens.Motion.standard
+                        )) {
+                            navigation.reset()
+                        }
+                    } label: {
+                        Text("恢复默认")
+                            .font(.app(14))
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(.bordered)
+                    .tint(AppTheme.accent)
+                    .disabled(isDefault)
+                }
+                .padding(GeneratedDesignTokens.Space.md)
+            }
+            .appScreen(standalone: true)
+            .navigationTitle("导航设置")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("完成") { dismiss() }
+                }
+            }
+        }
+    }
+}
+
+private struct NavigationPreferenceRow: View {
+    @EnvironmentObject private var navigation: NavigationPreferencesStore
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    let page: AppPage
+
+    private var visibility: Binding<Bool> {
+        Binding(
+            get: { navigation.isVisible(page) },
+            set: { navigation.setVisible($0, for: page) }
+        )
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 8) {
+                Text(page.title)
+                    .font(.app(14, weight: .medium))
+                    .lineLimit(2)
+                Spacer(minLength: 4)
+                Toggle("显示\(page.title)", isOn: visibility)
+                    .labelsHidden()
+                    .tint(AppTheme.accent)
+            }
+            HStack(spacing: 0) {
+                Text(navigation.isVisible(page) ? "显示在导航中" : "已隐藏")
+                    .font(.caption)
+                    .foregroundStyle(AppTheme.textSecondary)
+                Spacer(minLength: 4)
+                Button {
+                    withAnimation(reduceMotion ? nil : .snappy(
+                        duration: DesignTokens.Motion.standard
+                    )) {
+                        navigation.moveUp(page)
+                    }
+                } label: {
+                    Image(systemName: "arrow.up")
+                        .frame(width: GeneratedDesignTokens.Touch.minTarget,
+                               height: GeneratedDesignTokens.Touch.minTarget)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(navigation.canMoveUp(page) ? AppTheme.accent : AppTheme.textTertiary)
+                .disabled(!navigation.canMoveUp(page))
+                .accessibilityLabel("上移\(page.title)")
+
+                Button {
+                    withAnimation(reduceMotion ? nil : .snappy(
+                        duration: DesignTokens.Motion.standard
+                    )) {
+                        navigation.moveDown(page)
+                    }
+                } label: {
+                    Image(systemName: "arrow.down")
+                        .frame(width: GeneratedDesignTokens.Touch.minTarget,
+                               height: GeneratedDesignTokens.Touch.minTarget)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(navigation.canMoveDown(page) ? AppTheme.accent : AppTheme.textTertiary)
+                .disabled(!navigation.canMoveDown(page))
+                .accessibilityLabel("下移\(page.title)")
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

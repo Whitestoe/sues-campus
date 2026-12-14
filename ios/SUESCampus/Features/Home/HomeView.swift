@@ -48,6 +48,7 @@ struct HomeView: View {
                             }
                         }
                     }
+                    .zIndex(draggingWidget.map { row.contains($0) } == true ? 1 : 0)
                 }
 
                 if store.homeEditing {
@@ -67,12 +68,23 @@ struct HomeView: View {
                             delegate: HomeWidgetEndDropDelegate(
                                 source: { draggingWidget },
                                 moveToEnd: { widget in
-                                    store.moveWidgetToEnd(widget)
+                                    guard let last = store.homeWidgets.last,
+                                          last != widget else { return }
+                                    withAnimation(reduceMotion ? nil : .snappy(
+                                        duration: DesignTokens.Motion.standard
+                                    )) {
+                                        store.moveWidgetToEnd(widget)
+                                    }
+                                    impact(.light)
                                 },
                                 finish: {
-                                    draggingWidget = nil
-                                    dropTarget = nil
-                                }
+                                    withAnimation(reduceMotion ? nil : .snappy(
+                                        duration: DesignTokens.Motion.standard
+                                    )) {
+                                        clearDragState()
+                                    }
+                                },
+                                commit: { impact(.medium) }
                             )
                         )
                 }
@@ -159,6 +171,24 @@ struct HomeView: View {
         }
         // 注意：不要在这里重置 homeEditing——宽屏布局切换会销毁并重建本视图，
         // 那会把刚进入的编辑态立刻关掉。离开首页时由 RootView 统一清理。
+        .onChange(of: store.homeEditing) { _, editing in
+            guard !editing else { return }
+            clearDragState()
+        }
+        .onDisappear {
+            clearDragState()
+        }
+    }
+
+    private func clearDragState() {
+        draggingWidget = nil
+        dropTarget = nil
+    }
+
+    private func impact(_ style: UIImpactFeedbackGenerator.FeedbackStyle) {
+        let generator = UIImpactFeedbackGenerator(style: style)
+        generator.prepare()
+        generator.impactOccurred()
     }
 
     /// 按最窄单元格和系统字号计算统一高度，避免窄屏或大字体裁切截止时间。
@@ -209,6 +239,7 @@ struct HomeView: View {
 
     @ViewBuilder
     private func widgetCell(_ widget: HomeWidgetKind, height: CGFloat) -> some View {
+        let isDragging = draggingWidget == widget
         let cell = ZStack(alignment: .topTrailing) {
             WidgetContentView(widget: widget, now: now)
                 .homeWidgetCategory(widget.category)
@@ -253,12 +284,29 @@ struct HomeView: View {
                     .allowsHitTesting(false)
             }
         }
+        .scaleEffect(isDragging && !reduceMotion ? 1.035 : 1)
+        .shadow(
+            color: .black.opacity(isDragging ? (reduceMotion ? 0.16 : 0.24) : 0),
+            radius: isDragging ? 14 : 0,
+            x: 0,
+            y: isDragging ? 8 : 0
+        )
+        .animation(
+            reduceMotion ? nil : .snappy(duration: DesignTokens.Motion.standard),
+            value: isDragging
+        )
+        .zIndex(isDragging ? 1 : 0)
 
         if store.homeEditing {
             cell
                 .onDrag {
-                    draggingWidget = widget
                     dropTarget = nil
+                    impact(.medium)
+                    withAnimation(reduceMotion ? nil : .snappy(
+                        duration: DesignTokens.Motion.standard
+                    )) {
+                        draggingWidget = widget
+                    }
                     return NSItemProvider(object: widget.rawValue as NSString)
                 }
                 .onDrop(
@@ -268,12 +316,24 @@ struct HomeView: View {
                         source: { draggingWidget },
                         setTarget: { dropTarget = $0 },
                         move: { source, target in
-                            store.moveWidget(from: source, to: target)
+                            guard source != target,
+                                  store.homeWidgets.contains(source),
+                                  store.homeWidgets.contains(target) else { return }
+                            withAnimation(reduceMotion ? nil : .snappy(
+                                duration: DesignTokens.Motion.standard
+                            )) {
+                                store.moveWidget(from: source, to: target)
+                            }
+                            impact(.light)
                         },
                         finish: {
-                            draggingWidget = nil
-                            dropTarget = nil
-                        }
+                            withAnimation(reduceMotion ? nil : .snappy(
+                                duration: DesignTokens.Motion.standard
+                            )) {
+                                clearDragState()
+                            }
+                        },
+                        commit: { impact(.medium) }
                     )
                 )
         } else {
@@ -299,6 +359,7 @@ private struct HomeWidgetDropDelegate: DropDelegate {
     let setTarget: (HomeWidgetKind?) -> Void
     let move: (HomeWidgetKind, HomeWidgetKind) -> Void
     let finish: () -> Void
+    let commit: () -> Void
 
     func dropEntered(info: DropInfo) {
         guard let source = source(), source != target else { return }
@@ -309,6 +370,7 @@ private struct HomeWidgetDropDelegate: DropDelegate {
     func performDrop(info: DropInfo) -> Bool {
         setTarget(nil)
         finish()
+        commit()
         return true
     }
 
@@ -324,6 +386,7 @@ private struct HomeWidgetEndDropDelegate: DropDelegate {
     let source: () -> HomeWidgetKind?
     let moveToEnd: (HomeWidgetKind) -> Void
     let finish: () -> Void
+    let commit: () -> Void
 
     func dropEntered(info: DropInfo) {
         guard let source = source() else { return }
@@ -332,6 +395,7 @@ private struct HomeWidgetEndDropDelegate: DropDelegate {
 
     func performDrop(info: DropInfo) -> Bool {
         finish()
+        commit()
         return true
     }
 }
@@ -1041,6 +1105,8 @@ private struct WidgetPickerView: View {
 private struct WidgetPickerCard: View {
     @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.colorScheme) private var colorScheme
+    @ScaledMetric(relativeTo: .body) private var widePreviewHeight: CGFloat = 196
+    @ScaledMetric(relativeTo: .body) private var compactPreviewHeight: CGFloat = 212
     let widget: HomeWidgetKind
     let added: Bool
     let action: () -> Void
@@ -1050,7 +1116,7 @@ private struct WidgetPickerCard: View {
             VStack(alignment: .leading, spacing: 7) {
                 WidgetContentView(widget: widget, now: Date())
                     .homeWidgetCategory(widget.category)
-                    .frame(height: widget.span == .wide ? 196 : 212)
+                    .frame(height: widget.span == .wide ? widePreviewHeight : compactPreviewHeight)
                     .allowsHitTesting(false)
 
                 HStack {

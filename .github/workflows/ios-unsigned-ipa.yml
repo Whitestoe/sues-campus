@@ -35,6 +35,23 @@ jobs:
           VERSION_NAME=$(sed -n 's/^[[:space:]]*MARKETING_VERSION: "\(.*\)"/\1/p' project.yml)
           test "ios-v$VERSION_NAME" = "$GITHUB_REF_NAME"
 
+      - name: Run unit tests before release build
+        run: |
+          DEVICE_NAME="iPhone 16"
+          if ! xcrun simctl list devices available | grep -q "$DEVICE_NAME ("; then
+            DEVICE_NAME="iPhone 15"
+          fi
+          xcodebuild \
+            -project SUESCampus.xcodeproj \
+            -scheme SUESCampus \
+            -configuration Debug \
+            -destination "platform=iOS Simulator,name=$DEVICE_NAME" \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            test
+
       - name: Build unsigned app
         run: |
           xcodebuild \

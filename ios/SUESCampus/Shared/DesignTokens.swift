@@ -81,8 +81,12 @@ enum DesignTokens {
         static let widgetMin = 0.5
         static let widgetMax = 1.0
         static let widgetDefault = 0.92
-        static let imageModeFloor = widgetMin
-        static let imageModeFloorLight = widgetMin
+        // 图片模式的背景像素不可控：半透明卡面叠在任意亮/暗照片上时，
+        // 即使调色板对纯色 surface 达到 4.5:1，最终文字对比度也无法静态保证。
+        // 图片模式下卡面保持不透明，自定义图片仍可见于页面留白与组件间隙。
+        // 这是有意比 Android 的 0.5 下限更严格的可访问性取舍。
+        static let imageModeFloor = 1.0
+        static let imageModeFloorLight = 1.0
         static let sectionCardDefault = 1.0
         static let hairline = 0.12
         // v1.3：浅色描边改为不透明最终色，不再用 0.14 alpha 冲淡。

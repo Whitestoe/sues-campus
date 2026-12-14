@@ -435,10 +435,9 @@ struct PerfectCampusClient {
         return object
     }
 
-    /// 解析失败时把响应前 160 字符写进系统日志（不展示在界面），便于定位是否被拦截。
+    /// 解析失败只记录上下文和字节数；响应体可能含账号、token 或账单，禁止写入系统日志。
     private static func logBody(_ data: Data, where context: String) {
-        let text = String(data: data.prefix(400), encoding: .utf8) ?? "<non-utf8 \(data.count)B>"
-        NSLog("[PerfectCampus] %@ parse failed: %@", context, String(text.prefix(160)))
+        NSLog("[PerfectCampus] %@ parse failed: %ld bytes", context, data.count)
     }
 
     private func formEncode(_ value: String) -> String {

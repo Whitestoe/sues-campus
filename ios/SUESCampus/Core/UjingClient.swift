@@ -7,9 +7,35 @@ struct UjingSession: Codable {
     var savedAt: Date
 }
 
+/// 运行中订单的查询结果：只有 `.none` 代表服务端明确返回“没有运行订单”。
+enum UjingRunningState: Equatable {
+    case running(LaundryOrder)
+    case none
+    case unknown
+
+    var order: LaundryOrder? {
+        if case .running(let order) = self { return order }
+        return nil
+    }
+}
+
 struct UjingResult {
-    var running: LaundryOrder?
-    var history: [LaundryRecord]
+    var runningState: UjingRunningState
+    /// nil 表示历史查询失败或只有单边成功，调用方应保留旧历史。
+    var history: [LaundryRecord]?
+
+    /// 兼容旧调用：仅在明确查到运行中订单时返回订单。
+    var running: LaundryOrder? { runningState.order }
+
+    init(runningState: UjingRunningState, history: [LaundryRecord]?) {
+        self.runningState = runningState
+        self.history = history
+    }
+
+    init(running: LaundryOrder?, history: [LaundryRecord]) {
+        self.runningState = running.map { .running($0) } ?? .none
+        self.history = history
+    }
 }
 
 enum UjingClientError: LocalizedError, Equatable {
@@ -23,6 +49,33 @@ enum UjingClientError: LocalizedError, Equatable {
         case .unauthorized: "U净登录状态已失效，请重新登录"
         case .failed(let message): message
         }
+    }
+}
+
+extension AppSnapshot {
+    /// 三态合并：只有明确结果才替换运行中订单/历史；未知或失败的范围保留旧缓存。
+    /// 返回 true 表示有范围未能确认（部分更新），调用方不得提示全量成功。
+    @discardableResult
+    mutating func mergeUjing(_ result: UjingResult, now: Date = Date()) -> Bool {
+        switch result.runningState {
+        case .running(let order):
+            runningLaundry = order
+        case .none:
+            // 只在明确查询成功且没有运行订单时清除。
+            runningLaundry = nil
+        case .unknown:
+            break
+        }
+        if let history = result.history {
+            let cutoff = now.addingTimeInterval(-30 * 86_400)
+            laundry = Array(
+                history
+                    .filter { $0.createdAt >= cutoff }
+                    .sorted { $0.createdAt > $1.createdAt }
+                    .prefix(60)
+            )
+        }
+        return result.runningState == .unknown || result.history == nil
     }
 }
 
@@ -72,31 +125,65 @@ struct UjingClient {
     }
 
     func fetch(session auth: UjingSession) async throws -> UjingResult {
-        async let running = fetchRunning(session: auth)
-        async let orders = fetchHistory(session: auth)
-        async let water = fetchWaterHistory(session: auth)
-        // 运行中的订单失败不应让历史记录一起消失。
-        let runningResult: LaundryOrder?
+        async let runningTask = fetchRunning(session: auth)
+        async let ordersTask = fetchHistory(session: auth)
+        async let waterTask = fetchWaterHistory(session: auth)
+
+        // 运行中订单失败不应让历史记录一起消失；鉴权失效仍然整体失败。
+        var runningState: UjingRunningState = .unknown
         do {
-            runningResult = try await running
+            runningState = try await runningTask
         } catch {
-            runningResult = nil
+            if Self.isUnauthorized(error) { throw error }
+            if Task.isCancelled { throw CancellationError() }
         }
-        let (orderRecords, waterRecords) = try await (orders, water)
-        return UjingResult(
-            running: runningResult,
-            history: orderRecords + waterRecords
-        )
+
+        var orders: [LaundryRecord]?
+        var ordersError: Error?
+        do {
+            orders = try await ordersTask
+        } catch {
+            ordersError = error
+        }
+        var water: [LaundryRecord]?
+        var waterError: Error?
+        do {
+            water = try await waterTask
+        } catch {
+            waterError = error
+        }
+        if let unauthorized = [ordersError, waterError].compactMap({ $0 })
+            .first(where: { Self.isUnauthorized($0) }) {
+            throw unauthorized
+        }
+        if Task.isCancelled { throw CancellationError() }
+
+        // 两类历史必须同时成功才替换缓存，避免只拿到一半记录就覆盖掉另一类。
+        let history: [LaundryRecord]?
+        if let orders, let water {
+            history = orders + water
+        } else {
+            history = nil
+        }
+        // 运行中订单与历史都没有可信结果时按失败处理，避免上层误报“已更新”。
+        if runningState == .unknown, history == nil {
+            throw ordersError ?? waterError ?? UjingClientError.invalidResponse
+        }
+        return UjingResult(runningState: runningState, history: history)
     }
 
-    private func fetchRunning(session auth: UjingSession) async throws -> LaundryOrder? {
+    private static func isUnauthorized(_ error: Error) -> Bool {
+        (error as? UjingClientError) == .unauthorized
+    }
+
+    private func fetchRunning(session auth: UjingSession) async throws -> UjingRunningState {
         let request = try makeRequest(
             path: "/api/v1/orders/running",
             headers: businessHeaders(token: auth.token)
         )
         let root = try await execute(request, fallback: "读取洗衣订单失败")
-        let orderId = runningOrderId(root)
-        guard !orderId.isEmpty else { return nil }
+        let orderId = try runningOrderId(root)
+        guard !orderId.isEmpty else { return .none }
 
         let detail = try makeRequest(
             path: "/api/v1/orders/\(orderId)/detail",
@@ -104,11 +191,13 @@ struct UjingClient {
             headers: businessHeaders(token: auth.token)
         )
         let detailRoot = try await execute(detail, fallback: "读取洗衣订单详情失败")
-        guard let data = dictionary(detailRoot["data"]) else { return nil }
-        let id = string(in: data, key: "orderId")
-        guard !id.isEmpty else { return nil }
+        guard let data = dictionary(detailRoot["data"]),
+              let id = nonEmpty(data["orderId"]) else {
+            // 有订单号但详情不可解析：不能当成“没有运行订单”。
+            throw UjingClientError.invalidResponse
+        }
         let device = dictionary(data["device"])
-        return LaundryOrder(
+        return .running(LaundryOrder(
             orderId: id,
             status: int(in: data, key: "status"),
             remainSeconds: max(0, int(in: data, key: "remainTime")),
@@ -121,7 +210,7 @@ struct UjingClient {
                 string(in: device, key: "deviceTypeName")
             ),
             fetchedAt: Date()
-        )
+        ))
     }
 
     private func fetchHistory(session auth: UjingSession) async throws -> [LaundryRecord] {
@@ -245,12 +334,25 @@ struct UjingClient {
         ]
     }
 
-    private func runningOrderId(_ root: [String: Any]) -> String {
-        let rows = array(dictionary(root["data"])?["items"])
-            ?? array(root["data"])
-            ?? array(root["items"])
-            ?? []
-        return rows.compactMap { nonEmpty($0["orderId"]) }.first ?? ""
+    /// 明确为空数组时返回空字符串；结构无法识别时抛错，不能当作“没有运行订单”。
+    private func runningOrderId(_ root: [String: Any]) throws -> String {
+        let rows: [[String: Any]]
+        if let data = dictionary(root["data"]), let items = array(data["items"]) {
+            rows = items
+        } else if let items = array(root["data"]) {
+            rows = items
+        } else if let items = array(root["items"]) {
+            rows = items
+        } else if root["data"] is NSNull || (dictionary(root["data"])?.isEmpty ?? false) {
+            // 查询成功且 data 明确为空（null / {}）：按没有运行订单处理。
+            rows = []
+        } else {
+            throw UjingClientError.invalidResponse
+        }
+        if rows.isEmpty { return "" }
+        if let id = rows.compactMap({ nonEmpty($0["orderId"]) }).first { return id }
+        // 有记录却没有 orderId，无法确认是否真的没有运行订单。
+        throw UjingClientError.invalidResponse
     }
 
     private func washerKind(_ deviceType: String) -> LaundryKind {
