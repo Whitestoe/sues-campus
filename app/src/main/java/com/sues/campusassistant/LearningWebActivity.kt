@@ -26,14 +26,18 @@ import com.sues.campusassistant.data.ChaoxingClient
 import com.sues.campusassistant.data.ChaoxingCourse
 import com.sues.campusassistant.data.ChaoxingSessionExpiredException
 import com.sues.campusassistant.data.ChaoxingVerificationRequiredException
+import com.sues.campusassistant.data.LearningCommitDecision
 import com.sues.campusassistant.data.LearningStore
+import com.sues.campusassistant.data.LearningStoreStamp
 import com.sues.campusassistant.data.LearningSessionStore
 import com.sues.campusassistant.data.identityKey
 import com.sues.campusassistant.model.LearningSnapshot
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONTokener
@@ -47,6 +51,8 @@ class LearningWebActivity : ComponentActivity() {
     private var syncing = false
     private var awaitingVerification = false
     private lateinit var loginWebViewClient: WebViewClient
+    @Volatile
+    private var destroyed = false
 
     override fun attachBaseContext(newBase: Context) {
         super.attachBaseContext(LanguageSettings.wrap(newBase))
@@ -165,12 +171,16 @@ class LearningWebActivity : ComponentActivity() {
     }
 
     private fun validateAndSync() {
-        if (syncing) return
+        if (syncing || isFinishing || isDestroyed) return
         syncing = true
         progressView.visibility = View.VISIBLE
         webView.visibility = View.VISIBLE
         scope.launch {
             try {
+                // 记录同步开始时的写入代次：期间退出/清空过，保存时必须放弃旧结果。
+                val started = withContext(Dispatchers.IO) {
+                    LearningStore(applicationContext).readState().stamp
+                }
                 val client = ChaoxingClient()
                 statusText.text = L10n.str(R.string.str_0525)
                 val courses = withContext(Dispatchers.IO) {
@@ -180,17 +190,24 @@ class LearningWebActivity : ComponentActivity() {
                 resolveHomeworkUrls(courses) { homeworkUrls ->
                     scope.launch {
                         try {
+                            if (isFinishing || isDestroyed) return@launch
                             val snapshot = withContext(Dispatchers.IO) {
                                 client.fetch(courses, homeworkUrls) { message ->
-                                    runOnUiThread { statusText.text = message }
+                                    runOnUiThread {
+                                        if (!isFinishing && !isDestroyed) statusText.text = message
+                                    }
                                 }
                             }
-                            saveAndFinish(snapshot, courses, homeworkUrls)
+                            saveAndFinish(snapshot, courses, homeworkUrls, started)
+                        } catch (error: CancellationException) {
+                            throw error
                         } catch (error: Exception) {
                             handleSyncError(error)
                         }
                     }
                 }
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
                 handleSyncError(error)
             }
@@ -336,15 +353,44 @@ class LearningWebActivity : ComponentActivity() {
         snapshot: LearningSnapshot,
         courses: List<ChaoxingCourse>,
         homeworkUrls: Map<String, String>,
+        started: LearningStoreStamp,
     ) {
-        withContext(Dispatchers.IO) {
-            LearningStore(this@LearningWebActivity).write(snapshot)
-            LearningSessionStore(this@LearningWebActivity).write(
+        if (isFinishing || isDestroyed) return
+        val store = LearningStore(applicationContext)
+        val outcome = withContext(Dispatchers.IO) {
+            coroutineContext.ensureActive()
+            if (destroyed || isFinishing || isDestroyed) {
+                return@withContext LearningCommitDecision.BLOCKED
+            }
+            val decision = store.commit(
+                snapshot = snapshot,
+                started = started,
+                requireSameRevision = false,
+            ) { !destroyed && !isFinishing && !isDestroyed }
+            if (
+                decision == LearningCommitDecision.OWNER_CHANGED ||
+                decision == LearningCommitDecision.BLOCKED
+            ) {
+                return@withContext decision
+            }
+            // 写会话路由前再确认没有退出/清空，避免旧会话复活。
+            if (store.readState().stamp.ownerEpoch != started.ownerEpoch) {
+                return@withContext LearningCommitDecision.OWNER_CHANGED
+            }
+            LearningSessionStore(applicationContext).write(
                 displayName = snapshot.displayName,
                 courses = courses,
                 homeworkUrls = homeworkUrls,
             )
+            decision
         }
+        if (isFinishing || isDestroyed) return
+        // 同步期间用户已退出学习通/清空本地数据：旧结果作废，直接关闭页面避免停在进度遮罩。
+        if (outcome == LearningCommitDecision.OWNER_CHANGED) {
+            finish()
+            return
+        }
+        if (outcome == LearningCommitDecision.BLOCKED) return
         CookieManager.getInstance().flush()
         Toast.makeText(this@LearningWebActivity, L10n.str(R.string.str_0527), Toast.LENGTH_SHORT).show()
         setResult(RESULT_OK)
@@ -352,6 +398,8 @@ class LearningWebActivity : ComponentActivity() {
     }
 
     private fun handleSyncError(error: Exception) {
+        // Activity 已销毁/正在结束时绝不能再操作 WebView 或弹提示（含返回键触发的完成流程）。
+        if (error is CancellationException || isFinishing || isDestroyed) return
         if (error is ChaoxingSessionExpiredException) {
             syncing = false
             webView.webViewClient = loginWebViewClient
@@ -399,6 +447,7 @@ class LearningWebActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
+        destroyed = true
         uiHandler.removeCallbacksAndMessages(null)
         scope.cancel()
         webView.stopLoading()

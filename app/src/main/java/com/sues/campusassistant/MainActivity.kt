@@ -48,6 +48,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -59,6 +60,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.pager.HorizontalPager
@@ -84,6 +86,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -92,7 +95,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -447,6 +449,55 @@ private fun SuesTheme(mode: ThemeMode, content: @Composable () -> Unit) {
     }
 }
 
+/**
+ * 自适应顶栏，替代固定 64dp 高度的 Material3 单行 TopAppBar：
+ * 大字体下标题/副标题换行时由内容撑开高度，不再被裁切。
+ * 配色、状态栏内边距、导航图标与操作区的排布与原 TopAppBar 保持一致。
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AdaptiveTopBar(
+    navigationIcon: @Composable () -> Unit,
+    title: @Composable () -> Unit,
+    actions: @Composable RowScope.() -> Unit,
+    containerColor: Color,
+    titleContentColor: Color,
+    showNavigationIcon: Boolean,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(containerColor)
+            .windowInsetsPadding(TopAppBarDefaults.windowInsets)
+            .heightIn(min = 64.dp)
+            .padding(start = 4.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        navigationIcon()
+        Box(
+            modifier = Modifier
+                .weight(1f)
+                .padding(
+                    start = if (showNavigationIcon) 0.dp else 12.dp,
+                    end = 4.dp,
+                    top = 4.dp,
+                    bottom = 4.dp,
+                ),
+        ) {
+            CompositionLocalProvider(
+                LocalContentColor provides titleContentColor,
+                LocalTextStyle provides MaterialTheme.typography.titleLarge,
+            ) {
+                title()
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            content = actions,
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CampusApp(
@@ -464,8 +515,10 @@ private fun CampusApp(
     var layoutMode by rememberSaveable { mutableStateOf(false) }
     var academicConfigVisible by remember { mutableStateOf(false) }
     var clearDataConfirmVisible by remember { mutableStateOf(false) }
-    var vpnAccessibilityPromptVisible by remember { mutableStateOf(false) }
-    var pendingVpnMode by remember { mutableStateOf<AcademicSyncMode?>(null) }
+    // 待授权的请求必须跨越旋转/进程重建：用可保存的 String 记录请求（"" = 仅连接 VPN，
+    // null = 没有待确认的请求），避免把尚未确认的 mode 提前写入持久化存储而被服务自动消费。
+    var vpnAccessibilityPromptVisible by rememberSaveable { mutableStateOf(false) }
+    var pendingVpnModeName by rememberSaveable { mutableStateOf<String?>(null) }
     var academicAccessChecking by remember { mutableStateOf(false) }
     var restrictedSettingsGuideVisible by remember { mutableStateOf(false) }
     val page = Page.entries.firstOrNull { it.name == pageName } ?: Page.HOME
@@ -527,10 +580,11 @@ private fun CampusApp(
         navigationVisible = false
     }
     // 任意子页面按返回先回首页；首页再按返回才退出应用。
-    BackHandler(enabled = page != Page.HOME) {
+    // 抽屉打开时只消费“关闭抽屉”，不能同时触发页面导航；未打开时这两个才生效。
+    BackHandler(enabled = !navigationVisible && page != Page.HOME) {
         pageName = Page.HOME.name
     }
-    BackHandler(enabled = page == Page.APPEARANCE) {
+    BackHandler(enabled = !navigationVisible && page == Page.APPEARANCE) {
         pageName = Page.TOOLBOX.name
     }
     LaunchedEffect(layoutMode) {
@@ -574,7 +628,7 @@ private fun CampusApp(
 
     fun requestVpnAutomation(mode: AcademicSyncMode? = null) {
         if (!AccessibilityStatus.isEnabled(context)) {
-            pendingVpnMode = mode
+            pendingVpnModeName = mode?.name.orEmpty()
             vpnAccessibilityPromptVisible = true
             return
         }
@@ -664,9 +718,10 @@ private fun CampusApp(
         modifier = Modifier.weight(1f),
         containerColor = Color.Transparent,
         topBar = {
-            TopAppBar(
+            val showNavigationIcon = !persistentNavigation && !(page == Page.HOME && layoutMode)
+            AdaptiveTopBar(
                 navigationIcon = {
-                    if (!persistentNavigation && !(page == Page.HOME && layoutMode)) {
+                    if (showNavigationIcon) {
                         IconButton(
                             onClick = { navigationVisible = !navigationVisible },
                         ) {
@@ -742,12 +797,11 @@ private fun CampusApp(
                         }
                     }
                 },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = SuesColors.BackgroundTop.copy(
-                        alpha = if (viewModel.appearance.backgroundMode == BackgroundMode.IMAGE) 0.86f else 1f
-                    ),
-                    titleContentColor = SuesColors.PrimaryText,
+                containerColor = SuesColors.BackgroundTop.copy(
+                    alpha = if (viewModel.appearance.backgroundMode == BackgroundMode.IMAGE) 0.86f else 1f
                 ),
+                titleContentColor = SuesColors.PrimaryText,
+                showNavigationIcon = showNavigationIcon,
             )
         },
     ) { padding ->
@@ -974,7 +1028,7 @@ private fun CampusApp(
                 vpnAccessibilityPromptVisible = false
                 ElectricityAutomationStore.writePendingVpnResume(context, false)
                 ElectricityAutomationStore.writePendingVpnMode(context, "")
-                pendingVpnMode = null
+                pendingVpnModeName = null
             },
             title = { Text(stringResource(R.string.str_0157)) },
             text = {
@@ -988,9 +1042,10 @@ private fun CampusApp(
                 TextButton(
                     onClick = {
                         vpnAccessibilityPromptVisible = false
-                        pendingVpnMode?.let {
-                            ElectricityAutomationStore.writePendingVpnMode(context, it.name)
+                        pendingVpnModeName?.let {
+                            ElectricityAutomationStore.writePendingVpnMode(context, it)
                         }
+                        pendingVpnModeName = null
                         ElectricityAutomationStore.writePendingVpnResume(context, true)
                         openAccessibilitySettings(context)
                     }
@@ -1000,9 +1055,10 @@ private fun CampusApp(
                 TextButton(
                     onClick = {
                         vpnAccessibilityPromptVisible = false
-                        pendingVpnMode?.let {
-                            ElectricityAutomationStore.writePendingVpnMode(context, it.name)
+                        pendingVpnModeName?.let {
+                            ElectricityAutomationStore.writePendingVpnMode(context, it)
                         }
+                        pendingVpnModeName = null
                         ElectricityAutomationStore.writePendingVpnResume(context, true)
                         openAppDetails(context)
                     }

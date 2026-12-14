@@ -792,4 +792,13 @@
     <string name="str_0744">Done</string>
     <string name="str_0745">Zoom</string>
     <string name="str_0747">Preparing homework entry %1$d/%2$d · %3$s</string>
+    <string name="timetable_block_more">+%1$d more</string>
+    <string name="widget_open_card">Open card</string>
+    <string name="widget_query_unavailable">Query unavailable</string>
+    <string name="widget_learning_todo_count">To-do %1$d</string>
+    <string name="home_remove_module">Remove module</string>
+    <string name="home_move_up">Move up</string>
+    <string name="home_move_down">Move down</string>
+    <string name="home_move_top">Move to top</string>
+    <string name="home_move_bottom">Move to bottom</string>
 </resources>

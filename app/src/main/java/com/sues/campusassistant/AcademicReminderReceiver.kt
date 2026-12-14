@@ -11,6 +11,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.sues.campusassistant.data.LearningStore
+import com.sues.campusassistant.data.UjingStore
 
 class AcademicReminderReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -65,11 +66,32 @@ class AcademicReminderBootReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
         Thread {
             try {
-                AcademicReminderScheduler.refresh(appContext, AcademicStoreProvider.read(appContext))
-                LearningReminderScheduler.refresh(appContext, LearningStore(appContext).read())
+                runCatching {
+                    AcademicReminderScheduler.refresh(
+                        appContext,
+                        AcademicStoreProvider.read(appContext),
+                    )
+                }
+                runCatching {
+                    LearningReminderScheduler.refresh(appContext, LearningStore(appContext).read())
+                }
+                runCatching { rescheduleLaundryReminder(appContext) }
             } finally {
+                // 任一提醒重排失败（存储损坏、系统服务异常等）都必须释放 goAsync，避免广播泄漏。
                 pendingResult.finish()
             }
         }.start()
+    }
+
+    private fun rescheduleLaundryReminder(context: Context) {
+        if (!LaundryReminderScheduler.isEnabled(context)) return
+        // 持久订单在 UjingStore（AtomicFile + AndroidKeyStore 解密），只能在后台线程读取。
+        val order = UjingStore(context).read()?.order
+        if (order?.running == true) {
+            // 是否过期、是否允许精确闹钟都交给 scheduler 判断，这里只负责重排仍在运行的订单。
+            LaundryReminderScheduler.schedule(context, order)
+        } else {
+            LaundryReminderScheduler.cancel(context)
+        }
     }
 }

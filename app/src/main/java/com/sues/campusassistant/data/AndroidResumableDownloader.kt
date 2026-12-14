@@ -8,7 +8,10 @@ import java.net.URI
 import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.supervisorScope
 import okhttp3.OkHttpClient
 import okhttp3.Request
 
@@ -71,73 +74,89 @@ internal class AndroidResumableDownloader(
             }
             .build()
         val call = http.newCall(request)
-        val cancellationHandle = coroutineContext[Job]?.invokeOnCompletion { cause ->
-            if (cause is CancellationException) call.cancel()
-        }
         try {
-            call.execute().use { response ->
-                val finalHost = response.request.url.host.lowercase()
-                if (!isTrustedRedirect(source, finalHost)) {
-                    throw IOException("更新包被重定向到不受信任的地址")
-                }
-                if (response.code == 416 && resumeAt > 0L) {
-                    throw IOException("服务器拒绝断点续传请求")
-                }
-                if (!response.isSuccessful) {
-                    throw IOException("更新包下载失败：HTTP ${response.code}")
-                }
-                val contentType = response.header("Content-Type")
-                    ?.substringBefore(';')
-                    ?.trim()
-                    ?.lowercase()
-                if (contentType == "text/html" || contentType == "text/plain") {
-                    throw IOException("下载地址返回了网页而不是 APK")
-                }
-                val body = response.body ?: throw IOException("更新包返回空响应")
-                val actualStart = when (response.code) {
-                    206 -> parseContentRangeStart(
-                        response.header("Content-Range"),
-                        resumeAt,
-                        release.assetSize,
-                    )
-                    200 -> 0L
-                    else -> throw IOException("更新包下载返回异常状态：HTTP ${response.code}")
-                }
-                if (actualStart > release.assetSize) {
-                    throw IOException("更新包断点位置无效")
-                }
-                onProgress(((actualStart * 100L) / release.assetSize).toInt())
-                RandomAccessFile(temporary, "rw").use { file ->
-                    if (actualStart == 0L) file.setLength(0L)
-                    file.seek(actualStart)
-                    var received = actualStart
-                    var lastProgress = -1
-                    body.byteStream().use { input ->
-                        val buffer = ByteArray(BUFFER_BYTES)
-                        while (true) {
-                            val count = input.read(buffer)
-                            if (count < 0) break
-                            received += count
-                            if (received > MAX_APK_BYTES || received > release.assetSize) {
-                                throw IOException("更新包超过允许大小")
+            supervisorScope {
+                val transfer = async(Dispatchers.IO) {
+                    call.execute().use { response ->
+                        val finalHost = response.request.url.host.lowercase()
+                        if (!isTrustedRedirect(source, finalHost)) {
+                            throw IOException("更新包被重定向到不受信任的地址")
+                        }
+                        if (response.code == 416 && resumeAt > 0L) {
+                            throw IOException("服务器拒绝断点续传请求")
+                        }
+                        if (!response.isSuccessful) {
+                            throw IOException("更新包下载失败：HTTP ${response.code}")
+                        }
+                        val contentType = response.header("Content-Type")
+                            ?.substringBefore(';')
+                            ?.trim()
+                            ?.lowercase()
+                        if (contentType == "text/html" || contentType == "text/plain") {
+                            throw IOException("下载地址返回了网页而不是 APK")
+                        }
+                        val body = response.body ?: throw IOException("更新包返回空响应")
+                        val actualStart = when (response.code) {
+                            206 -> parseContentRangeStart(
+                                response.header("Content-Range"),
+                                resumeAt,
+                                release.assetSize,
+                            )
+                            200 -> 0L
+                            else -> throw IOException("更新包下载返回异常状态：HTTP ${response.code}")
+                        }
+                        if (actualStart > release.assetSize) {
+                            throw IOException("更新包断点位置无效")
+                        }
+                        onProgress(((actualStart * 100L) / release.assetSize).toInt())
+                        RandomAccessFile(temporary, "rw").use { file ->
+                            if (actualStart == 0L) file.setLength(0L)
+                            file.seek(actualStart)
+                            var received = actualStart
+                            var lastProgress = -1
+                            body.byteStream().use { input ->
+                                val buffer = ByteArray(BUFFER_BYTES)
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    received += count
+                                    if (received > MAX_APK_BYTES || received > release.assetSize) {
+                                        throw IOException("更新包超过允许大小")
+                                    }
+                                    file.write(buffer, 0, count)
+                                    val progress = ((received * 100L) / release.assetSize)
+                                        .coerceIn(0L, 100L)
+                                        .toInt()
+                                    if (progress != lastProgress) {
+                                        lastProgress = progress
+                                        onProgress(progress)
+                                    }
+                                }
                             }
-                            file.write(buffer, 0, count)
-                            val progress = ((received * 100L) / release.assetSize)
-                                .coerceIn(0L, 100L)
-                                .toInt()
-                            if (progress != lastProgress) {
-                                lastProgress = progress
-                                onProgress(progress)
+                            if (received != release.assetSize) {
+                                throw IOException("更新包下载中断，已保留断点")
                             }
                         }
                     }
-                    if (received != release.assetSize) {
-                        throw IOException("更新包下载中断，已保留断点")
+                }
+                try {
+                    // 阻塞读写放在 IO 子协程；取消时 await 立即抛出，随即 cancel OkHttp，
+                    // 不必等阻塞调用返回或 invokeOnCompletion 才关闭连接。
+                    transfer.await()
+                } catch (cancelled: CancellationException) {
+                    call.cancel()
+                    throw cancelled
+                } catch (error: Throwable) {
+                    // call.cancel() 会让阻塞中的 OkHttp 读写抛 SocketException 等底层异常。
+                    // 若父协程已取消，应传播取消而不是把这个清理副产物当成下载失败。
+                    if (!coroutineContext.isActive) {
+                        throw CancellationException("更新下载已取消", error)
                     }
+                    throw error
                 }
             }
         } finally {
-            cancellationHandle?.dispose()
+            if (!coroutineContext.isActive) call.cancel()
         }
     }
 }

@@ -187,6 +187,26 @@ object HomeWidgetSelectors {
 
     fun money(value: BigDecimal): String = value.setScale(2, RoundingMode.HALF_UP).toPlainString()
 
+    /**
+     * 首页消息条的“成功”判定。ViewModel 目前只暴露已本地化的文本，没有成功/提示的类型，
+     * 因此这里按已知的成功文案匹配；这是兜底，根治应在 ViewModel 用枚举/结构化状态下发语义。
+     * 只收录确实表示“操作已成功”的文案，避免把 “failed” / “Not updated yet” 等误判为成功。
+     */
+    private val successMessageMarkers = listOf(
+        "已更新",
+        "Balance updated",
+        "Chaoxing info updated",
+        "parcel notices updated",
+        "Campus card data updated",
+        "Grades updated",
+        "Schedule updated",
+        "Academic info updated",
+        "Exam info updated",
+    )
+
+    fun isSuccessMessage(message: String): Boolean =
+        successMessageMarkers.any { message.contains(it, ignoreCase = true) }
+
     fun lastUpdatedLabel(fetchedAt: Long, nowMillis: Long, res: Resources? = null): String {
         val minutes = ((nowMillis - fetchedAt).coerceAtLeast(0)) / 60_000
         if (res != null) {

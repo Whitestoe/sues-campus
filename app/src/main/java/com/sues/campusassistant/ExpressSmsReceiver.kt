@@ -27,6 +27,10 @@ class ExpressSmsReceiver : BroadcastReceiver() {
                 ?.takeIf { it > 0 }
                 ?: System.currentTimeMillis(),
         ) ?: return
-        ExpressSmsStore(context).merge(listOf(parcel))
+        try {
+            ExpressSmsStore(context).merge(listOf(parcel))
+        } catch (_: Exception) {
+            // 读旧记录失败时 merge 不会覆盖原文件；短信仍在系统收件箱，可稍后重新导入。
+        }
     }
 }

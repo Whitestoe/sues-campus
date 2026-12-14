@@ -6,11 +6,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,6 +28,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import com.sues.campusassistant.R
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
 import com.sues.campusassistant.ui.theme.SurfaceKind
 import com.sues.campusassistant.ui.theme.surfaceSpec
@@ -34,6 +38,17 @@ data class WidgetBadge(
     val text: String,
     val color: Color = Color.Unspecified,
 )
+
+@Composable
+private fun HeaderAccentBar() {
+    Box(
+        modifier = Modifier
+            .width(HomeWidgetTokens.HeaderAccentWidth)
+            .height(HomeWidgetTokens.HeaderAccentHeight)
+            .clip(RoundedCornerShape(2.dp))
+            .background(HomeWidgetTokens.Accent),
+    )
+}
 
 /**
  * 原子组件通用外壳：只负责卡片尺寸、圆角、渐变背景、整卡点击、标题与状态徽标。
@@ -48,8 +63,12 @@ fun AtomicWidgetSurface(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val spec = surfaceSpec(SurfaceKind.WIDGET)
-    // 标题行高度跟随系统字号，避免大字号时标题被固定高度裁掉半行。
-    val fontScale = LocalDensity.current.fontScale.coerceIn(1f, 2f)
+    // 标题行高度跟随真实系统字号（不再封顶到 2 倍），用最小高度而不是固定高度，字体继续放大也不会截断。
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val headerMinHeight = HomeWidgetTokens.HeaderHeight * fontScale
+    // 字号较大时标题与徽标纵向排列，避免徽标把标题挤成省略号。
+    val stackBadgeBelowTitle = fontScale > 1.3f
+    val openCardLabel = stringResource(R.string.widget_open_card)
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -66,7 +85,7 @@ fun AtomicWidgetSurface(
                 color = spec.outlineColor.copy(alpha = spec.outlineAlpha),
                 shape = spec.shape,
             )
-            .then(if (onClick != null) Modifier.clickable(onClickLabel = "打开卡片", onClick = onClick) else Modifier),
+            .then(if (onClick != null) Modifier.clickable(onClickLabel = openCardLabel, onClick = onClick) else Modifier),
     ) {
         Box(
             modifier = Modifier
@@ -88,37 +107,68 @@ fun AtomicWidgetSurface(
                 .fillMaxSize()
                 .padding(HomeWidgetTokens.CardPadding),
         ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(HomeWidgetTokens.HeaderHeight * fontScale),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Box(
+            if (stackBadgeBelowTitle) {
+                Column(
                     modifier = Modifier
-                        .width(HomeWidgetTokens.HeaderAccentWidth)
-                        .height(HomeWidgetTokens.HeaderAccentHeight)
-                        .clip(RoundedCornerShape(2.dp))
-                        .background(HomeWidgetTokens.Accent),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    title,
-                    modifier = Modifier.weight(1f),
-                    color = HomeWidgetTokens.TitleColor,
-                    fontSize = HomeWidgetTokens.TitleSize,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                if (badge != null) {
+                        .fillMaxWidth()
+                        .heightIn(min = headerMinHeight)
+                        .padding(vertical = 2.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        HeaderAccentBar()
+                        Spacer(Modifier.width(6.dp))
+                        Text(
+                            title,
+                            modifier = Modifier.weight(1f),
+                            color = HomeWidgetTokens.TitleColor,
+                            fontSize = HomeWidgetTokens.TitleSize,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    if (badge != null) {
+                        Text(
+                            badge.text,
+                            modifier = Modifier.padding(start = HomeWidgetTokens.HeaderAccentWidth + 6.dp),
+                            color = badge.color.takeIf { it != Color.Unspecified } ?: HomeWidgetTokens.Accent,
+                            fontSize = HomeWidgetTokens.BadgeSize,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = headerMinHeight),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    HeaderAccentBar()
+                    Spacer(Modifier.width(6.dp))
                     Text(
-                        badge.text,
-                        color = badge.color.takeIf { it != Color.Unspecified } ?: HomeWidgetTokens.Accent,
-                        fontSize = HomeWidgetTokens.BadgeSize,
+                        title,
+                        modifier = Modifier.weight(1f),
+                        color = HomeWidgetTokens.TitleColor,
+                        fontSize = HomeWidgetTokens.TitleSize,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    if (badge != null) {
+                        Text(
+                            badge.text,
+                            color = badge.color.takeIf { it != Color.Unspecified } ?: HomeWidgetTokens.Accent,
+                            fontSize = HomeWidgetTokens.BadgeSize,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
             Box(

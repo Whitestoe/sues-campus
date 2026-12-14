@@ -793,4 +793,13 @@
     <string name="str_0744">完成</string>
     <string name="str_0745">缩放</string>
     <string name="str_0747">解析作业入口 %1$d/%2$d · %3$s</string>
+    <string name="timetable_block_more">等 %1$d 条</string>
+    <string name="widget_open_card">打开卡片</string>
+    <string name="widget_query_unavailable">查询入口不可用</string>
+    <string name="widget_learning_todo_count">待办 %1$d</string>
+    <string name="home_remove_module">移除模块</string>
+    <string name="home_move_up">上移</string>
+    <string name="home_move_down">下移</string>
+    <string name="home_move_top">置顶</string>
+    <string name="home_move_bottom">置底</string>
 </resources>

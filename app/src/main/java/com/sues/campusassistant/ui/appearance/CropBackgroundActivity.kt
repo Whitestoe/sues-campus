@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,11 +48,11 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.FileProvider
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import androidx.lifecycle.lifecycleScope
 import com.sues.campusassistant.L10n
 import com.sues.campusassistant.LanguageSettings
 import com.sues.campusassistant.R
 import com.sues.campusassistant.ui.theme.SuesDesignTokens
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -87,6 +88,8 @@ class CropBackgroundActivity : ComponentActivity() {
         val aspectRatioX = intent?.getIntExtra(EXTRA_ASPECT_RATIO_X, 1) ?: 1
         val aspectRatioY = intent?.getIntExtra(EXTRA_ASPECT_RATIO_Y, 1) ?: 1
         val outputName = intent?.getStringExtra(EXTRA_OUTPUT_NAME) ?: "cropped-background.png"
+        val maxOutputEdge = intent?.getIntExtra(EXTRA_MAX_OUTPUT_EDGE, BACKGROUND_CROP_OUTPUT_MAX_EDGE)
+            ?.coerceIn(1, BACKGROUND_CROP_OUTPUT_MAX_EDGE) ?: BACKGROUND_CROP_OUTPUT_MAX_EDGE
         WindowCompat.setDecorFitsSystemWindows(window, false)
         window.statusBarColor = palette.backgroundTop.toArgb()
         window.navigationBarColor = palette.backgroundBottom.toArgb()
@@ -107,38 +110,39 @@ class CropBackgroundActivity : ComponentActivity() {
                     instruction = instruction,
                     aspectRatioX = aspectRatioX,
                     aspectRatioY = aspectRatioY,
+                    maxOutputEdge = maxOutputEdge,
                     onCropped = ::finishWithCroppedImage,
                 )
             }
         }
     }
 
-    private fun finishWithCroppedImage(bitmap: Bitmap) {
+    private suspend fun finishWithCroppedImage(bitmap: Bitmap): Result<Unit> {
         val outputName = intent?.getStringExtra(EXTRA_OUTPUT_NAME) ?: "cropped-background.png"
-        lifecycleScope.launch {
-            val output = withContext(Dispatchers.IO) {
-                runCatching {
-                    val directory = File(cacheDir, "appearance-crop").apply {
-                        check(mkdirs() || isDirectory)
-                    }
-                    File(directory, outputName).apply {
-                        FileOutputStream(this).use { stream ->
-                            check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream))
+        val directory = File(cacheDir, "appearance-crop")
+        val output = File(directory, outputName)
+        val saved = try {
+            withContext(Dispatchers.IO) {
+                try {
+                    check(directory.mkdirs() || directory.isDirectory) { "无法创建图片缓存目录" }
+                    FileOutputStream(output).use { stream ->
+                        check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
+                            "无法保存裁切图片"
                         }
                     }
-                }.getOrNull()
+                    true
+                } catch (_: Throwable) {
+                    output.delete()
+                    false
+                }
             }
-            if (output == null) {
-                Toast.makeText(
-                    this@CropBackgroundActivity,
-                    L10n.str(R.string.str_0740),
-                    Toast.LENGTH_SHORT,
-                ).show()
-                return@launch
-            }
-            bitmap.recycle()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        }
+        if (!saved) return Result.failure(IllegalStateException("无法保存裁切图片"))
+        return try {
             val outputUri = FileProvider.getUriForFile(
-                this@CropBackgroundActivity,
+                this,
                 "$packageName.fileprovider",
                 output,
             )
@@ -147,6 +151,12 @@ class CropBackgroundActivity : ComponentActivity() {
                 Intent().setData(outputUri),
             )
             finish()
+            Result.success(Unit)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Throwable) {
+            output.delete()
+            Result.failure(error)
         }
     }
 
@@ -157,6 +167,7 @@ class CropBackgroundActivity : ComponentActivity() {
         private const val EXTRA_ASPECT_RATIO_X = "aspect_ratio_x"
         private const val EXTRA_ASPECT_RATIO_Y = "aspect_ratio_y"
         private const val EXTRA_OUTPUT_NAME = "output_name"
+        private const val EXTRA_MAX_OUTPUT_EDGE = "max_output_edge"
 
         fun intent(
             context: Context,
@@ -167,6 +178,7 @@ class CropBackgroundActivity : ComponentActivity() {
             aspectRatioX: Int = 1,
             aspectRatioY: Int = 1,
             outputName: String = "cropped-background.png",
+            maxOutputEdge: Int = BACKGROUND_CROP_OUTPUT_MAX_EDGE,
         ): Intent =
             Intent(context, CropBackgroundActivity::class.java)
                 .setData(inputUri)
@@ -176,6 +188,7 @@ class CropBackgroundActivity : ComponentActivity() {
                 .putExtra(EXTRA_ASPECT_RATIO_X, aspectRatioX)
                 .putExtra(EXTRA_ASPECT_RATIO_Y, aspectRatioY)
                 .putExtra(EXTRA_OUTPUT_NAME, outputName)
+                .putExtra(EXTRA_MAX_OUTPUT_EDGE, maxOutputEdge.coerceIn(1, BACKGROUND_CROP_OUTPUT_MAX_EDGE))
     }
 }
 
@@ -187,22 +200,57 @@ private fun CropContent(
     instruction: String,
     aspectRatioX: Int,
     aspectRatioY: Int,
-    onCropped: (Bitmap) -> Unit,
+    maxOutputEdge: Int,
+    onCropped: suspend (Bitmap) -> Result<Unit>,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val cropState = rememberFixedImageCropperState(inputUri)
     var saving by remember { mutableStateOf(false) }
     val aspectRatio = aspectRatioX.toFloat() / aspectRatioY.coerceAtLeast(1)
 
     fun crop() {
-        if (!cropState.isReady) return
+        if (!cropState.isReady || saving) return
         saving = true
-        val bitmap = cropState.crop()
-        if (bitmap == null) {
-            saving = false
-            Toast.makeText(context, L10n.str(R.string.str_0741), Toast.LENGTH_SHORT).show()
-        } else {
-            onCropped(bitmap)
+        scope.launch {
+            var output: Bitmap? = null
+            try {
+                val request = cropState.beginCrop(maxOutputEdge)
+                if (request == null) {
+                    Toast.makeText(context, L10n.str(R.string.str_0741), Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+                var renderFailed = false
+                try {
+                    withContext(Dispatchers.Default) {
+                        output = request.render()
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (_: Throwable) {
+                    renderFailed = true
+                } finally {
+                    cropState.endCrop()
+                }
+                val cropped = output
+                if (renderFailed || cropped == null) {
+                    Toast.makeText(context, L10n.str(R.string.str_0741), Toast.LENGTH_SHORT).show()
+                    return@launch
+                }
+                val result = try {
+                    onCropped(cropped)
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Throwable) {
+                    Result.failure(error)
+                }
+                if (result.isFailure) {
+                    Toast.makeText(context, L10n.str(R.string.str_0740), Toast.LENGTH_SHORT).show()
+                }
+            } finally {
+                output?.let { if (!it.isRecycled) it.recycle() }
+                saving = false
+            }
         }
     }
 
@@ -343,14 +391,20 @@ internal fun copyPickedImage(context: Context, source: Uri, prefix: String): Uri
         else -> "jpg"
     }
     val target = File(directory, "$prefix.$extension")
-    context.contentResolver.openInputStream(source)?.use { input ->
-        target.outputStream().use { output ->
-            input.copyTo(output)
+    try {
+        val input = context.contentResolver.openInputStream(source) ?: error("无法打开所选图片")
+        input.use { sourceStream ->
+            target.outputStream().use { outputStream ->
+                copyImageWithLimit(sourceStream, outputStream)
+            }
         }
-    } ?: error("无法打开所选图片")
-    return FileProvider.getUriForFile(
-        context,
-        "${context.packageName}.fileprovider",
-        target,
-    )
+        return FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            target,
+        )
+    } catch (error: Throwable) {
+        target.delete()
+        throw error
+    }
 }

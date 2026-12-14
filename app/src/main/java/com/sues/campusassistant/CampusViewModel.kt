@@ -20,6 +20,7 @@ import com.sues.campusassistant.data.AccessibilityStatus
 import com.sues.campusassistant.data.AndroidUpdateStorage
 import com.sues.campusassistant.data.CampusException
 import com.sues.campusassistant.data.CampusCardStore
+import com.sues.campusassistant.data.CardRefreshPolicy
 import com.sues.campusassistant.data.ElectricityAutomationStore
 import com.sues.campusassistant.data.ExpressFeatureStore
 import com.sues.campusassistant.data.ExpressSmsImporter
@@ -49,7 +50,9 @@ import com.sues.campusassistant.model.ElectricityReading
 import com.sues.campusassistant.model.ExpressParcel
 import com.sues.campusassistant.model.LaundryOrder
 import com.sues.campusassistant.model.PerfectCampusSession
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.IOException
@@ -79,6 +82,13 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     private var session: PerfectCampusSession? = store.read()
     private var ujingState: UjingState? = ujingStore.read()
     private var pendingLogin: PendingLogin? = null
+    // 完美校园会话代次：退出/清空本地数据时递增，使在途登录/刷新结果失效。
+    private var campusSessionEpoch = 0
+    private var refreshJob: Job? = null
+    private var authJob: Job? = null
+    private var expressJob: Job? = null
+    // 本地数据代次：清空本地数据时递增，阻止旧快递/外观任务在清空后回写 UI 或存储。
+    private var localDataEpoch = 0
 
     var deviceId: String = store.deviceId()
         private set
@@ -255,15 +265,19 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         }
         // 连点刷新或“下拉 + onResume”会并发进入 loadData，旧请求可能覆盖新数据。
         if (busy) return
-        viewModelScope.launch {
-            busy = true
-            message = ""
+        val startedEpoch = campusSessionEpoch
+        val current = session ?: return
+        busy = true
+        message = ""
+        refreshJob = viewModelScope.launch {
             try {
-                loadData()
+                loadData(startedEpoch, current)
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
-                message = friendly(error)
+                if (startedEpoch == campusSessionEpoch) message = friendly(error)
             } finally {
-                busy = false
+                if (startedEpoch == campusSessionEpoch) busy = false
             }
         }
     }
@@ -411,6 +425,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         if (!electricityFeatureEnabled) return false
         if (!accessibilityEnabled) return false
         if (!roomPath.all(String::isNotBlank)) return false
+        if (isElectricityBlockedByParallelTask()) return false
         if (!ElectricityAutomationService.requestElectricityFlow()) return false
         message = L10n.str(R.string.str_0417)
         automationStatus = L10n.str(R.string.str_0418)
@@ -421,12 +436,20 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         if (!electricityFeatureEnabled) return false
         if (!accessibilityEnabled) return false
         if (!roomPath.all(String::isNotBlank)) return false
+        if (isElectricityBlockedByParallelTask()) return false
         if (!ElectricityAutomationService.requestElectricityFlow(
                 ElectricityAutomationAction.RECHARGE
             )
         ) return false
         message = L10n.str(R.string.str_0419)
         automationStatus = L10n.str(R.string.str_0420)
+        return true
+    }
+
+    /** 教务同步或 VPN 自动连接/断开进行中时，拒绝启动电费自动化，避免抢占前台界面。 */
+    private fun isElectricityBlockedByParallelTask(): Boolean {
+        if (!AcademicSyncStatus.running && !ElectricityAutomationService.isVpnBusy()) return false
+        message = L10n.str(R.string.str_0466)
         return true
     }
 
@@ -474,6 +497,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
 
     fun logoutLearning() {
         val context = getApplication<Application>()
+        // clear() 会递增 LearningStore 的 ownerEpoch：正在同步的前台页面/后台 Worker 结果随之作废。
         learningStore.clear()
         learningSessionStore.clear()
         LearningMonitorStore.clear(context)
@@ -605,25 +629,39 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
             expressMessage = L10n.str(R.string.str_0445)
             return
         }
-        viewModelScope.launch {
-            expressBusy = true
-            expressMessage = ""
+        val startedEpoch = localDataEpoch
+        // 启动前同步置位，确保主线程上的 clearAllLocalData 能看见导入在途并拒绝清空。
+        expressBusy = true
+        expressMessage = ""
+        expressJob = viewModelScope.launch {
             try {
-                expressParcels = withContext(Dispatchers.IO) {
+                val parcels = withContext(Dispatchers.IO) {
                     ExpressSmsImporter.importAll(context, expressStore)
                 }
+                // 旧代次结果只允许丢弃，不能发布到 UI。
+                if (startedEpoch != localDataEpoch) return@launch
+                expressParcels = parcels
                 expressMessage = if (expressParcels.isEmpty()) {
                     L10n.str(R.string.str_0446)
                 } else {
                     L10n.str(R.string.str_0664, expressParcels.size)
                 }
+            } catch (error: CancellationException) {
+                throw error
             } catch (_: SecurityException) {
-                expressSmsPermissionGranted = false
-                expressMessage = L10n.str(R.string.str_0447)
+                if (startedEpoch == localDataEpoch) {
+                    expressSmsPermissionGranted = false
+                    expressMessage = L10n.str(R.string.str_0447)
+                }
             } catch (error: Exception) {
-                expressMessage = error.message ?: L10n.str(R.string.str_0448)
+                if (startedEpoch == localDataEpoch) {
+                    expressMessage = error.message ?: L10n.str(R.string.str_0448)
+                }
             } finally {
-                expressBusy = false
+                if (startedEpoch == localDataEpoch) {
+                    expressBusy = false
+                    expressJob = null
+                }
             }
         }
     }
@@ -758,6 +796,13 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun disconnect() {
+        // 先让会话代次递增并取消在途登录/刷新；旧响应回来时代次不匹配，不会再写 cardStore/UI。
+        campusSessionEpoch += 1
+        refreshJob?.cancel()
+        authJob?.cancel()
+        refreshJob = null
+        authJob = null
+        busy = false
         store.clear()
         cardStore.clear()
         session = null
@@ -777,12 +822,14 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
 
     fun importAppearanceImage(uri: Uri) {
         if (appearanceBusy) return
+        val startedEpoch = localDataEpoch
         viewModelScope.launch {
             appearanceBusy = true
             appearanceMessage = ""
             try {
                 // 读流 + BitmapFactory 解码 + 缩放 + 落盘都可能在数百毫秒以上，不能占主线程。
                 val result = withContext(Dispatchers.IO) { backgroundImageProcessor.import(uri) }
+                if (startedEpoch != localDataEpoch) return@launch
                 if (result.isSuccess) {
                     updateAppearance(
                         appearance.copy(
@@ -803,7 +850,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
                     appearanceMessage = result.exceptionOrNull()?.message ?: L10n.str(R.string.str_0455)
                 }
             } finally {
-                appearanceBusy = false
+                if (startedEpoch == localDataEpoch) appearanceBusy = false
             }
         }
     }
@@ -835,11 +882,22 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun clearAllLocalData(): Boolean {
-        if (busy || laundryBusy || AcademicSyncStatus.running) {
+        if (busy || laundryBusy || expressBusy || appearanceBusy || AcademicSyncStatus.running) {
             message = L10n.str(R.string.str_0458)
             return false
         }
         val context = getApplication<Application>()
+        // 先立起代次屏障并取消在途任务，再清存储；旧任务即使在阻塞 IO 中真正落地，
+        // 也无法通过代次校验重新发布 UI 或覆盖刚清空的数据。
+        localDataEpoch += 1
+        campusSessionEpoch += 1
+        refreshJob?.cancel()
+        authJob?.cancel()
+        expressJob?.cancel()
+        refreshJob = null
+        authJob = null
+        expressJob = null
+        busy = false
         store.clear()
         store.clearDeviceId()
         ujingStore.clear()
@@ -932,22 +990,27 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
 
     private fun authenticate(block: () -> PerfectCampusSession) {
         if (busy) return
-        viewModelScope.launch {
-            busy = true
-            message = ""
+        val startedEpoch = campusSessionEpoch
+        busy = true
+        message = ""
+        authJob = viewModelScope.launch {
             try {
                 val value = withContext(Dispatchers.IO) { block() }
+                // 登录期间用户已退出/清空：旧登录响应不得恢复会话。
+                if (startedEpoch != campusSessionEpoch) return@launch
                 store.write(value)
                 session = value
                 pendingLogin = null
                 loggedIn = true
                 cardNeedsLogin = false
                 needsReloginAfterElectricity = false
-                loadData()
+                loadData(startedEpoch, value)
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
-                message = friendly(error)
+                if (startedEpoch == campusSessionEpoch) message = friendly(error)
             } finally {
-                busy = false
+                if (startedEpoch == campusSessionEpoch) busy = false
             }
         }
     }
@@ -1001,15 +1064,36 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private suspend fun loadData() {
-        val current = session ?: return
+    private fun isCampusSessionCurrent(epoch: Int, value: PerfectCampusSession): Boolean =
+        epoch == campusSessionEpoch && session === value
+
+    private suspend fun loadData(startedEpoch: Int, current: PerfectCampusSession) {
         val cardResult = withContext(Dispatchers.IO) {
             runCatching { client.fetchCard(current) }
         }
-        cardResult.onSuccess {
-            card = it
-            runCatching { cardStore.write(it) }
-                cardNeedsLogin = false
+        // 请求期间可能已退出/清空/重新登录：只丢弃旧会话的结果，不写存储也不动状态。
+        if (!isCampusSessionCurrent(startedEpoch, current)) return
+        cardResult.onSuccess { fetched ->
+            val existing = card ?: runCatching { cardStore.read() }.getOrNull()
+            val update = CardRefreshPolicy.onSuccess(
+                fetchedCard = fetched.card,
+                transactionsFailed = fetched.transactionsFailed,
+                existing = existing,
+            )
+            val next = update.card
+            if (next != null) {
+                card = next
+                if (update.persist) runCatching { cardStore.write(next) }
+            } else if (existing != null && card == null) {
+                // 仅内存状态缺失时用已有缓存恢复展示，不重复落盘。
+                card = existing
+            }
+            cardNeedsLogin = false
+            if (update.partialFailure) {
+                // 余额请求成功但明细失败：提示部分失败，已有余额/交易保持不变。
+                message = L10n.str(R.string.str_0463)
+                return
+            }
         }
         cardResult.exceptionOrNull()?.let { error ->
             if (error.isAuthFailure()) {

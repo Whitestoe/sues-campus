@@ -1023,14 +1023,75 @@ internal fun ScheduleScopeSelector(
     }
 }
 
+/**
+ * 课表网格的尺寸计算。单独抽成纯计算对象，便于按系统字号用 JUnit 验证。
+ *
+ * 行高不再写死：覆盖单节卡片最坏情况下的文字行数（2 行课名 + 2 行起止时间 + 1 行地点 + 1 行“等 N 条”），
+ * 并随 fontScale 线性增长。列宽随字号放大，但封顶到 [MaxWidthScale] 倍，避免大屏上过度横向滚动。
+ */
+internal object TimetableMetrics {
+    const val TitleFontSp = 10f
+    const val TitleLineHeightSp = 12f
+    const val DetailFontSp = 9f
+    const val DetailLineHeightSp = 11f
+    const val HeaderFontSp = 10f
+    const val HeaderLineHeightSp = 13f
+    const val TitleMaxLines = 2
+    const val TimeMaxLines = 2
+    const val RoomMaxLines = 1
+    const val CountMaxLines = 1
+    const val MaxWidthScale = 2f
+
+    val TitleFontSize = TitleFontSp.sp
+    val TitleLineHeight = TitleLineHeightSp.sp
+    val DetailFontSize = DetailFontSp.sp
+    val DetailLineHeight = DetailLineHeightSp.sp
+    val HeaderFontSize = HeaderFontSp.sp
+    val HeaderLineHeight = HeaderLineHeightSp.sp
+
+    val BlockPadding = 2.dp
+    val BlockOuterInset = 1.5.dp
+    val RowExtraSlop = 6.dp
+    val HeaderMinHeight = 34.dp
+    val HeaderVerticalPadding = 16.dp
+    val PeriodColumnMinWidth = 34.dp
+
+    /** 单节卡片最坏情况下的文字总行高（sp，未乘 fontScale）。 */
+    private const val BlockTextLineHeightSp =
+        TitleLineHeightSp * TitleMaxLines +
+            DetailLineHeightSp * (TimeMaxLines + RoomMaxLines + CountMaxLines)
+
+    private fun effectiveScale(fontScale: Float): Float = fontScale.coerceAtLeast(1f)
+
+    /** 列宽缩放：随字号放大，封顶到 2 倍，超出后只增高不继续加宽。 */
+    fun widthScale(fontScale: Float): Float = fontScale.coerceIn(1f, MaxWidthScale)
+
+    fun textBlockHeight(fontScale: Float) =
+        (BlockTextLineHeightSp * effectiveScale(fontScale)).dp
+
+    /** 单节格子最少需要的高度：文字 + 卡片上下留白（1.5dp × 2）+ 卡片内边距（2dp × 2）。 */
+    fun minRowContentHeight(fontScale: Float) =
+        textBlockHeight(fontScale) + BlockOuterInset * 2 + BlockPadding * 2
+
+    fun rowHeight(fontScale: Float) =
+        minRowContentHeight(fontScale) + RowExtraSlop
+
+    fun headerHeight(fontScale: Float) = maxOf(
+        HeaderMinHeight,
+        (HeaderLineHeightSp * effectiveScale(fontScale)).dp + HeaderVerticalPadding,
+    )
+}
+
 @Composable
 internal fun TimetableGrid(
     courses: List<CourseScheduleEntry>,
     onBlockClick: (List<CourseScheduleEntry>, Int) -> Unit,
 ) {
     val weekdays = stringArrayResource(R.array.timetable_weekdays).toList()
-    val rowHeight = 50.dp
-    val headerHeight = 34.dp
+    val fontScale = LocalDensity.current.fontScale
+    val rowHeight = TimetableMetrics.rowHeight(fontScale)
+    val headerHeight = TimetableMetrics.headerHeight(fontScale)
+    val widthScale = TimetableMetrics.widthScale(fontScale)
     val lineColor = SuesColors.Divider
     val scroll = rememberScrollState()
     val blocks = CourseTimetableLayout.blocks(courses)
@@ -1040,8 +1101,9 @@ internal fun TimetableGrid(
     }
 
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val periodWidth = 34.dp
-        val baseDayWidth = (maxWidth - periodWidth) / 7f
+        val periodWidth = TimetableMetrics.PeriodColumnMinWidth * widthScale
+        val baseDayWidth =
+            ((maxWidth - TimetableMetrics.PeriodColumnMinWidth).coerceAtLeast(0.dp) / 7f) * widthScale
         val dayWidths = lanesPerDay.map { baseDayWidth * it.toFloat() }
         val dayOffsets = dayWidths.runningFold(periodWidth) { acc, width -> acc + width }
         val tableWidth = dayOffsets.last()
@@ -1052,140 +1114,170 @@ internal fun TimetableGrid(
                 .horizontalScroll(scroll),
         ) {
             Box(Modifier.width(tableWidth).height(tableHeight)) {
-            Box(
-                modifier = Modifier
-                    .width(periodWidth)
-                    .height(headerHeight)
-                    .background(SuesColors.SurfaceVariant)
-                    .border(0.5.dp, lineColor),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(stringResource(R.string.str_0066), fontSize = 9.sp, color = SuesColors.SecondaryText)
-            }
-            weekdays.forEachIndexed { index, day ->
                 Box(
                     modifier = Modifier
-                        .offset(x = dayOffsets[index])
-                        .width(dayWidths[index])
+                        .width(periodWidth)
                         .height(headerHeight)
                         .background(SuesColors.SurfaceVariant)
                         .border(0.5.dp, lineColor),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(day, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-            repeat(15) { index ->
-                val period = index + 1
-                val y = headerHeight + rowHeight * index.toFloat()
-                Box(
-                    modifier = Modifier
-                        .offset(y = y)
-                        .width(periodWidth)
-                        .height(rowHeight)
-                        .background(SuesColors.Surface)
-                        .border(0.5.dp, lineColor)
-                        .padding(1.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text("$period", fontSize = 9.sp, fontWeight = FontWeight.Medium)
-                    }
-                }
-                weekdays.indices.forEach { day ->
-                    Box(
-                        modifier = Modifier
-                            .offset(
-                                x = dayOffsets[day],
-                                y = y,
-                            )
-                            .width(dayWidths[day])
-                            .height(rowHeight)
-                            .border(0.5.dp, lineColor),
+                    Text(
+                        stringResource(R.string.str_0066),
+                        fontSize = TimetableMetrics.HeaderFontSize,
+                        lineHeight = TimetableMetrics.HeaderLineHeight,
+                        color = SuesColors.SecondaryText,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-            }
-            blocks.forEach { block ->
-                val blockHeight = rowHeight * (block.endPeriod - block.startPeriod + 1) - 3.dp
-                val laneWidth = dayWidths[block.day] / block.laneCount.toFloat()
-                Box(
-                    modifier = Modifier
-                        .offset(
-                            x = dayOffsets[block.day] + laneWidth * block.lane.toFloat() + 1.5.dp,
-                            y = headerHeight + rowHeight * (block.startPeriod - 1).toFloat() + 1.5.dp,
-                        )
-                        .width(laneWidth - 3.dp)
-                        .height(blockHeight),
-                ) {
-                    val entry = block.entries.first()
-                    val color = courseColor(entry.course)
-                    val timeText = ClassTimeTable.forPeriods(
-                        entry.periods,
-                        entry.room,
-                    )?.let {
-                        "${it.start}\n${it.end}"
-                    }.orEmpty()
-                    Column(
+                weekdays.forEachIndexed { index, day ->
+                    Box(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(
-                                androidx.compose.ui.graphics.lerp(
-                                    SuesColors.Surface,
-                                    color,
-                                    0.18f,
-                                ),
-                            )
-                            .border(
-                                1.dp,
-                                color.copy(alpha = 0.88f),
-                                RoundedCornerShape(8.dp),
-                            )
-                            .clickable { onBlockClick(block.entries, 0) }
-                            .padding(2.dp),
-                        verticalArrangement = Arrangement.Top,
+                            .offset(x = dayOffsets[index])
+                            .width(dayWidths[index])
+                            .height(headerHeight)
+                            .background(SuesColors.SurfaceVariant)
+                            .border(0.5.dp, lineColor),
+                        contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            entry.course,
-                            fontSize = 7.sp,
-                            lineHeight = 8.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        if (timeText.isNotBlank()) {
-                            Text(
-                                timeText,
-                                fontSize = 6.sp,
-                                lineHeight = 7.sp,
-                                color = SuesColors.TertiaryText,
-                                maxLines = 2,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        Text(
-                            entry.room,
-                            fontSize = 6.sp,
-                            lineHeight = 7.sp,
-                            color = SuesColors.MutedText,
+                            day,
+                            fontSize = TimetableMetrics.HeaderFontSize,
+                            lineHeight = TimetableMetrics.HeaderLineHeight,
+                            fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
-                        if (block.entries.size > 1) {
+                    }
+                }
+                repeat(15) { index ->
+                    val period = index + 1
+                    val y = headerHeight + rowHeight * index.toFloat()
+                    Box(
+                        modifier = Modifier
+                            .offset(y = y)
+                            .width(periodWidth)
+                            .height(rowHeight)
+                            .background(SuesColors.Surface)
+                            .border(0.5.dp, lineColor)
+                            .padding(1.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             Text(
-                                "等 ${block.entries.size} 条",
-                                modifier = Modifier.align(Alignment.End),
-                                color = SuesColors.Warning,
-                                fontSize = 6.sp,
-                                lineHeight = 7.sp,
+                                "$period",
+                                fontSize = TimetableMetrics.HeaderFontSize,
+                                lineHeight = TimetableMetrics.HeaderLineHeight,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
                             )
                         }
                     }
+                    weekdays.indices.forEach { day ->
+                        Box(
+                            modifier = Modifier
+                                .offset(
+                                    x = dayOffsets[day],
+                                    y = y,
+                                )
+                                .width(dayWidths[day])
+                                .height(rowHeight)
+                                .border(0.5.dp, lineColor),
+                        )
+                    }
                 }
-            }
+                blocks.forEach { block ->
+                    val blockHeight = rowHeight * (block.endPeriod - block.startPeriod + 1) - 3.dp
+                    val laneWidth = dayWidths[block.day] / block.laneCount.toFloat()
+                    Box(
+                        modifier = Modifier
+                            .offset(
+                                x = dayOffsets[block.day] + laneWidth * block.lane.toFloat() + 1.5.dp,
+                                y = headerHeight + rowHeight * (block.startPeriod - 1).toFloat() + 1.5.dp,
+                            )
+                            .width(laneWidth - 3.dp)
+                            .height(blockHeight),
+                    ) {
+                        val entry = block.entries.first()
+                        val color = courseColor(entry.course)
+                        val timeText = ClassTimeTable.forPeriods(
+                            entry.periods,
+                            entry.room,
+                        )?.let {
+                            "${it.start}\n${it.end}"
+                        }.orEmpty()
+                        val shape = RoundedCornerShape(8.dp)
+                        // 圆角裁剪只作用于背景和边框这一层；文字层不裁剪，字号放大时不会被卡片边缘切掉。
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .clip(shape)
+                                .background(
+                                    androidx.compose.ui.graphics.lerp(
+                                        SuesColors.Surface,
+                                        color,
+                                        0.18f,
+                                    ),
+                                )
+                                .border(
+                                    1.dp,
+                                    color.copy(alpha = 0.88f),
+                                    shape,
+                                ),
+                        )
+                        Column(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .clickable { onBlockClick(block.entries, 0) }
+                                .padding(TimetableMetrics.BlockPadding),
+                            verticalArrangement = Arrangement.Top,
+                        ) {
+                            Text(
+                                entry.course,
+                                fontSize = TimetableMetrics.TitleFontSize,
+                                lineHeight = TimetableMetrics.TitleLineHeight,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = TimetableMetrics.TitleMaxLines,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (timeText.isNotBlank()) {
+                                Text(
+                                    timeText,
+                                    fontSize = TimetableMetrics.DetailFontSize,
+                                    lineHeight = TimetableMetrics.DetailLineHeight,
+                                    color = SuesColors.TertiaryText,
+                                    maxLines = TimetableMetrics.TimeMaxLines,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            Text(
+                                entry.room,
+                                fontSize = TimetableMetrics.DetailFontSize,
+                                lineHeight = TimetableMetrics.DetailLineHeight,
+                                color = SuesColors.MutedText,
+                                maxLines = TimetableMetrics.RoomMaxLines,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (block.entries.size > 1) {
+                                Text(
+                                    stringResource(R.string.timetable_block_more, block.entries.size),
+                                    modifier = Modifier.align(Alignment.End),
+                                    color = SuesColors.Warning,
+                                    fontSize = TimetableMetrics.DetailFontSize,
+                                    lineHeight = TimetableMetrics.DetailLineHeight,
+                                    maxLines = TimetableMetrics.CountMaxLines,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }
 }
+
 internal fun periodStartLabel(period: Int): String? = when (period) {
     1 -> "08:15"
     3 -> "09:55"
@@ -1197,4 +1289,3 @@ internal fun periodStartLabel(period: Int): String? = when (period) {
     15 -> "20:20"
     else -> null
 }
-

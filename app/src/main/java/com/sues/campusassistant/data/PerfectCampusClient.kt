@@ -30,6 +30,15 @@ data class PendingLogin(
 )
 
 /**
+ * 校园卡查询结果。[transactionsFailed] 为 true 表示余额已成功读取但交易明细请求失败；
+ * 此时 [card] 的交易列表为空并不代表真的没有交易，调用方不得据此清空历史。
+ */
+data class CampusCardFetchResult(
+    val card: CampusCard,
+    val transactionsFailed: Boolean = false,
+)
+
+/**
  * 完美校园业务异常。
  * [code] 保留 HTTP 状态码（网络层失败时非空），调用方据此区分「登录失效」与普通错误，
  * 不再依赖对方随时可能改动的中文提示文案。
@@ -111,7 +120,7 @@ class PerfectCampusClient {
         return session(pending, phone, result)
     }
 
-    fun fetchCard(session: PerfectCampusSession): CampusCard {
+    fun fetchCard(session: PerfectCampusSession): CampusCardFetchResult {
         val result = cardRequest(session, "XYK_BASE_INFO", JSONObject())
         val card = CampusCardParser.parse(result, System.currentTimeMillis())
         val today = LocalDate.now()
@@ -120,13 +129,19 @@ class PerfectCampusClient {
             .put("endDate", today.toString())
             .put("beginIndex", 0)
             .put("count", 100)
-        // 明细接口单独故障时仍保留已成功读取的余额。
-        val transactions = runCatching {
+        // 明细接口单独故障时保留已成功读取的余额，但必须把失败告知调用方，
+        // 不能把异常吞成空列表从而把“查询失败”伪装成“确实没有交易”。
+        val transactions = try {
             CampusCardParser.parseTransactions(
                 cardRequest(session, "XYK_TRADE_DETAIL", params)
             )
-        }.getOrDefault(emptyList())
-        return card.copy(transactions = transactions)
+        } catch (_: Exception) {
+            return CampusCardFetchResult(
+                card = card.copy(transactions = emptyList()),
+                transactionsFailed = true,
+            )
+        }
+        return CampusCardFetchResult(card = card.copy(transactions = transactions))
     }
 
     private fun session(

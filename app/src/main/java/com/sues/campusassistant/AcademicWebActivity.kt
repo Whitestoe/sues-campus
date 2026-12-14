@@ -235,7 +235,9 @@ class AcademicWebActivity : ComponentActivity() {
             webChromeClient = object : WebChromeClient() {
                 override fun onProgressChanged(view: WebView, newProgress: Int) {
                     onProgress(newProgress)
-                    val path = Uri.parse(view.url.orEmpty()).path.orEmpty()
+                    val pageUrl = view.url.orEmpty()
+                    if (!AcademicWebLogic.isAllowedAcademicUrl(pageUrl)) return
+                    val path = Uri.parse(pageUrl).path.orEmpty()
                     if (
                         syncMode != AcademicSyncMode.COURSES &&
                         path.contains("/student/for-std/exam-arrange/info/")
@@ -261,12 +263,20 @@ class AcademicWebActivity : ComponentActivity() {
                 override fun shouldOverrideUrlLoading(
                     view: WebView,
                     request: WebResourceRequest,
-                ): Boolean = !isAllowedAcademicUrl(request.url.toString())
+                ): Boolean {
+                    val url = request.url.toString()
+                    // 子框架不允许导航到自动登录页，避免登录页被嵌入或误触发自动填充。
+                    if (!request.isForMainFrame && AcademicWebLogic.isAutoLoginPage(url)) {
+                        return true
+                    }
+                    return !AcademicWebLogic.isAllowedAcademicUrl(url)
+                }
 
                 override fun onPageStarted(view: WebView, url: String, favicon: Bitmap?) {
                     if (completed) return
                     val path = Uri.parse(url).path.orEmpty()
                     onStatus(getString(R.string.str_0698, path.ifBlank { getString(R.string.str_0725) }))
+                    if (!AcademicWebLogic.isAllowedAcademicUrl(url)) return
                     if (
                         syncMode != AcademicSyncMode.COURSES &&
                         path.contains("/student/for-std/exam-arrange/info/")
@@ -297,6 +307,7 @@ class AcademicWebActivity : ComponentActivity() {
 
                 override fun onPageFinished(view: WebView, url: String) {
                     if (completed) return
+                    if (!AcademicWebLogic.isAllowedAcademicUrl(url)) return
                     installViewportFix(view)
                     handlePage(view, url, onStatus)
                     CookieManager.getInstance().flush()
@@ -305,9 +316,15 @@ class AcademicWebActivity : ComponentActivity() {
         }
 
     private fun handlePage(view: WebView, url: String, onStatus: (String) -> Unit) {
+        // 只处理允许的教务域名。onPageFinished 按 Android 文档只会为主框架回调。
+        if (!AcademicWebLogic.isAllowedAcademicUrl(url)) return
         val path = Uri.parse(url).path.orEmpty()
         when {
-            path.contains("/student/login") -> autoLogin(view, onStatus)
+            // 自动填充凭据只限 https://jxfw.sues.edu.cn/student/login；其它 sucs 子域只浏览。
+            // onPageFinished 没有 isMainFrame 参数：同时核对回调 URL 与 WebView 当前主框架 URL。
+            AcademicWebLogic.isAutoLoginUrl(url, isMainFrame = true) &&
+                AcademicWebLogic.isAutoLoginUrl(view.url.orEmpty(), isMainFrame = true) ->
+                autoLogin(view, onStatus)
             path.contains("/student/for-std/course-table") &&
                 syncMode != AcademicSyncMode.EXAMS -> extractCourses(view, onStatus)
             path.contains("/student/for-std/exam-arrange/info/") ->
@@ -349,6 +366,9 @@ class AcademicWebActivity : ComponentActivity() {
         credential: AcademicCredential,
         attempt: Int,
     ) {
+        if (isFinishing || isDestroyed) return
+        // 延迟重试可能发生在页面跳转之后，注入凭据前必须再次确认当前仍在预期登录页。
+        if (!AcademicWebLogic.isAutoLoginUrl(view.url.orEmpty(), isMainFrame = true)) return
         onStatus(getString(R.string.str_0703))
         val username = JSONObject.quote(credential.username)
         val password = JSONObject.quote(credential.password)
@@ -400,13 +420,18 @@ class AcademicWebActivity : ComponentActivity() {
             })();
             """.trimIndent(),
         ) { result ->
+            if (isFinishing || isDestroyed) return@evaluateJavascript
             when (decodeJavascriptResult(result)) {
                 "SUBMITTED" -> onStatus(getString(R.string.str_0704))
                 "NO_FORM" -> {
                     if (attempt < 5) {
                         onStatus(getString(R.string.str_0705))
                         view.postDelayed(
-                            { fillLoginForm(view, onStatus, credential, attempt + 1) },
+                            {
+                                if (!isFinishing && !isDestroyed) {
+                                    fillLoginForm(view, onStatus, credential, attempt + 1)
+                                }
+                            },
                             800,
                         )
                     } else {
@@ -420,14 +445,17 @@ class AcademicWebActivity : ComponentActivity() {
     }
 
     private fun openCoursePage(view: WebView, onStatus: (String) -> Unit) {
-        if (coursePageStarted) return
+        if (coursePageStarted || completed || isFinishing || isDestroyed) return
         coursePageStarted = true
         onStatus(getString(R.string.str_0709))
-        view.postDelayed({ view.loadUrl(COURSE_URL) }, 500)
+        view.postDelayed(
+            { if (!completed && !isFinishing && !isDestroyed) view.loadUrl(COURSE_URL) },
+            500,
+        )
     }
 
     private fun openExamPage(view: WebView, onStatus: (String) -> Unit) {
-        if (examPageStarted) return
+        if (examPageStarted || completed || isFinishing || isDestroyed) return
         examPageStarted = true
         onStatus(getString(R.string.str_0710))
         val url = if (requestedTermId.isBlank()) {
@@ -435,7 +463,10 @@ class AcademicWebActivity : ComponentActivity() {
         } else {
             "$EXAM_URL?semester=$requestedTermId"
         }
-        view.postDelayed({ view.loadUrl(url) }, 250)
+        view.postDelayed(
+            { if (!completed && !isFinishing && !isDestroyed) view.loadUrl(url) },
+            250,
+        )
     }
 
     private fun extractCourses(view: WebView, onStatus: (String) -> Unit) {
@@ -450,7 +481,7 @@ class AcademicWebActivity : ComponentActivity() {
                     .filter(String::isNotBlank)
             }.getOrDefault(emptyList())
         }
-        view.evaluateJavascript(courseScript()) { }
+        view.evaluateJavascript(AcademicWebLogic.courseScript()) { }
         awaitJavascriptValue(view, "__suesCourseData", remaining = 400, intervalMs = 100) { encoded ->
             val raw = decodeBase64Text(encoded)
             if (raw.isNullOrBlank()) {
@@ -627,10 +658,10 @@ class AcademicWebActivity : ComponentActivity() {
         successMessage: String,
     ) {
         onStatus(getString(R.string.str_0723))
-        val ids = JSONArray(semesterIds).toString()
-        val script = PROFILE_SCORES_SCRIPT
-            .replace("__STUDENT_ID__", JSONObject.quote(studentInternalId))
-            .replace("__SEMESTER_IDS__", ids)
+        val script = AcademicWebLogic.profileScoresScript(
+            studentIdJson = JSONObject.quote(studentInternalId),
+            semesterIdsJson = JSONArray(semesterIds).toString(),
+        )
         view.evaluateJavascript(script) { }
         awaitJavascriptValue(
             view,
@@ -640,19 +671,32 @@ class AcademicWebActivity : ComponentActivity() {
         ) { encoded ->
             val raw = decodeBase64Text(encoded)
             if (raw != null) {
-                runCatching { AcademicParser.parseProfileScores(raw) }
-                    .getOrNull()
-                    ?.let { parsed ->
-                        academicStore.read()?.let { current ->
-                            academicStore.write(
-                                current.copy(
-                                    student = parsed.student ?: current.student,
-                                    scores = parsed.scores.ifEmpty { current.scores },
-                                    fetchedAt = System.currentTimeMillis(),
-                                )
-                            )
-                        }
+                runCatching {
+                    val current = academicStore.read() ?: return@runCatching
+                    val termNames = current.terms
+                        .filter { it.id.isNotBlank() && it.name.isNotBlank() }
+                        .associate { it.id to it.name }
+                        .toMutableMap()
+                    if (
+                        current.currentTermId.isNotBlank() &&
+                        current.semester.isNotBlank() &&
+                        current.currentTermId !in termNames
+                    ) {
+                        termNames[current.currentTermId] = current.semester
                     }
+                    val merged = AcademicWebLogic.mergeProfileScores(
+                        rawJson = raw,
+                        previousScores = current.scores,
+                        termNames = termNames,
+                    )
+                    academicStore.write(
+                        current.copy(
+                            student = merged.student ?: current.student,
+                            scores = merged.scores,
+                            fetchedAt = System.currentTimeMillis(),
+                        )
+                    )
+                }
             }
             finishAcademicUpdate(view, onStatus, successMessage)
         }
@@ -675,7 +719,9 @@ class AcademicWebActivity : ComponentActivity() {
         intervalMs: Long = 250,
         onReady: (String) -> Unit,
     ) {
+        if (isFinishing || isDestroyed) return
         view.evaluateJavascript("window['$variable'] || ''") { result ->
+            if (isFinishing || isDestroyed) return@evaluateJavascript
             val value = decodeJavascriptResult(result).orEmpty()
             when {
                 value.isNotBlank() -> onReady(value)
@@ -705,6 +751,7 @@ class AcademicWebActivity : ComponentActivity() {
 
     private fun installViewportFix(view: WebView) {
         view.postDelayed({
+            if (isFinishing || isDestroyed) return@postDelayed
             view.evaluateJavascript(
                 """
                 (() => {
@@ -717,19 +764,23 @@ class AcademicWebActivity : ComponentActivity() {
                 })();
                 """.trimIndent(),
             ) {
-                view.invalidate()
-                view.requestLayout()
+                if (!isDestroyed) {
+                    view.invalidate()
+                    view.requestLayout()
+                }
             }
         }, 350)
     }
 
     private fun decodeJavascriptResult(value: String?): String? {
         if (value == null || value == "null" || value == "undefined") return null
-        return when (val decoded = JSONTokener(value).nextValue()) {
-            is String -> decoded
-            JSONObject.NULL -> null
-            else -> decoded.toString()
-        }
+        return runCatching {
+            when (val decoded = JSONTokener(value).nextValue()) {
+                is String -> decoded
+                JSONObject.NULL -> null
+                else -> decoded.toString()
+            }
+        }.getOrNull()
     }
 
     private fun decodeBase64Text(value: String?): String? =
@@ -738,14 +789,8 @@ class AcademicWebActivity : ComponentActivity() {
                 .getOrNull()
         }
 
-    private fun isAllowedAcademicUrl(value: String): Boolean {
-        val uri = Uri.parse(value)
-        val host = uri.host.orEmpty()
-        return uri.scheme == "https" &&
-            (host == "sues.edu.cn" || host.endsWith(".sues.edu.cn"))
-    }
-
     override fun onDestroy() {
+        completed = true
         syncTimeoutHandler.removeCallbacks(syncTimeoutTask)
         AcademicSyncStatus.stop(this)
         webView?.apply {
@@ -772,181 +817,6 @@ class AcademicWebActivity : ComponentActivity() {
                   .filter(value => value && value !== 'all')
               );
             })();
-        """.trimIndent()
-
-        private val PROFILE_SCORES_SCRIPT = """
-            window.__suesProfileScores = '';
-            (async () => {
-              const suffix = 'vpn-12-o2-jxfw.sues.edu.cn';
-              const studentId = __STUDENT_ID__;
-              let semesterIds = __SEMESTER_IDS__;
-              const getText = async (url) => {
-                const response = await fetch(url, { credentials: 'include' });
-                if (!response.ok) throw new Error('HTTP ' + response.status);
-                return response.text();
-              };
-              if (!semesterIds.length) {
-                try {
-                  const coursePage = await getText('/student/for-std/course-table');
-                  const pageDocument = new DOMParser().parseFromString(
-                    coursePage,
-                    'text/html'
-                  );
-                  const select = pageDocument.getElementById(
-                    'add-drop-take-semesters'
-                  );
-                  semesterIds = select
-                    ? Array.from(select.querySelectorAll('option'))
-                        .map(option => option.value)
-                        .filter(value => value && value !== 'all')
-                    : [];
-                } catch (_) {}
-              }
-              let student = null;
-              const scores = {};
-              if (semesterIds.length) {
-                try {
-                  const text = await getText(
-                    '/student/for-std/course-table/semester/' +
-                    encodeURIComponent(semesterIds[0]) + '/print-data?' + suffix +
-                    '&semesterId=' + encodeURIComponent(semesterIds[0]) +
-                    '&hasExperiment=true'
-                  );
-                  const data = JSON.parse(text);
-                  student = data.studentTableVms?.[0] || null;
-                } catch (_) {}
-              }
-              for (const id of semesterIds) {
-                try {
-                  const text = await getText(
-                    '/student/for-std/grade/sheet/info/' +
-                    encodeURIComponent(studentId) + '?' + suffix +
-                    '&semester=' + encodeURIComponent(id)
-                  );
-                  scores[id] = JSON.parse(text);
-                } catch (_) {
-                  scores[id] = {};
-                }
-              }
-              window.__suesProfileScores = btoa(unescape(encodeURIComponent(
-                JSON.stringify({ student, scores })
-              )));
-            })().catch(error => {
-              window.__suesProfileScores = 'ERROR:' + error.message;
-            });
-            'STARTED';
-        """.trimIndent()
-
-        /**
-         * 抓课表。一次执行把所有学期的课都拉回来：沿用已捕获的 get-data 地址，
-         * 只替换 semesterId 参数逐学期取一遍，所以不需要用户逐学期手动同步。
-         */
-        private fun courseScript(): String = """
-            window.__suesCourseData = '';
-            (async () => {
-              const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
-              const lastUrl = () => performance.getEntriesByType('resource')
-                .map(entry => entry.name)
-                .filter(name => name.includes('/student/for-std/course-table/get-data'))
-                .pop();
-              const readJson = async (url) => {
-                const response = await fetch(url, { credentials: 'include' });
-                if (!response.ok) return null;
-                return await response.json();
-              };
-              const termOptions = () => {
-                const select = document.getElementById('add-drop-take-semesters');
-                if (!select) return [];
-                return Array.from(select.querySelectorAll('option'))
-                  .filter(option => option.value && option.value !== 'all')
-                  .map(option => ({
-                    id: option.value,
-                    name: (option.textContent || '').trim()
-                  }));
-              };
-              let url = '';
-              for (let attempt = 0; attempt < 30 && !url; attempt++) {
-                url = lastUrl() || '';
-                if (!url) await sleep(500);
-              }
-              if (!url) {
-                window.__suesCourseData = 'ERROR';
-                return;
-              }
-              let data = await readJson(url);
-              if (!data || !Array.isArray(data.lessons)) {
-                window.__suesCourseData = 'ERROR';
-                return;
-              }
-              const currentTermId = data.lessons[0]?.semester?.id || '';
-              const terms = termOptions();
-              const withSemester = (base, id) => {
-                try {
-                  const parsed = new URL(base);
-                  parsed.searchParams.set('semesterId', id);
-                  return parsed.toString();
-                } catch (_) {
-                  return base + '&semesterId=' + encodeURIComponent(id);
-                }
-              };
-              const lessons = data.lessons.map(lesson =>
-                Object.assign({}, lesson, {
-                  semesterName: data.lessons[0]?.semester?.nameZh || ''
-                })
-              );
-              // 一次刷新把全部学期都拉回来：同一接口只换 semesterId，不要求用户逐学期同步。
-              for (const term of terms) {
-                if (term.id === currentTermId) continue;
-                try {
-                  const other = await readJson(withSemester(url, term.id));
-                  if (!other || !Array.isArray(other.lessons) || !other.lessons.length) {
-                    continue;
-                  }
-                  const name = other.lessons[0]?.semester?.nameZh || term.name;
-                  other.lessons.forEach(lesson => lessons.push(
-                    Object.assign({}, lesson, { semesterName: name })
-                  ));
-                } catch (_) {}
-              }
-              let courseData = null;
-              if (currentTermId) {
-                try {
-                  const detailResponse = await fetch(
-                    '/student/for-std/course-table/semester/' +
-                    encodeURIComponent(currentTermId) + '/print-data?' +
-                    'vpn-12-o2-jxfw.sues.edu.cn' +
-                    '&semesterId=' + encodeURIComponent(currentTermId) +
-                    '&hasExperiment=true',
-                    { credentials: 'include' }
-                  );
-                  if (detailResponse.ok) courseData = await detailResponse.json();
-                } catch (_) {}
-              }
-              const compact = {
-                currentWeek: data.currentWeek,
-                termId: currentTermId,
-                semesters: terms,
-                semester: data.lessons[0]?.semester?.nameZh || '',
-                startDate: data.lessons[0]?.semester?.startDate || '',
-                courseData,
-                lessons: lessons.map(lesson => ({
-                  semester: lesson.semesterName || '',
-                  course: {
-                    nameZh: lesson.course?.nameZh || '',
-                    code: lesson.course?.code || ''
-                  },
-                  teacherAssignmentString: lesson.teacherAssignmentString || '',
-                  scheduleText: {
-                    dateTimePlacePersonText: {
-                      text: lesson.scheduleText?.dateTimePlacePersonText?.text || ''
-                    }
-                  }
-                }))
-              };
-              window.__suesCourseData =
-                btoa(unescape(encodeURIComponent(JSON.stringify(compact))));
-            })().catch(() => { window.__suesCourseData = 'ERROR'; });
-            'STARTED';
         """.trimIndent()
 
         private val EXAM_SCRIPT = """

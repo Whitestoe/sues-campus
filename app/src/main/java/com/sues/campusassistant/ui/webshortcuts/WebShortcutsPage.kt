@@ -5,7 +5,7 @@ import com.sues.campusassistant.R
 
 import android.app.Activity
 import android.content.Intent
-import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.SystemClock
 import android.widget.Toast
@@ -47,6 +47,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -77,19 +78,23 @@ import com.sues.campusassistant.data.WebShortcut
 import com.sues.campusassistant.data.WebShortcutStore
 import com.sues.campusassistant.ui.appearance.CropBackgroundActivity
 import com.sues.campusassistant.ui.appearance.LocalAppearanceSettings
+import com.sues.campusassistant.ui.appearance.SHORTCUT_ICON_MAX_EDGE
 import com.sues.campusassistant.ui.appearance.copyPickedImage
+import com.sues.campusassistant.ui.appearance.decodeBoundedBitmap
 import com.sues.campusassistant.ui.theme.DialogDismissButton
 import com.sues.campusassistant.ui.theme.SuesColors
 import com.sues.campusassistant.ui.theme.SuesDesignTokens
 import com.sues.campusassistant.ui.theme.SurfaceKind
 import com.sues.campusassistant.ui.theme.surfaceSpec
 import com.sues.campusassistant.ui.theme.suesScreenBackground
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sh.calvin.reorderable.ReorderableItem
 import sh.calvin.reorderable.rememberReorderableLazyGridState
+import java.io.File
 
 @Composable
 fun WebShortcutsPage(
@@ -646,11 +651,7 @@ private fun QuickLaunchTile(
 
 @Composable
 private fun ShortcutIcon(shortcut: WebShortcut, modifier: Modifier) {
-    val bitmap = remember(shortcut.iconPath) {
-        shortcut.iconPath?.let { path ->
-            runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
-        }
-    }
+    val bitmap = rememberShortcutIconBitmap(uri = null, existingPath = shortcut.iconPath)
     if (bitmap != null) {
         Image(
             bitmap = bitmap.asImageBitmap(),
@@ -706,14 +707,21 @@ private fun WebShortcutDialog(
         if (uri != null) {
             preparingIcon = true
             scope.launch {
-                val localUri = withContext(Dispatchers.IO) {
-                    runCatching {
-                        copyPickedImage(context, uri, prefix = "selected-shortcut-icon")
-                    }.getOrNull()
+                val copyResult = try {
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            copyPickedImage(context, uri, prefix = "selected-shortcut-icon")
+                        }
+                    }
+                } finally {
+                    preparingIcon = false
                 }
-                preparingIcon = false
+                val localUri = copyResult.getOrNull()
                 if (localUri == null) {
-                    Toast.makeText(context, context.getString(R.string.str_0132), Toast.LENGTH_SHORT).show()
+                    val message = copyResult.exceptionOrNull()?.message
+                        ?.takeIf { it.isNotBlank() }
+                        ?: context.getString(R.string.str_0132)
+                    Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
                 } else {
                     iconCropper.launch(
                         CropBackgroundActivity.intent(
@@ -725,6 +733,7 @@ private fun WebShortcutDialog(
                             aspectRatioX = 1,
                             aspectRatioY = 1,
                             outputName = "cropped-shortcut-icon.png",
+                            maxOutputEdge = SHORTCUT_ICON_MAX_EDGE,
                         )
                     )
                 }
@@ -816,7 +825,19 @@ private fun WebShortcutDialog(
                     val validUrl = normalizedUrl ?: return@Button
                     saving = true
                     scope.launch {
-                        onSave(name.trim(), validUrl, requiresVpn, iconUri, removeIcon)
+                        try {
+                            onSave(name.trim(), validUrl, requiresVpn, iconUri, removeIcon)
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Throwable) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.str_0455),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        } finally {
+                            saving = false
+                        }
                     }
                 },
                 enabled = !saving &&
@@ -841,24 +862,61 @@ private fun WebShortcutDialog(
 }
 
 @Composable
+private fun rememberShortcutIconBitmap(uri: Uri?, existingPath: String?): Bitmap? {
+    val context = LocalContext.current
+    var bitmap by remember(uri, existingPath) { mutableStateOf<Bitmap?>(null) }
+    LaunchedEffect(uri, existingPath) {
+        if (uri == null && existingPath == null) return@LaunchedEffect
+        var pending: Bitmap? = null
+        try {
+            withContext(Dispatchers.IO) {
+                pending = if (uri != null) {
+                    runCatching {
+                        decodeBoundedBitmap(context, uri, SHORTCUT_ICON_MAX_EDGE)
+                    }.getOrNull() ?: existingPath?.let { path ->
+                        runCatching {
+                            decodeBoundedBitmap(File(path), SHORTCUT_ICON_MAX_EDGE)
+                        }.getOrNull()
+                    }
+                } else {
+                    existingPath?.let { path ->
+                        runCatching {
+                            decodeBoundedBitmap(File(path), SHORTCUT_ICON_MAX_EDGE)
+                        }.getOrNull()
+                    }
+                }
+            }
+            bitmap = pending
+            pending = null
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Throwable) {
+            val previous = bitmap
+            bitmap = null
+            if (previous != null && !previous.isRecycled) previous.recycle()
+        } finally {
+            val leftover = pending
+            if (leftover != null && !leftover.isRecycled) leftover.recycle()
+        }
+    }
+    DisposableEffect(uri, existingPath) {
+        onDispose {
+            val current = bitmap
+            bitmap = null
+            if (current != null && !current.isRecycled) current.recycle()
+        }
+    }
+    return bitmap
+}
+
+@Composable
 private fun SelectedIconPreview(
     name: String,
     uri: Uri?,
     existingPath: String?,
     modifier: Modifier,
 ) {
-    val context = LocalContext.current
-    val bitmap = remember(uri, existingPath) {
-        uri?.let {
-            runCatching {
-                context.contentResolver.openInputStream(it)?.use { stream ->
-                    BitmapFactory.decodeStream(stream)
-                }
-            }.getOrNull()
-        } ?: existingPath?.let { path ->
-            runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
-        }
-    }
+    val bitmap = rememberShortcutIconBitmap(uri = uri, existingPath = existingPath)
     if (bitmap != null) {
         Image(
             bitmap = bitmap.asImageBitmap(),

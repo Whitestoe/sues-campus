@@ -22,9 +22,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -63,7 +65,14 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -77,6 +86,7 @@ import com.sues.campusassistant.ui.home.model.HomeWidgetRenderState
 import com.sues.campusassistant.ui.home.model.HomeWidgetSpan
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
 import com.sues.campusassistant.ui.motion.FeedbackMotion
+import com.sues.campusassistant.ui.motion.rememberReduceMotion
 import com.sues.campusassistant.ui.theme.SuesColors
 import com.sues.campusassistant.ui.theme.suesScreenBackground
 import com.sues.campusassistant.ui.theme.SuesDesignTokens
@@ -169,6 +179,7 @@ fun HomeScreen(
     val hiddenItems = emptyList<HomeWidgetPlacement>()
     val gridState = rememberLazyGridState()
     val density = LocalDensity.current
+    val reduceMotion = rememberReduceMotion()
     val itemBounds = remember { mutableStateMapOf<String, Rect>() }
     val hitSlop = with(LocalDensity.current) { 8.dp.toPx() }
     var pageBounds by remember { mutableStateOf(Rect.Zero) }
@@ -279,6 +290,28 @@ fun HomeScreen(
         viewModel.updateHomeModules(ordered)
     }
 
+    /**
+     * TalkBack 等无障碍服务的“上移/下移/置顶/置底”动作：复用拖拽的占位符移动与提交逻辑，
+     * 一步提交最终顺序，不经过拖拽预览状态，也不影响长按拖拽手势。
+     */
+    fun moveEntryAccessible(placement: HomeWidgetPlacement, targetIndex: Int) {
+        if (dragging != null) return
+        val preview = HomeLayoutEditor.movePlaceholder(
+            HomeLayoutEditor.withPlaceholder(visibleItems, placement.key),
+            targetIndex,
+        )
+        val committed = HomeLayoutEditor.commit(
+            visible = visibleItems,
+            hidden = hiddenItems,
+            preview = preview,
+            dropActive = true,
+        ) ?: return
+        if (committed.map(HomeWidgetPlacement::key) == visibleItems.map(HomeWidgetPlacement::key)) return
+        ordered = committed
+        viewModel.updateHomeModules(committed)
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+    }
+
     // 拖拽到网格上下边缘时自动滚动，便于把组件拖到屏幕外的位置。
     LaunchedEffect(dragging) {
         if (dragging == null) return@LaunchedEffect
@@ -330,10 +363,12 @@ fun HomeScreen(
                 if (viewModel.message.isNotBlank()) {
                     Text(
                         viewModel.message,
-                        color = if (viewModel.message.contains("已更新")) HomeWidgetTokens.Success
-                        else HomeWidgetTokens.Notice,
+                        color = if (HomeWidgetSelectors.isSuccessMessage(viewModel.message)) {
+                            HomeWidgetTokens.Success
+                        } else {
+                            HomeWidgetTokens.Notice
+                        },
                         fontSize = HomeWidgetTokens.TertiarySize,
-                        maxLines = 2,
                         modifier = Modifier.padding(top = 8.dp),
                     )
                 }
@@ -402,7 +437,13 @@ fun HomeScreen(
                             .fillMaxSize()
                             .onGloballyPositioned { gridBounds = it.boundsInRoot() },
                         contentPadding = PaddingValues(
-                            bottom = if (layoutMode) 96.dp else 16.dp
+                            // 布局模式的底部操作条会随大字号换行变高，这里同步留出更多底部空间，
+                            // 避免最后一行卡片被操作条盖住。
+                            bottom = if (layoutMode) {
+                                96.dp + 64.dp * (density.fontScale - 1f).coerceAtLeast(0f)
+                            } else {
+                                16.dp
+                            },
                         ),
                         horizontalArrangement = Arrangement.spacedBy(HomeWidgetTokens.GridGap),
                         verticalArrangement = Arrangement.spacedBy(HomeWidgetTokens.GridGap),
@@ -415,7 +456,7 @@ fun HomeScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(58.dp)
+                                        .heightIn(min = 58.dp)
                                         .clip(RoundedCornerShape(18.dp))
                                         .background(HomeWidgetTokens.CardBrush)
                                         .border(
@@ -424,7 +465,7 @@ fun HomeScreen(
                                             shape = RoundedCornerShape(18.dp),
                                         )
                                         .clickable(onClick = onOpenUpdate)
-                                        .padding(horizontal = 16.dp),
+                                        .padding(horizontal = 16.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     Column(Modifier.weight(1f)) {
@@ -442,8 +483,10 @@ fun HomeScreen(
                                     }
                                     Text(
                                         stringResource(R.string.str_0152),
+                                        modifier = Modifier.weight(0.6f),
                                         color = HomeWidgetTokens.Accent,
                                         fontSize = HomeWidgetTokens.SecondarySize,
+                                        textAlign = TextAlign.End,
                                     )
                                 }
                             }
@@ -464,7 +507,7 @@ fun HomeScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(cardHeight)
-                                        .animateItem()
+                                        .then(if (reduceMotion) Modifier else Modifier.animateItem())
                                         .clip(RoundedCornerShape(HomeWidgetTokens.CardRadius))
                                         .background(
                                             if (dropActive) HomeWidgetTokens.PlaceholderFill
@@ -487,11 +530,65 @@ fun HomeScreen(
                                     )
                                 }
                             } else {
+                                val removeLabel = stringResource(R.string.home_remove_module)
+                                val moveUpLabel = stringResource(R.string.home_move_up)
+                                val moveDownLabel = stringResource(R.string.home_move_down)
+                                val moveTopLabel = stringResource(R.string.home_move_top)
+                                val moveBottomLabel = stringResource(R.string.home_move_bottom)
+                                val placement = entry.placement
+                                val visibleIndex = placement?.let { current ->
+                                    visibleItems.indexOfFirst { it.widgetId == current.widgetId }
+                                } ?: -1
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .height(cardHeight)
-                                        .animateItem()
+                                        .then(if (reduceMotion) Modifier else Modifier.animateItem())
+                                        // 布局模式下给整卡提供 TalkBack 可聚焦的自定义操作（上移/下移/置顶/置底），
+                                        // 与长按拖拽共用同一套排序逻辑，不改变现有手势。
+                                        .then(
+                                            if (
+                                                layoutMode &&
+                                                dragging == null &&
+                                                placement != null &&
+                                                visibleIndex >= 0
+                                            ) {
+                                                Modifier.semantics(mergeDescendants = true) {
+                                                    customActions = buildList {
+                                                        if (visibleIndex > 0) {
+                                                            add(
+                                                                CustomAccessibilityAction(moveUpLabel) {
+                                                                    moveEntryAccessible(placement, visibleIndex - 1)
+                                                                    true
+                                                                },
+                                                            )
+                                                            add(
+                                                                CustomAccessibilityAction(moveTopLabel) {
+                                                                    moveEntryAccessible(placement, 0)
+                                                                    true
+                                                                },
+                                                            )
+                                                        }
+                                                        if (visibleIndex < visibleItems.lastIndex) {
+                                                            add(
+                                                                CustomAccessibilityAction(moveDownLabel) {
+                                                                    moveEntryAccessible(placement, visibleIndex + 1)
+                                                                    true
+                                                                },
+                                                            )
+                                                            add(
+                                                                CustomAccessibilityAction(moveBottomLabel) {
+                                                                    moveEntryAccessible(placement, visibleItems.lastIndex)
+                                                                    true
+                                                                },
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                            } else {
+                                                Modifier
+                                            },
+                                        )
                                         .onGloballyPositioned {
                                             val bounds = it.boundsInRoot()
                                             if (itemBounds[entry.key] != bounds) {
@@ -521,9 +618,13 @@ fun HomeScreen(
                                         Box(
                                             modifier = Modifier
                                                 .align(Alignment.TopEnd)
-                                                .padding(top = 8.dp, end = 8.dp)
-                                                .size(HomeWidgetTokens.RemoveTouchSize)
-                                                .clickable { removeEntry(entry) },
+                                                .padding(top = 4.dp, end = 4.dp)
+                                                .sizeIn(minWidth = 48.dp, minHeight = 48.dp)
+                                                .clickable(
+                                                    onClickLabel = removeLabel,
+                                                    role = Role.Button,
+                                                ) { removeEntry(entry) }
+                                                .semantics { contentDescription = removeLabel },
                                             contentAlignment = Alignment.Center,
                                         ) {
                                             Box(
@@ -535,7 +636,9 @@ fun HomeScreen(
                                                         width = 1.dp,
                                                         color = HomeWidgetTokens.Error.copy(alpha = 0.7f),
                                                         shape = RoundedCornerShape(50),
-                                                    ),
+                                                    )
+                                                    // 视觉上的 “×” 不再单独朗读，由外层按钮的 contentDescription 统一描述。
+                                                    .clearAndSetSemantics { },
                                                 contentAlignment = Alignment.Center,
                                             ) {
                                                 Text(
@@ -621,7 +724,7 @@ fun HomeScreen(
                         onClick = { pickerVisible = true },
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp),
+                            .heightIn(min = 48.dp),
                         shape = RoundedCornerShape(50),
                         border = BorderStroke(
                             1.dp,
@@ -632,20 +735,20 @@ fun HomeScreen(
                             contentColor = SuesColors.PrimaryText,
                         ),
                     ) {
-                        Text(stringResource(R.string.str_0155), fontWeight = FontWeight.Medium, maxLines = 1)
+                        Text(stringResource(R.string.str_0155), fontWeight = FontWeight.Medium)
                     }
                     Button(
                         onClick = onFinishLayout,
                         modifier = Modifier
                             .weight(1f)
-                            .height(48.dp),
+                            .heightIn(min = 48.dp),
                         shape = RoundedCornerShape(50),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = SuesColors.Primary,
                             contentColor = SuesColors.OnPrimary,
                         ),
                     ) {
-                        Text(stringResource(R.string.str_0156), fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text(stringResource(R.string.str_0156), fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

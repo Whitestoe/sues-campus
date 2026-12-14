@@ -2,6 +2,40 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [1.2.3] - 2026-12-14
+
+<!-- android-release-notes:start -->
+### Fixed
+
+- Fixed background syncs, quick-launch requests, and downloads still writing old data or overwriting newer data after signing out or clearing app data
+- Fixed partial failures clearing Chaoxing caches, stale sync results overwriting newer results, and web login or redirects losing captchas and manual sign-in input
+- Fixed campus card and Ujing authentication failures being misclassified, failed semesters losing existing grades, and unexpected numeric values breaking screens
+- Fixed corrupted SMS pickup records being overwritten as empty data and canceled update downloads still being reported as failures
+- Fixed concurrent notification scheduling overwriting requests, laundry reminders not restored after reboot, and in-flight laundry automation not canceled promptly on sign-out
+
+### Improved
+
+- Improved text contrast on themed containers and source colors so accent, success, warning, and error colors stay clearly distinguishable across themes
+- Improved large-text layouts for schedules, home widgets, top bars, and appearance settings to prevent clipped text, with clearer accessibility state
+- Improved large-text display for home customization and quick-launch tiles, added move-to-top and move-to-bottom actions, and honored the system reduce-motion setting
+- Reduced memory used when decoding and saving background images, crops, and shortcut icons to lower the risk of running out of memory on large images
+<!-- android-release-notes:end -->
+
+## [iOS 0.4.0] - 2026-12-14
+
+### Fixed
+
+- Corrected the destinations of three built-in quick-launch shortcuts so they no longer open in-app pages; third-party apps without a reliable launch URL now show an explanation and an App Store option
+- Fixed a single failed Chaoxing sub-request clearing local caches, unknown Ujing states erasing data, stale requests writing after sign-out, and concurrent notification schedules overwriting one another
+- Fixed academic-sync cancellation, semester updates losing old grades, teaching-week boundaries, and local data cleanup, and strengthened keychain-save and account persistence checks
+
+### Improved
+
+- Home widgets and quick-launch tiles can now be reordered with drop and spring-back animations and haptic feedback, while respecting Reduce Motion
+- Navigation pages can be shown, hidden, reordered, and reset, so personal entries can match the user's workflow
+- Aligned twelve themes' derived colors, state colors, and text contrast with Android, and extended Dynamic Type across widgets, lists, buttons, and utility screens
+- Added XCTest unit tests and an iOS test workflow, and release builds now run tests before producing the unsigned IPA
+
 ## [iOS 0.3.11] - 2026-12-14
 
 ### Fixed Perfect Campus failing before sending the SMS code

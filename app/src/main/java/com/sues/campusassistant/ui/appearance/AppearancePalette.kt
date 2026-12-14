@@ -60,7 +60,9 @@ data class SemanticPalette(
     val onAccent: Color get() = AppearancePalettes.onAccent(accent)
     val surfaceVariant: Color get() = surfaceContainerHigh
     val cardAlt: Color get() = surfaceContainerLow
-    val primaryDim: Color get() = mix(accent, surface, 0.25f)
+    // 历史悬停底色，当前 UI 未直接使用；必须是贴近 surface 的低强调容器，
+    // 否则「强调色做底再叠浅色文字」会在深色主题里落到无法达到 4.5:1 的明度区间。
+    val primaryDim: Color get() = mix(surface, accent, 0.08f)
     val primaryContainer: Color
         get() = if (mode == ThemeMode.LIGHT) {
             // 浅色主题的容器必须是「浅底 + 主题色倾向」，直接用 accentSecondary
@@ -75,6 +77,27 @@ data class SemanticPalette(
         } else {
             mix(surface, accentSecondary, 0.20f)
         }
+    /**
+     * 实际承载正文/说明/状态色的全部背景角色（含由强调色派生的容器）。
+     * 真正的弹窗底色是 [surfaceContainerHigh]，不是 [surface]；半透明卡片最终叠在
+     * 页面背景或图片遮罩之上，因此调色板的对比校正必须覆盖这里的每一个角色。
+     */
+    val contentBackgrounds: List<Color>
+        get() = listOf(
+            backgroundTop,
+            backgroundBottom,
+            surface,
+            surfaceRaised,
+            surfaceContainerLowest,
+            surfaceContainerLow,
+            surfaceContainer,
+            surfaceContainerHigh,
+            surfaceContainerHighest,
+            widgetSurface,
+            primaryDim,
+            primaryContainer,
+            secondaryContainer,
+        )
     val mutedText: Color get() = tertiaryText
     val navItem: Color get() = surfaceContainerLow
     val navActive: Color get() = primaryContainer
@@ -148,47 +171,69 @@ object AppearancePalettes {
         scrim: Long,
     ): SemanticPalette {
         // 文字色按各自主题再设计一次：保留预设的明度层级，把色相往主题强调色偏一点，
-        // 再分别对正文/说明/辅助字做对比度兜底。这样靛蓝、暖沙、雾蓝等主题的正文
-        // 不再是同一支中性白/灰，而是各自带轻微主题色偏的"对比色"。
-        val themedPrimaryText = themedText(color(primaryText), color(surface), color(accent), 4.5, 0.10f)
-        val themedSecondaryText = themedText(color(secondaryText), color(surface), color(accent), 4.5, 0.16f)
-        val themedTertiaryText = themedText(color(tertiaryText), color(surface), color(accent), 4.0, 0.12f)
-        val themedAccent = adaptTone(color(accent), color(surface))
-        return SemanticPalette(
-        mode = mode,
-        backgroundTop = color(backgroundTop),
-        backgroundBottom = color(backgroundBottom),
-        surface = color(surface),
-        surfaceRaised = color(surfaceRaised),
-        surfaceContainerLowest = color(surfaceContainerLowest),
-        surfaceContainerLow = color(surfaceContainerLow),
-        surfaceContainer = color(surfaceContainer),
-        surfaceContainerHigh = color(surfaceContainerHigh),
-        surfaceContainerHighest = color(surfaceContainerHighest),
-        primaryText = themedPrimaryText,
-        // 每个主题的正文/说明灰都在预设里写死；这里统一按「叠在页面底色上的对比度」
-        // 再校正一次，避免某些主题下小字提醒发灰看不清。
-        secondaryText = themedSecondaryText,
-        tertiaryText = themedTertiaryText,
-        // 语义状态色不再在六个主题里共用同一支绿/蓝/橙：色相只向主题 accent 微调，
-        // 饱和度跟随主题彩度、明度按深浅色定档，再按底色做 4.5:1 兜底。
-        accent = themedAccent,
-        accentSecondary = adaptTone(color(accentSecondary), color(surface)),
-        success = themedStatus(color(success), color(surface), themedAccent, 4.5, 0.14f),
-        // 警告/错误保留色相身份：琥珀和红被主题拉成黄或橙红时，会和错误/提醒语义打架。
-        warning = themedStatus(color(warning), color(surface), themedAccent, 4.5, 0.06f),
-        error = themedStatus(color(error), color(surface), themedAccent, 4.5, 0.06f),
-        notice = themedStatus(color(notice), color(surface), themedAccent, 4.5, 0.10f),
-        outline = color(outline),
-        divider = color(divider),
-        widgetSurface = color(widgetSurface),
-        widgetOverlay = color(widgetOverlay),
-        hairline = color(hairline),
-        cardBorder = color(cardBorder),
-        widgetBorder = color(widgetBorder),
-        scrim = color(scrim),
-    )
+        // 再分别对正文/说明/辅助字做对比度兜底。兜底背景不是预设里的 surface，而是
+        // 「实际承载文字的所有角色」中最接近文字明度的那个：浅色主题取最暗背景
+        // （surfaceContainerHigh 通常最暗），深色主题取最亮背景（派生容器往往最亮）。
+        // 派生容器又随 accent 明度变化，所以对整条链路做不动点迭代：
+        // 先按候选背景生成整套文字色，再取新调色板里真正最难的背景，直到稳定。
+        val light = mode == ThemeMode.LIGHT
+        fun build(backdrop: Color): SemanticPalette {
+            val themedAccent = adaptTone(color(accent), backdrop, light)
+            return SemanticPalette(
+                mode = mode,
+                backgroundTop = color(backgroundTop),
+                backgroundBottom = color(backgroundBottom),
+                surface = color(surface),
+                surfaceRaised = color(surfaceRaised),
+                surfaceContainerLowest = color(surfaceContainerLowest),
+                surfaceContainerLow = color(surfaceContainerLow),
+                surfaceContainer = color(surfaceContainer),
+                surfaceContainerHigh = color(surfaceContainerHigh),
+                surfaceContainerHighest = color(surfaceContainerHighest),
+                primaryText = themedText(color(primaryText), backdrop, color(accent), 4.5, 0.10f, light),
+                // 每个主题的正文/说明灰都在预设里写死；这里统一按「叠在页面底色上的对比度」
+                // 再校正一次，避免某些主题下小字提醒发灰看不清。
+                secondaryText = themedText(color(secondaryText), backdrop, color(accent), 4.5, 0.16f, light),
+                // tertiaryText 也要达到 4.5:1：它同时承载字段说明、次要状态等小字。
+                tertiaryText = themedText(color(tertiaryText), backdrop, color(accent), 4.5, 0.12f, light),
+                // 语义状态色不再在六个主题里共用同一支绿/蓝/橙：色相只向主题 accent 微调，
+                // 饱和度跟随主题彩度、明度按深浅色定档，再按最难背景做 4.5:1 兜底。
+                accent = themedAccent,
+                accentSecondary = adaptTone(color(accentSecondary), backdrop, light),
+                success = themedStatus(color(success), backdrop, themedAccent, 4.5, 0.14f, light),
+                // 警告/错误保留色相身份：琥珀和红被主题拉成黄或橙红时，会和错误/提醒语义打架。
+                warning = themedStatus(color(warning), backdrop, themedAccent, 4.5, 0.06f, light),
+                error = themedStatus(color(error), backdrop, themedAccent, 4.5, 0.06f, light),
+                notice = themedStatus(color(notice), backdrop, themedAccent, 4.5, 0.10f, light),
+                outline = color(outline),
+                divider = color(divider),
+                widgetSurface = color(widgetSurface),
+                widgetOverlay = color(widgetOverlay),
+                hairline = color(hairline),
+                cardBorder = color(cardBorder),
+                widgetBorder = color(widgetBorder),
+                scrim = color(scrim),
+            )
+        }
+
+        val fixedBackdrops = listOf(
+            color(backgroundTop), color(backgroundBottom), color(surface), color(surfaceRaised),
+            color(surfaceContainerLowest), color(surfaceContainerLow), color(surfaceContainer),
+            color(surfaceContainerHigh), color(surfaceContainerHighest), color(widgetSurface),
+        )
+        var backdrop = hardestBackground(fixedBackdrops, light)
+        repeat(12) {
+            val candidate = build(backdrop)
+            val next = hardestBackground(candidate.contentBackgrounds, light)
+            if (next == backdrop) return candidate
+            backdrop = next
+        }
+        return build(backdrop)
     }
+
+    /** 浅色主题的暗字怕暗底（取最暗），深色主题的亮字怕亮底（取最亮）。 */
+    private fun hardestBackground(colors: List<Color>, light: Boolean): Color =
+        if (light) colors.minByOrNull { luminance(it) }!! else colors.maxByOrNull { luminance(it) }!!
 
     val DeepBlue = palette(
         ThemeMode.DARK,
@@ -350,18 +395,24 @@ object AppearancePalettes {
      * 语义色明度归一：深色主题提亮、浅色主题压深，保留原色相与饱和度，
      * 让绿/蓝/橙在任意主题下都有接近的视觉强度；明度归一后仍不达 3:1 时再兜底校正。
      */
-    fun adaptTone(foreground: Color, background: Color): Color {
+    fun adaptTone(
+        foreground: Color,
+        background: Color,
+        light: Boolean = luminance(background) >= 0.18,
+    ): Color {
         // 纯 Kotlin 实现，不经过 android.graphics.ColorUtils：主题调色板在 JVM 单测里也会被加载，
         // 而 android.graphics.Color 在本地单测中未实现（not mocked）。
         val (hue, saturation, _) = rgbToHsl(foreground)
-        val lightness = if (luminance(background) < 0.18) 0.74f else 0.42f
+        // 明暗方向由主题模式决定，而不是由“最难背景”的明度猜：深色主题的派生容器
+        // 可能亮到 0.18 以上，但文字仍必须向白色提亮。
+        val lightness = if (light) 0.42f else 0.74f
         val normalized = Color.hsl(hue, saturation, lightness)
         // 正文类语义色按 4.5:1 兜底：主题测试要求强调色可当小字使用，
         // 3:1 只适合图标/图形，不满足这里的验收标准。
         return if (contrastRatio(normalized, background) >= 4.5) {
             normalized
         } else {
-            ensureContrast(normalized, background, 4.5)
+            ensureContrast(normalized, background, 4.5, lighten = !light)
         }
     }
 
@@ -376,13 +427,14 @@ object AppearancePalettes {
         accent: Color,
         minimum: Double,
         tint: Float,
+        light: Boolean = luminance(surface) >= 0.18,
     ): Color {
         val (baseHue, baseSaturation, baseLightness) = rgbToHsl(base)
         val (accentHue, accentSaturation, _) = rgbToHsl(accent)
         val hue = mixHue(baseHue, accentHue, tint)
         val saturation = (baseSaturation + accentSaturation * tint * 0.5f).coerceIn(0f, 1f)
         val tinted = Color.hsl(hue, saturation, baseLightness).copy(alpha = base.alpha)
-        return ensureContrast(tinted, surface, minimum)
+        return ensureContrast(tinted, surface, minimum, lighten = !light)
     }
 
     /**
@@ -401,12 +453,13 @@ object AppearancePalettes {
         accent: Color,
         minimum: Double,
         tint: Float,
+        light: Boolean = luminance(surface) >= 0.18,
     ): Color {
         val (baseHue, _, _) = rgbToHsl(base)
         val (accentHue, accentSaturation, _) = rgbToHsl(accent)
         val hue = mixHue(baseHue, accentHue, tint)
         val themeChroma = accentSaturation.coerceIn(0f, 1f)
-        val dark = luminance(surface) < 0.18
+        val dark = !light
         val saturation = if (dark) {
             0.60f + 0.25f * themeChroma
         } else {
@@ -417,7 +470,7 @@ object AppearancePalettes {
         return if (contrastRatio(candidate, surface) >= minimum) {
             candidate
         } else {
-            ensureContrast(candidate, surface, minimum)
+            ensureContrast(candidate, surface, minimum, lighten = dark)
         }
     }
 
@@ -431,7 +484,9 @@ object AppearancePalettes {
     fun onAccent(background: Color): Color {
         val base = readableForeground(background)
         val tinted = mix(base, background, 0.12f)
-        return ensureContrast(tinted, background, 4.5)
+        // 强调色明暗并不跟主题模式同名（深色主题 accent 偏亮要用黑字），
+        // 所以推进方向取“最终字色是白还是黑”，而不是背景亮度阈值。
+        return ensureContrast(tinted, background, 4.5, lighten = base == Color.White)
     }
 
     private fun rgbToHsl(color: Color): Triple<Float, Float, Float> {
@@ -452,9 +507,13 @@ object AppearancePalettes {
         return Triple((hue + 360f) % 360f, saturation, lightness)
     }
 
-    fun ensureContrast(foreground: Color, background: Color, minimum: Double): Color {
+    fun ensureContrast(
+        foreground: Color,
+        background: Color,
+        minimum: Double,
+        lighten: Boolean = luminance(background) < 0.18,
+    ): Color {
         // 保持色相与饱和度：整体提亮或压暗，而不是往黑/白里混色（混色会让绿色发灰）。
-        val lighten = luminance(background) < 0.18
         var factor = 1f
         repeat(60) {
             factor *= if (lighten) 1.05f else 0.95f

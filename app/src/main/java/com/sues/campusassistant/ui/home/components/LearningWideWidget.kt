@@ -44,7 +44,7 @@ fun LearningWideWidget(
     }
     AtomicWidgetSurface(
         title = stringResource(R.string.str_0224),
-        badge = WidgetBadge("待办 ${homework + signIns + exams}"),
+        badge = WidgetBadge(stringResource(R.string.widget_learning_todo_count, homework + signIns + exams)),
         onClick = onClick,
     ) {
         if (next == null) {

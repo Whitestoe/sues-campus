@@ -49,9 +49,11 @@ fun ElectricityCompactWidget(
                         color = HomeWidgetTokens.PrimaryText,
                     )
                     DenseStateLine(
-                        text = reading?.let { "${formatMonthDayTime(it.fetchedAt)} 更新" }
+                        text = reading?.let {
+                            stringResource(R.string.widget_updated_at, formatMonthDayTime(it.fetchedAt))
+                        }
                             ?: when {
-                                onQuery == null -> "查询入口不可用"
+                                onQuery == null -> stringResource(R.string.widget_query_unavailable)
                                 accessibilityEnabled -> stringResource(R.string.str_0203)
                                 else -> stringResource(R.string.str_0204)
                             },

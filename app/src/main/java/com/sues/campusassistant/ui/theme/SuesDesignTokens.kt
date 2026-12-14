@@ -129,6 +129,12 @@ object SuesDesignTokens {
         const val ShadowScaleLight = 0.60f
         const val ScrimImage = 0.48f
         const val ScrimModal = 0.52f
+        // IMAGE 模式背景遮罩：用户仍可通过 widgetOpacity 把卡片调到 50%，但图片
+        // 本身必须先被压进「所有文字色的安全明度区」。亮色用 surfaceRaised 提亮、
+        // 深色用 scrim 压暗，取值为 12 套调色板 + 纯黑/纯白最坏照片 + 半透明卡片
+        // 合成后的保守值（ThemeContainerContrastTest 覆盖验证）。
+        const val ImageScrimLight = 0.90f
+        const val ImageScrimDark = 0.82f
         const val StatePressed = 0.12f
         const val StateDisabled = 0.38f
         const val StateDragging = 0.62f

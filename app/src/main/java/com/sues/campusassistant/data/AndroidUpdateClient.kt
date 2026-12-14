@@ -24,10 +24,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.json.JSONArray
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 import com.sues.campusassistant.L10n
 import com.sues.campusassistant.R
 
@@ -492,13 +498,7 @@ internal class AndroidUpdateClient(context: Context) {
         var lastError: IOException? = null
         repeat(RELEASE_CHECK_ATTEMPTS) { attempt ->
             try {
-                http.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        throw IOException("GitHub Release 检查失败：HTTP ${response.code}")
-                    }
-                    return response.body?.string()
-                        ?: throw IOException(L10n.str(R.string.str_0552))
-                }
+                return executeCancellable(request)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: IOException) {
@@ -510,6 +510,9 @@ internal class AndroidUpdateClient(context: Context) {
         }
         throw lastError ?: IOException(L10n.str(R.string.str_0553))
     }
+
+    private suspend fun executeCancellable(request: Request): String =
+        executeOkHttpCancellable(http, request)
 
     suspend fun download(
         release: AndroidAppRelease,
@@ -564,4 +567,40 @@ internal class AndroidUpdateClient(context: Context) {
         }
     }
 
+}
+
+/**
+ * OkHttp 官方的 suspend + enqueue 取消模式：协程取消时立即 cancel Call，
+ * 让阻塞的连接/读 body 立刻抛出并关闭资源，而不是等阻塞结束才触发回调。
+ */
+internal suspend fun executeOkHttpCancellable(
+    http: OkHttpClient,
+    request: Request,
+): String = suspendCancellableCoroutine { continuation ->
+    val call = http.newCall(request)
+    continuation.invokeOnCancellation { call.cancel() }
+    call.enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+            if (continuation.isActive) continuation.resumeWithException(e)
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            if (!continuation.isActive) {
+                response.close()
+                return
+            }
+            try {
+                response.use { res ->
+                    if (!res.isSuccessful) {
+                        throw IOException("GitHub Release 检查失败：HTTP ${res.code}")
+                    }
+                    val body = res.body?.string()
+                        ?: throw IOException(L10n.str(R.string.str_0552))
+                    if (continuation.isActive) continuation.resume(body)
+                }
+            } catch (error: Throwable) {
+                if (continuation.isActive) continuation.resumeWithException(error)
+            }
+        }
+    })
 }

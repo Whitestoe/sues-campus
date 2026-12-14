@@ -7,11 +7,67 @@ import com.sues.campusassistant.model.LearningSnapshot
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** 一次读取得到的快照与写入戳；两者在同一把锁内读取，保证彼此对应。 */
+data class LearningStoreState(
+    val snapshot: LearningSnapshot?,
+    val stamp: LearningStoreStamp,
+)
+
 class LearningStore(context: Context) {
     private val preferences = context.getSharedPreferences("learning", Context.MODE_PRIVATE)
 
-    @Synchronized
-    fun read(): LearningSnapshot? {
+    fun readState(): LearningStoreState = synchronized(lock) {
+        LearningStoreState(readSnapshotLocked(), readStampLocked())
+    }
+
+    fun read(): LearningSnapshot? = synchronized(lock) { readSnapshotLocked() }
+
+    /** 无条件整包写入，仍递增 revision，让更早启动的任务在 CAS 时失败。 */
+    fun write(snapshot: LearningSnapshot) {
+        synchronized(lock) {
+            persistLocked(snapshot, readStampLocked().afterWrite())
+        }
+    }
+
+    /**
+     * 仅当 [started] 的所有者代次未变（没有退出/清空）且满足 CAS 规则时才写入整个快照。
+     * [requireSameRevision] 为 true 时还要求期间没有任何其他写入（后台 Worker 使用），
+     * 避免用较早读到的旧快照覆盖前台刚保存的新数据。
+     * [canCommit] 在同一把锁内执行，用于写入前再检查 isStopped、启用状态等条件。
+     */
+    fun commit(
+        snapshot: LearningSnapshot,
+        started: LearningStoreStamp,
+        requireSameRevision: Boolean,
+        canCommit: () -> Boolean = { true },
+    ): LearningCommitDecision = synchronized(lock) {
+        val current = readStampLocked()
+        val stored = readSnapshotLocked()
+        val decision = LearningCommitPolicy.decide(
+            started = started,
+            current = current,
+            allowed = canCommit(),
+            requireSameRevision = requireSameRevision,
+            candidateFetchedAt = snapshot.fetchedAt,
+            storedFetchedAt = stored?.fetchedAt,
+        )
+        if (decision != LearningCommitDecision.COMMITTED) return@synchronized decision
+        persistLocked(snapshot, current.afterWrite())
+        LearningCommitDecision.COMMITTED
+    }
+
+    fun clear() {
+        synchronized(lock) {
+            val next = readStampLocked().afterClear()
+            preferences.edit()
+                .remove(KEY_SNAPSHOT)
+                .putLong(KEY_OWNER_EPOCH, next.ownerEpoch)
+                .putLong(KEY_REVISION, next.revision)
+                .apply()
+        }
+    }
+
+    private fun readSnapshotLocked(): LearningSnapshot? {
         val raw = preferences.getString(KEY_SNAPSHOT, null) ?: return null
         return runCatching {
             val root = JSONObject(raw)
@@ -51,8 +107,7 @@ class LearningStore(context: Context) {
         }.getOrNull()
     }
 
-    @Synchronized
-    fun write(snapshot: LearningSnapshot) {
+    private fun persistLocked(snapshot: LearningSnapshot, stamp: LearningStoreStamp) {
         val root = JSONObject()
             .put("displayName", snapshot.displayName)
             .put("fetchedAt", snapshot.fetchedAt)
@@ -72,15 +127,23 @@ class LearningStore(context: Context) {
                     )
                 }
             })
-        preferences.edit().putString(KEY_SNAPSHOT, root.toString()).apply()
+        preferences.edit()
+            .putString(KEY_SNAPSHOT, root.toString())
+            .putLong(KEY_OWNER_EPOCH, stamp.ownerEpoch)
+            .putLong(KEY_REVISION, stamp.revision)
+            .apply()
     }
 
-    @Synchronized
-    fun clear() {
-        preferences.edit().clear().apply()
-    }
+    private fun readStampLocked(): LearningStoreStamp = LearningStoreStamp(
+        ownerEpoch = preferences.getLong(KEY_OWNER_EPOCH, 0L),
+        revision = preferences.getLong(KEY_REVISION, 0L),
+    )
 
     private companion object {
+        // 进程内所有 LearningStore 实例共享锁：@Synchronized 只是实例锁，无法保护多实例/Worker 的读改写。
+        val lock = Any()
         const val KEY_SNAPSHOT = "snapshot-v1"
+        const val KEY_OWNER_EPOCH = "owner-epoch-v1"
+        const val KEY_REVISION = "revision-v1"
     }
 }

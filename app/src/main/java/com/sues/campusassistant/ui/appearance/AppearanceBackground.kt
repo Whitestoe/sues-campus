@@ -11,14 +11,33 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.sues.campusassistant.ui.theme.SuesDesignTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+/**
+ * 图片背景上覆盖的整屏遮罩。返回不透明底色的半透明副本：
+ * - 浅色主题：用 [SemanticPalette.surfaceRaised] 提亮，把最坏的黑照片垫到最暗文字容器之上；
+ * - 深色主题：用 [SemanticPalette.scrim] 压暗，把最坏的白照片压到最亮文字容器之下。
+ * 遮罩只是「背景垫层」：半透明卡片仍按用户设置的 widgetOpacity 叠在它上面，
+ * 因为垫层已保证任意照片下的明度都在调色板的承载范围内，0.5 的卡片也仍然可读。
+ * 保留 dimAmount 语义：用户设置更强压暗时取较大值；低于安全下限时由下限兜底。
+ */
+fun imageBackdropScrim(palette: SemanticPalette, dimAmount: Float): Color {
+    val requested = if (dimAmount.isFinite()) dimAmount.coerceIn(0f, 1f) else 0f
+    return if (palette.mode == ThemeMode.LIGHT) {
+        palette.surfaceRaised.copy(alpha = maxOf(requested, SuesDesignTokens.Opacity.ImageScrimLight))
+    } else {
+        palette.scrim.copy(alpha = maxOf(requested, SuesDesignTokens.Opacity.ImageScrimDark))
+    }
+}
 
 @Composable
 fun AppearanceBackground(
@@ -69,13 +88,7 @@ fun AppearanceBackground(
                 Box(
                     Modifier
                         .matchParentSize()
-                        .background(
-                            if (palette.mode == ThemeMode.LIGHT) {
-                                palette.surfaceRaised.copy(alpha = 0.24f)
-                            } else {
-                                palette.scrim.copy(alpha = settings.dimAmount)
-                            },
-                        ),
+                        .background(imageBackdropScrim(palette, settings.dimAmount)),
                 )
             }
         }

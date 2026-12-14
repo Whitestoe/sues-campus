@@ -754,8 +754,12 @@ class ElectricityAutomationService : AccessibilityService() {
         handler.removeCallbacks(vpnRunnable)
     }
 
-    private fun startFlow(requestedAction: ElectricityAutomationAction) {
-        cancelAll()
+    private fun startFlow(requestedAction: ElectricityAutomationAction): Boolean {
+        // 只有电费流程与 VPN 自动化都完全空闲时才允许启动；不能抢占正在连接/断开的 VPN，
+        // 也不能打断另一条已在进行的电费流程。所有判断与状态修改都在主线程同一段代码内完成。
+        if (stage != Stage.IDLE || vpnStage != VpnStage.IDLE || AcademicSyncStatus.running) {
+            return false
+        }
         action = requestedAction
         stage = Stage.WAIT_HOME
         deadline = System.currentTimeMillis() + FLOW_TIMEOUT_MS
@@ -775,11 +779,12 @@ class ElectricityAutomationService : AccessibilityService() {
             // 未安装时不能继续轮询 5 分钟，直接结束并给出明确提示。
             ElectricityAutomationStore.writeStatus(this, L10n.str(R.string.str_0395))
             finishFlow(returnToApp = false)
-            return
+            return true
         }
         launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
         startActivity(launchIntent)
         schedule()
+        return true
     }
 
     companion object {
@@ -800,9 +805,12 @@ class ElectricityAutomationService : AccessibilityService() {
             action: ElectricityAutomationAction = ElectricityAutomationAction.QUERY,
         ): Boolean {
             val service = instance ?: return false
-            service.startFlow(action)
-            return true
+            // 在真正启动前再检查一次：教务 WebView 同步、VPN 自动化或另一条电费流程进行中时拒绝。
+            return service.startFlow(action)
         }
+
+        /** VPN 自动连接/断开是否进行中（供 ViewModel 在启动电费自动化前做互斥提示）。 */
+        fun isVpnBusy(): Boolean = instance?.let { it.vpnStage != VpnStage.IDLE } ?: false
 
         fun requestVpnConnection(mode: AcademicSyncMode? = null): Boolean {
             val service = instance ?: return false

@@ -18,6 +18,7 @@ import java.time.Instant
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
@@ -86,7 +87,7 @@ class UjingClient {
             .get()
             .build()
         val root = execute(request)
-        requireSuccess(root, "读取洗衣订单失败", authorizationFailure = true)
+        requireSuccess(root, "读取洗衣订单失败", authenticated = true)
         val orderId = UjingResponseParser.runningOrderId(root)
             ?: return null
         val detail = Request.Builder()
@@ -100,7 +101,7 @@ class UjingClient {
             .get()
             .build()
         val detailRoot = execute(detail)
-        requireSuccess(detailRoot, "读取洗衣订单详情失败", authorizationFailure = true)
+        requireSuccess(detailRoot, "读取洗衣订单详情失败", authenticated = true)
         var order = UjingResponseParser.orderDetail(detailRoot) ?: return null
         if (order.kind == UjingUsageKind.OTHER) {
             val deviceId = UjingResponseParser.orderDeviceId(detailRoot)
@@ -131,7 +132,7 @@ class UjingClient {
             .get()
             .build()
         val root = execute(request)
-        requireSuccess(root, "读取设备类型失败", authorizationFailure = true)
+        requireSuccess(root, "读取设备类型失败", authenticated = true)
         return UjingResponseParser.deviceType(root)
     }
 
@@ -153,7 +154,7 @@ class UjingClient {
                 .get()
                 .build()
             val root = execute(request)
-            requireSuccess(root, "读取 U净洗衣/烘干历史失败", authorizationFailure = true)
+            requireSuccess(root, "读取 U净洗衣/烘干历史失败", authenticated = true)
             val batch = UjingResponseParser.history(root)
             records += batch.filter { it.createdAt >= cutoff }
             if (batch.size < HISTORY_PAGE_SIZE || batch.any { it.createdAt < cutoff }) break
@@ -212,7 +213,7 @@ class UjingClient {
                 .post(body)
                 .build()
             val root = execute(request)
-            requireSuccess(root, "读取 U净饮水记录失败", authorizationFailure = true)
+            requireSuccess(root, "读取 U净饮水记录失败", authenticated = true)
             val batch = UjingResponseParser.waterHistory(root)
             records += batch.filter { it.createdAt >= cutoff }
             if (batch.size < HISTORY_PAGE_SIZE || batch.any { it.createdAt < cutoff }) break
@@ -233,7 +234,7 @@ class UjingClient {
             .get()
             .build()
         val root = execute(request)
-        requireSuccess(root, "读取 U净订单金额失败", authorizationFailure = true)
+        requireSuccess(root, "读取 U净订单金额失败", authenticated = true)
         return UjingResponseParser.orderAmount(root)
     }
 
@@ -260,15 +261,19 @@ class UjingClient {
     private fun requireSuccess(
         root: JSONObject,
         fallback: String,
-        authorizationFailure: Boolean = false,
+        authenticated: Boolean = false,
     ) {
         val code = root.optInt("code", 0)
         if (code == 0 || code == 200) return
+        val message = root.optString("message")
+            .ifBlank { root.optString("reason") }
         throw UjingException(
-            root.optString("message")
-                .ifBlank { root.optString("reason") }
-                .ifBlank { "$fallback（code=$code）" },
-            authorizationFailure = authorizationFailure || code == 401,
+            message.ifBlank { "$fallback（code=$code）" },
+            authorizationFailure = isUjingAuthorizationFailure(
+                code = code,
+                message = message,
+                authenticated = authenticated,
+            ),
         )
     }
 
@@ -319,6 +324,45 @@ class UjingException(
     override val message: String,
     val authorizationFailure: Boolean = false,
 ) : IOException(message)
+
+private val UJING_AUTH_FAILURE_MARKERS = listOf(
+    "登录已失效",
+    "登录失效",
+    "登录过期",
+    "登录已过期",
+    "登录状态失效",
+    "登录状态已失效",
+    "未登录",
+    "请重新登录",
+    "会话失效",
+    "会话过期",
+    "会话已过期",
+    "token失效",
+    "token 失效",
+    "token过期",
+    "token 过期",
+    "token无效",
+    "token 无效",
+    "token已失效",
+    "token 已失效",
+    "token已过期",
+    "token 已过期",
+)
+
+/**
+ * 只有明确的鉴权失败才允许调用方清理会话；业务失败（如订单不存在、服务繁忙）
+ * 必须保留登录状态。登录/验证码接口没有已有会话可失效，额外传入 [authenticated]。
+ */
+internal fun isUjingAuthorizationFailure(
+    code: Int,
+    message: String,
+    authenticated: Boolean = true,
+): Boolean {
+    if (code == 401) return true
+    if (!authenticated || message.isBlank()) return false
+    val normalized = message.lowercase(Locale.ROOT)
+    return UJING_AUTH_FAILURE_MARKERS.any { it in normalized }
+}
 
 internal object UjingResponseParser {
     fun runningOrderId(root: JSONObject): String? {

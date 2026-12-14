@@ -10,7 +10,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -30,6 +29,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -57,6 +58,10 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -267,6 +272,7 @@ fun AppearancePage(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .selectableGroup()
                             .horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
@@ -300,7 +306,9 @@ fun AppearancePage(
                         fontSize = SuesDesignTokens.Type.PageSubtitle,
                     )
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectableGroup(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         AppearanceMode.entries.forEach { appearanceMode ->
@@ -318,7 +326,11 @@ fun AppearancePage(
                                     enabled = !busy,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(SuesDesignTokens.Touch.MinTarget),
+                                        .height(SuesDesignTokens.Touch.MinTarget)
+                                        .semantics(mergeDescendants = true) {
+                                            this.selected = selected
+                                            this.role = Role.RadioButton
+                                        },
                                     contentPadding = PaddingValues(horizontal = 4.dp),
                                     shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
                                     colors = ButtonDefaults.buttonColors(
@@ -342,7 +354,11 @@ fun AppearancePage(
                                     enabled = !busy,
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(SuesDesignTokens.Touch.MinTarget),
+                                        .height(SuesDesignTokens.Touch.MinTarget)
+                                        .semantics(mergeDescendants = true) {
+                                            this.selected = selected
+                                            this.role = Role.RadioButton
+                                        },
                                     contentPadding = PaddingValues(horizontal = 4.dp),
                                     shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
                                     border = androidx.compose.foundation.BorderStroke(
@@ -377,7 +393,9 @@ fun AppearancePage(
                         fontSize = SuesDesignTokens.Type.PageSubtitle,
                     )
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .selectableGroup(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         LanguageChoices.forEach { (tag, labelRes) ->
@@ -388,7 +406,11 @@ fun AppearancePage(
                                     onClick = { LanguageSettings.apply(context, tag) },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(SuesDesignTokens.Touch.MinTarget),
+                                        .height(SuesDesignTokens.Touch.MinTarget)
+                                        .semantics(mergeDescendants = true) {
+                                            this.selected = selected
+                                            this.role = Role.RadioButton
+                                        },
                                     contentPadding = PaddingValues(horizontal = 4.dp),
                                     shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
                                     colors = ButtonDefaults.buttonColors(
@@ -409,7 +431,11 @@ fun AppearancePage(
                                     onClick = { LanguageSettings.apply(context, tag) },
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(SuesDesignTokens.Touch.MinTarget),
+                                        .height(SuesDesignTokens.Touch.MinTarget)
+                                        .semantics(mergeDescendants = true) {
+                                            this.selected = selected
+                                            this.role = Role.RadioButton
+                                        },
                                     contentPadding = PaddingValues(horizontal = 4.dp),
                                     shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
                                     border = androidx.compose.foundation.BorderStroke(
@@ -635,7 +661,12 @@ private fun ThemePresetOption(
                 color = if (selected) palette.accent else palette.outline,
                 shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
             )
-            .clickable(enabled = enabled, onClick = onClick)
+            .selectable(
+                selected = selected,
+                enabled = enabled,
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
             .padding(6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),

@@ -57,35 +57,36 @@ class AcademicStore(context: Context) {
 
     @Synchronized
     fun write(snapshot: AcademicSnapshot) {
+        val safe = snapshot.sanitizedForStorage()
         val root = JSONObject()
-            .put("semester", snapshot.semester)
-            .put("currentWeek", snapshot.currentWeek)
-            .put("semesterStartDate", snapshot.semesterStartDate)
+            .put("semester", safe.semester)
+            .put("currentWeek", safe.currentWeek)
+            .put("semesterStartDate", safe.semesterStartDate)
             .put("courses", JSONArray().apply {
-                snapshot.courses.forEach { put(courseToJson(it)) }
+                safe.courses.forEach { put(courseToJson(it)) }
             })
             .put("exams", JSONArray().apply {
-                snapshot.exams.forEach { put(examToJson(it)) }
+                safe.exams.forEach { put(examToJson(it)) }
             })
-            .put("student", snapshot.student?.let(::studentToJson) ?: JSONObject.NULL)
+            .put("student", safe.student?.let(::studentToJson) ?: JSONObject.NULL)
             .put("scores", JSONArray().apply {
-                snapshot.scores.forEach { put(scoreToJson(it)) }
+                safe.scores.forEach { put(scoreToJson(it)) }
             })
             .put("courseDetails", JSONArray().apply {
-                snapshot.courseDetails.forEach { put(courseDetailToJson(it)) }
+                safe.courseDetails.forEach { put(courseDetailToJson(it)) }
             })
-            .put("fetchedAt", snapshot.fetchedAt)
+            .put("fetchedAt", safe.fetchedAt)
             .put("terms", JSONArray().apply {
-                snapshot.terms.forEach { put(termToJson(it)) }
+                safe.terms.forEach { put(termToJson(it)) }
             })
             .put("coursesByTerm", JSONObject().apply {
-                snapshot.coursesByTerm.forEach { (termId, entries) ->
+                safe.coursesByTerm.forEach { (termId, entries) ->
                     put(termId, JSONArray().apply { entries.forEach { put(courseToJson(it)) } })
                 }
             })
-            .put("currentTermId", snapshot.currentTermId)
+            .put("currentTermId", safe.currentTermId)
             .put("examsByTerm", JSONObject().apply {
-                snapshot.examsByTerm.forEach { (termId, entries) ->
+                safe.examsByTerm.forEach { (termId, entries) ->
                     put(termId, JSONArray().apply { entries.forEach { put(examToJson(it)) } })
                 }
             })
@@ -166,13 +167,16 @@ class AcademicStore(context: Context) {
         adminClass = value.optString("adminClass"),
     )
 
-    private fun scoreToJson(value: ScoreRecord) = JSONObject()
-        .put("course", value.course)
-        .put("credit", value.credit)
-        .put("gradePoint", value.gradePoint)
-        .put("grade", value.grade)
-        .put("semester", value.semester)
-        .put("evaluated", value.evaluated)
+    private fun scoreToJson(value: ScoreRecord): JSONObject {
+        val safe = value.sanitizedAcademic()
+        return JSONObject()
+            .put("course", safe.course)
+            .put("credit", safe.credit)
+            .put("gradePoint", safe.gradePoint)
+            .put("grade", safe.grade)
+            .put("semester", safe.semester)
+            .put("evaluated", safe.evaluated)
+    }
 
     private fun scoreFromJson(value: JSONObject) = ScoreRecord(
         course = value.optString("course"),
@@ -181,27 +185,30 @@ class AcademicStore(context: Context) {
         grade = value.optString("grade"),
         semester = value.optString("semester"),
         evaluated = value.optBoolean("evaluated", true),
-    )
+    ).sanitizedAcademic()
 
-    private fun courseDetailToJson(value: CourseCatalogEntry) = JSONObject()
-        .put("courseName", value.courseName)
-        .put("courseCode", value.courseCode)
-        .put("courseType", value.courseType)
-        .put("examMode", value.examMode)
-        .put("openDepartment", value.openDepartment)
-        .put("teachingFormat", value.teachingFormat)
-        .put("credits", value.credits)
-        .put("totalHours", value.totalHours ?: JSONObject.NULL)
-        .put("teachingWeeks", value.teachingWeeks ?: JSONObject.NULL)
-        .put("theoryHours", value.theoryHours ?: JSONObject.NULL)
-        .put("practiceHours", value.practiceHours ?: JSONObject.NULL)
-        .put("focusedPracticeHours", value.focusedPracticeHours ?: JSONObject.NULL)
-        .put("dispersedPracticeHours", value.dispersedPracticeHours ?: JSONObject.NULL)
-        .put("testHours", value.testHours ?: JSONObject.NULL)
-        .put("experimentHours", value.experimentHours ?: JSONObject.NULL)
-        .put("machineHours", value.machineHours ?: JSONObject.NULL)
-        .put("designHours", value.designHours ?: JSONObject.NULL)
-        .put("extraHours", value.extraHours ?: JSONObject.NULL)
+    private fun courseDetailToJson(value: CourseCatalogEntry): JSONObject {
+        val safe = value.sanitizedAcademic()
+        return JSONObject()
+            .put("courseName", safe.courseName)
+            .put("courseCode", safe.courseCode)
+            .put("courseType", safe.courseType)
+            .put("examMode", safe.examMode)
+            .put("openDepartment", safe.openDepartment)
+            .put("teachingFormat", safe.teachingFormat)
+            .put("credits", safe.credits)
+            .put("totalHours", safe.totalHours ?: JSONObject.NULL)
+            .put("teachingWeeks", safe.teachingWeeks ?: JSONObject.NULL)
+            .put("theoryHours", safe.theoryHours ?: JSONObject.NULL)
+            .put("practiceHours", safe.practiceHours ?: JSONObject.NULL)
+            .put("focusedPracticeHours", safe.focusedPracticeHours ?: JSONObject.NULL)
+            .put("dispersedPracticeHours", safe.dispersedPracticeHours ?: JSONObject.NULL)
+            .put("testHours", safe.testHours ?: JSONObject.NULL)
+            .put("experimentHours", safe.experimentHours ?: JSONObject.NULL)
+            .put("machineHours", safe.machineHours ?: JSONObject.NULL)
+            .put("designHours", safe.designHours ?: JSONObject.NULL)
+            .put("extraHours", safe.extraHours ?: JSONObject.NULL)
+    }
 
     private fun courseDetailFromJson(value: JSONObject) = CourseCatalogEntry(
         courseName = value.optString("courseName"),
@@ -222,10 +229,11 @@ class AcademicStore(context: Context) {
         machineHours = value.nullableDouble("machineHours"),
         designHours = value.nullableDouble("designHours"),
         extraHours = value.nullableDouble("extraHours"),
-    )
+    ).sanitizedAcademic()
 
     private fun JSONObject.nullableDouble(key: String): Double? =
-        if (!has(key) || isNull(key)) null else opt(key)?.toString()?.toDoubleOrNull()
+        if (!has(key) || isNull(key)) null else
+            opt(key)?.toString()?.toDoubleOrNull()?.finiteAcademicOrNull()
 
     private fun JSONObject.nullableInt(key: String): Int? =
         if (!has(key) || isNull(key)) null else opt(key)?.toString()?.toIntOrNull()
@@ -239,3 +247,32 @@ class AcademicStore(context: Context) {
         private const val KEY_SNAPSHOT = "snapshot-v1"
     }
 }
+
+internal fun Double.finiteAcademicOrZero(): Double = if (isFinite()) this else 0.0
+
+internal fun Double?.finiteAcademicOrNull(): Double? = this?.takeIf(Double::isFinite)
+
+internal fun ScoreRecord.sanitizedAcademic(): ScoreRecord = copy(
+    credit = credit.finiteAcademicOrZero(),
+    gradePoint = gradePoint.finiteAcademicOrZero(),
+)
+
+internal fun CourseCatalogEntry.sanitizedAcademic(): CourseCatalogEntry = copy(
+    credits = credits.finiteAcademicOrZero(),
+    totalHours = totalHours.finiteAcademicOrNull(),
+    theoryHours = theoryHours.finiteAcademicOrNull(),
+    practiceHours = practiceHours.finiteAcademicOrNull(),
+    focusedPracticeHours = focusedPracticeHours.finiteAcademicOrNull(),
+    dispersedPracticeHours = dispersedPracticeHours.finiteAcademicOrNull(),
+    testHours = testHours.finiteAcademicOrNull(),
+    experimentHours = experimentHours.finiteAcademicOrNull(),
+    machineHours = machineHours.finiteAcademicOrNull(),
+    designHours = designHours.finiteAcademicOrNull(),
+    extraHours = extraHours.finiteAcademicOrNull(),
+)
+
+/** 落盘前再兜底一次：即使调用方构造了含 NaN/Infinity 的模型也不让整包 JSON 写入失败。 */
+internal fun AcademicSnapshot.sanitizedForStorage(): AcademicSnapshot = copy(
+    scores = scores.map { it.sanitizedAcademic() },
+    courseDetails = courseDetails.map { it.sanitizedAcademic() },
+)

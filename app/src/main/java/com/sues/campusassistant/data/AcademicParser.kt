@@ -246,7 +246,7 @@ object AcademicParser {
                         .split(Regex("""\s+"""))
                         .filter(String::isNotBlank)
                         .joinToString("、"),
-                    credits = course.opt("credits")?.toString()?.toDoubleOrNull() ?: 0.0,
+                    credits = course.opt("credits").toFiniteDoubleOrZero(),
                     totalHours = period.optionalDouble("total"),
                     teachingWeeks = period.optionalInt("weeks"),
                     theoryHours = period.optionalDouble("theory"),
@@ -345,10 +345,15 @@ object AcademicParser {
         .toMap()
 
     private fun JSONObject.optionalDouble(key: String): Double? =
-        if (!has(key) || isNull(key)) null else opt(key)?.toString()?.toDoubleOrNull()
+        if (!has(key) || isNull(key)) null else opt(key).toFiniteDoubleOrNull()
 
     private fun JSONObject.optionalInt(key: String): Int? =
         if (!has(key) || isNull(key)) null else opt(key)?.toString()?.toIntOrNull()
+
+    private fun Any?.toFiniteDoubleOrNull(): Double? =
+        toString().toDoubleOrNull()?.takeIf(Double::isFinite)
+
+    private fun Any?.toFiniteDoubleOrZero(): Double = toFiniteDoubleOrNull() ?: 0.0
 
     private fun CourseCatalogEntry.mergeMissing(fallback: CourseCatalogEntry) = copy(
         courseCode = courseCode.ifBlank { fallback.courseCode },
@@ -391,8 +396,8 @@ object AcademicParser {
                     add(
                         ScoreRecord(
                             course = item.optString("courseName").trim(),
-                            credit = item.optDouble("credits"),
-                            gradePoint = item.optDouble("gp"),
+                            credit = item.optDouble("credits").finiteOrZero(),
+                            gradePoint = item.optDouble("gp").finiteOrZero(),
                             grade = grade,
                             semester = item.optString("semesterName").ifBlank { semesterName },
                             evaluated = !grade.contains("评教"),
@@ -548,7 +553,7 @@ object AcademicParser {
 
     private fun findInt(root: JSONObject, key: String): Int =
         when (val value = findValue(root, key)) {
-            is Number -> value.toInt()
+            is Number -> value.toDouble().takeIf(Double::isFinite)?.toInt() ?: 0
             is String -> value.toIntOrNull() ?: 0
             else -> 0
         }
@@ -565,6 +570,8 @@ object AcademicParser {
         return null
     }
 }
+
+private fun Double.finiteOrZero(): Double = if (isFinite()) this else 0.0
 
 object AcademicRules {
     fun currentWeek(

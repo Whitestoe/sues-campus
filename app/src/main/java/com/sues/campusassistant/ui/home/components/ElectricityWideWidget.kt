@@ -6,6 +6,7 @@ import com.sues.campusassistant.R
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalContext
 import com.sues.campusassistant.model.ElectricityReading
 import com.sues.campusassistant.ui.home.AtomicWidgetSurface
 import com.sues.campusassistant.ui.home.HomeWidgetSelectors
@@ -23,6 +24,7 @@ fun ElectricityWideWidget(
     onQuery: (() -> Unit)?,
     onRecharge: (() -> Unit)?,
 ) {
+    val res = LocalContext.current.resources
     AtomicWidgetSurface(
         title = stringResource(R.string.str_0197),
         badge = WidgetBadge(
@@ -51,7 +53,7 @@ fun ElectricityWideWidget(
                     )
                     WidgetLine(
                         text = reading?.let {
-                            HomeWidgetSelectors.lastUpdatedLabel(it.fetchedAt, nowMillis)
+                            HomeWidgetSelectors.lastUpdatedLabel(it.fetchedAt, nowMillis, res)
                         } ?: stringResource(R.string.str_0205),
                         color = HomeWidgetTokens.TertiaryText,
                         tertiary = true,
