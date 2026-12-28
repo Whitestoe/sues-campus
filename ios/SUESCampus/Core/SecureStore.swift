@@ -1,7 +1,14 @@
 import Foundation
 import Security
 
-struct SecureStore {
+protocol SecureStoring {
+    func set(_ value: String, for key: String) throws
+    func string(for key: String) -> String?
+    @discardableResult
+    func remove(_ key: String) -> Bool
+}
+
+struct SecureStore: SecureStoring {
     private let service: String
 
     init(service: String = "com.sues.campusassistant.ios") {

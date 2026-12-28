@@ -873,8 +873,8 @@ final class CoreReliabilityTests: XCTestCase {
         return URLSession(configuration: configuration)
     }
 
-    private func makeTestSecureStore() -> SecureStore {
-        SecureStore(service: "com.sues.campusassistant.ios.tests.\(UUID().uuidString)")
+    private func makeTestSecureStore() -> any SecureStoring {
+        InMemorySecureStore()
     }
 
     private func makeCampusSession() -> PerfectCampusSession {
@@ -912,6 +912,23 @@ final class CoreReliabilityTests: XCTestCase {
         } else {
             defaults.removeObject(forKey: key)
         }
+    }
+}
+
+private final class InMemorySecureStore: SecureStoring {
+    private var values: [String: String] = [:]
+
+    func set(_ value: String, for key: String) throws {
+        values[key] = value
+    }
+
+    func string(for key: String) -> String? {
+        values[key]
+    }
+
+    @discardableResult
+    func remove(_ key: String) -> Bool {
+        values.removeValue(forKey: key) != nil
     }
 }
 

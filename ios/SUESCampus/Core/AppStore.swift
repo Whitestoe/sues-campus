@@ -34,7 +34,7 @@ final class AppStore: ObservableObject {
     /// 最近一次教务同步时间，对应 Android 课表页汇总行里的同步时间。
     @Published var academicUpdatedAt: Date?
 
-    private let secureStore: SecureStore
+    private let secureStore: any SecureStoring
     private let ujingClient: UjingClient
     private let perfectCampusClient: PerfectCampusClient
     private let chaoxingClient: ChaoxingClient
@@ -81,7 +81,7 @@ final class AppStore: ObservableObject {
     ]
 
     init(
-        secureStore: SecureStore = SecureStore(),
+        secureStore: any SecureStoring = SecureStore(),
         ujingClient: UjingClient = UjingClient(),
         perfectCampusClient: PerfectCampusClient = PerfectCampusClient(),
         chaoxingClient: ChaoxingClient = ChaoxingClient()
@@ -986,7 +986,7 @@ final class AppStore: ObservableObject {
         campusBusy = false
     }
 
-    private static func loadUjingSession(secureStore: SecureStore) -> UjingSession? {
+    private static func loadUjingSession(secureStore: any SecureStoring) -> UjingSession? {
         guard let text = secureStore.string(for: "ujing.session"),
               let data = text.data(using: .utf8) else { return nil }
         return try? JSONDecoder().decode(UjingSession.self, from: data)
@@ -1005,7 +1005,7 @@ final class AppStore: ObservableObject {
     }
 
     private static func loadPerfectSession(
-        secureStore: SecureStore
+        secureStore: any SecureStoring
     ) -> PerfectCampusSession? {
         guard let text = secureStore.string(for: "perfect-campus.session"),
               let data = text.data(using: .utf8) else { return nil }
