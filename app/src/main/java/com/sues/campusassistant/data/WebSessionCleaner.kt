@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.webkit.CookieManager
 import android.webkit.WebStorage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 object WebSessionCleaner {
     private const val EXPIRES = "Thu, 01 Jan 1970 00:00:00 GMT"
@@ -16,13 +18,19 @@ object WebSessionCleaner {
         expireCookies(learningUrls, listOf("_uid", "UID"))
     }
 
-    fun clearAll(context: Context) {
-        CookieManager.getInstance().apply {
-            removeAllCookies(null)
-            flush()
+    suspend fun clearAll(context: Context) {
+        // WebView 的 Cookie/Storage API 只能在主线程调用；缓存目录删除则放到 IO，
+        // 避免“清除全部本地数据”阻塞主线程或在页面销毁时被取消。
+        withContext(Dispatchers.Main.immediate) {
+            CookieManager.getInstance().apply {
+                removeAllCookies(null)
+                flush()
+            }
+            WebStorage.getInstance().deleteAllData()
         }
-        WebStorage.getInstance().deleteAllData()
-        context.cacheDir.deleteRecursively()
+        withContext(Dispatchers.IO) {
+            context.cacheDir.deleteRecursively()
+        }
     }
 
     private fun expireCookies(urls: List<String>, requiredNames: List<String> = emptyList()) {

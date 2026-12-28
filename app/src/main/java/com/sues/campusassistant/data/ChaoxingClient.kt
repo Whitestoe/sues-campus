@@ -32,12 +32,7 @@ data class ChaoxingCourse(
 )
 
 class ChaoxingClient {
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(12, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
-        .callTimeout(35, TimeUnit.SECONDS)
-        .followRedirects(true)
-        .build()
+    private val http: OkHttpClient get() = sharedHttp
 
     fun fetch(
         courses: List<ChaoxingCourse>? = null,
@@ -283,6 +278,15 @@ class ChaoxingClient {
         }
 
     private companion object {
+        // 连接池和调度线程由 OkHttpClient 持有，客户端实例应复用同一份。
+        val sharedHttp: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(12, TimeUnit.SECONDS)
+                .readTimeout(25, TimeUnit.SECONDS)
+                .callTimeout(35, TimeUnit.SECONDS)
+                .followRedirects(true)
+                .build()
+        }
         const val PC_USER_AGENT =
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) " +
                 "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"

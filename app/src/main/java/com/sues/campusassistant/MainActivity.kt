@@ -295,17 +295,26 @@ class MainActivity : ComponentActivity() {
                 LocalWidgetTheme provides widgetTheme(palette, settings),
             ) {
                 SuesTheme(mode) {
-                    AppearanceBackground(
-                        settings = settings,
-                        palette = palette,
-                        modifier = Modifier.fillMaxSize(),
-                    ) {
-                        CampusApp(
-                            viewModel = viewModel,
-                            updateDialogRequest = updateDialogRequest,
-                            requestedPage = requestedPage,
-                            onRequestedPageHandled = { requestedPage = null },
-                        )
+                    if (viewModel.storageReady) {
+                        AppearanceBackground(
+                            settings = settings,
+                            palette = palette,
+                            modifier = Modifier.fillMaxSize(),
+                        ) {
+                            CampusApp(
+                                viewModel = viewModel,
+                                updateDialogRequest = updateDialogRequest,
+                                requestedPage = requestedPage,
+                                onRequestedPageHandled = { requestedPage = null },
+                            )
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            CircularProgressIndicator()
+                        }
                     }
                 }
             }

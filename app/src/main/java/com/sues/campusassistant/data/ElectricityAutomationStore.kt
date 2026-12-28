@@ -71,9 +71,12 @@ object ElectricityAutomationStore {
         )
     }.getOrNull()
 
+    fun hasCompleted(context: Context): Boolean =
+        preferences(context).getBoolean(KEY_COMPLETED, false)
+
     fun consumeCompleted(context: Context): Boolean {
         val prefs = preferences(context)
-        val completed = prefs.getBoolean(KEY_COMPLETED, false)
+        val completed = hasCompleted(context)
         if (completed) prefs.edit().putBoolean(KEY_COMPLETED, false).apply()
         return completed
     }

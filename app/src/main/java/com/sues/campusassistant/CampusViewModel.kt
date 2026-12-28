@@ -35,6 +35,7 @@ import com.sues.campusassistant.ui.home.model.HomeWidgetPlacement
 import com.sues.campusassistant.data.LearningStore
 import com.sues.campusassistant.data.LearningSessionStore
 import com.sues.campusassistant.data.LearningMonitorStore
+import com.sues.campusassistant.data.LocalStorageExecutor
 import com.sues.campusassistant.data.NavigationOrderStore
 import com.sues.campusassistant.data.PendingLogin
 import com.sues.campusassistant.data.PerfectCampusClient
@@ -45,10 +46,12 @@ import com.sues.campusassistant.data.UjingState
 import com.sues.campusassistant.data.UjingStore
 import com.sues.campusassistant.data.WebSessionCleaner
 import com.sues.campusassistant.data.WebShortcutStore
+import com.sues.campusassistant.model.AcademicSnapshot
 import com.sues.campusassistant.model.CampusCard
 import com.sues.campusassistant.model.ElectricityReading
 import com.sues.campusassistant.model.ExpressParcel
 import com.sues.campusassistant.model.LaundryOrder
+import com.sues.campusassistant.model.LearningSnapshot
 import com.sues.campusassistant.model.PerfectCampusSession
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +65,66 @@ enum class LearningMonitorEnableResult {
     NEEDS_SMS_PERMISSION,
     NEEDS_NOTIFICATION_ACCESS,
 }
+
+private data class PermissionSnapshot(
+    val accessibilityEnabled: Boolean,
+    val smsGranted: Boolean,
+    val notificationAccessGranted: Boolean,
+    val appNotificationsAllowed: Boolean,
+    val installUnknownAppsAllowed: Boolean,
+    val exactAlarmAllowed: Boolean,
+)
+
+private data class LocalSnapshot(
+    val session: PerfectCampusSession?,
+    val deviceId: String,
+    val card: CampusCard?,
+    val electricityFeatureEnabled: Boolean,
+    val electricityReading: ElectricityReading?,
+    val roomPath: List<String>,
+    val automationStatus: String,
+    val academicSnapshot: AcademicSnapshot?,
+    val learningSnapshot: LearningSnapshot?,
+    val expressFeatureEnabled: Boolean,
+    val expressParcels: List<ExpressParcel>,
+    val homeModules: List<HomeWidgetPlacement>,
+    val navigationOrder: List<String>,
+    val navigationVisibility: Map<String, Boolean>,
+    val academicUsername: String,
+    val hasAcademicCredentials: Boolean,
+    val courseRemindersEnabled: Boolean,
+    val examRemindersEnabled: Boolean,
+    val learningHomeworkRemindersEnabled: Boolean,
+    val learningMonitorEnabled: Boolean,
+    val learningMonitorPendingEnable: Boolean,
+    val laundryReminderEnabled: Boolean,
+    val ujingState: UjingState?,
+    val appearance: AppearanceSettings,
+)
+
+private data class ResumeSnapshot(
+    val electricityFeatureEnabled: Boolean,
+    val electricityWasEnabled: Boolean,
+    val electricityReading: ElectricityReading?,
+    val roomPath: List<String>,
+    val academicSnapshot: AcademicSnapshot?,
+    val learningSnapshot: LearningSnapshot?,
+    val expressFeatureEnabled: Boolean,
+    val expressWasEnabled: Boolean,
+    val expressParcels: List<ExpressParcel>,
+    val academicUsername: String,
+    val hasAcademicCredentials: Boolean,
+    val courseRemindersEnabled: Boolean,
+    val examRemindersEnabled: Boolean,
+    val learningHomeworkRemindersEnabled: Boolean,
+    val laundryReminderEnabled: Boolean,
+    val remindersWereEnabled: Boolean,
+    val learningMonitorEnabled: Boolean,
+    val learningMonitorPendingEnable: Boolean,
+    val monitorMessageRes: Int?,
+    val completedElectricity: Boolean,
+    val automationStatus: String,
+)
 
 class CampusViewModel(application: Application) : AndroidViewModel(application) {
     private val store = SessionStore(application)
@@ -79,103 +142,104 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     private val appearanceStore = AppearanceStore(application)
     private val backgroundImageProcessor = BackgroundImageProcessor(application)
     private val ujingClient = UjingClient()
-    private var session: PerfectCampusSession? = store.read()
-    private var ujingState: UjingState? = ujingStore.read()
+    // 所有本地存储共享一个后台线程，既避开主线程 I/O，也避免并发读写导致 UI 与磁盘顺序不一致。
+    private val storeDispatcher = LocalStorageExecutor.dispatcher
+    private var hydrationJob: Job? = null
+    private var resumeJob: Job? = null
+    private var laundryJob: Job? = null
+    private var pendingResume = false
+    private var session: PerfectCampusSession? = null
+    private var ujingState: UjingState? = null
     private var pendingLogin: PendingLogin? = null
     // 完美校园会话代次：退出/清空本地数据时递增，使在途登录/刷新结果失效。
+    @Volatile
     private var campusSessionEpoch = 0
     private var refreshJob: Job? = null
     private var authJob: Job? = null
     private var expressJob: Job? = null
     // 本地数据代次：清空本地数据时递增，阻止旧快递/外观任务在清空后回写 UI 或存储。
+    @Volatile
     private var localDataEpoch = 0
+    // 洗衣会话代次：退出/重新登录/清空时递增，阻止旧请求在成功或失败时回写状态。
+    @Volatile
+    private var laundryEpoch = 0
+    // onResume 读取耗时时，用户刚改过的设置必须优先于随后返回的旧快照。
+    @Volatile
+    private var stateEpoch = 0
+    // 外观操作代次：只让外观相关的旧任务失效，避免无关设置变更导致磁盘与 UI 分叉。
+    @Volatile
+    private var appearanceEpoch = 0
+    private var clearingLocalData = false
 
-    var deviceId: String = store.deviceId()
+    private fun persist(block: suspend () -> Unit): Job = LocalStorageExecutor.launch(block)
+
+    var storageReady by mutableStateOf(false)
         private set
-    var loggedIn by mutableStateOf(session != null)
+    var deviceId: String = ""
+        private set
+    var loggedIn by mutableStateOf(false)
         private set
     var cardNeedsLogin by mutableStateOf(false)
         private set
-    var card by mutableStateOf(cardStore.read())
+    var card by mutableStateOf<CampusCard?>(null)
         private set
     var electricityReading by mutableStateOf<ElectricityReading?>(null)
         private set
     var accessibilityEnabled by mutableStateOf(false)
         private set
-    var electricityFeatureEnabled by mutableStateOf(
-        ElectricityAutomationStore.readFeatureEnabled(application)
-    )
+    var electricityFeatureEnabled by mutableStateOf(false)
         private set
     var needsReloginAfterElectricity by mutableStateOf(false)
         private set
     var automationStatus by mutableStateOf("")
         private set
-    var roomPath by mutableStateOf(ElectricityAutomationStore.readRoomPath(application))
+    var roomPath by mutableStateOf(List(ElectricityAutomationStore.roomPathLabels.size) { "" })
         private set
-    var academicSnapshot by mutableStateOf(academicStore.read())
+    var academicSnapshot by mutableStateOf<AcademicSnapshot?>(null)
         private set
-    var learningSnapshot by mutableStateOf(learningStore.read())
+    var learningSnapshot by mutableStateOf<LearningSnapshot?>(null)
         private set
-    var expressFeatureEnabled by mutableStateOf(ExpressFeatureStore.isEnabled(application))
+    var expressFeatureEnabled by mutableStateOf(false)
         private set
-    var expressSmsPermissionGranted by mutableStateOf(
-        hasExpressSmsPermission(application)
-    )
+    var expressSmsPermissionGranted by mutableStateOf(false)
         private set
-    var expressParcels by mutableStateOf(expressStore.read())
+    var expressParcels by mutableStateOf(emptyList<ExpressParcel>())
         private set
     var expressBusy by mutableStateOf(false)
         private set
     var expressMessage by mutableStateOf("")
         private set
-    var homeModules by mutableStateOf(homeLayoutStore.read())
+    var homeModules by mutableStateOf(HomeLayoutStore.DEFAULT)
         private set
-    var navigationOrder by mutableStateOf(navigationOrderStore.read())
+    var navigationOrder by mutableStateOf(NavigationOrderStore.DEFAULT_ORDER)
         private set
-    var navigationVisibility by mutableStateOf(navigationOrderStore.readVisibility())
-        private set
-    var academicUsername by mutableStateOf(academicCredentials.read()?.username.orEmpty())
-        private set
-    var hasAcademicCredentials by mutableStateOf(academicUsername.isNotBlank())
-        private set
-    var courseRemindersEnabled by mutableStateOf(
-        AcademicReminderScheduler.isCourseEnabled(application)
+    var navigationVisibility by mutableStateOf(
+        NavigationOrderStore.DEFAULT_ORDER.associateWith { true }
     )
         private set
-    var examRemindersEnabled by mutableStateOf(
-        AcademicReminderScheduler.isExamEnabled(application)
-    )
+    var academicUsername by mutableStateOf("")
         private set
-    var learningHomeworkRemindersEnabled by mutableStateOf(
-        LearningReminderScheduler.isHomeworkEnabled(application)
-    )
+    var hasAcademicCredentials by mutableStateOf(false)
         private set
-    var learningMonitorEnabled by mutableStateOf(
-        LearningMonitorStore.isEnabled(application)
-    )
+    var courseRemindersEnabled by mutableStateOf(false)
         private set
-    var learningMonitorSmsGranted by mutableStateOf(hasExpressSmsPermission(application))
+    var examRemindersEnabled by mutableStateOf(false)
         private set
-    var learningNotificationAccessGranted by mutableStateOf(
-        hasNotificationListenerAccess(application)
-    )
+    var learningHomeworkRemindersEnabled by mutableStateOf(false)
         private set
-    var appNotificationsAllowed by mutableStateOf(
-        NotificationManagerCompat.from(application).areNotificationsEnabled()
-    )
+    var learningMonitorEnabled by mutableStateOf(false)
         private set
-    var installUnknownAppsAllowed by mutableStateOf(
-        application.packageManager.canRequestPackageInstalls()
-    )
+    var learningMonitorSmsGranted by mutableStateOf(false)
         private set
-    var exactAlarmAllowed by mutableStateOf(
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-            application.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
-    )
+    var learningNotificationAccessGranted by mutableStateOf(false)
         private set
-    var learningMonitorPendingEnable by mutableStateOf(
-        LearningMonitorStore.hasPendingEnable(application)
-    )
+    var appNotificationsAllowed by mutableStateOf(false)
+        private set
+    var installUnknownAppsAllowed by mutableStateOf(false)
+        private set
+    var exactAlarmAllowed by mutableStateOf(false)
+        private set
+    var learningMonitorPendingEnable by mutableStateOf(false)
         private set
     var permissionNotice by mutableStateOf("")
         private set
@@ -183,17 +247,15 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         get() = learningMonitorEnabled &&
             learningMonitorSmsGranted &&
             learningNotificationAccessGranted
-    var laundryReminderEnabled by mutableStateOf(
-        LaundryReminderScheduler.isEnabled(application)
-    )
+    var laundryReminderEnabled by mutableStateOf(false)
         private set
-    var laundryLoggedIn by mutableStateOf(ujingState != null)
+    var laundryLoggedIn by mutableStateOf(false)
         private set
-    var laundryPhoneMasked by mutableStateOf(ujingState?.session?.phone?.let(::maskPhone).orEmpty())
+    var laundryPhoneMasked by mutableStateOf("")
         private set
-    var laundryOrder by mutableStateOf(ujingState?.order)
+    var laundryOrder by mutableStateOf<LaundryOrder?>(null)
         private set
-    var laundryHistory by mutableStateOf(ujingState?.history.orEmpty())
+    var laundryHistory by mutableStateOf(emptyList<com.sues.campusassistant.model.UjingUsageRecord>())
         private set
     var laundryBusy by mutableStateOf(false)
         private set
@@ -203,9 +265,9 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         private set
     var busy by mutableStateOf(false)
         private set
-    var message by mutableStateOf(if (session == null) L10n.str(R.string.str_0662) else "")
+    var message by mutableStateOf("")
         private set
-    var appearance by mutableStateOf(appearanceStore.read())
+    var appearance by mutableStateOf(AppearanceSettings())
         private set
     var appearanceBusy by mutableStateOf(false)
         private set
@@ -213,14 +275,23 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         private set
 
     init {
-        electricityReading = ElectricityAutomationStore.readResult(application)
-        automationStatus = ElectricityAutomationStore.readStatus(application)
-        accessibilityEnabled = AccessibilityStatus.isEnabled(application)
-        if (session != null && card == null) refresh()
-        ujingState?.order?.takeIf {
-            it.running && laundryReminderEnabled
-        }?.let {
-            LaundryReminderScheduler.schedule(application, it)
+        refreshPermissionState(application)
+        hydrationJob = viewModelScope.launch {
+            val snapshot = withContext(storeDispatcher) { readLocalSnapshot(application) }
+            if (localDataEpoch != 0) return@launch
+            applyLocalSnapshot(snapshot)
+            storageReady = true
+            if (snapshot.session != null && snapshot.card == null) refresh()
+            val activeOrder = snapshot.ujingState?.order
+            if (activeOrder?.running == true && snapshot.laundryReminderEnabled) {
+                withContext(storeDispatcher) {
+                    LaundryReminderScheduler.schedule(application, activeOrder)
+                }
+            }
+            if (pendingResume) {
+                pendingResume = false
+                onResume()
+            }
         }
     }
 
@@ -283,142 +354,364 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun onResume() {
+        if (!storageReady) {
+            pendingResume = true
+            return
+        }
         val context = getApplication<Application>()
-        val previousAccessibility = accessibilityEnabled
-        val previousSms = learningMonitorSmsGranted
-        val previousNotificationAccess = learningNotificationAccessGranted
-        val previousAppNotifications = appNotificationsAllowed
-        val previousInstallUnknownApps = installUnknownAppsAllowed
-        val previousExactAlarm = exactAlarmAllowed
+        val previous = PermissionSnapshot(
+            accessibilityEnabled = accessibilityEnabled,
+            smsGranted = learningMonitorSmsGranted,
+            notificationAccessGranted = learningNotificationAccessGranted,
+            appNotificationsAllowed = appNotificationsAllowed,
+            installUnknownAppsAllowed = installUnknownAppsAllowed,
+            exactAlarmAllowed = exactAlarmAllowed,
+        )
         val previousExpressEnabled = expressFeatureEnabled
         val previousLearningMonitorEnabled = learningMonitorEnabled
-        refreshPermissionState(context)
-        electricityFeatureEnabled = ElectricityAutomationStore.readFeatureEnabled(context)
-        val electricityWasEnabled = electricityFeatureEnabled
-        if (electricityFeatureEnabled && !accessibilityEnabled) {
-            ElectricityAutomationStore.writeFeatureEnabled(context, false)
-            electricityFeatureEnabled = false
+        val current = readPermissionState(context)
+        applyPermissionState(current)
+        val startedEpoch = localDataEpoch
+        val startedCampusEpoch = campusSessionEpoch
+        val startedStateEpoch = stateEpoch
+        val pendingMonitorEnable = learningMonitorPendingEnable
+        resumeJob?.cancel()
+        resumeJob = viewModelScope.launch {
+            try {
+                val data = withContext(storeDispatcher) {
+                    if (
+                        startedEpoch != localDataEpoch ||
+                        startedCampusEpoch != campusSessionEpoch ||
+                        startedStateEpoch != stateEpoch
+                    ) {
+                        null
+                    } else {
+                        prepareResumeSnapshot(context, current, pendingMonitorEnable)
+                    }
+                }
+                if (
+                    data == null ||
+                    startedEpoch != localDataEpoch ||
+                    startedCampusEpoch != campusSessionEpoch ||
+                    startedStateEpoch != stateEpoch
+                ) {
+                    return@launch
+                }
+                // 代次校验通过后不再挂起：提交写入与 UI 应用在同一主线程片段内完成，
+                // 避免一次性标记已被消费、却因任务取消而没有对应的用户提示。
+                val committed = commitResumeSnapshot(
+                    data = data,
+                    context = context,
+                    permission = current,
+                    pendingMonitorEnable = pendingMonitorEnable,
+                )
+                applyResumeSnapshot(
+                    data = committed,
+                    previous = previous,
+                    current = current,
+                    previousExpressEnabled = previousExpressEnabled,
+                    previousLearningMonitorEnabled = previousLearningMonitorEnabled,
+                )
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                if (
+                    startedEpoch == localDataEpoch &&
+                    startedCampusEpoch == campusSessionEpoch &&
+                    startedStateEpoch == stateEpoch
+                ) {
+                    message = friendly(error)
+                }
+            }
         }
-        electricityReading = ElectricityAutomationStore.readResult(context)
-        roomPath = ElectricityAutomationStore.readRoomPath(context)
-        academicSnapshot = academicStore.read()
-        learningSnapshot = learningStore.read()
-        expressFeatureEnabled = ExpressFeatureStore.isEnabled(context)
-        if (expressFeatureEnabled && !learningMonitorSmsGranted) {
-            ExpressFeatureStore.writeEnabled(context, false)
-            expressFeatureEnabled = false
+    }
+
+    private fun prepareResumeSnapshot(
+        context: Application,
+        permission: PermissionSnapshot,
+        pendingMonitorEnable: Boolean,
+    ): ResumeSnapshot {
+        var electricityEnabled = ElectricityAutomationStore.readFeatureEnabled(context)
+        val electricityWasEnabled = electricityEnabled
+        if (electricityEnabled && !permission.accessibilityEnabled) {
+            electricityEnabled = false
         }
-        expressParcels = expressStore.read()
-        academicUsername = academicCredentials.read()?.username.orEmpty()
-        hasAcademicCredentials = academicUsername.isNotBlank()
-        courseRemindersEnabled = AcademicReminderScheduler.isCourseEnabled(context)
-        examRemindersEnabled = AcademicReminderScheduler.isExamEnabled(context)
-        learningHomeworkRemindersEnabled = LearningReminderScheduler.isHomeworkEnabled(context)
-        laundryReminderEnabled = LaundryReminderScheduler.isEnabled(context)
-        val remindersWereEnabled = courseRemindersEnabled ||
-            examRemindersEnabled ||
-            learningHomeworkRemindersEnabled ||
-            laundryReminderEnabled
-        if (
-            !appNotificationsAllowed &&
-            remindersWereEnabled
-        ) {
-            AcademicReminderScheduler.setCourseEnabled(context, academicSnapshot, false)
-            AcademicReminderScheduler.setExamEnabled(context, academicSnapshot, false)
-            LearningReminderScheduler.setHomeworkEnabled(context, learningSnapshot, false)
-            LaundryReminderScheduler.clear(context)
-            courseRemindersEnabled = false
-            examRemindersEnabled = false
-            learningHomeworkRemindersEnabled = false
-            laundryReminderEnabled = false
+        val electricityReading = ElectricityAutomationStore.readResult(context)
+        val roomPath = ElectricityAutomationStore.readRoomPath(context)
+        val academicSnapshot = academicStore.read()
+        val learningSnapshot = learningStore.read()
+
+        var expressEnabled = ExpressFeatureStore.isEnabled(context)
+        val expressWasEnabled = expressEnabled
+        if (expressEnabled && !permission.smsGranted) {
+            expressEnabled = false
         }
-        if (learningMonitorPendingEnable) {
-            if (learningMonitorSmsGranted && learningNotificationAccessGranted) {
-                LearningMonitorStore.setPendingEnable(context, false)
-                LearningMonitorStore.setEnabled(context, true)
-                learningMonitorPendingEnable = false
-                learningMonitorEnabled = true
-                message = L10n.str(R.string.str_0400)
+        val expressParcels = expressStore.read()
+        val credentials = runCatching { academicCredentials.read() }.getOrNull()
+
+        var courseEnabled = AcademicReminderScheduler.isCourseEnabled(context)
+        var examEnabled = AcademicReminderScheduler.isExamEnabled(context)
+        var homeworkEnabled = LearningReminderScheduler.isHomeworkEnabled(context)
+        var laundryEnabled = LaundryReminderScheduler.isEnabled(context)
+        val remindersWereEnabled = courseEnabled || examEnabled || homeworkEnabled || laundryEnabled
+        if (!permission.appNotificationsAllowed && remindersWereEnabled) {
+            courseEnabled = false
+            examEnabled = false
+            homeworkEnabled = false
+            laundryEnabled = false
+        }
+
+        var monitorEnabled: Boolean
+        var monitorPending: Boolean
+        var monitorMessageRes: Int? = null
+        if (pendingMonitorEnable) {
+            if (permission.smsGranted && permission.notificationAccessGranted) {
+                monitorPending = false
+                monitorEnabled = true
+                monitorMessageRes = R.string.str_0400
             } else {
-                LearningMonitorStore.setEnabled(context, false)
-                learningMonitorPendingEnable = false
-                learningMonitorEnabled = false
-                message = L10n.str(R.string.str_0401)
+                monitorPending = false
+                monitorEnabled = false
+                monitorMessageRes = R.string.str_0401
             }
         } else {
             val persistedEnabled = LearningMonitorStore.isEnabled(context)
             if (
                 persistedEnabled &&
-                (!learningMonitorSmsGranted || !learningNotificationAccessGranted)
+                (!permission.smsGranted || !permission.notificationAccessGranted)
             ) {
-                LearningMonitorStore.setEnabled(context, false)
-                LearningBackgroundScheduler.cancel(context)
-                learningMonitorEnabled = false
-                message = L10n.str(R.string.str_0402)
+                monitorEnabled = false
+                monitorMessageRes = R.string.str_0402
             } else {
-                learningMonitorEnabled = persistedEnabled
+                monitorEnabled = persistedEnabled
             }
+            monitorPending = false
         }
+        val completedElectricity = ElectricityAutomationStore.hasCompleted(context)
+        val automationStatus = if (completedElectricity) {
+            L10n.str(R.string.str_0416)
+        } else {
+            ElectricityAutomationStore.readStatus(context)
+        }
+        return ResumeSnapshot(
+            electricityFeatureEnabled = electricityEnabled,
+            electricityWasEnabled = electricityWasEnabled,
+            electricityReading = electricityReading,
+            roomPath = roomPath,
+            academicSnapshot = academicSnapshot,
+            learningSnapshot = learningSnapshot,
+            expressFeatureEnabled = expressEnabled,
+            expressWasEnabled = expressWasEnabled,
+            expressParcels = expressParcels,
+            academicUsername = credentials?.username.orEmpty(),
+            hasAcademicCredentials = credentials?.username?.isNotBlank() == true,
+            courseRemindersEnabled = courseEnabled,
+            examRemindersEnabled = examEnabled,
+            learningHomeworkRemindersEnabled = homeworkEnabled,
+            laundryReminderEnabled = laundryEnabled,
+            remindersWereEnabled = remindersWereEnabled,
+            learningMonitorEnabled = monitorEnabled,
+            learningMonitorPendingEnable = monitorPending,
+            monitorMessageRes = monitorMessageRes,
+            completedElectricity = completedElectricity,
+            automationStatus = automationStatus,
+        )
+    }
+
+    private fun commitResumeSnapshot(
+        data: ResumeSnapshot,
+        context: Application,
+        permission: PermissionSnapshot,
+        pendingMonitorEnable: Boolean,
+    ): ResumeSnapshot {
+        if (data.electricityWasEnabled && !permission.accessibilityEnabled) {
+            ElectricityAutomationStore.writeFeatureEnabled(context, false)
+        }
+        if (data.expressWasEnabled && !permission.smsGranted) {
+            ExpressFeatureStore.writeEnabled(context, false)
+        }
+        if (!permission.appNotificationsAllowed && data.remindersWereEnabled) {
+            AcademicReminderScheduler.setCourseEnabled(context, data.academicSnapshot, false)
+            AcademicReminderScheduler.setExamEnabled(context, data.academicSnapshot, false)
+            LearningReminderScheduler.setHomeworkEnabled(context, data.learningSnapshot, false)
+            LaundryReminderScheduler.clear(context)
+        }
+        if (pendingMonitorEnable) {
+            LearningMonitorStore.setEnabled(context, data.learningMonitorEnabled)
+        } else if (data.monitorMessageRes == R.string.str_0402) {
+            LearningMonitorStore.setEnabled(context, false)
+            LearningBackgroundScheduler.cancel(context)
+        }
+        AcademicReminderScheduler.refresh(context, data.academicSnapshot)
+        LearningReminderScheduler.refresh(context, data.learningSnapshot)
+
+        val completedElectricity = ElectricityAutomationStore.consumeCompleted(context)
+        var committed = data
+        if (completedElectricity) {
+            val status = L10n.str(R.string.str_0416)
+            ElectricityAutomationStore.writeStatus(context, status)
+            committed = committed.copy(
+                completedElectricity = true,
+                automationStatus = status,
+            )
+        } else if (data.completedElectricity) {
+            // 极端情况下标记在读取后被其他组件消费：以实际消费结果为准，避免重复提示。
+            committed = committed.copy(
+                completedElectricity = false,
+                automationStatus = ElectricityAutomationStore.readStatus(context),
+            )
+        }
+        return committed
+    }
+
+    private fun applyResumeSnapshot(
+        data: ResumeSnapshot,
+        previous: PermissionSnapshot,
+        current: PermissionSnapshot,
+        previousExpressEnabled: Boolean,
+        previousLearningMonitorEnabled: Boolean,
+    ) {
+        electricityFeatureEnabled = data.electricityFeatureEnabled
+        electricityReading = data.electricityReading
+        roomPath = data.roomPath
+        academicSnapshot = data.academicSnapshot
+        learningSnapshot = data.learningSnapshot
+        expressFeatureEnabled = data.expressFeatureEnabled
+        expressParcels = data.expressParcels
+        academicUsername = data.academicUsername
+        hasAcademicCredentials = data.hasAcademicCredentials
+        courseRemindersEnabled = data.courseRemindersEnabled
+        examRemindersEnabled = data.examRemindersEnabled
+        learningHomeworkRemindersEnabled = data.learningHomeworkRemindersEnabled
+        laundryReminderEnabled = data.laundryReminderEnabled
+        learningMonitorEnabled = data.learningMonitorEnabled
+        learningMonitorPendingEnable = data.learningMonitorPendingEnable
+        automationStatus = data.automationStatus
         val permissionChanges = buildList {
             if (
-                (previousAccessibility && !accessibilityEnabled) ||
-                (electricityWasEnabled && !accessibilityEnabled)
+                (previous.accessibilityEnabled && !current.accessibilityEnabled) ||
+                (data.electricityWasEnabled && !current.accessibilityEnabled)
             ) {
                 add(L10n.str(R.string.str_0403))
-            } else if (!previousAccessibility && accessibilityEnabled) {
+            } else if (!previous.accessibilityEnabled && current.accessibilityEnabled) {
                 add(L10n.str(R.string.str_0404))
             }
             if (
-                (previousSms && !learningMonitorSmsGranted) ||
+                (previous.smsGranted && !current.smsGranted) ||
                 (
                     (previousExpressEnabled || previousLearningMonitorEnabled) &&
-                        !learningMonitorSmsGranted
+                        !current.smsGranted
                     )
             ) {
                 add(L10n.str(R.string.str_0405))
-            } else if (!previousSms && learningMonitorSmsGranted) {
+            } else if (!previous.smsGranted && current.smsGranted) {
                 add(L10n.str(R.string.str_0406))
             }
             if (
-                (previousNotificationAccess && !learningNotificationAccessGranted) ||
-                (previousLearningMonitorEnabled && !learningNotificationAccessGranted)
+                (previous.notificationAccessGranted && !current.notificationAccessGranted) ||
+                (previousLearningMonitorEnabled && !current.notificationAccessGranted)
             ) {
                 add(L10n.str(R.string.str_0407))
-            } else if (!previousNotificationAccess && learningNotificationAccessGranted) {
+            } else if (
+                !previous.notificationAccessGranted && current.notificationAccessGranted
+            ) {
                 add(L10n.str(R.string.str_0408))
             }
-            if (!appNotificationsAllowed && remindersWereEnabled) {
+            if (!current.appNotificationsAllowed && data.remindersWereEnabled) {
                 add(L10n.str(R.string.str_0409))
-            } else if (!previousAppNotifications && appNotificationsAllowed) {
+            } else if (
+                !previous.appNotificationsAllowed && current.appNotificationsAllowed
+            ) {
                 add(L10n.str(R.string.str_0410))
             }
-            if (previousInstallUnknownApps && !installUnknownAppsAllowed) {
+            if (previous.installUnknownAppsAllowed && !current.installUnknownAppsAllowed) {
                 add(L10n.str(R.string.str_0411))
-            } else if (!previousInstallUnknownApps && installUnknownAppsAllowed) {
+            } else if (
+                !previous.installUnknownAppsAllowed && current.installUnknownAppsAllowed
+            ) {
                 add(L10n.str(R.string.str_0412))
             }
-            if (previousExactAlarm && !exactAlarmAllowed) {
+            if (previous.exactAlarmAllowed && !current.exactAlarmAllowed) {
                 add(L10n.str(R.string.str_0413))
-            } else if (!previousExactAlarm && exactAlarmAllowed) {
+            } else if (!previous.exactAlarmAllowed && current.exactAlarmAllowed) {
                 add(L10n.str(R.string.str_0414))
             }
         }
         if (permissionChanges.isNotEmpty()) {
             permissionNotice = permissionChanges.joinToString("；")
         }
-        AcademicReminderScheduler.refresh(context, academicSnapshot)
-        LearningReminderScheduler.refresh(context, learningSnapshot)
+        data.monitorMessageRes?.let { message = L10n.str(it) }
+        if (data.completedElectricity) {
+            needsReloginAfterElectricity = true
+            message = L10n.str(R.string.str_0415)
+        }
         if (ujingState?.order?.running == true) {
             refreshLaundry(silent = true)
         }
-        if (ElectricityAutomationStore.consumeCompleted(context)) {
-            needsReloginAfterElectricity = true
-            message = L10n.str(R.string.str_0415)
-            automationStatus = L10n.str(R.string.str_0416)
-            ElectricityAutomationStore.writeStatus(context, automationStatus)
-        } else {
-            automationStatus = ElectricityAutomationStore.readStatus(context)
-        }
+    }
+
+    private fun readLocalSnapshot(context: Application): LocalSnapshot {
+        val ujing = ujingStore.read()
+        val credentials = runCatching { academicCredentials.read() }.getOrNull()
+        return LocalSnapshot(
+            session = store.read(),
+            deviceId = store.deviceId(),
+            card = cardStore.read(),
+            electricityFeatureEnabled = ElectricityAutomationStore.readFeatureEnabled(context),
+            electricityReading = ElectricityAutomationStore.readResult(context),
+            roomPath = ElectricityAutomationStore.readRoomPath(context),
+            automationStatus = ElectricityAutomationStore.readStatus(context),
+            academicSnapshot = academicStore.read(),
+            learningSnapshot = learningStore.read(),
+            expressFeatureEnabled = ExpressFeatureStore.isEnabled(context),
+            expressParcels = expressStore.read(),
+            homeModules = homeLayoutStore.read(),
+            navigationOrder = navigationOrderStore.read(),
+            navigationVisibility = navigationOrderStore.readVisibility(),
+            academicUsername = credentials?.username.orEmpty(),
+            hasAcademicCredentials = credentials?.username?.isNotBlank() == true,
+            courseRemindersEnabled = AcademicReminderScheduler.isCourseEnabled(context),
+            examRemindersEnabled = AcademicReminderScheduler.isExamEnabled(context),
+            learningHomeworkRemindersEnabled = LearningReminderScheduler.isHomeworkEnabled(context),
+            learningMonitorEnabled = LearningMonitorStore.isEnabled(context),
+            learningMonitorPendingEnable = LearningMonitorStore.hasPendingEnable(context),
+            laundryReminderEnabled = LaundryReminderScheduler.isEnabled(context),
+            ujingState = ujing,
+            appearance = appearanceStore.read(),
+        )
+    }
+
+    private fun applyLocalSnapshot(snapshot: LocalSnapshot) {
+        deviceId = snapshot.deviceId
+        session = snapshot.session
+        loggedIn = snapshot.session != null
+        card = snapshot.card
+        cardNeedsLogin = snapshot.session != null && snapshot.card == null
+        electricityFeatureEnabled = snapshot.electricityFeatureEnabled
+        electricityReading = snapshot.electricityReading
+        roomPath = snapshot.roomPath
+        automationStatus = snapshot.automationStatus
+        academicSnapshot = snapshot.academicSnapshot
+        learningSnapshot = snapshot.learningSnapshot
+        expressFeatureEnabled = snapshot.expressFeatureEnabled
+        expressParcels = snapshot.expressParcels
+        homeModules = snapshot.homeModules
+        navigationOrder = snapshot.navigationOrder
+        navigationVisibility = snapshot.navigationVisibility
+        academicUsername = snapshot.academicUsername
+        hasAcademicCredentials = snapshot.hasAcademicCredentials
+        courseRemindersEnabled = snapshot.courseRemindersEnabled
+        examRemindersEnabled = snapshot.examRemindersEnabled
+        learningHomeworkRemindersEnabled = snapshot.learningHomeworkRemindersEnabled
+        learningMonitorEnabled = snapshot.learningMonitorEnabled
+        learningMonitorPendingEnable = snapshot.learningMonitorPendingEnable
+        laundryReminderEnabled = snapshot.laundryReminderEnabled
+        ujingState = snapshot.ujingState
+        laundryLoggedIn = snapshot.ujingState != null
+        laundryPhoneMasked = snapshot.ujingState?.session?.phone?.let(::maskPhone).orEmpty()
+        laundryOrder = snapshot.ujingState?.order
+        laundryHistory = snapshot.ujingState?.history.orEmpty()
+        appearance = snapshot.appearance
     }
 
     fun startElectricityAutomation(): Boolean {
@@ -454,17 +747,25 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun updateElectricityFeature(enabled: Boolean) {
-        ElectricityAutomationStore.writeFeatureEnabled(getApplication(), enabled)
+        stateEpoch += 1
+        val context = getApplication<Application>()
+        val startedLocalEpoch = localDataEpoch
         electricityFeatureEnabled = enabled
         if (!enabled) {
             automationStatus = ""
             needsReloginAfterElectricity = false
-            ElectricityAutomationStore.writeStatus(getApplication(), "")
         }
         message = if (enabled) {
             L10n.str(R.string.str_0421)
         } else {
             L10n.str(R.string.str_0422)
+        }
+        persist {
+            if (startedLocalEpoch != localDataEpoch) return@persist
+            runCatching {
+                ElectricityAutomationStore.writeFeatureEnabled(context, enabled)
+                if (!enabled) ElectricityAutomationStore.writeStatus(context, "")
+            }
         }
     }
 
@@ -473,9 +774,15 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
             message = L10n.str(R.string.str_0423)
             return
         }
-        ElectricityAutomationStore.writeRoomPath(getApplication(), values)
+        stateEpoch += 1
+        val context = getApplication<Application>()
+        val startedLocalEpoch = localDataEpoch
         roomPath = values
         message = L10n.str(R.string.str_0424)
+        persist {
+            if (startedLocalEpoch != localDataEpoch) return@persist
+            runCatching { ElectricityAutomationStore.writeRoomPath(context, values) }
+        }
     }
 
     fun saveAcademicCredentials(username: String, password: String) {
@@ -484,100 +791,145 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
             message = L10n.str(R.string.str_0425)
             return
         }
-        runCatching { academicCredentials.write(actualUsername, password) }
-            .onSuccess {
+        stateEpoch += 1
+        val startedLocalEpoch = localDataEpoch
+        val write = LocalStorageExecutor.async {
+            if (startedLocalEpoch != localDataEpoch) return@async null
+            runCatching { academicCredentials.write(actualUsername, password) }
+        }
+        viewModelScope.launch {
+            val saved = write.await()
+            if (startedLocalEpoch != localDataEpoch) return@launch
+            stateEpoch += 1
+            saved?.onSuccess {
                 academicUsername = actualUsername
                 hasAcademicCredentials = true
                 message = L10n.str(R.string.str_0426)
-            }
-            .onFailure {
+            }?.onFailure {
                 message = L10n.str(R.string.str_0427)
             }
+        }
     }
 
     fun logoutLearning() {
         val context = getApplication<Application>()
-        // clear() 会递增 LearningStore 的 ownerEpoch：正在同步的前台页面/后台 Worker 结果随之作废。
-        learningStore.clear()
-        learningSessionStore.clear()
-        LearningMonitorStore.clear(context)
+        stateEpoch += 1
+        val startedLocalEpoch = localDataEpoch
         learningSnapshot = null
-        WebSessionCleaner.clearLearning()
-        LearningReminderScheduler.clear(context)
-        LearningBackgroundScheduler.cancel(context)
         learningHomeworkRemindersEnabled = false
         learningMonitorEnabled = false
         message = L10n.str(R.string.str_0428)
+        WebSessionCleaner.clearLearning()
+        persist {
+            if (startedLocalEpoch != localDataEpoch) return@persist
+            runCatching {
+                // clear() 会递增 LearningStore 的 ownerEpoch：正在同步的前台页面/后台 Worker 结果随之作废。
+                learningStore.clear()
+                learningSessionStore.clear()
+                LearningMonitorStore.clear(context)
+                LearningReminderScheduler.clear(context)
+                LearningBackgroundScheduler.cancel(context)
+            }
+        }
     }
 
     fun updateCourseReminders(enabled: Boolean) {
-        AcademicReminderScheduler.setCourseEnabled(
-            getApplication(),
-            academicSnapshot,
-            enabled,
-        )
+        val context = getApplication<Application>()
+        val snapshot = academicSnapshot
+        val startedLocalEpoch = localDataEpoch
+        stateEpoch += 1
         courseRemindersEnabled = enabled
         message = if (enabled && academicSnapshot == null) {
             L10n.str(R.string.str_0429)
         } else {
             if (enabled) L10n.str(R.string.str_0430) else L10n.str(R.string.str_0431)
         }
+        persist {
+            if (startedLocalEpoch != localDataEpoch) return@persist
+            runCatching { AcademicReminderScheduler.setCourseEnabled(context, snapshot, enabled) }
+        }
     }
 
     fun updateExamReminders(enabled: Boolean) {
-        AcademicReminderScheduler.setExamEnabled(
-            getApplication(),
-            academicSnapshot,
-            enabled,
-        )
+        val context = getApplication<Application>()
+        val academic = academicSnapshot
+        val learning = learningSnapshot
+        val startedLocalEpoch = localDataEpoch
+        stateEpoch += 1
         examRemindersEnabled = enabled
-        LearningReminderScheduler.refresh(getApplication(), learningSnapshot)
         message = if (enabled && academicSnapshot == null && learningSnapshot == null) {
             L10n.str(R.string.str_0432)
         } else {
             if (enabled) L10n.str(R.string.str_0433) else L10n.str(R.string.str_0434)
         }
+        persist {
+            if (startedLocalEpoch != localDataEpoch) return@persist
+            runCatching {
+                AcademicReminderScheduler.setExamEnabled(context, academic, enabled)
+                LearningReminderScheduler.refresh(context, learning)
+            }
+        }
     }
 
     fun updateLearningHomeworkReminders(enabled: Boolean) {
-        LearningReminderScheduler.setHomeworkEnabled(
-            getApplication(),
-            learningSnapshot,
-            enabled,
-        )
+        val context = getApplication<Application>()
+        val snapshot = learningSnapshot
+        val startedLocalEpoch = localDataEpoch
+        stateEpoch += 1
         learningHomeworkRemindersEnabled = enabled
         message = when {
             enabled && learningSnapshot == null -> L10n.str(R.string.str_0663)
             enabled -> L10n.str(R.string.str_0435)
             else -> L10n.str(R.string.str_0436)
         }
+        persist {
+            if (startedLocalEpoch != localDataEpoch) return@persist
+            runCatching { LearningReminderScheduler.setHomeworkEnabled(context, snapshot, enabled) }
+        }
     }
 
     fun requestLearningMonitorEnable(): LearningMonitorEnableResult {
         val context = getApplication<Application>()
         refreshPermissionState(context)
+        val startedLocalEpoch = localDataEpoch
+        stateEpoch += 1
         if (!learningMonitorSmsGranted) {
-            LearningMonitorStore.setPendingEnable(context, false)
-            LearningMonitorStore.setEnabled(context, false)
             learningMonitorPendingEnable = false
             learningMonitorEnabled = false
-            LearningBackgroundScheduler.cancel(context)
+            persist {
+                if (startedLocalEpoch != localDataEpoch) return@persist
+                runCatching {
+                    LearningMonitorStore.setPendingEnable(context, false)
+                    LearningMonitorStore.setEnabled(context, false)
+                    LearningBackgroundScheduler.cancel(context)
+                }
+            }
             return LearningMonitorEnableResult.NEEDS_SMS_PERMISSION
         }
         if (!learningNotificationAccessGranted) {
-            LearningMonitorStore.setEnabled(context, false)
-            LearningMonitorStore.setPendingEnable(context, true)
             learningMonitorPendingEnable = true
             learningMonitorEnabled = false
-            LearningBackgroundScheduler.cancel(context)
             message = L10n.str(R.string.str_0437)
+            persist {
+                if (startedLocalEpoch != localDataEpoch) return@persist
+                runCatching {
+                    LearningMonitorStore.setEnabled(context, false)
+                    LearningMonitorStore.setPendingEnable(context, true)
+                    LearningBackgroundScheduler.cancel(context)
+                }
+            }
             return LearningMonitorEnableResult.NEEDS_NOTIFICATION_ACCESS
         }
-        LearningMonitorStore.setPendingEnable(context, false)
-        LearningMonitorStore.setEnabled(context, true)
         learningMonitorPendingEnable = false
         learningMonitorEnabled = true
         message = L10n.str(R.string.str_0438)
+        persist {
+            if (startedLocalEpoch != localDataEpoch) return@persist
+            runCatching {
+                LearningMonitorStore.setPendingEnable(context, false)
+                LearningMonitorStore.setEnabled(context, true)
+            }
+        }
         return LearningMonitorEnableResult.ENABLED
     }
 
@@ -587,12 +939,19 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         val context = getApplication<Application>()
-        LearningMonitorStore.setPendingEnable(context, false)
-        LearningMonitorStore.setEnabled(context, false)
+        val startedLocalEpoch = localDataEpoch
+        stateEpoch += 1
         learningMonitorPendingEnable = false
         learningMonitorEnabled = false
-        LearningBackgroundScheduler.cancel(context)
         message = L10n.str(R.string.str_0439)
+        persist {
+            if (startedLocalEpoch != localDataEpoch) return@persist
+            runCatching {
+                LearningMonitorStore.setPendingEnable(context, false)
+                LearningMonitorStore.setEnabled(context, false)
+                LearningBackgroundScheduler.cancel(context)
+            }
+        }
     }
 
     fun refreshPermissions() {
@@ -604,9 +963,17 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun updateLaundryReminder(enabled: Boolean) {
-        LaundryReminderScheduler.setEnabled(getApplication(), enabled, laundryOrder)
+        val context = getApplication<Application>()
+        val startedLocalEpoch = localDataEpoch
+        stateEpoch += 1
         laundryReminderEnabled = enabled
         message = if (enabled) L10n.str(R.string.str_0440) else L10n.str(R.string.str_0441)
+        persist {
+            if (startedLocalEpoch != localDataEpoch) return@persist
+            runCatching {
+                LaundryReminderScheduler.setEnabled(context, enabled, ujingStore.read()?.order)
+            }
+        }
     }
 
     fun updateExpressFeature(enabled: Boolean) {
@@ -615,10 +982,15 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
             expressMessage = L10n.str(R.string.str_0442)
             return
         }
-        ExpressFeatureStore.writeEnabled(context, enabled)
+        val startedLocalEpoch = localDataEpoch
+        stateEpoch += 1
         expressFeatureEnabled = enabled
         expressSmsPermissionGranted = hasExpressSmsPermission(context)
         expressMessage = if (enabled) L10n.str(R.string.str_0443) else L10n.str(R.string.str_0444)
+        persist {
+            if (startedLocalEpoch != localDataEpoch) return@persist
+            runCatching { ExpressFeatureStore.writeEnabled(context, enabled) }
+        }
         if (enabled) refreshExpress()
     }
 
@@ -630,6 +1002,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
             return
         }
         val startedEpoch = localDataEpoch
+        stateEpoch += 1
         // 启动前同步置位，确保主线程上的 clearAllLocalData 能看见导入在途并拒绝清空。
         expressBusy = true
         expressMessage = ""
@@ -640,6 +1013,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
                 }
                 // 旧代次结果只允许丢弃，不能发布到 UI。
                 if (startedEpoch != localDataEpoch) return@launch
+                stateEpoch += 1
                 expressParcels = parcels
                 expressMessage = if (expressParcels.isEmpty()) {
                     L10n.str(R.string.str_0446)
@@ -667,7 +1041,19 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun markExpressPicked(id: String) {
-        expressParcels = expressStore.markPicked(id)
+        stateEpoch += 1
+        val startedEpoch = localDataEpoch
+        val write = LocalStorageExecutor.async {
+            if (startedEpoch != localDataEpoch) return@async null
+            runCatching { expressStore.markPicked(id) }.getOrNull()
+        }
+        viewModelScope.launch {
+            val parcels = write.await()
+            if (parcels != null && startedEpoch == localDataEpoch) {
+                stateEpoch += 1
+                expressParcels = parcels
+            }
+        }
     }
 
     fun clearExpressMessage() {
@@ -677,17 +1063,25 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     fun sendLaundryCode(phone: String) {
         val actualPhone = phone.trim()
         if (actualPhone.length < 6 || laundryBusy) return
-        viewModelScope.launch {
-            laundryBusy = true
-            laundryMessage = ""
+        val startedLocalEpoch = localDataEpoch
+        val startedLaundryEpoch = laundryEpoch
+        laundryBusy = true
+        laundryMessage = ""
+        laundryJob = viewModelScope.launch {
             try {
                 withContext(Dispatchers.IO) { ujingClient.sendCode(actualPhone) }
+                if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return@launch
                 laundryCodeSent = true
                 laundryMessage = L10n.str(R.string.str_0449)
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
-                laundryMessage = friendly(error)
+                if (isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) laundryMessage = friendly(error)
             } finally {
-                laundryBusy = false
+                if (isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) {
+                    laundryBusy = false
+                    laundryJob = null
+                }
             }
         }
     }
@@ -696,27 +1090,56 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         val actualPhone = phone.trim()
         val actualCode = code.trim()
         if (actualPhone.length < 6 || actualCode.length < 4 || laundryBusy) return
-        viewModelScope.launch {
-            laundryBusy = true
-            laundryMessage = ""
+        val startedLocalEpoch = localDataEpoch
+        val startedLaundryEpoch = ++laundryEpoch
+        laundryBusy = true
+        laundryMessage = ""
+        laundryJob = viewModelScope.launch {
             try {
                 val loginSession = withContext(Dispatchers.IO) {
                     ujingClient.login(actualPhone, actualCode)
                 }
+                if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return@launch
                 val state = UjingState(loginSession, null)
-                ujingStore.write(state)
+                val saved = withContext(storeDispatcher) {
+                    if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return@withContext false
+                    runCatching {
+                        ujingStore.write(state)
+                        LaundryReminderScheduler.cancel(getApplication())
+                    }.isSuccess
+                }
+                if (!saved) {
+                    if (isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) {
+                        laundryMessage = L10n.str(R.string.str_0427)
+                    }
+                    return@launch
+                }
+                if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return@launch
                 ujingState = state
                 laundryLoggedIn = true
                 laundryPhoneMasked = maskPhone(actualPhone)
                 laundryOrder = null
-        laundryHistory = emptyList()
+                laundryHistory = emptyList()
                 laundryCodeSent = false
-                LaundryReminderScheduler.cancel(getApplication())
-                refreshLaundryInternal(silent = false)
+                laundryMessage = ""
+                val error = refreshLaundryInternal(
+                    silent = false,
+                    startedLocalEpoch = startedLocalEpoch,
+                    startedLaundryEpoch = startedLaundryEpoch,
+                    current = state,
+                )
+                if (error != null && isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) {
+                    laundryMessage = friendly(error)
+                }
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
-                laundryMessage = friendly(error)
+                if (isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) laundryMessage = friendly(error)
             } finally {
-                laundryBusy = false
+                if (isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) {
+                    laundryBusy = false
+                    laundryJob = null
+                }
             }
         }
     }
@@ -728,25 +1151,36 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
             if (!silent) laundryMessage = L10n.str(R.string.str_0450)
             return
         }
-        viewModelScope.launch {
-            laundryBusy = true
-            if (!silent) laundryMessage = ""
+        val startedLocalEpoch = localDataEpoch
+        val startedLaundryEpoch = laundryEpoch
+        laundryBusy = true
+        if (!silent) laundryMessage = ""
+        laundryJob = viewModelScope.launch {
             try {
-                refreshLaundryInternal(silent)
+                val error = refreshLaundryInternal(silent, startedLocalEpoch, startedLaundryEpoch, current)
+                if (error != null && isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) {
+                    laundryMessage = friendly(error)
+                }
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: Exception) {
-                laundryMessage = friendly(error)
+                if (isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) laundryMessage = friendly(error)
             } finally {
-                laundryBusy = false
+                if (isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) {
+                    laundryBusy = false
+                    laundryJob = null
+                }
             }
         }
     }
 
     fun logoutLaundry() {
-        if (laundryBusy) {
-            laundryMessage = L10n.str(R.string.str_0451)
-            return
-        }
-        ujingStore.clear()
+        val context = getApplication<Application>()
+        val startedLocalEpoch = localDataEpoch
+        stateEpoch += 1
+        laundryEpoch += 1
+        laundryJob?.cancel()
+        laundryJob = null
         ujingState = null
         laundryLoggedIn = false
         laundryPhoneMasked = ""
@@ -754,8 +1188,14 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         laundryHistory = emptyList()
         laundryBusy = false
         laundryCodeSent = false
-        LaundryReminderScheduler.cancel(getApplication())
         laundryMessage = L10n.str(R.string.str_0452)
+        persist {
+            if (startedLocalEpoch != localDataEpoch) return@persist
+            runCatching {
+                ujingStore.clear()
+                LaundryReminderScheduler.cancel(context)
+            }
+        }
     }
 
     fun clearLaundryMessage() {
@@ -763,8 +1203,21 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun updateNavigationOrder(order: List<String>) {
-        navigationOrderStore.write(order)
-        navigationOrder = navigationOrderStore.read()
+        val startedEpoch = localDataEpoch
+        val write = LocalStorageExecutor.async {
+            if (startedEpoch != localDataEpoch) return@async null
+            runCatching {
+                navigationOrderStore.write(order)
+                navigationOrderStore.read()
+            }.getOrNull()
+        }
+        viewModelScope.launch {
+            val saved = write.await()
+            if (startedEpoch == localDataEpoch && saved != null) {
+                stateEpoch += 1
+                navigationOrder = saved
+            }
+        }
     }
 
     fun isNavigationVisible(pageName: String): Boolean =
@@ -773,13 +1226,39 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
 
     fun updateNavigationVisibility(pageName: String, visible: Boolean) {
         if (pageName in setOf("HOME", "TOOLBOX", "ACCOUNT")) return
-        navigationOrderStore.writeVisible(pageName, visible)
-        navigationVisibility = navigationOrderStore.readVisibility()
+        val startedEpoch = localDataEpoch
+        val write = LocalStorageExecutor.async {
+            if (startedEpoch != localDataEpoch) return@async null
+            runCatching {
+                navigationOrderStore.writeVisible(pageName, visible)
+                navigationOrderStore.readVisibility()
+            }.getOrNull()
+        }
+        viewModelScope.launch {
+            val saved = write.await()
+            if (startedEpoch == localDataEpoch && saved != null) {
+                stateEpoch += 1
+                navigationVisibility = saved
+            }
+        }
     }
 
     fun updateHomeModules(modules: List<HomeWidgetPlacement>) {
-        homeLayoutStore.write(modules)
-        homeModules = homeLayoutStore.read()
+        val startedEpoch = localDataEpoch
+        val write = LocalStorageExecutor.async {
+            if (startedEpoch != localDataEpoch) return@async null
+            runCatching {
+                homeLayoutStore.write(modules)
+                homeLayoutStore.read()
+            }.getOrNull()
+        }
+        viewModelScope.launch {
+            val saved = write.await()
+            if (startedEpoch == localDataEpoch && saved != null) {
+                stateEpoch += 1
+                homeModules = saved
+            }
+        }
     }
 
     fun dismissReloginPrompt() {
@@ -792,7 +1271,8 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
 
     fun clearAutomationStatus() {
         automationStatus = ""
-        ElectricityAutomationStore.writeStatus(getApplication(), "")
+        val context = getApplication<Application>()
+        persist { runCatching { ElectricityAutomationStore.writeStatus(context, "") } }
     }
 
     fun disconnect() {
@@ -803,8 +1283,6 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         refreshJob = null
         authJob = null
         busy = false
-        store.clear()
-        cardStore.clear()
         session = null
         pendingLogin = null
         loggedIn = false
@@ -813,11 +1291,23 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         electricityReading = null
         needsReloginAfterElectricity = false
         message = L10n.str(R.string.str_0453)
+        persist {
+            runCatching {
+                store.clear()
+                cardStore.clear()
+            }
+        }
     }
 
     fun updateAppearance(value: AppearanceSettings) {
-        appearance = value.normalized()
-        appearanceStore.write(appearance)
+        val next = value.normalized()
+        val startedEpoch = localDataEpoch
+        stateEpoch += 1
+        appearanceEpoch += 1
+        appearance = next
+        persist {
+            if (startedEpoch == localDataEpoch) runCatching { appearanceStore.write(next) }
+        }
     }
 
     fun importAppearanceImage(uri: Uri) {
@@ -856,72 +1346,92 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     fun removeAppearanceBackground() {
-        appearanceStore.deleteBackground()
-        updateAppearance(
-            appearance.copy(
-                backgroundMode = BackgroundMode.THEME,
-                imagePath = null,
-                blurRadius = 0f,
-            )
-        )
+        val next = appearance.copy(
+            backgroundMode = BackgroundMode.THEME,
+            imagePath = null,
+            blurRadius = 0f,
+        ).normalized()
+        val startedEpoch = localDataEpoch
+        stateEpoch += 1
+        appearanceEpoch += 1
+        appearance = next
+        persist {
+            if (startedEpoch == localDataEpoch) {
+                runCatching {
+                    appearanceStore.deleteBackground()
+                    appearanceStore.write(next)
+                }
+            }
+        }
     }
 
     fun resetAppearance() {
-        val keepImage = appearance.imagePath == AppearanceFiles.BACKGROUND &&
-            appearanceStore.backgroundFile().isFile
-        appearance = AppearanceSettings().copy(
-            backgroundMode = if (keepImage) BackgroundMode.IMAGE else BackgroundMode.THEME,
-            imagePath = if (keepImage) AppearanceFiles.BACKGROUND else null,
-        ).normalized()
-        appearanceStore.write(appearance)
-        appearanceMessage = if (keepImage) {
-            L10n.str(R.string.str_0456)
-        } else {
-            L10n.str(R.string.str_0457)
+        val startedEpoch = localDataEpoch
+        val startedAppearanceEpoch = ++appearanceEpoch
+        val current = appearance
+        val write = LocalStorageExecutor.async {
+            if (
+                startedEpoch != localDataEpoch ||
+                startedAppearanceEpoch != appearanceEpoch
+            ) {
+                return@async null
+            }
+            val keepImage = current.imagePath == AppearanceFiles.BACKGROUND &&
+                appearanceStore.backgroundFile().isFile
+            val next = AppearanceSettings().copy(
+                backgroundMode = if (keepImage) BackgroundMode.IMAGE else BackgroundMode.THEME,
+                imagePath = if (keepImage) AppearanceFiles.BACKGROUND else null,
+            ).normalized()
+            runCatching {
+                appearanceStore.write(next)
+                keepImage to next
+            }.getOrNull()
+        }
+        viewModelScope.launch {
+            val result = write.await()
+            if (
+                result == null ||
+                startedEpoch != localDataEpoch ||
+                startedAppearanceEpoch != appearanceEpoch
+            ) {
+                return@launch
+            }
+            stateEpoch += 1
+            appearance = result.second
+            appearanceMessage = if (result.first) {
+                L10n.str(R.string.str_0456)
+            } else {
+                L10n.str(R.string.str_0457)
+            }
         }
     }
 
     fun clearAllLocalData(): Boolean {
-        if (busy || laundryBusy || expressBusy || appearanceBusy || AcademicSyncStatus.running) {
+        if (clearingLocalData || busy || laundryBusy || expressBusy || appearanceBusy || AcademicSyncStatus.running) {
             message = L10n.str(R.string.str_0458)
             return false
         }
         val context = getApplication<Application>()
+        val startedLocalEpoch: Int
         // 先立起代次屏障并取消在途任务，再清存储；旧任务即使在阻塞 IO 中真正落地，
         // 也无法通过代次校验重新发布 UI 或覆盖刚清空的数据。
         localDataEpoch += 1
+        startedLocalEpoch = localDataEpoch
         campusSessionEpoch += 1
+        laundryEpoch += 1
+        clearingLocalData = true
         refreshJob?.cancel()
         authJob?.cancel()
         expressJob?.cancel()
+        laundryJob?.cancel()
         refreshJob = null
         authJob = null
         expressJob = null
+        laundryJob = null
         busy = false
-        store.clear()
-        store.clearDeviceId()
-        ujingStore.clear()
-        cardStore.clear()
-        academicCredentials.clear()
-        academicStore.clear()
-        learningStore.clear()
-        learningSessionStore.clear()
-        LearningMonitorStore.clear(context)
-        homeLayoutStore.clear()
-        navigationOrderStore.clear()
-        expressStore.clear()
-        ExpressFeatureStore.clear(context)
-        ElectricityAutomationStore.clear(context)
-        AcademicReminderScheduler.clear(context)
-        LearningReminderScheduler.clear(context)
-        LearningBackgroundScheduler.cancel(context)
-        LaundryReminderScheduler.clear(context)
-        webShortcutStore.clear()
-        AndroidUpdateStorage.clear(context)
-        WebSessionCleaner.clearAll(context)
-        appearanceStore.clear()
-
-        deviceId = store.deviceId()
+        expressBusy = false
+        laundryBusy = false
+        appearanceBusy = false
         ujingState = null
         session = null
         pendingLogin = null
@@ -929,40 +1439,93 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         cardNeedsLogin = false
         card = null
         electricityReading = null
-        electricityFeatureEnabled = false
-        needsReloginAfterElectricity = false
-        automationStatus = ""
-        roomPath = List(ElectricityAutomationStore.roomPathLabels.size) { "" }
-        academicSnapshot = null
-        learningSnapshot = null
-        expressFeatureEnabled = false
-        expressSmsPermissionGranted = hasExpressSmsPermission(context)
-        expressParcels = emptyList()
-        expressBusy = false
-        expressMessage = ""
-        homeModules = homeLayoutStore.read()
-        navigationOrder = navigationOrderStore.read()
-        navigationVisibility = navigationOrderStore.readVisibility()
-        academicUsername = ""
-        hasAcademicCredentials = false
-        courseRemindersEnabled = false
-        examRemindersEnabled = false
-        learningHomeworkRemindersEnabled = false
-        learningMonitorEnabled = false
-        learningMonitorPendingEnable = false
-        permissionNotice = ""
-        laundryReminderEnabled = LaundryReminderScheduler.isEnabled(context)
         laundryLoggedIn = false
         laundryPhoneMasked = ""
         laundryOrder = null
         laundryHistory = emptyList()
-        laundryBusy = false
         laundryCodeSent = false
-        laundryMessage = ""
-        appearance = AppearanceSettings()
-        appearanceBusy = false
-        appearanceMessage = ""
-        message = L10n.str(R.string.str_0459)
+        expressParcels = emptyList()
+        academicSnapshot = null
+        learningSnapshot = null
+        val cleanup = LocalStorageExecutor.async {
+            var failure: Throwable? = null
+            var clearedDeviceId = ""
+            try {
+                store.clear()
+                store.clearDeviceId()
+                ujingStore.clear()
+                cardStore.clear()
+                academicCredentials.clear()
+                academicStore.clear()
+                learningStore.clear()
+                learningSessionStore.clear()
+                LearningMonitorStore.clear(context)
+                homeLayoutStore.clear()
+                navigationOrderStore.clear()
+                expressStore.clear()
+                ExpressFeatureStore.clear(context)
+                ElectricityAutomationStore.clear(context)
+                AcademicReminderScheduler.clear(context)
+                LearningReminderScheduler.clear(context)
+                LearningBackgroundScheduler.cancel(context)
+                LaundryReminderScheduler.clear(context)
+                webShortcutStore.clear()
+                AndroidUpdateStorage.clear(context)
+                appearanceStore.clear()
+                clearedDeviceId = store.deviceId()
+                WebSessionCleaner.clearAll(context)
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                failure = error
+            }
+            if (startedLocalEpoch != localDataEpoch) {
+                null
+            } else {
+                ClearAllResult(clearedDeviceId, failure)
+            }
+        }
+        viewModelScope.launch {
+            val result = cleanup.await()
+            if (result == null || startedLocalEpoch != localDataEpoch) {
+                clearingLocalData = false
+                return@launch
+            }
+            deviceId = result.deviceId
+            electricityFeatureEnabled = false
+            needsReloginAfterElectricity = false
+            automationStatus = ""
+            roomPath = List(ElectricityAutomationStore.roomPathLabels.size) { "" }
+            expressFeatureEnabled = false
+            expressSmsPermissionGranted = hasExpressSmsPermission(context)
+            expressBusy = false
+            expressMessage = ""
+            homeModules = HomeLayoutStore.DEFAULT
+            navigationOrder = NavigationOrderStore.DEFAULT_ORDER
+            navigationVisibility = NavigationOrderStore.DEFAULT_ORDER.associateWith { true }
+            academicUsername = ""
+            hasAcademicCredentials = false
+            courseRemindersEnabled = false
+            examRemindersEnabled = false
+            learningHomeworkRemindersEnabled = false
+            learningMonitorEnabled = false
+            learningMonitorPendingEnable = false
+            permissionNotice = ""
+            laundryReminderEnabled = false
+            laundryLoggedIn = false
+            laundryPhoneMasked = ""
+            laundryOrder = null
+            laundryHistory = emptyList()
+            laundryBusy = false
+            laundryCodeSent = false
+            laundryMessage = ""
+            appearance = AppearanceSettings()
+            appearanceBusy = false
+            appearanceMessage = ""
+            clearingLocalData = false
+            message = result.failure?.let { it.message ?: L10n.str(R.string.str_0427) }
+                ?: L10n.str(R.string.str_0459)
+        }
         return true
     }
 
@@ -976,16 +1539,30 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         NotificationManagerCompat.getEnabledListenerPackages(context)
             .contains(context.packageName)
 
+    private fun readPermissionState(context: Application): PermissionSnapshot =
+        PermissionSnapshot(
+            accessibilityEnabled = AccessibilityStatus.isEnabled(context),
+            smsGranted = hasExpressSmsPermission(context),
+            notificationAccessGranted = hasNotificationListenerAccess(context),
+            appNotificationsAllowed =
+                NotificationManagerCompat.from(context).areNotificationsEnabled(),
+            installUnknownAppsAllowed = context.packageManager.canRequestPackageInstalls(),
+            exactAlarmAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
+                context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms(),
+        )
+
+    private fun applyPermissionState(permission: PermissionSnapshot) {
+        accessibilityEnabled = permission.accessibilityEnabled
+        learningMonitorSmsGranted = permission.smsGranted
+        expressSmsPermissionGranted = permission.smsGranted
+        learningNotificationAccessGranted = permission.notificationAccessGranted
+        appNotificationsAllowed = permission.appNotificationsAllowed
+        installUnknownAppsAllowed = permission.installUnknownAppsAllowed
+        exactAlarmAllowed = permission.exactAlarmAllowed
+    }
+
     private fun refreshPermissionState(context: Application) {
-        accessibilityEnabled = AccessibilityStatus.isEnabled(context)
-        learningMonitorSmsGranted = hasExpressSmsPermission(context)
-        expressSmsPermissionGranted = learningMonitorSmsGranted
-        learningNotificationAccessGranted = hasNotificationListenerAccess(context)
-        appNotificationsAllowed =
-            NotificationManagerCompat.from(context).areNotificationsEnabled()
-        installUnknownAppsAllowed = context.packageManager.canRequestPackageInstalls()
-        exactAlarmAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
-            context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms()
+        applyPermissionState(readPermissionState(context))
     }
 
     private fun authenticate(block: () -> PerfectCampusSession) {
@@ -998,7 +1575,11 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
                 val value = withContext(Dispatchers.IO) { block() }
                 // 登录期间用户已退出/清空：旧登录响应不得恢复会话。
                 if (startedEpoch != campusSessionEpoch) return@launch
-                store.write(value)
+                val stored = withContext(storeDispatcher) {
+                    if (startedEpoch != campusSessionEpoch) return@withContext false
+                    runCatching { store.write(value) }.isSuccess
+                }
+                if (!stored || startedEpoch != campusSessionEpoch) return@launch
                 session = value
                 pendingLogin = null
                 loggedIn = true
@@ -1015,8 +1596,13 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    private suspend fun refreshLaundryInternal(silent: Boolean) {
-        val current = ujingState ?: return
+    private suspend fun refreshLaundryInternal(
+        silent: Boolean,
+        startedLocalEpoch: Int,
+        startedLaundryEpoch: Int,
+        current: UjingState,
+    ): Throwable? {
+        if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return null
         try {
             val (order, history) = withContext(Dispatchers.IO) {
                 val running = ujingClient.fetchRunningOrder(current.session)
@@ -1031,16 +1617,25 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
                     .distinctBy { it.id }
                     .sortedByDescending { it.createdAt }
             }
+            if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return null
             val state = current.copy(order = order, history = history)
-            ujingStore.write(state)
+            val app = getApplication<Application>()
+            val applied = withContext(storeDispatcher) {
+                if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return@withContext null
+                runCatching {
+                    ujingStore.write(state)
+                    if (LaundryReminderScheduler.isEnabled(app) && order?.running == true) {
+                        LaundryReminderScheduler.schedule(app, order)
+                    } else {
+                        LaundryReminderScheduler.cancel(app)
+                    }
+                }
+            }
+            applied?.exceptionOrNull()?.let { return it }
+            if (applied == null || !isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return null
             ujingState = state
             laundryOrder = order
             laundryHistory = history
-            if (laundryReminderEnabled && order?.running == true) {
-                LaundryReminderScheduler.schedule(getApplication(), order)
-            } else {
-                LaundryReminderScheduler.cancel(getApplication())
-            }
             if (!silent) {
                 laundryMessage = if (order == null) {
                     L10n.str(R.string.str_0460)
@@ -1050,22 +1645,43 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
                     L10n.str(R.string.str_0665, order.statusRemark.ifBlank { L10n.str(R.string.str_0666) })
                 }
             }
-        } catch (error: UjingException) {
-            if (error.authorizationFailure) {
-                ujingStore.clear()
+            return null
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return null
+            if (error is UjingException && error.authorizationFailure) {
+                withContext(storeDispatcher) {
+                    if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return@withContext
+                    ujingStore.clear()
+                    LaundryReminderScheduler.cancel(getApplication())
+                }
+                if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return null
                 ujingState = null
                 laundryLoggedIn = false
                 laundryPhoneMasked = ""
                 laundryOrder = null
                 laundryHistory = emptyList()
-                LaundryReminderScheduler.cancel(getApplication())
             }
-            throw error
+            return error
         }
     }
 
     private fun isCampusSessionCurrent(epoch: Int, value: PerfectCampusSession): Boolean =
         epoch == campusSessionEpoch && session === value
+
+    private fun isLaundryCurrent(startedLocalEpoch: Int, startedLaundryEpoch: Int): Boolean =
+        startedLocalEpoch == localDataEpoch && startedLaundryEpoch == laundryEpoch
+
+    override fun onCleared() {
+        hydrationJob?.cancel()
+        resumeJob?.cancel()
+        refreshJob?.cancel()
+        authJob?.cancel()
+        expressJob?.cancel()
+        laundryJob?.cancel()
+        super.onCleared()
+    }
 
     private suspend fun loadData(startedEpoch: Int, current: PerfectCampusSession) {
         val cardResult = withContext(Dispatchers.IO) {
@@ -1073,48 +1689,65 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         }
         // 请求期间可能已退出/清空/重新登录：只丢弃旧会话的结果，不写存储也不动状态。
         if (!isCampusSessionCurrent(startedEpoch, current)) return
-        cardResult.onSuccess { fetched ->
-            val existing = card ?: runCatching { cardStore.read() }.getOrNull()
-            val update = CardRefreshPolicy.onSuccess(
-                fetchedCard = fetched.card,
-                transactionsFailed = fetched.transactionsFailed,
-                existing = existing,
-            )
-            val next = update.card
-            if (next != null) {
-                card = next
-                if (update.persist) runCatching { cardStore.write(next) }
-            } else if (existing != null && card == null) {
-                // 仅内存状态缺失时用已有缓存恢复展示，不重复落盘。
-                card = existing
-            }
-            cardNeedsLogin = false
-            if (update.partialFailure) {
-                // 余额请求成功但明细失败：提示部分失败，已有余额/交易保持不变。
-                message = L10n.str(R.string.str_0463)
-                return
-            }
-        }
-        cardResult.exceptionOrNull()?.let { error ->
-            if (error.isAuthFailure()) {
-                store.clear()
+        val fetched = cardResult.getOrNull()
+        if (fetched == null) {
+            val error = cardResult.exceptionOrNull() ?: return
+            val authFailure = error.isAuthFailure()
+            if (authFailure) {
+                withContext(storeDispatcher) {
+                    if (isCampusSessionCurrent(startedEpoch, current)) {
+                        runCatching { store.clear() }
+                    }
+                }
+                if (!isCampusSessionCurrent(startedEpoch, current)) return
                 session = null
                 loggedIn = false
                 cardNeedsLogin = true
             }
             if (card != null) {
-                message = if (error.isAuthFailure()) {
+                message = if (authFailure) {
                     L10n.str(R.string.str_0462)
                 } else {
                     L10n.str(R.string.str_0463)
                 }
                 return
             }
-            if (error.isAuthFailure()) {
+            if (authFailure) {
                 message = L10n.str(R.string.str_0464)
                 return
             }
             throw error
+        }
+        val existing = card ?: withContext(storeDispatcher) {
+            if (!isCampusSessionCurrent(startedEpoch, current)) return@withContext null
+            runCatching { cardStore.read() }.getOrNull()
+        }
+        if (!isCampusSessionCurrent(startedEpoch, current)) return
+        val update = CardRefreshPolicy.onSuccess(
+            fetchedCard = fetched.card,
+            transactionsFailed = fetched.transactionsFailed,
+            existing = existing,
+        )
+        val next = update.card
+        if (next != null) {
+            if (update.persist) {
+                withContext(storeDispatcher) {
+                    if (isCampusSessionCurrent(startedEpoch, current)) {
+                        runCatching { cardStore.write(next) }
+                    }
+                }
+                if (!isCampusSessionCurrent(startedEpoch, current)) return
+            }
+            card = next
+        } else if (existing != null && card == null) {
+            // 仅内存状态缺失时用已有缓存恢复展示，不重复落盘。
+            card = existing
+        }
+        cardNeedsLogin = false
+        if (update.partialFailure) {
+            // 余额请求成功但明细失败：提示部分失败，已有余额/交易保持不变。
+            message = L10n.str(R.string.str_0463)
+            return
         }
         message = L10n.str(R.string.str_0667)
     }
@@ -1127,6 +1760,11 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         val text = failure.message.orEmpty()
         return AUTH_FAILURE_MARKERS.any { it in text }
     }
+
+    private data class ClearAllResult(
+        val deviceId: String,
+        val failure: Throwable?,
+    )
 
     private companion object {
         private val AUTH_FAILURE_MARKERS = listOf(

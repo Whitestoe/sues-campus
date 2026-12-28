@@ -5,11 +5,21 @@ import com.sues.campusassistant.model.LaundryOrder
 import com.sues.campusassistant.model.UjingUsageKind
 import com.sues.campusassistant.model.UjingUsageRecord
 import com.sues.campusassistant.model.UjingSession
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.IOException
@@ -19,29 +29,15 @@ import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import java.util.concurrent.ExecutionException
-import java.util.concurrent.ExecutorService
-import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 class UjingClient {
-    private val http = OkHttpClient.Builder()
-        .connectTimeout(15, TimeUnit.SECONDS)
-        .readTimeout(25, TimeUnit.SECONDS)
-        .writeTimeout(20, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(true)
-        .build()
+    private val http: OkHttpClient get() = sharedHttp
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
 
-    /**
-     * 订单详情接口是逐单查询，串行 60 条在弱网下要十秒以上。
-     * 用 4 个线程并发拉取，既压缩等待时间，也不至于把服务端打爆。
-     */
-    private val detailExecutor: ExecutorService = Executors.newFixedThreadPool(4) { runnable ->
-        Thread(runnable, "ujing-detail").apply { isDaemon = true }
-    }
-
-    fun sendCode(phone: String) {
+    suspend fun sendCode(phone: String) {
         val request = Request.Builder()
             .url(
                 url(
@@ -62,7 +58,7 @@ class UjingClient {
         requireSuccess(root, "验证码发送失败")
     }
 
-    fun login(phone: String, code: String): UjingSession {
+    suspend fun login(phone: String, code: String): UjingSession {
         val body = JSONObject()
             .put("captcha", code)
             .put("mobile", phone)
@@ -80,7 +76,7 @@ class UjingClient {
         return UjingSession(token = token, phone = phone, savedAt = System.currentTimeMillis())
     }
 
-    fun fetchRunningOrder(session: UjingSession): LaundryOrder? {
+    suspend fun fetchRunningOrder(session: UjingSession): LaundryOrder? {
         val request = Request.Builder()
             .url(url("/api/v1/orders/running"))
             .headersMap(businessHeaders(session.token))
@@ -106,10 +102,17 @@ class UjingClient {
         if (order.kind == UjingUsageKind.OTHER) {
             val deviceId = UjingResponseParser.orderDeviceId(detailRoot)
             if (!deviceId.isNullOrBlank()) {
-                runCatching { fetchDeviceType(session, deviceId) }.getOrNull()?.let { type ->
+                val type = try {
+                    fetchDeviceType(session, deviceId)
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    null
+                }
+                type?.let {
                     order = order.copy(
-                        deviceTypeId = type.first ?: order.deviceTypeId,
-                        deviceTypeName = type.second ?: order.deviceTypeName,
+                        deviceTypeId = it.first ?: order.deviceTypeId,
+                        deviceTypeName = it.second ?: order.deviceTypeName,
                     )
                 }
             }
@@ -117,7 +120,7 @@ class UjingClient {
         return order
     }
 
-    private fun fetchDeviceType(
+    private suspend fun fetchDeviceType(
         session: UjingSession,
         deviceId: String,
     ): Pair<Int?, String?> {
@@ -136,7 +139,7 @@ class UjingClient {
         return UjingResponseParser.deviceType(root)
     }
 
-    fun fetchHistory(
+    suspend fun fetchHistory(
         session: UjingSession,
         now: Long = System.currentTimeMillis(),
     ): List<UjingUsageRecord> {
@@ -163,27 +166,24 @@ class UjingClient {
             .sortedByDescending(UjingUsageRecord::createdAt)
             .take(MAX_DETAIL_RECORDS)
         val startedAt = System.currentTimeMillis()
-        val futures = targets.map { record ->
-            detailExecutor.submit(
-                java.util.concurrent.Callable<BigDecimal?> {
+        // 订单详情逐单查询，限制并发以压缩弱网等待；任一请求明确失效时取消其余请求。
+        val detailPermits = Semaphore(4)
+        val amounts = coroutineScope {
+            targets.map { record ->
+                async {
                     val orderId = record.id.removePrefix("W")
                     try {
-                        fetchWasherAmount(session, orderId)
+                        detailPermits.withPermit { fetchWasherAmount(session, orderId) }
+                    } catch (error: CancellationException) {
+                        throw error
                     } catch (error: UjingException) {
                         if (error.authorizationFailure) throw error
                         null
+                    } catch (_: IOException) {
+                        null
                     }
                 }
-            )
-        }
-        val amounts = futures.map { future ->
-            try {
-                future.get()
-            } catch (error: ExecutionException) {
-                val cause = error.cause
-                if (cause is UjingException && cause.authorizationFailure) throw cause
-                null
-            }
+            }.awaitAll()
         }
         Log.i(
             "UjingTiming",
@@ -194,7 +194,7 @@ class UjingClient {
         }
     }
 
-    fun fetchWaterHistory(
+    suspend fun fetchWaterHistory(
         session: UjingSession,
         now: Long = System.currentTimeMillis(),
     ): List<UjingUsageRecord> {
@@ -222,7 +222,7 @@ class UjingClient {
             .sortedByDescending(UjingUsageRecord::createdAt)
     }
 
-    private fun fetchWasherAmount(session: UjingSession, orderId: String): BigDecimal? {
+    private suspend fun fetchWasherAmount(session: UjingSession, orderId: String): BigDecimal? {
         val request = Request.Builder()
             .url(
                 url(
@@ -238,24 +238,46 @@ class UjingClient {
         return UjingResponseParser.orderAmount(root)
     }
 
-    private fun execute(request: Request): JSONObject {
-        http.newCall(request).execute().use { response ->
-            val body = response.body?.string().orEmpty()
-            val root = runCatching { JSONObject(body) }.getOrElse {
-                throw UjingException(
-                    if (response.isSuccessful) "U净返回了无法识别的数据" else "HTTP ${response.code}"
-                )
-            }
-            if (!response.isSuccessful) {
-                throw UjingException(
-                    root.optString("message")
-                        .ifBlank { root.optString("reason") }
-                        .ifBlank { "HTTP ${response.code}" },
-                    authorizationFailure = response.code == 401,
-                )
-            }
-            return root
+    private suspend fun execute(request: Request): JSONObject =
+        suspendCancellableCoroutine { continuation ->
+            val call = http.newCall(request)
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(
+                object : Callback {
+                    override fun onFailure(call: Call, e: IOException) {
+                        if (continuation.isActive) continuation.resumeWithException(e)
+                    }
+
+                    override fun onResponse(call: Call, response: Response) {
+                        val result = runCatching {
+                            response.use { parseResponse(it) }
+                        }
+                        if (!continuation.isActive) return
+                        result.fold(
+                            onSuccess = { continuation.resume(it) },
+                            onFailure = { continuation.resumeWithException(it) },
+                        )
+                    }
+                }
+            )
         }
+
+    private fun parseResponse(response: Response): JSONObject {
+        val body = response.body?.string().orEmpty()
+        val root = runCatching { JSONObject(body) }.getOrElse {
+            throw UjingException(
+                if (response.isSuccessful) "U净返回了无法识别的数据" else "HTTP ${response.code}"
+            )
+        }
+        if (!response.isSuccessful) {
+            throw UjingException(
+                root.optString("message")
+                    .ifBlank { root.optString("reason") }
+                    .ifBlank { "HTTP ${response.code}" },
+                authorizationFailure = response.code == 401,
+            )
+        }
+        return root
     }
 
     private fun requireSuccess(
@@ -312,6 +334,14 @@ class UjingClient {
         apply { headers.forEach { (name, value) -> header(name, value) } }
 
     private companion object {
+        val sharedHttp: OkHttpClient by lazy {
+            OkHttpClient.Builder()
+                .connectTimeout(15, TimeUnit.SECONDS)
+                .readTimeout(25, TimeUnit.SECONDS)
+                .writeTimeout(20, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(true)
+                .build()
+        }
         const val USER_AGENT = "U jing/2.4.3 (iPhone; iOS 17.3; Scale/3.00)"
         const val HISTORY_PAGE_SIZE = 30
         const val MAX_HISTORY_PAGES = 10

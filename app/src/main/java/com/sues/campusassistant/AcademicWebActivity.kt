@@ -50,17 +50,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.lifecycleScope
 import com.sues.campusassistant.data.AcademicCredential
 import com.sues.campusassistant.data.AcademicCredentials
 import com.sues.campusassistant.data.AcademicParser
 import com.sues.campusassistant.data.AcademicRules
 import com.sues.campusassistant.data.AcademicStore
 import com.sues.campusassistant.data.AcademicSyncStatus
+import com.sues.campusassistant.data.LocalStorageExecutor
 import com.sues.campusassistant.data.ParsedCourses
 import com.sues.campusassistant.model.AcademicSnapshot
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 enum class AcademicSyncMode(@StringRes val labelRes: Int) {
     COURSES(R.string.str_0242),
@@ -69,11 +75,17 @@ enum class AcademicSyncMode(@StringRes val labelRes: Int) {
     ALL(R.string.str_0738),
 }
 
+private data class CourseSyncResult(
+    val courses: ParsedCourses,
+    val studentInternalId: String,
+)
+
 class AcademicWebActivity : ComponentActivity() {
     private var webView: WebView? = null
     private val academicStore by lazy { AcademicStore(applicationContext) }
     private val academicCredentials by lazy { AcademicCredentials(applicationContext) }
     private var loginAttempted = false
+    private var autoLoginInFlight = false
     private var coursePageStarted = false
     private var examPageStarted = false
     private var courseExtractionStarted = false
@@ -348,16 +360,32 @@ class AcademicWebActivity : ComponentActivity() {
 
     private fun autoLogin(view: WebView, onStatus: (String) -> Unit) {
         if (loginAttempted) {
-            requestBrowser(getString(R.string.str_0701))
-            return
-        }
-        val credential = academicCredentials.read()
-        if (credential == null) {
-            requestBrowser(getString(R.string.str_0702))
+            // 凭据读取或表单重试尚未结束时，页面可能再次 onPageFinished；
+            // 此时继续等待当前尝试，不要在用户无操作的情况下突然放出浏览器。
+            if (!autoLoginInFlight) requestBrowser(getString(R.string.str_0701))
             return
         }
         loginAttempted = true
-        fillLoginForm(view, onStatus, credential, 0)
+        autoLoginInFlight = true
+        lifecycleScope.launch {
+            val credential = try {
+                withContext(Dispatchers.IO) { academicCredentials.read() }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (_: Exception) {
+                null
+            }
+            if (isFinishing || isDestroyed) {
+                autoLoginInFlight = false
+                return@launch
+            }
+            if (credential == null) {
+                autoLoginInFlight = false
+                requestBrowser(getString(R.string.str_0702))
+                return@launch
+            }
+            fillLoginForm(view, onStatus, credential, 0)
+        }
     }
 
     private fun fillLoginForm(
@@ -366,9 +394,15 @@ class AcademicWebActivity : ComponentActivity() {
         credential: AcademicCredential,
         attempt: Int,
     ) {
-        if (isFinishing || isDestroyed) return
+        if (isFinishing || isDestroyed) {
+            autoLoginInFlight = false
+            return
+        }
         // 延迟重试可能发生在页面跳转之后，注入凭据前必须再次确认当前仍在预期登录页。
-        if (!AcademicWebLogic.isAutoLoginUrl(view.url.orEmpty(), isMainFrame = true)) return
+        if (!AcademicWebLogic.isAutoLoginUrl(view.url.orEmpty(), isMainFrame = true)) {
+            autoLoginInFlight = false
+            return
+        }
         onStatus(getString(R.string.str_0703))
         val username = JSONObject.quote(credential.username)
         val password = JSONObject.quote(credential.password)
@@ -420,9 +454,15 @@ class AcademicWebActivity : ComponentActivity() {
             })();
             """.trimIndent(),
         ) { result ->
-            if (isFinishing || isDestroyed) return@evaluateJavascript
+            if (isFinishing || isDestroyed) {
+                autoLoginInFlight = false
+                return@evaluateJavascript
+            }
             when (decodeJavascriptResult(result)) {
-                "SUBMITTED" -> onStatus(getString(R.string.str_0704))
+                "SUBMITTED" -> {
+                    autoLoginInFlight = false
+                    onStatus(getString(R.string.str_0704))
+                }
                 "NO_FORM" -> {
                     if (attempt < 5) {
                         onStatus(getString(R.string.str_0705))
@@ -435,11 +475,18 @@ class AcademicWebActivity : ComponentActivity() {
                             800,
                         )
                     } else {
+                        autoLoginInFlight = false
                         requestBrowser(getString(R.string.str_0706))
                     }
                 }
-                "NO_SUBMIT" -> requestBrowser(getString(R.string.str_0707))
-                else -> requestBrowser(getString(R.string.str_0708))
+                "NO_SUBMIT" -> {
+                    autoLoginInFlight = false
+                    requestBrowser(getString(R.string.str_0707))
+                }
+                else -> {
+                    autoLoginInFlight = false
+                    requestBrowser(getString(R.string.str_0708))
+                }
             }
         }
     }
@@ -483,89 +530,104 @@ class AcademicWebActivity : ComponentActivity() {
         }
         view.evaluateJavascript(AcademicWebLogic.courseScript()) { }
         awaitJavascriptValue(view, "__suesCourseData", remaining = 400, intervalMs = 100) { encoded ->
-            val raw = decodeBase64Text(encoded)
-            if (raw.isNullOrBlank()) {
-                fail(onStatus, getString(R.string.str_0712))
-                return@awaitJavascriptValue
-            }
-            val parsed = runCatching { AcademicParser.parseCourses(raw) }.getOrElse {
-                fail(onStatus, getString(R.string.str_0713))
-                return@awaitJavascriptValue
-            }
-            val previous = academicStore.read()
-            val currentWeek = AcademicRules.currentWeek(
-                parsed.semesterStartDate.ifBlank { previous?.semesterStartDate },
-                parsed.currentWeek.takeIf { it > 0 } ?: previous?.currentWeek ?: 0,
-            )
-            val filtered = parsed.copy(
-                currentWeek = currentWeek,
-            )
-            parsedCourses = filtered
-            studentInternalId = filtered.studentInternalId.ifBlank {
-                previous?.student?.internalId.orEmpty()
-            }
-            if (syncMode == AcademicSyncMode.GRADES) {
-                completed = true
-                academicStore.write(
-                    AcademicSnapshot(
-                        semester = filtered.semester.ifBlank { previous?.semester.orEmpty() },
-                        currentWeek = currentWeek,
-                        courses = previous?.courses.orEmpty(),
-                        exams = previous?.exams.orEmpty(),
-                        fetchedAt = previous?.fetchedAt ?: 0,
-                        semesterStartDate = filtered.semesterStartDate.ifBlank {
-                            previous?.semesterStartDate.orEmpty()
-                        },
-                        student = previous?.student,
-                        scores = previous?.scores.orEmpty(),
-                        courseDetails = previous?.courseDetails.orEmpty(),
-                        terms = filtered.terms.ifEmpty { previous?.terms.orEmpty() },
-                        coursesByTerm = previous?.coursesByTerm.orEmpty(),
-                        currentTermId = previous?.currentTermId.orEmpty()
-                            .ifBlank { filtered.termId },
+            lifecycleScope.launch {
+                val raw = decodeBase64Text(encoded)
+                if (raw.isNullOrBlank()) {
+                    fail(onStatus, getString(R.string.str_0712))
+                    return@launch
+                }
+                val parsed = runCatching { AcademicParser.parseCourses(raw) }.getOrElse {
+                    fail(onStatus, getString(R.string.str_0713))
+                    return@launch
+                }
+                if (syncMode == AcademicSyncMode.GRADES) {
+                    completed = true
+                }
+                // 读取旧快照、合并与落盘作为一个应用级任务立即排队；
+                // 页面销毁只会取消等待，不会取消已经开始的持久化。
+                val saved = LocalStorageExecutor.async {
+                    val previous = runCatching { academicStore.read() }.getOrNull()
+                    val currentWeek = AcademicRules.currentWeek(
+                        parsed.semesterStartDate.ifBlank { previous?.semesterStartDate },
+                        parsed.currentWeek.takeIf { it > 0 } ?: previous?.currentWeek ?: 0,
                     )
-                )
-                fetchStudentAndScores(view, onStatus, getString(R.string.str_0714))
-                return@awaitJavascriptValue
+                    val filtered = parsed.copy(
+                        currentWeek = currentWeek,
+                    )
+                    if (syncMode == AcademicSyncMode.GRADES) {
+                        academicStore.write(
+                            AcademicSnapshot(
+                                semester = filtered.semester.ifBlank { previous?.semester.orEmpty() },
+                                currentWeek = currentWeek,
+                                courses = previous?.courses.orEmpty(),
+                                exams = previous?.exams.orEmpty(),
+                                fetchedAt = previous?.fetchedAt ?: 0,
+                                semesterStartDate = filtered.semesterStartDate.ifBlank {
+                                    previous?.semesterStartDate.orEmpty()
+                                },
+                                student = previous?.student,
+                                scores = previous?.scores.orEmpty(),
+                                courseDetails = previous?.courseDetails.orEmpty(),
+                                terms = filtered.terms.ifEmpty { previous?.terms.orEmpty() },
+                                coursesByTerm = previous?.coursesByTerm.orEmpty(),
+                                currentTermId = previous?.currentTermId.orEmpty()
+                                    .ifBlank { filtered.termId },
+                            )
+                        )
+                    } else {
+                        val termId = filtered.termId
+                        // 一次刷新带回多个学期的课：按学期名分组，各自入库，当前学期同时作为默认展示。
+                        val terms = filtered.terms
+                        val grouped = filtered.entries.groupBy { entry ->
+                            terms.firstOrNull { it.name == entry.semester }?.id.orEmpty()
+                        }.filterKeys(String::isNotBlank)
+                        val currentCourses = grouped[termId] ?: filtered.entries
+                        val coursesByTerm = previous?.coursesByTerm.orEmpty() + grouped
+                        academicStore.write(
+                            AcademicSnapshot(
+                                semester = filtered.semester.ifBlank { previous?.semester.orEmpty() },
+                                currentWeek = currentWeek,
+                                courses = currentCourses,
+                                exams = previous?.exams.orEmpty(),
+                                fetchedAt = System.currentTimeMillis(),
+                                semesterStartDate = filtered.semesterStartDate.ifBlank {
+                                    previous?.semesterStartDate.orEmpty()
+                                },
+                                courseDetails = filtered.courseDetails.ifEmpty {
+                                    previous?.courseDetails.orEmpty()
+                                },
+                                student = previous?.student,
+                                scores = previous?.scores.orEmpty(),
+                                terms = terms.ifEmpty { previous?.terms.orEmpty() },
+                                coursesByTerm = coursesByTerm,
+                                currentTermId = termId.ifBlank { previous?.currentTermId.orEmpty() },
+                            )
+                        )
+                    }
+                    CourseSyncResult(
+                        courses = filtered,
+                        studentInternalId = filtered.studentInternalId.ifBlank {
+                            previous?.student?.internalId.orEmpty()
+                        },
+                    )
+                }.await()
+                parsedCourses = saved.courses
+                studentInternalId = saved.studentInternalId
+                if (syncMode == AcademicSyncMode.GRADES) {
+                    fetchStudentAndScores(view, onStatus, getString(R.string.str_0714))
+                    return@launch
+                }
+                if (syncMode == AcademicSyncMode.ALL) {
+                    onStatus(getString(R.string.str_0715))
+                    view.postDelayed({ openExamPage(view, onStatus) }, 200)
+                    return@launch
+                }
+                completed = true
+                val message = getString(R.string.str_0716)
+                onStatus(message)
+                Toast.makeText(this@AcademicWebActivity, message, Toast.LENGTH_SHORT).show()
+                view.postDelayed({ finish() }, 700)
             }
-            val termId = filtered.termId
-            // 一次刷新带回多个学期的课：按学期名分组，各自入库，当前学期同时作为默认展示。
-            val terms = filtered.terms
-            val grouped = filtered.entries.groupBy { entry ->
-                terms.firstOrNull { it.name == entry.semester }?.id.orEmpty()
-            }.filterKeys(String::isNotBlank)
-            val currentCourses = grouped[termId] ?: filtered.entries
-            val coursesByTerm = previous?.coursesByTerm.orEmpty() + grouped
-            academicStore.write(
-                AcademicSnapshot(
-                    semester = filtered.semester.ifBlank { previous?.semester.orEmpty() },
-                    currentWeek = currentWeek,
-                    courses = currentCourses,
-                    exams = previous?.exams.orEmpty(),
-                    fetchedAt = System.currentTimeMillis(),
-                    semesterStartDate = filtered.semesterStartDate.ifBlank {
-                        previous?.semesterStartDate.orEmpty()
-                    },
-                    courseDetails = filtered.courseDetails.ifEmpty {
-                        previous?.courseDetails.orEmpty()
-                    },
-                    student = previous?.student,
-                    scores = previous?.scores.orEmpty(),
-                    terms = terms.ifEmpty { previous?.terms.orEmpty() },
-                    coursesByTerm = coursesByTerm,
-                    currentTermId = termId.ifBlank { previous?.currentTermId.orEmpty() },
-                )
-            )
-            if (syncMode == AcademicSyncMode.ALL) {
-                onStatus(getString(R.string.str_0715))
-                view.postDelayed({ openExamPage(view, onStatus) }, 200)
-                return@awaitJavascriptValue
-            }
-            completed = true
-            val message = getString(R.string.str_0716)
-            onStatus(message)
-            Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-            view.postDelayed({ finish() }, 700)
         }
     }
 
@@ -590,66 +652,70 @@ class AcademicWebActivity : ComponentActivity() {
     }
 
     private fun saveExamHtml(view: WebView, html: String, onStatus: (String) -> Unit) {
-        val parsed = runCatching { AcademicParser.parseExamHtml(html) }.getOrElse {
-            fail(onStatus, getString(R.string.str_0719))
-            return
-        }
-        if (!parsed.loaded) {
-            fail(onStatus, getString(R.string.str_0720))
-            return
-        }
-        val previous = academicStore.read()
-        val courses = parsedCourses
-        // 按学期落库：教务考试页可能忽略 semester 参数，因此历史学期若解析结果
-        // 与当前学期完全一致，就当作"该学期没有单独数据"，不覆盖写。
-        val termKey = requestedTermId.ifBlank { previous?.currentTermId.orEmpty() }
-        val currentExams = previous?.exams.orEmpty()
-        val looksLikeCurrentTerm = termKey.isNotBlank() &&
-            previous?.currentTermId.orEmpty().isNotBlank() &&
-            termKey != previous?.currentTermId &&
-            parsed.entries.isNotEmpty() &&
-            parsed.entries.map { it.course + it.time + it.location + it.type } ==
-            currentExams.map { it.course + it.time + it.location + it.type }
-        val examsByTerm = previous?.examsByTerm.orEmpty().toMutableMap().apply {
-            if (termKey.isNotBlank() && !looksLikeCurrentTerm) {
-                put(termKey, parsed.entries)
+        lifecycleScope.launch {
+            val parsed = runCatching { AcademicParser.parseExamHtml(html) }.getOrElse {
+                fail(onStatus, getString(R.string.str_0719))
+                return@launch
             }
-        }
-        val snapshot = AcademicSnapshot(
-            semester = courses?.semester.orEmpty()
-                .ifBlank { previous?.semester.orEmpty() },
-            currentWeek = courses?.currentWeek?.takeIf { it > 0 }
-                ?: previous?.currentWeek ?: 0,
-            courses = courses?.entries ?: previous?.courses.orEmpty(),
-            exams = if (requestedTermId.isBlank() || requestedTermId == previous?.currentTermId) {
-                parsed.entries
+            if (!parsed.loaded) {
+                fail(onStatus, getString(R.string.str_0720))
+                return@launch
+            }
+            val courses = parsedCourses
+            LocalStorageExecutor.async {
+                val previous = runCatching { academicStore.read() }.getOrNull()
+                // 按学期落库：教务考试页可能忽略 semester 参数，因此历史学期若解析结果
+                // 与当前学期完全一致，就当作"该学期没有单独数据"，不覆盖写。
+                val termKey = requestedTermId.ifBlank { previous?.currentTermId.orEmpty() }
+                val currentExams = previous?.exams.orEmpty()
+                val looksLikeCurrentTerm = termKey.isNotBlank() &&
+                    previous?.currentTermId.orEmpty().isNotBlank() &&
+                    termKey != previous?.currentTermId &&
+                    parsed.entries.isNotEmpty() &&
+                    parsed.entries.map { it.course + it.time + it.location + it.type } ==
+                    currentExams.map { it.course + it.time + it.location + it.type }
+                val examsByTerm = previous?.examsByTerm.orEmpty().toMutableMap().apply {
+                    if (termKey.isNotBlank() && !looksLikeCurrentTerm) {
+                        put(termKey, parsed.entries)
+                    }
+                }
+                val snapshot = AcademicSnapshot(
+                    semester = courses?.semester.orEmpty()
+                        .ifBlank { previous?.semester.orEmpty() },
+                    currentWeek = courses?.currentWeek?.takeIf { it > 0 }
+                        ?: previous?.currentWeek ?: 0,
+                    courses = courses?.entries ?: previous?.courses.orEmpty(),
+                    exams = if (requestedTermId.isBlank() || requestedTermId == previous?.currentTermId) {
+                        parsed.entries
+                    } else {
+                        previous?.exams.orEmpty()
+                    },
+                    fetchedAt = System.currentTimeMillis(),
+                    semesterStartDate = courses?.semesterStartDate.orEmpty().ifBlank {
+                        previous?.semesterStartDate.orEmpty()
+                    },
+                    student = previous?.student,
+                    scores = previous?.scores.orEmpty(),
+                    courseDetails = previous?.courseDetails.orEmpty(),
+                    terms = previous?.terms.orEmpty(),
+                    coursesByTerm = previous?.coursesByTerm.orEmpty(),
+                    currentTermId = previous?.currentTermId.orEmpty(),
+                    examsByTerm = examsByTerm,
+                )
+                academicStore.write(snapshot)
+            }.await()
+            completed = true
+            if (syncMode == AcademicSyncMode.ALL && studentInternalId.isNotBlank()) {
+                fetchStudentAndScores(view, onStatus, getString(R.string.str_0721))
+                return@launch
+            }
+            val message = if (syncMode == AcademicSyncMode.ALL) {
+                getString(R.string.str_0721)
             } else {
-                previous?.exams.orEmpty()
-            },
-            fetchedAt = System.currentTimeMillis(),
-            semesterStartDate = courses?.semesterStartDate.orEmpty().ifBlank {
-                previous?.semesterStartDate.orEmpty()
-            },
-            student = previous?.student,
-            scores = previous?.scores.orEmpty(),
-            courseDetails = previous?.courseDetails.orEmpty(),
-            terms = previous?.terms.orEmpty(),
-            coursesByTerm = previous?.coursesByTerm.orEmpty(),
-            currentTermId = previous?.currentTermId.orEmpty(),
-            examsByTerm = examsByTerm,
-        )
-        academicStore.write(snapshot)
-        completed = true
-        if (syncMode == AcademicSyncMode.ALL && studentInternalId.isNotBlank()) {
-            fetchStudentAndScores(view, onStatus, getString(R.string.str_0721))
-            return
+                getString(R.string.str_0722)
+            }
+            finishAcademicUpdate(view, onStatus, message)
         }
-        val message = if (syncMode == AcademicSyncMode.ALL) {
-            getString(R.string.str_0721)
-        } else {
-            getString(R.string.str_0722)
-        }
-        finishAcademicUpdate(view, onStatus, message)
     }
 
     private fun fetchStudentAndScores(
@@ -669,36 +735,51 @@ class AcademicWebActivity : ComponentActivity() {
             remaining = 200,
             intervalMs = 100,
         ) { encoded ->
-            val raw = decodeBase64Text(encoded)
-            if (raw != null) {
-                runCatching {
-                    val current = academicStore.read() ?: return@runCatching
-                    val termNames = current.terms
-                        .filter { it.id.isNotBlank() && it.name.isNotBlank() }
-                        .associate { it.id to it.name }
-                        .toMutableMap()
-                    if (
-                        current.currentTermId.isNotBlank() &&
-                        current.semester.isNotBlank() &&
-                        current.currentTermId !in termNames
-                    ) {
-                        termNames[current.currentTermId] = current.semester
-                    }
-                    val merged = AcademicWebLogic.mergeProfileScores(
-                        rawJson = raw,
-                        previousScores = current.scores,
-                        termNames = termNames,
-                    )
-                    academicStore.write(
-                        current.copy(
-                            student = merged.student ?: current.student,
-                            scores = merged.scores,
-                            fetchedAt = System.currentTimeMillis(),
-                        )
-                    )
+            lifecycleScope.launch {
+                val raw = decodeBase64Text(encoded)
+                if (raw == null) {
+                    fail(onStatus, getString(R.string.str_0748))
+                    return@launch
                 }
+                val saved = try {
+                    LocalStorageExecutor.async {
+                        val current = academicStore.read() ?: return@async false
+                        val termNames = current.terms
+                            .filter { it.id.isNotBlank() && it.name.isNotBlank() }
+                            .associate { it.id to it.name }
+                            .toMutableMap()
+                        if (
+                            current.currentTermId.isNotBlank() &&
+                            current.semester.isNotBlank() &&
+                            current.currentTermId !in termNames
+                        ) {
+                            termNames[current.currentTermId] = current.semester
+                        }
+                        val merged = AcademicWebLogic.mergeProfileScores(
+                            rawJson = raw,
+                            previousScores = current.scores,
+                            termNames = termNames,
+                        )
+                        academicStore.write(
+                            current.copy(
+                                student = merged.student ?: current.student,
+                                scores = merged.scores,
+                                fetchedAt = System.currentTimeMillis(),
+                            )
+                        )
+                        true
+                    }.await()
+                } catch (error: CancellationException) {
+                    throw error
+                } catch (_: Exception) {
+                    false
+                }
+                if (!saved) {
+                    fail(onStatus, getString(R.string.str_0748))
+                    return@launch
+                }
+                finishAcademicUpdate(view, onStatus, successMessage)
             }
-            finishAcademicUpdate(view, onStatus, successMessage)
         }
     }
 
@@ -791,6 +872,7 @@ class AcademicWebActivity : ComponentActivity() {
 
     override fun onDestroy() {
         completed = true
+        autoLoginInFlight = false
         syncTimeoutHandler.removeCallbacks(syncTimeoutTask)
         AcademicSyncStatus.stop(this)
         webView?.apply {

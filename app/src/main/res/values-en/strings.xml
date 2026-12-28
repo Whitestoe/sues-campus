@@ -801,4 +801,5 @@
     <string name="home_move_down">Move down</string>
     <string name="home_move_top">Move to top</string>
     <string name="home_move_bottom">Move to bottom</string>
+    <string name="str_0748">Student information or grades were not returned</string>
 </resources>

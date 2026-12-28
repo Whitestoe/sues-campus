@@ -802,4 +802,5 @@
     <string name="home_move_down">下移</string>
     <string name="home_move_top">置顶</string>
     <string name="home_move_bottom">置底</string>
+    <string name="str_0748">未读取到学生信息或成绩</string>
 </resources>
