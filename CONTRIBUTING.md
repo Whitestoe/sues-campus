@@ -29,6 +29,13 @@ project, so changes are reviewed on a best-effort basis.
 7. State whether generative AI materially assisted the change.
 8. Do not publish internal research, handoff notes, private screenshots, or
    implementation-planning documents.
+9. Commit with your own GitHub-linked name and email, never an agent or shared
+   placeholder identity. For example:
+
+   ```sh
+   git config user.name "Your Name"
+   git config user.email "<ID+username@users.noreply.github.com>"
+   ```
 
 ### Privacy and test data
 
@@ -77,6 +84,9 @@ license and the notices in [LICENSES/](LICENSES/).
   APK/IPA 或构建目录；
 - 使用本人测试账号，截图中的个人信息必须使用不可还原的色块遮挡；
 - 如生成式 AI 对修改有实质帮助，请主动说明。
+- 提交时必须使用与本人 GitHub 账号关联的姓名和邮箱，不得使用 AI 代理或占位身份；
+  可在仓库内执行 `git config user.name`、`git config user.email` 设置，示例见英文
+  章节。
 
 提交内容视为同意按 `GPL-3.0-only` 分发，并确认其可以与
 [LICENSES/](LICENSES/) 中的许可证兼容。

@@ -7,10 +7,16 @@ on:
       - "ios-v*"
 
 permissions:
-  contents: write
+  contents: read
+
+concurrency:
+  group: ios-unsigned-ipa-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   build:
+    permissions:
+      contents: read
     runs-on: macos-15
     timeout-minutes: 25
     defaults:
@@ -37,6 +43,7 @@ jobs:
 
       - name: Run unit tests before release build
         run: |
+          set -o pipefail
           DEVICE_NAME="iPhone 16"
           if ! xcrun simctl list devices available | grep -q "$DEVICE_NAME ("; then
             DEVICE_NAME="iPhone 15"
@@ -94,9 +101,27 @@ jobs:
           path: ios/package/
           if-no-files-found: error
 
+  release:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/ios-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+
+      - name: Download unsigned IPA
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: SUESCampus-unsigned-ipa
+          path: ios/package
+
       - name: Publish versioned unsigned IPA
-        if: startsWith(github.ref, 'refs/tags/ios-v')
-        working-directory: .
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
