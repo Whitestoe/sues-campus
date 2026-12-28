@@ -2,6 +2,34 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [1.2.4] - 2026-12-29
+
+<!-- android-release-notes:start -->
+### Fixed
+
+- Fixed background syncs and academic sign-in pages continuing to run and write stale data after signing out, switching accounts, or clearing app data
+- Fixed Ujing queries, laundry history, and automation tasks updating stale results or retaining an expired login state after concurrent refresh or cancellation
+- Fixed main-thread local-storage reads and writes during startup and web-session cleanup that could cause jank
+- Fixed laundry reminders staying out of sync with background state or surviving cleanup
+
+### Improved
+
+- Improved storage initialization and background task lifecycle handling for smoother startup and stronger data isolation after sign-out
+<!-- android-release-notes:end -->
+
+## [iOS 0.4.1] - 2026-12-29
+
+### Fixed
+
+- Fixed expired Ujing sessions or sign-out leaving stale status and in-progress laundry orders visible; expired sessions now clear the keychain session and saved laundry records and cancel related reminders
+- Fixed Campus Card refresh preserving the previously cached transactions when balance refresh succeeds but transaction fetching fails; expired sessions now clearly request a new sign-in
+- Fixed Ujing history and Campus Card transaction responses with missing or malformed data being treated as empty lists, preventing incorrect cache clearing
+- Fixed stale data overwriting newer results during academic sync, sign-out, and demo-mode transitions, and ensured keychain deletion failures are reported
+
+### Improved
+
+- Improved session-expiry handling, notification snapshots, and recovery after local-storage errors for Ujing and Perfect Campus
+
 ## [1.2.3] - 2026-12-14
 
 <!-- android-release-notes:start -->
