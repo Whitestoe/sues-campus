@@ -93,7 +93,7 @@ struct RootView: View {
         // 让「最近 56 条」滚动窗口始终覆盖即将到来的课程/考试/作业。
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
-            let snapshot = store.snapshot
+            let snapshot = store.notificationSnapshot
             Task { await NotificationScheduler.schedule(snapshot: snapshot) }
         }
         .onChange(of: store.page) { _, _ in

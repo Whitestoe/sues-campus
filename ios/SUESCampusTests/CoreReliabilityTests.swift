@@ -257,6 +257,492 @@ final class CoreReliabilityTests: XCTestCase {
         XCTAssertEqual(snapshot.laundry.map(\.id), [oldRecord.id])
     }
 
+    // MARK: - 响应结构解析
+
+    func testPerfectCampusTransactionFailureIsDistinctFromConfirmedEmpty() throws {
+        let client = PerfectCampusClient()
+        XCTAssertThrowsError(try client.parseTransactions([
+            "result_": false,
+            "message_": "会话已失效"
+        ])) { error in
+            XCTAssertEqual(error as? PerfectCampusError, .unauthorized)
+        }
+        XCTAssertThrowsError(try client.parseTransactions([
+            "result_": true,
+            "body": ["unexpected": [String: Any]()]
+        ])) { error in
+            XCTAssertEqual(error as? PerfectCampusError, .invalidResponse)
+        }
+        XCTAssertThrowsError(try client.parseTransactions([
+            "result_": true,
+            "body": ["items": [["unexpected": 1]]]
+        ])) { error in
+            XCTAssertEqual(error as? PerfectCampusError, .invalidResponse)
+        }
+        XCTAssertThrowsError(try client.parseTransactions([
+            "result_": true,
+            "body": [String: Any]()
+        ])) { error in
+            XCTAssertEqual(error as? PerfectCampusError, .invalidResponse)
+        }
+
+        let emptyRows: [[String: Any]] = []
+        XCTAssertTrue(try client.parseTransactions([
+            "result_": true,
+            "body": ["items": emptyRows]
+        ]).isEmpty)
+
+        let rows = try client.parseTransactions([
+            "result_": true,
+            "body": [
+                "items": [[
+                    "accdscrp": "一食堂",
+                    "tranamt": "-12.50",
+                    "businessopdt": "2026-12-28 12:00:00"
+                ]]
+            ]
+        ])
+        XCTAssertEqual(rows.count, 1)
+        XCTAssertEqual(rows.first?.place, "一食堂")
+        XCTAssertEqual(rows.first?.amount, -12.5)
+        XCTAssertEqual(rows.first?.isExpense, true)
+    }
+
+    func testCampusCardMergeKeepsOldTransactionsUnlessDetailWasConfirmed() {
+        let oldTransaction = CardTransaction(
+            time: "2026-12-27 08:00:00",
+            place: "旧食堂",
+            amount: -8,
+            category: "餐饮",
+            isExpense: true
+        )
+        let existing = CampusCardSnapshot(
+            balance: 10,
+            cardNumber: "old-number",
+            transactions: [oldTransaction],
+            fetchedAt: .distantPast,
+            needsLogin: false
+        )
+        let freshCard = CampusCardSnapshot(
+            balance: 26.5,
+            cardNumber: "new-number",
+            transactions: [],
+            fetchedAt: Date(),
+            needsLogin: false
+        )
+
+        let partial = CampusCardFetchResult(card: freshCard, transactionsConfirmed: false)
+            .merged(into: existing)
+        XCTAssertEqual(partial.balance, 26.5)
+        XCTAssertEqual(partial.cardNumber, "new-number")
+        XCTAssertEqual(partial.transactions.map(\.place), ["旧食堂"])
+
+        let confirmedEmpty = CampusCardFetchResult(card: freshCard, transactionsConfirmed: true)
+            .merged(into: existing)
+        XCTAssertTrue(confirmedEmpty.transactions.isEmpty)
+    }
+
+    func testUjingHistoryRowsRejectUnknownShapeButAcceptConfirmedEmpty() throws {
+        let client = UjingClient()
+        let malformed: [String: Any] = ["data": ["unexpected": [String: Any]()]]
+        XCTAssertThrowsError(try client.historyRows(in: malformed))
+
+        let emptyItems: [String: Any] = ["data": ["items": [[String: Any]]()]]
+        XCTAssertTrue(try client.historyRows(in: emptyItems).isEmpty)
+
+        let emptyData: [String: Any] = ["data": [String: Any]()]
+        XCTAssertTrue(try client.historyRows(in: emptyData).isEmpty)
+
+        let rows: [String: Any] = [
+            "data": [
+                ["orderId": "order-1", "createAt": "2026-12-28 12:00:00"]
+            ]
+        ]
+        XCTAssertEqual(try client.historyRows(in: rows).count, 1)
+
+        let rowsBehindNullData: [String: Any] = [
+            "data": NSNull(),
+            "items": [["orderId": "order-2", "createAt": "2026-12-28 12:00:00"]]
+        ]
+        XCTAssertEqual(try client.historyRows(in: rowsBehindNullData).count, 1)
+
+        let rowsBehindMetadata: [String: Any] = [
+            "data": ["total": 1],
+            "items": [["orderId": "order-3", "createAt": "2026-12-28 12:00:00"]]
+        ]
+        XCTAssertEqual(try client.historyRows(in: rowsBehindMetadata).count, 1)
+    }
+
+    func testUjingRejectsMixedMalformedHistoryRows() async throws {
+        let session = makeStubSession { request in
+            let payload: [String: Any]
+            switch request.url?.path {
+            case "/api/v1/orders/running":
+                payload = ["code": 0, "data": [[String: Any]]()]
+            case "/api/v1/orders/history":
+                payload = [
+                    "code": 0,
+                    "data": [
+                        ["orderId": "valid-order", "createAt": "2026-12-28 12:00:00"],
+                        ["orderId": "broken-order", "createAt": "not-a-date"]
+                    ]
+                ]
+            case "/api/v1/water/waterOrderList":
+                payload = ["code": 0, "data": [[String: Any]]()]
+            default:
+                throw URLError(.badURL)
+            }
+            return (200, try JSONSerialization.data(withJSONObject: payload))
+        }
+        defer { session.invalidateAndCancel() }
+        let client = UjingClient(session: session)
+        let auth = UjingSession(
+            token: "token",
+            phone: "13800000000",
+            savedAt: Date(timeIntervalSince1970: 1_900_000_000)
+        )
+
+        let result = try await client.fetch(session: auth)
+
+        XCTAssertEqual(result.runningState, .none)
+        XCTAssertNil(result.history, "历史中任意一行损坏时，整批历史都不可用于替换旧缓存")
+    }
+
+    func testUjingHTTPUnauthorizedWithoutJSONBodyIsRecognized() async {
+        let session = makeStubSession { _ in
+            (401, Data("<html>login required</html>".utf8))
+        }
+        defer { session.invalidateAndCancel() }
+        let client = UjingClient(session: session)
+
+        do {
+            try await client.sendCode(phone: "13800000000")
+            XCTFail("401 must not be treated as a generic response failure")
+        } catch {
+            XCTAssertEqual(error as? UjingClientError, .unauthorized)
+        }
+    }
+
+    func testPerfectCampusFetchKeepsBalanceWhenTransactionShapeIsInvalid() async throws {
+        let lock = NSLock()
+        var callCount = 0
+        let session = makeStubSession { _ in
+            lock.lock()
+            callCount += 1
+            let current = callCount
+            lock.unlock()
+            let payload: [String: Any] = current == 1
+                ? ["result_": true, "body": ["balance": "12.50"]]
+                : [
+                    "result_": true,
+                    "body": ["items": [["unexpected": 1]]]
+                ]
+            return (200, try JSONSerialization.data(withJSONObject: payload))
+        }
+        defer { session.invalidateAndCancel() }
+        let client = PerfectCampusClient(session: session)
+
+        let result = try await client.fetchCard(session: makeCampusSession())
+
+        XCTAssertEqual(result.card.balance, 12.5)
+        XCTAssertFalse(result.transactionsConfirmed)
+        XCTAssertTrue(result.card.transactions.isEmpty)
+    }
+
+    func testPerfectCampusFetchKeepsWholeOldTransactionsWhenAnyRowIsInvalid() async throws {
+        let lock = NSLock()
+        var callCount = 0
+        let session = makeStubSession { _ in
+            lock.lock()
+            callCount += 1
+            let current = callCount
+            lock.unlock()
+            let payload: [String: Any] = current == 1
+                ? ["result_": true, "body": ["balance": "12.50"]]
+                : [
+                    "result_": true,
+                    "body": [
+                        "items": [
+                            ["accdscrp": "一食堂", "tranamt": "-8", "opdt": "2026-12-28 12:00:00"],
+                            ["unexpected": 1]
+                        ]
+                    ]
+                ]
+            return (200, try JSONSerialization.data(withJSONObject: payload))
+        }
+        defer { session.invalidateAndCancel() }
+        let client = PerfectCampusClient(session: session)
+
+        let result = try await client.fetchCard(session: makeCampusSession())
+
+        XCTAssertEqual(result.card.balance, 12.5)
+        XCTAssertFalse(result.transactionsConfirmed)
+        XCTAssertTrue(result.card.transactions.isEmpty, "混合异常行不能变成只含部分记录的已确认结果")
+    }
+
+    func testPerfectCampusFetchRethrowsBusinessAuthFailureFromTransactions() async throws {
+        let lock = NSLock()
+        var callCount = 0
+        let session = makeStubSession { _ in
+            lock.lock()
+            callCount += 1
+            let current = callCount
+            lock.unlock()
+            let payload: [String: Any] = current == 1
+                ? ["result_": true, "body": ["balance": "12.50"]]
+                : ["result_": false, "message_": "会话已失效"]
+            return (200, try JSONSerialization.data(withJSONObject: payload))
+        }
+        defer { session.invalidateAndCancel() }
+        let client = PerfectCampusClient(session: session)
+
+        do {
+            _ = try await client.fetchCard(session: makeCampusSession())
+            XCTFail("A business auth failure must not become a partial balance update")
+        } catch {
+            XCTAssertEqual(error as? PerfectCampusError, .unauthorized)
+        }
+    }
+
+    // MARK: - 演示模式下的真实快照清理
+
+    @MainActor
+    func testDemoLearningLogoutClearsPersistedRealTasksOnly() throws {
+        let defaults = UserDefaults.standard
+        let key = "ios-app-snapshot-v1"
+        let previous = defaults.data(forKey: key)
+        defer { restoreSnapshotData(previous, key: key, defaults: defaults) }
+
+        var real = AppSnapshot.empty
+        real.semester = "2026-2027-1"
+        real.learning = [
+            makeTask(
+                kind: .homework,
+                title: "真实作业",
+                course: "高等数学",
+                due: Date(timeIntervalSince1970: 2_000_000_000)
+            )
+        ]
+        real.card.balance = 42
+        defaults.set(try JSONEncoder().encode(real), forKey: key)
+
+        let store = AppStore(secureStore: makeTestSecureStore())
+        XCTAssertFalse(store.isDemoData)
+        store.restoreDemo()
+        XCTAssertTrue(store.isDemoData)
+        store.logoutLearning()
+
+        let saved = try JSONDecoder().decode(
+            AppSnapshot.self,
+            from: XCTUnwrap(defaults.data(forKey: key))
+        )
+        XCTAssertTrue(saved.learning.isEmpty)
+        XCTAssertEqual(saved.semester, "2026-2027-1")
+        XCTAssertEqual(saved.card.balance, 42)
+    }
+
+    @MainActor
+    func testDemoCampusLogoutMarksPersistedCardNeedsLoginWithoutLosingData() throws {
+        let defaults = UserDefaults.standard
+        let key = "ios-app-snapshot-v1"
+        let previous = defaults.data(forKey: key)
+        defer { restoreSnapshotData(previous, key: key, defaults: defaults) }
+
+        var real = AppSnapshot.empty
+        real.learning = [
+            makeTask(
+                kind: .exam,
+                title: "真实考试",
+                course: "大学英语",
+                due: Date(timeIntervalSince1970: 2_000_000_000)
+            )
+        ]
+        real.card = CampusCardSnapshot(
+            balance: 88,
+            cardNumber: "20261228",
+            transactions: [
+                CardTransaction(
+                    time: "2026-12-27 08:00:00",
+                    place: "旧食堂",
+                    amount: -8,
+                    category: "餐饮",
+                    isExpense: true
+                )
+            ],
+            fetchedAt: Date(timeIntervalSince1970: 1_900_000_000),
+            needsLogin: false
+        )
+        defaults.set(try JSONEncoder().encode(real), forKey: key)
+
+        let store = AppStore(secureStore: makeTestSecureStore())
+        store.restoreDemo()
+        store.logoutPerfectCampus()
+
+        let saved = try JSONDecoder().decode(
+            AppSnapshot.self,
+            from: XCTUnwrap(defaults.data(forKey: key))
+        )
+        XCTAssertTrue(saved.card.needsLogin)
+        XCTAssertEqual(saved.card.balance, 88)
+        XCTAssertEqual(saved.card.cardNumber, "20261228")
+        XCTAssertEqual(saved.card.transactions.map(\.place), ["旧食堂"])
+        XCTAssertEqual(saved.learning.map(\.title), ["真实考试"])
+    }
+
+    @MainActor
+    func testUjingUnauthorizedRefreshClearsPersistedSessionAndRunningOrder() async throws {
+        let defaults = UserDefaults.standard
+        let key = "ios-app-snapshot-v1"
+        let previousSnapshot = defaults.data(forKey: key)
+        defer { restoreSnapshotData(previousSnapshot, key: key, defaults: defaults) }
+
+        let secureStore = makeTestSecureStore()
+        let session = UjingSession(
+            token: "expired-token",
+            phone: "13800000000",
+            savedAt: Date(timeIntervalSince1970: 1_900_000_000)
+        )
+        try secureStore.set(
+            String(decoding: JSONEncoder().encode(session), as: UTF8.self),
+            for: "ujing.session"
+        )
+        defer { secureStore.remove("ujing.session") }
+
+        var real = AppSnapshot.empty
+        real.semester = "2026-2027-1"
+        real.runningLaundry = makeLaundryOrder(orderId: "real-order")
+        defaults.set(try JSONEncoder().encode(real), forKey: key)
+
+        let urlSession = makeStubSession { _ in (401, Data()) }
+        defer { urlSession.invalidateAndCancel() }
+        let store = AppStore(
+            secureStore: secureStore,
+            ujingClient: UjingClient(session: urlSession)
+        )
+        XCTAssertTrue(store.ujingLoggedIn)
+
+        await store.refreshUjing()
+
+        XCTAssertFalse(store.ujingLoggedIn)
+        XCTAssertNil(secureStore.string(for: "ujing.session"))
+        XCTAssertNil(store.snapshot.runningLaundry)
+        XCTAssertNil(store.notificationSnapshot.runningLaundry)
+        let saved = try JSONDecoder().decode(
+            AppSnapshot.self,
+            from: XCTUnwrap(defaults.data(forKey: key))
+        )
+        XCTAssertNil(saved.runningLaundry)
+        XCTAssertEqual(saved.semester, "2026-2027-1")
+    }
+
+    @MainActor
+    func testCampusUnauthorizedRefreshMarksPersistedCardNeedsLogin() async throws {
+        let defaults = UserDefaults.standard
+        let key = "ios-app-snapshot-v1"
+        let previousSnapshot = defaults.data(forKey: key)
+        defer { restoreSnapshotData(previousSnapshot, key: key, defaults: defaults) }
+
+        let secureStore = makeTestSecureStore()
+        let session = makeCampusSession()
+        try secureStore.set(
+            String(decoding: JSONEncoder().encode(session), as: UTF8.self),
+            for: "perfect-campus.session"
+        )
+        defer { secureStore.remove("perfect-campus.session") }
+
+        var real = AppSnapshot.empty
+        real.card = CampusCardSnapshot(
+            balance: 20,
+            cardNumber: "20261228",
+            transactions: [],
+            fetchedAt: .distantPast,
+            needsLogin: false
+        )
+        defaults.set(try JSONEncoder().encode(real), forKey: key)
+
+        let urlSession = makeStubSession { _ in (401, Data()) }
+        defer { urlSession.invalidateAndCancel() }
+        let store = AppStore(
+            secureStore: secureStore,
+            perfectCampusClient: PerfectCampusClient(session: urlSession)
+        )
+        XCTAssertTrue(store.campusLoggedIn)
+
+        await store.refreshCampusCard()
+
+        XCTAssertFalse(store.campusLoggedIn)
+        XCTAssertTrue(store.snapshot.card.needsLogin)
+        XCTAssertNil(secureStore.string(for: "perfect-campus.session"))
+        let saved = try JSONDecoder().decode(
+            AppSnapshot.self,
+            from: XCTUnwrap(defaults.data(forKey: key))
+        )
+        XCTAssertTrue(saved.card.needsLogin)
+        XCTAssertEqual(saved.card.balance, 20)
+    }
+
+    @MainActor
+    func testDemoUjingLogoutClearsVisibleAndPersistedRunningOrder() throws {
+        let defaults = UserDefaults.standard
+        let key = "ios-app-snapshot-v1"
+        let previousSnapshot = defaults.data(forKey: key)
+        defer { restoreSnapshotData(previousSnapshot, key: key, defaults: defaults) }
+
+        var real = AppSnapshot.empty
+        real.semester = "2026-2027-1"
+        real.runningLaundry = makeLaundryOrder(orderId: "real-order")
+        defaults.set(try JSONEncoder().encode(real), forKey: key)
+
+        let store = AppStore(secureStore: makeTestSecureStore())
+        store.restoreDemo()
+        store.snapshot.runningLaundry = makeLaundryOrder(orderId: "demo-order")
+        store.logoutUjing()
+
+        XCTAssertNil(store.snapshot.runningLaundry)
+        XCTAssertNil(store.notificationSnapshot.runningLaundry)
+        let saved = try JSONDecoder().decode(
+            AppSnapshot.self,
+            from: XCTUnwrap(defaults.data(forKey: key))
+        )
+        XCTAssertNil(saved.runningLaundry)
+        XCTAssertEqual(saved.semester, "2026-2027-1")
+    }
+
+    @MainActor
+    func testNotificationSnapshotUsesRealDataWhileDemoIsDisplayed() throws {
+        let defaults = UserDefaults.standard
+        let key = "ios-app-snapshot-v1"
+        let previousSnapshot = defaults.data(forKey: key)
+        defer { restoreSnapshotData(previousSnapshot, key: key, defaults: defaults) }
+
+        var real = AppSnapshot.empty
+        real.learning = [
+            makeTask(
+                kind: .homework,
+                title: "真实作业",
+                course: "高等数学",
+                due: Date(timeIntervalSince1970: 2_000_000_000)
+            )
+        ]
+        real.card.balance = 42
+        defaults.set(try JSONEncoder().encode(real), forKey: key)
+
+        let store = AppStore(secureStore: makeTestSecureStore())
+        store.restoreDemo()
+
+        XCTAssertTrue(store.isDemoData)
+        XCTAssertEqual(store.notificationSnapshot.learning.map(\.title), ["真实作业"])
+        XCTAssertEqual(store.notificationSnapshot.card.balance, 42)
+
+        defaults.removeObject(forKey: key)
+        let emptyStore = AppStore(secureStore: makeTestSecureStore())
+        emptyStore.restoreDemo()
+
+        XCTAssertTrue(emptyStore.isDemoData)
+        XCTAssertTrue(emptyStore.notificationSnapshot.learning.isEmpty)
+        XCTAssertEqual(emptyStore.notificationSnapshot.card.balance, 0)
+    }
+
     // MARK: - 通知排期 latest-wins 与偏好重置
 
     private actor RunnerProbe {
@@ -377,4 +863,92 @@ final class CoreReliabilityTests: XCTestCase {
             XCTAssertNil(defaults.object(forKey: key))
         }
     }
+
+    private func makeStubSession(
+        _ handler: @escaping (URLRequest) throws -> (Int, Data)
+    ) -> URLSession {
+        StubURLProtocol.handler = handler
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [StubURLProtocol.self]
+        return URLSession(configuration: configuration)
+    }
+
+    private func makeTestSecureStore() -> SecureStore {
+        SecureStore(service: "com.sues.campusassistant.ios.tests.\(UUID().uuidString)")
+    }
+
+    private func makeCampusSession() -> PerfectCampusSession {
+        PerfectCampusSession(
+            deviceId: "test-device",
+            sessionId: "test-session",
+            appKey: String(repeating: "a", count: 24),
+            phone: "13800000000",
+            studentNo: nil,
+            customerId: nil,
+            savedAt: Date(timeIntervalSince1970: 1_900_000_000)
+        )
+    }
+
+    private func makeLaundryOrder(orderId: String) -> LaundryOrder {
+        LaundryOrder(
+            orderId: orderId,
+            status: 40,
+            remainSeconds: 600,
+            workMinutes: 30,
+            deviceNo: "01",
+            storeName: "测试洗衣房",
+            deviceTypeName: "滚筒洗衣机",
+            fetchedAt: Date(timeIntervalSince1970: 1_900_000_000)
+        )
+    }
+
+    private func restoreSnapshotData(
+        _ data: Data?,
+        key: String,
+        defaults: UserDefaults
+    ) {
+        if let data {
+            defaults.set(data, forKey: key)
+        } else {
+            defaults.removeObject(forKey: key)
+        }
+    }
+}
+
+private final class StubURLProtocol: URLProtocol {
+    static var handler: ((URLRequest) throws -> (Int, Data))?
+
+    override class func canInit(with request: URLRequest) -> Bool {
+        true
+    }
+
+    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
+        request
+    }
+
+    override func startLoading() {
+        guard let handler = Self.handler, let url = request.url else {
+            client?.urlProtocol(self, didFailWithError: URLError(.cannotConnectToHost))
+            return
+        }
+        do {
+            let (status, data) = try handler(request)
+            guard let response = HTTPURLResponse(
+                url: url,
+                statusCode: status,
+                httpVersion: nil,
+                headerFields: ["Content-Type": "application/json"]
+            ) else {
+                client?.urlProtocol(self, didFailWithError: URLError(.badServerResponse))
+                return
+            }
+            client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+            client?.urlProtocol(self, didLoad: data)
+            client?.urlProtocolDidFinishLoading(self)
+        } catch {
+            client?.urlProtocol(self, didFailWithError: error)
+        }
+    }
+
+    override func stopLoading() {}
 }

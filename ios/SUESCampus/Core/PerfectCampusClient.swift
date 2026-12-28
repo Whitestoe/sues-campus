@@ -36,17 +36,35 @@ enum PerfectCampusError: LocalizedError, Equatable {
     }
 }
 
+struct CampusCardFetchResult {
+    var card: CampusCardSnapshot
+    /// false 表示余额已确认，但交易明细查询/解析失败，调用方需保留旧账单。
+    var transactionsConfirmed: Bool
+
+    func merged(into existing: CampusCardSnapshot) -> CampusCardSnapshot {
+        var merged = card
+        if !transactionsConfirmed {
+            merged.transactions = existing.transactions
+        }
+        return merged
+    }
+}
+
 struct PerfectCampusClient {
     private let loginBase = URL(string: "https://app.17wanxiao.com/campus/cam_iface46/")!
     private let cardURL = URL(string: "https://server.17wanxiao.com/YKT_Interface/xyk")!
     static let tripleDesIV = Data("66666666".utf8)
     private let session: URLSession
 
-    init() {
+    init(session: URLSession? = nil) {
+        if let session {
+            self.session = session
+            return
+        }
         let configuration = URLSessionConfiguration.default
         configuration.timeoutIntervalForRequest = 30
         configuration.timeoutIntervalForResource = 45
-        session = URLSession(configuration: configuration)
+        self.session = URLSession(configuration: configuration)
     }
 
     func beginLogin(deviceId: String) async throws -> PendingCampusLogin {
@@ -163,7 +181,7 @@ struct PerfectCampusClient {
         )
     }
 
-    func fetchCard(session auth: PerfectCampusSession) async throws -> CampusCardSnapshot {
+    func fetchCard(session auth: PerfectCampusSession) async throws -> CampusCardFetchResult {
         let root = try await cardRequest(session: auth, method: "XYK_BASE_INFO", param: [:])
         try requireCampusSuccess(root, fallback: "校园卡查询失败")
         guard let body = cardBody(root) else {
@@ -189,22 +207,41 @@ struct PerfectCampusClient {
             "beginIndex": 0,
             "count": 100
         ]
-        let transactionRoot = try await cardRequest(
-            session: auth,
-            method: "XYK_TRADE_DETAIL",
-            param: param
-        )
+        var transactions: [CardTransaction] = []
+        var transactionsConfirmed = true
+        do {
+            let transactionRoot = try await cardRequest(
+                session: auth,
+                method: "XYK_TRADE_DETAIL",
+                param: param
+            )
+            transactions = try parseTransactions(transactionRoot)
+        } catch {
+            if Task.isCancelled { throw error }
+            if let campus = error as? PerfectCampusError, campus == .unauthorized {
+                throw campus
+            }
+            // 余额与交易是两个独立调用：明细失败只降级为部分成功，不能丢掉余额或清空旧账单。
+            NSLog(
+                "[PerfectCampus] transaction detail unavailable (%@)",
+                String(describing: type(of: error))
+            )
+            transactionsConfirmed = false
+        }
         let cardNumber = firstNonEmpty(
             string(body, "outid"),
             string(body, "cardNo"),
             string(body, "cardNumber")
         )
-        return CampusCardSnapshot(
-            balance: balance,
-            cardNumber: cardNumber.isEmpty ? nil : cardNumber,
-            transactions: parseTransactions(transactionRoot),
-            fetchedAt: Date(),
-            needsLogin: false
+        return CampusCardFetchResult(
+            card: CampusCardSnapshot(
+                balance: balance,
+                cardNumber: cardNumber.isEmpty ? nil : cardNumber,
+                transactions: transactions,
+                fetchedAt: Date(),
+                needsLogin: false
+            ),
+            transactionsConfirmed: transactionsConfirmed
         )
     }
 
@@ -306,25 +343,39 @@ struct PerfectCampusClient {
         return root["user"] as? [String: Any] ?? root
     }
 
-    private func parseTransactions(_ root: [String: Any]) -> [CardTransaction] {
+    /// 业务失败或结构无法识别时抛错；只有服务端明确给出空列表才算“没有交易”。
+    func parseTransactions(_ root: [String: Any]) throws -> [CardTransaction] {
+        try requireCampusSuccess(root, fallback: "校园卡交易明细查询失败")
         let body = root["body"] ?? root["data"]
         let resolved: Any
         if let text = body as? String {
-            resolved = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) ?? [:]
+            guard let data = text.data(using: .utf8),
+                  let decoded = try? JSONSerialization.jsonObject(with: data) else {
+                throw PerfectCampusError.invalidResponse
+            }
+            resolved = decoded
+        } else if let body {
+            resolved = body
         } else {
-            resolved = body ?? root
+            resolved = root
         }
         let rows: [[String: Any]]
         if let list = resolved as? [[String: Any]] {
             rows = list
         } else if let object = resolved as? [String: Any] {
-            rows = ["items", "list", "rows", "data", "details"]
-                .compactMap { object[$0] as? [[String: Any]] }
-                .first ?? []
+            let keys = ["items", "list", "rows", "data", "details"]
+            if let key = keys.first(where: { object[$0] != nil }) {
+                guard let list = object[key] as? [[String: Any]] else {
+                    throw PerfectCampusError.invalidResponse
+                }
+                rows = list
+            } else {
+                throw PerfectCampusError.invalidResponse
+            }
         } else {
-            rows = []
+            throw PerfectCampusError.invalidResponse
         }
-        return rows.compactMap { row in
+        let parsed = try rows.map { row -> CardTransaction in
             let place = firstNonEmpty(
                 string(row, "accdscrp"),
                 string(row, "description"),
@@ -346,6 +397,9 @@ struct PerfectCampusClient {
                 string(row, "time"),
                 string(row, "date")
             )
+            guard !time.isEmpty || !place.isEmpty || rawAmount != nil else {
+                throw PerfectCampusError.invalidResponse
+            }
             return CardTransaction(
                 time: time,
                 place: description,
@@ -354,6 +408,7 @@ struct PerfectCampusClient {
                 isExpense: isExpense
             )
         }
+        return parsed
     }
 
     private func cardBody(_ root: [String: Any]) -> [String: Any]? {
@@ -383,14 +438,21 @@ struct PerfectCampusClient {
     private func requireCampusSuccess(_ root: [String: Any], fallback: String) throws {
         guard let rawValue = root["result_"] else { return }
         if let boolean = rawValue as? Bool {
-            if !boolean { throw PerfectCampusError.failed(firstNonEmpty(string(root, "message_"), fallback)) }
+            if !boolean { throw campusFailure(root, fallback: fallback) }
             return
         }
         let raw = string(root, "result_").lowercased()
         let ok = raw == "true" || raw == "1"
         if !ok {
-            throw PerfectCampusError.failed(firstNonEmpty(string(root, "message_"), fallback))
+            throw campusFailure(root, fallback: fallback)
         }
+    }
+
+    private func campusFailure(_ root: [String: Any], fallback: String) -> PerfectCampusError {
+        let message = firstNonEmpty(string(root, "message_"), string(root, "message"), fallback)
+        return AuthSessionExpiry.isExpiredMessage(message)
+            ? .unauthorized
+            : .failed(message)
     }
 
     private func tripleDES(_ input: Data, key: Data, encrypt: Bool) throws -> Data {

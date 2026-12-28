@@ -34,10 +34,10 @@ final class AppStore: ObservableObject {
     /// 最近一次教务同步时间，对应 Android 课表页汇总行里的同步时间。
     @Published var academicUpdatedAt: Date?
 
-    private let secureStore = SecureStore()
-    private let ujingClient = UjingClient()
-    private let perfectCampusClient = PerfectCampusClient()
-    private let chaoxingClient = ChaoxingClient()
+    private let secureStore: SecureStore
+    private let ujingClient: UjingClient
+    private let perfectCampusClient: PerfectCampusClient
+    private let chaoxingClient: ChaoxingClient
     private let snapshotKey = "ios-app-snapshot-v1"
     private let widgetsKey = "ios-home-widgets-v1"
     private var ujingSession: UjingSession?
@@ -80,7 +80,16 @@ final class AppStore: ObservableObject {
         .examCompact
     ]
 
-    init() {
+    init(
+        secureStore: SecureStore = SecureStore(),
+        ujingClient: UjingClient = UjingClient(),
+        perfectCampusClient: PerfectCampusClient = PerfectCampusClient(),
+        chaoxingClient: ChaoxingClient = ChaoxingClient()
+    ) {
+        self.secureStore = secureStore
+        self.ujingClient = ujingClient
+        self.perfectCampusClient = perfectCampusClient
+        self.chaoxingClient = chaoxingClient
         if let storedDeviceId = UserDefaults.standard.string(forKey: Self.deviceIdKey) {
             deviceId = storedDeviceId
         } else {
@@ -131,6 +140,11 @@ final class AppStore: ObservableObject {
 
     var nextCourse: (CourseEntry, Date)? {
         snapshot.nextCourse()
+    }
+
+    /// 通知排期只使用真实数据。演示快照不得覆盖或清空真实用户的待发提醒。
+    var notificationSnapshot: AppSnapshot {
+        isDemoData ? (Self.load(AppSnapshot.self, key: snapshotKey) ?? .empty) : snapshot
     }
 
     var nextExam: ExamEntry? {
@@ -273,7 +287,7 @@ final class AppStore: ObservableObject {
             NSLog("[Academic] %@", result.diagnostics)
         }
         Task {
-            await NotificationScheduler.schedule(snapshot: snapshot)
+            await NotificationScheduler.schedule(snapshot: notificationSnapshot)
         }
     }
 
@@ -387,9 +401,8 @@ final class AppStore: ObservableObject {
     /// 只合并本轮可信范围（课程 × 类型），未知/失败范围沿用旧缓存。
     @discardableResult
     private func applyLearningResult(_ result: ChaoxingFetchResult) -> [LearningTask] {
-        let existing = isDemoData ? [] : snapshot.learning
-        let merged = result.merged(with: existing)
         beginRealSessionIfNeeded()
+        let merged = result.merged(with: snapshot.learning)
         snapshot.learning = merged
         let saved = persistSnapshot()
         learningLoggedIn = true
@@ -406,7 +419,7 @@ final class AppStore: ObservableObject {
             statusMessage = learningStatus
         }
         Task {
-            await NotificationScheduler.schedule(snapshot: snapshot)
+            await NotificationScheduler.schedule(snapshot: notificationSnapshot)
         }
         return merged
     }
@@ -421,7 +434,7 @@ final class AppStore: ObservableObject {
         learningUpdatedAt = Date()
         statusMessage = learningStatus
         Task {
-            await NotificationScheduler.schedule(snapshot: snapshot)
+            await NotificationScheduler.schedule(snapshot: notificationSnapshot)
         }
     }
 
@@ -435,11 +448,11 @@ final class AppStore: ObservableObject {
         learningDisplayName = ""
         UserDefaults.standard.removeObject(forKey: Self.learningNameKey)
         UserDefaults.standard.set(false, forKey: NotificationScheduler.Key.learning)
-        let saved = persistSnapshot()
+        let saved = updatePersistedSnapshot { $0.learning = [] }
         statusMessage = saved ? "已退出学习通" : "已退出学习通，但本机数据保存失败"
         Task {
             await ChaoxingClient.clearCookies()
-            await NotificationScheduler.schedule(snapshot: snapshot)
+            await NotificationScheduler.schedule(snapshot: notificationSnapshot)
         }
     }
 
@@ -541,13 +554,8 @@ final class AppStore: ObservableObject {
                 ujingStatus = "U净数据未能确认，已保留旧缓存"
                 return
             }
-            // 演示快照不能混入真实结果：先取出要沿用的旧缓存，再开始真实会话。
-            let cachedRunning = isDemoData ? nil : snapshot.runningLaundry
-            let cachedHistory = isDemoData ? [] : snapshot.laundry
+            // 退出演示前先恢复盘上的真实快照，避免只保留本轮 U净数据而覆盖其他域。
             beginRealSessionIfNeeded()
-            // 演示快照被清空后，先把旧缓存放回，再由三态合并决定是否替换。
-            snapshot.runningLaundry = cachedRunning
-            snapshot.laundry = cachedHistory
             let partial = snapshot.mergeUjing(result)
             let saved = persistSnapshot()
             if partial {
@@ -557,12 +565,19 @@ final class AppStore: ObservableObject {
             } else {
                 ujingStatus = saved ? "U净已更新" : "U净已更新，但本机保存失败，请重试"
             }
-            await NotificationScheduler.schedule(snapshot: snapshot)
+            await NotificationScheduler.schedule(snapshot: notificationSnapshot)
         } catch {
             guard epoch == ujingEpoch, token == ujingRequestToken else { return }
             if Task.isCancelled { return }
-            if Self.isUnauthorized(error) { ujingLoggedIn = false }
-            ujingStatus = error.localizedDescription
+            if Self.isUnauthorized(error) {
+                // 只清内存会让旧 token 在下次启动时从 Keychain 复活，必须同步清理持久会话。
+                let saved = clearExpiredUjingSession()
+                ujingStatus = saved
+                    ? "U净登录已失效，请重新登录"
+                    : "U净登录已失效，请重新登录；本机清理保存失败"
+            } else {
+                ujingStatus = error.localizedDescription
+            }
         }
     }
 
@@ -572,14 +587,13 @@ final class AppStore: ObservableObject {
         ujingLoggedIn = false
         ujingPhoneMasked = ""
         UserDefaults.standard.removeObject(forKey: Self.ujingPhoneKey)
-        ujingStatus = "已退出 U净"
-        secureStore.remove("ujing.session")
-        snapshot.runningLaundry = nil
-        if !persistSnapshot() {
-            statusMessage = "已退出 U净，但本机数据保存失败"
-        }
+        let removedSession = secureStore.remove("ujing.session")
+        let saved = clearPersistedRunningOrder()
+        ujingStatus = removedSession && saved
+            ? "已退出 U净"
+            : "已退出 U净，但本机清理保存失败"
         Task {
-            await NotificationScheduler.schedule(snapshot: snapshot)
+            await NotificationScheduler.schedule(snapshot: notificationSnapshot)
         }
     }
 
@@ -676,23 +690,31 @@ final class AppStore: ObservableObject {
             if token == campusRequestToken { campusBusy = false }
         }
         do {
-            let card = try await perfectCampusClient.fetchCard(session: session)
+            let result = try await perfectCampusClient.fetchCard(session: session)
             guard epoch == campusEpoch, token == campusRequestToken,
                   perfectSession?.sessionId == session.sessionId,
                   perfectSession?.deviceId == session.deviceId else { return }
             beginRealSessionIfNeeded()
-            snapshot.card = card
+            // 余额已确认时可以更新，但明细失败/结构异常不能把旧账单当成空数组清掉。
+            snapshot.card = result.merged(into: snapshot.card)
             let saved = persistSnapshot()
-            campusStatus = saved ? "校园卡已更新" : "校园卡已更新，但本机保存失败，请重试"
+            if result.transactionsConfirmed {
+                campusStatus = saved ? "校园卡已更新" : "校园卡已更新，但本机保存失败，请重试"
+            } else {
+                campusStatus = saved
+                    ? "校园卡余额已更新，交易明细未能确认，已保留旧缓存"
+                    : "校园卡余额已更新，但交易明细未能确认且本机保存失败，请重试"
+            }
         } catch {
             guard epoch == campusEpoch, token == campusRequestToken else { return }
             if Task.isCancelled { return }
+            let message = Self.campusMessage(error)
             if Self.isUnauthorized(error) {
-                perfectSession = nil
-                campusLoggedIn = false
-                secureStore.remove("perfect-campus.session")
+                let saved = clearExpiredCampusSession()
+                campusStatus = saved ? message : "\(message)；本机清理保存失败"
+            } else {
+                campusStatus = message
             }
-            campusStatus = Self.campusMessage(error)
         }
     }
 
@@ -745,9 +767,10 @@ final class AppStore: ObservableObject {
         pendingCampusLogin = nil
         campusLoggedIn = false
         campusStatus = "已退出完美校园"
-        secureStore.remove("perfect-campus.session")
+        let removedSession = secureStore.remove("perfect-campus.session")
         snapshot.card.needsLogin = true
-        if !persistSnapshot() {
+        let saved = updatePersistedSnapshot { $0.card.needsLogin = true }
+        if !removedSession || !saved {
             statusMessage = "已退出完美校园，但本机数据保存失败"
         }
     }
@@ -865,11 +888,57 @@ final class AppStore: ObservableObject {
         return Self.save(snapshot, key: snapshotKey)
     }
 
-    /// 真实数据第一次落地前，把演示快照整体清掉，避免演示的课表/校园卡混进真实缓存。
+    /// 真实数据第一次落地前恢复盘上的真实快照，避免演示数据混入，
+    /// 也避免只写入本轮刷新域而丢掉其他真实域。
     private func beginRealSessionIfNeeded() {
         guard isDemoData else { return }
-        snapshot = .empty
+        snapshot = Self.load(AppSnapshot.self, key: snapshotKey) ?? .empty
         isDemoData = false
+    }
+
+    /// 退出/失效 U净会话时清理运行中订单；同时清内存展示和盘上真实快照，避免旧订单残留。
+    @discardableResult
+    private func clearPersistedRunningOrder() -> Bool {
+        snapshot.runningLaundry = nil
+        return updatePersistedSnapshot { $0.runningLaundry = nil }
+    }
+
+    /// 演示模式只更新真实快照中的对应域，避免把演示数据写盘或让已退出的真实缓存复活。
+    @discardableResult
+    private func updatePersistedSnapshot(_ update: (inout AppSnapshot) -> Void) -> Bool {
+        if isDemoData {
+            guard var stored = Self.load(AppSnapshot.self, key: snapshotKey) else { return true }
+            update(&stored)
+            return Self.save(stored, key: snapshotKey)
+        }
+        update(&snapshot)
+        return persistSnapshot()
+    }
+
+    /// U净返回鉴权失败后清理所有会跨启动恢复的登录痕迹。
+    @discardableResult
+    private func clearExpiredUjingSession() -> Bool {
+        ujingSession = nil
+        ujingLoggedIn = false
+        ujingPhoneMasked = ""
+        UserDefaults.standard.removeObject(forKey: Self.ujingPhoneKey)
+        let removedSession = secureStore.remove("ujing.session")
+        let saved = clearPersistedRunningOrder()
+        Task {
+            await NotificationScheduler.schedule(snapshot: notificationSnapshot)
+        }
+        return removedSession && saved
+    }
+
+    /// 完美校园鉴权失效后同步清理会话，并把卡片标记为需重新登录后落盘。
+    @discardableResult
+    private func clearExpiredCampusSession() -> Bool {
+        perfectSession = nil
+        campusLoggedIn = false
+        let removedSession = secureStore.remove("perfect-campus.session")
+        snapshot.card.needsLogin = true
+        let saved = updatePersistedSnapshot { $0.card.needsLogin = true }
+        return removedSession && saved
     }
 
     private struct RequestContext {

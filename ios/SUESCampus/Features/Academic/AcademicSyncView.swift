@@ -376,10 +376,12 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         // 与 Android `CampusNetworkProbe` 同语义：先探一次 jxfw 是否可达，
         // 不可达时提示连校园网/VPN，而不是把原始 NSURLError 抛给用户。
         let detail = error.localizedDescription
+        let requestGeneration = generation
         Task { [weak self] in
             let reachable = await AcademicNetworkProbe.isAvailable()
             await MainActor.run {
-                guard let self, self.syncing else { return }
+                // 探测期间可能已取消并开始新一轮同步；旧探测不能结束新任务。
+                guard let self, self.syncing, self.generation == requestGeneration else { return }
                 if reachable {
                     self.fail("页面加载失败：\(detail)")
                 } else {

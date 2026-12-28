@@ -195,7 +195,7 @@ struct ToolboxView: View {
             if anyOn, !(await NotificationScheduler.authorizationGranted()) {
                 _ = await NotificationScheduler.requestPermissionIfNeeded()
             }
-            await NotificationScheduler.schedule(snapshot: store.snapshot)
+            await NotificationScheduler.schedule(snapshot: store.notificationSnapshot)
         }
     }
 

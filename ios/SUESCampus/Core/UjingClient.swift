@@ -83,11 +83,15 @@ struct UjingClient {
     private let baseURL = URL(string: "https://phoenix.ujing.online")!
     private let session: URLSession
 
-    init() {
+    init(session: URLSession? = nil) {
+        if let session {
+            self.session = session
+            return
+        }
         let configuration = URLSessionConfiguration.default
         configuration.timeoutIntervalForRequest = 25
         configuration.timeoutIntervalForResource = 40
-        session = URLSession(configuration: configuration)
+        self.session = URLSession(configuration: configuration)
     }
 
     func sendCode(phone: String) async throws {
@@ -223,13 +227,12 @@ struct UjingClient {
             headers: businessHeaders(token: auth.token)
         )
         let root = try await execute(request, fallback: "读取 U净洗衣记录失败")
-        let rows = array(root["data"])
-            ?? array(dictionary(root["data"])?["items"])
-            ?? array(root["items"])
-            ?? []
-        return rows.compactMap { row in
+        let rows = try historyRows(in: root)
+        let records = try rows.map { row -> LaundryRecord in
             guard let id = nonEmpty(row["orderId"]),
-                  let createdAt = parseDate(string(in: row, key: "createAt")) else { return nil }
+                  let createdAt = parseDate(string(in: row, key: "createAt")) else {
+                throw UjingClientError.invalidResponse
+            }
             let deviceType = string(in: row, key: "deviceTypeName")
             let no = string(in: row, key: "deviceNo")
             return LaundryRecord(
@@ -241,6 +244,7 @@ struct UjingClient {
                 amount: firstAmount(row, keys: ["payPrice", "payment", "totalPayment"])
             )
         }
+        return records
     }
 
     private func fetchWaterHistory(session auth: UjingSession) async throws -> [LaundryRecord] {
@@ -252,13 +256,12 @@ struct UjingClient {
             body: body
         )
         let root = try await execute(request, fallback: "读取 U净饮水记录失败")
-        let rows = array(root["data"])
-            ?? array(dictionary(root["data"])?["items"])
-            ?? array(root["items"])
-            ?? []
-        return rows.compactMap { row in
+        let rows = try historyRows(in: root)
+        let records = try rows.map { row -> LaundryRecord in
             guard let id = nonEmpty(row["id"]) ?? nonEmpty(row["orderId"]),
-                  let createdAt = parseDate(string(in: row, key: "createAt")) else { return nil }
+                  let createdAt = parseDate(string(in: row, key: "createAt")) else {
+                throw UjingClientError.invalidResponse
+            }
             let no = string(in: row, key: "no")
             return LaundryRecord(
                 id: stableUUID("D\(id)"),
@@ -269,6 +272,30 @@ struct UjingClient {
                 amount: firstAmount(row, keys: ["payment", "amount", "payPrice"])
             )
         }
+        return records
+    }
+
+    /// 支持 data 数组、data.items、顶层 items；空数组/null/空容器表示明确为空，
+    /// 缺字段或其他结构一律抛错，避免解析失败把历史缓存清空。
+    func historyRows(in root: [String: Any]) throws -> [[String: Any]] {
+        if let raw = root["data"] {
+            if let list = array(raw) { return list }
+            if let data = dictionary(raw) {
+                if let items = data["items"] {
+                    guard let list = array(items) else { throw UjingClientError.invalidResponse }
+                    return list
+                }
+            }
+        }
+        if let items = root["items"] {
+            guard let list = array(items) else { throw UjingClientError.invalidResponse }
+            return list
+        }
+        if let raw = root["data"] {
+            if raw is NSNull { return [] }
+            if let data = dictionary(raw), data.isEmpty { return [] }
+        }
+        throw UjingClientError.invalidResponse
     }
 
     private func execute(_ request: URLRequest, fallback: String) async throws -> [String: Any] {
@@ -276,19 +303,27 @@ struct UjingClient {
         guard let http = response as? HTTPURLResponse else {
             throw UjingClientError.invalidResponse
         }
+        // 网关可能用空响应体或 HTML 返回 401/403，鉴权失效不能依赖 JSON 解析成功。
+        if http.statusCode == 401 || http.statusCode == 403 {
+            throw UjingClientError.unauthorized
+        }
+        guard (200..<300).contains(http.statusCode) else {
+            let root = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+            throw UjingClientError.failed(
+                root.flatMap { nonEmpty($0["message"]) ?? nonEmpty($0["reason"]) }
+                    ?? "HTTP \(http.statusCode)"
+            )
+        }
         guard let root = try JSONSerialization.jsonObject(with: data) as? [String: Any] else {
             throw UjingClientError.invalidResponse
         }
-        guard (200..<300).contains(http.statusCode) else {
-            if http.statusCode == 401 || http.statusCode == 403 {
-                throw UjingClientError.unauthorized
-            }
-            throw UjingClientError.failed(nonEmpty(root["message"]) ?? nonEmpty(root["reason"]) ?? "HTTP \(http.statusCode)")
-        }
         let code = int(in: root, key: "code")
         if code != 0 && code != 200 {
-            if code == 401 { throw UjingClientError.unauthorized }
-            throw UjingClientError.failed(nonEmpty(root["message"]) ?? nonEmpty(root["reason"]) ?? fallback)
+            let message = nonEmpty(root["message"]) ?? nonEmpty(root["reason"])
+            if code == 401 || AuthSessionExpiry.isExpiredMessage(message ?? "") {
+                throw UjingClientError.unauthorized
+            }
+            throw UjingClientError.failed(message ?? fallback)
         }
         return root
     }

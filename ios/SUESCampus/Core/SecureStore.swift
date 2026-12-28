@@ -2,7 +2,11 @@ import Foundation
 import Security
 
 struct SecureStore {
-    private let service = "com.sues.campusassistant.ios"
+    private let service: String
+
+    init(service: String = "com.sues.campusassistant.ios") {
+        self.service = service
+    }
 
     func set(_ value: String, for key: String) throws {
         let data = Data(value.utf8)
@@ -46,12 +50,14 @@ struct SecureStore {
         return String(data: data, encoding: .utf8)
     }
 
-    func remove(_ key: String) {
+    @discardableResult
+    func remove(_ key: String) -> Bool {
         let query: [String: Any] = [
             kSecClass as String: kSecClassGenericPassword,
             kSecAttrService as String: service,
             kSecAttrAccount as String: key
         ]
-        SecItemDelete(query as CFDictionary)
+        let status = SecItemDelete(query as CFDictionary)
+        return status == errSecSuccess || status == errSecItemNotFound
     }
 }
