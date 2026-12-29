@@ -2,6 +2,24 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [1.3.1] - 2026-12-29
+
+<!-- android-release-notes:start -->
+### Fixed
+
+- Unified home widget borders and fixed card padding, duplicated countdowns, and editing-mode overlap; the Next Class widget no longer shows semester or week
+- Fixed broken drag preview height, long content covering the layout toolbar, and inability to move widgets to the end; added drop highlighting and edge auto-scroll
+- Expanded parcel SMS recognition for campus pickup points, shelf numbers, pickup codes, and carriers; imported historical pickups and surfaced them on Home and the Parcels page
+- Renamed the Account learning button to "Sync Chaoxing" so it matches the sync screen it opens
+<!-- android-release-notes:end -->
+
+## [iOS 0.5.1] - 2026-12-29
+
+### Fixed
+
+- Unified the Home Campus Card widget border with the other widgets; the wide Next Class widget no longer shows semester or week
+- Renamed the signed-in Chaoxing account button to "Sync Chaoxing" and added its English localization
+
 ## [1.3.0] - 2026-12-29
 
 <!-- android-release-notes:start -->
