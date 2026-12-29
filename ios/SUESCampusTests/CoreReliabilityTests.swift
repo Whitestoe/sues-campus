@@ -918,7 +918,10 @@ final class CoreReliabilityTests: XCTestCase {
 
         XCTAssertEqual(
             store.status,
-            StatusUpdate(text: "教务数据解析为空，已保留原有内容", severity: .failure)
+            StatusUpdate(
+                text: L10n.text("教务数据解析为空，已保留原有内容"),
+                severity: .failure
+            )
         )
         XCTAssertTrue(store.status.isError)
     }
