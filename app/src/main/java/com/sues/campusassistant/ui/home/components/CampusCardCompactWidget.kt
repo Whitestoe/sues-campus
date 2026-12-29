@@ -1,5 +1,6 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.sues.campusassistant.R
 
@@ -33,10 +34,12 @@ fun CampusCardCompactWidget(
                 )
             },
             secondary = {
+                val transactionCount = card?.transactions?.size ?: 0
                 WidgetLine(
-                    stringResource(
-                        R.string.widget_campus_month_transactions,
-                        card?.transactions?.size ?: 0,
+                    pluralStringResource(
+                        R.plurals.widget_campus_month_transactions,
+                        transactionCount,
+                        transactionCount,
                     ),
                     color = HomeWidgetTokens.PrimaryText,
                     maxLines = 2,

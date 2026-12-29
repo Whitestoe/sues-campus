@@ -4,6 +4,7 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import android.util.AtomicFile
+import android.util.Log
 import com.sues.campusassistant.model.PerfectCampusSession
 import org.json.JSONObject
 import java.io.File
@@ -20,24 +21,24 @@ class SessionStore(private val context: Context) {
     private val preferences = context.getSharedPreferences("device", Context.MODE_PRIVATE)
 
     @Synchronized
-    fun read(): PerfectCampusSession? = runCatching {
-        if (!sessionFile.baseFile.exists()) return null
-        val bytes = sessionFile.readFully()
-        require(bytes.size > 28 && bytes.copyOfRange(0, 4).contentEquals(HEADER))
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes.copyOfRange(4, 16)))
-        cipher.updateAAD(AAD)
-        val json = JSONObject(String(cipher.doFinal(bytes.copyOfRange(16, bytes.size)), Charsets.UTF_8))
-        PerfectCampusSession(
-            deviceId = json.getString("deviceId"),
-            sessionId = json.getString("sessionId"),
-            appKey = json.getString("appKey"),
-            phone = json.getString("phone"),
-            studentNo = json.optString("studentNo").takeIf { it.isNotBlank() },
-            schoolCustomerId = json.optString("schoolCustomerId").takeIf { it.isNotBlank() },
-            savedAt = json.getLong("savedAt"),
-        )
-    }.getOrNull()
+    fun readResult(): CacheReadResult<PerfectCampusSession> {
+        val result = cacheRead(sessionFile.baseFile.exists()) {
+            val bytes = sessionFile.readFully()
+            require(bytes.size > 28 && bytes.copyOfRange(0, 4).contentEquals(HEADER))
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes.copyOfRange(4, 16)))
+            cipher.updateAAD(AAD)
+            val payload = String(cipher.doFinal(bytes.copyOfRange(16, bytes.size)), Charsets.UTF_8)
+            parseSessionJson(payload)
+        }
+        if (result is CacheReadResult.Corrupt) {
+            Log.w(TAG, "Ignoring unreadable session cache", result.cause)
+        }
+        return result
+    }
+
+    @Synchronized
+    fun read(): PerfectCampusSession? = readResult().valueOrNull()
 
     @Synchronized
     fun write(value: PerfectCampusSession) {
@@ -103,9 +104,23 @@ class SessionStore(private val context: Context) {
     }
 
     companion object {
+        private const val TAG = "SessionStore"
         private const val ALIAS = "SuesCampus.perfect-campus.v2"
         private const val KEY_DEVICE_ID = "perfect-campus-device-id"
         private val HEADER = byteArrayOf(83, 67, 80, 2)
         private val AAD = "sues-campus/perfect-campus/v2".toByteArray()
     }
+}
+
+internal fun parseSessionJson(raw: String): PerfectCampusSession {
+    val json = JSONObject(raw)
+    return PerfectCampusSession(
+        deviceId = json.getString("deviceId"),
+        sessionId = json.getString("sessionId"),
+        appKey = json.getString("appKey"),
+        phone = json.getString("phone"),
+        studentNo = json.optString("studentNo").takeIf { it.isNotBlank() },
+        schoolCustomerId = json.optString("schoolCustomerId").takeIf { it.isNotBlank() },
+        savedAt = json.getLong("savedAt"),
+    )
 }

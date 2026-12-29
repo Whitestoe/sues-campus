@@ -9,6 +9,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import com.sues.campusassistant.R
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
@@ -122,7 +123,7 @@ data class SemanticPalette(
 
 data class AppearancePreset(
     val id: String,
-    val label: String,
+    val labelRes: Int,
     val darkPalette: SemanticPalette,
     val lightPalette: SemanticPalette,
 ) {
@@ -357,12 +358,12 @@ object AppearancePalettes {
     )
 
     val presets = listOf(
-        AppearancePreset(AMOLED_BLACK, "石墨", AmoledBlack, AmoledBlackLight),
-        AppearancePreset(WARM_SAND, "暖沙", WarmSand, WarmSandLight),
-        AppearancePreset(DEEP_BLUE, "靛蓝", DeepBlue, DeepBlueLight),
-        AppearancePreset(OCEAN_BLUE, "雾蓝", OceanBlue, OceanBlueLight),
-        AppearancePreset(IRIS, "鸢尾", Iris, IrisLight),
-        AppearancePreset(CLAY, "陶土", Clay, ClayLight),
+        AppearancePreset(AMOLED_BLACK, R.string.str_0769, AmoledBlack, AmoledBlackLight),
+        AppearancePreset(WARM_SAND, R.string.str_0770, WarmSand, WarmSandLight),
+        AppearancePreset(DEEP_BLUE, R.string.str_0771, DeepBlue, DeepBlueLight),
+        AppearancePreset(OCEAN_BLUE, R.string.str_0772, OceanBlue, OceanBlueLight),
+        AppearancePreset(IRIS, R.string.str_0773, Iris, IrisLight),
+        AppearancePreset(CLAY, R.string.str_0774, Clay, ClayLight),
     )
 
     fun find(id: String): AppearancePreset = presets.firstOrNull { it.id == id } ?: presets.first()

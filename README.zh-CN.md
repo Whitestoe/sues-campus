@@ -23,8 +23,8 @@
 
 | 平台 | 状态 | 要求 |
 | --- | --- | --- |
-| Android | `1.2.4` 正式版 | Android 8.0+（API 26） |
-| iOS / iPadOS | `0.4.1` 测试版 | iOS 17+；LiveContainer + SideStore 或 Xcode 签名 |
+| Android | `1.3.0` 正式版 | Android 8.0+（API 26） |
+| iOS / iPadOS | `0.5.0` 测试版 | iOS 17+；LiveContainer + SideStore 或 Xcode 签名 |
 
 iOS 在完成真机验证前继续标记为测试版。当前免费签名分发无法保证 App Group
 entitlement，因此暂不提供 WidgetKit 组件。
@@ -51,7 +51,7 @@ Android 包使用项目固定发布密钥签名。iOS 包必须由用户自己�
 | 便捷入口 | 每行三个快捷入口，支持名称、图标、排序和 VPN 标记 |
 | 提醒 | 课程、考试、学习通事项和 U净订单本地通知 |
 | 数据 | 本地缓存、各页面独立刷新和本地数据清理 |
-| 语言 | 简体中文、繁体中文与 English：Android 支持应用内即时切换并持久保存；iOS 目前仅中文界面 |
+| 语言 | 简体中文与 English：Android 支持应用内即时切换并持久保存；iOS 跟随系统语言 |
 
 Android 额外支持校园快递、宿舍余电、辅助 VPN 和应用内 APK 更新。
 
@@ -125,9 +125,9 @@ iOS 构建需要 macOS/Xcode 或仓库中的 GitHub Actions，详见
 [changelog]: CHANGELOG.md
 [third-party]: THIRD_PARTY_NOTICES.md
 [license]: LICENSE
-[android-release]: https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.2.4
-[ios-release]: https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.4.1
-[android-badge]: https://img.shields.io/badge/Android-1.2.4-3DDC84?logo=android&logoColor=white
-[ios-badge]: https://img.shields.io/badge/iOS-0.4.1%20test-000000?logo=apple&logoColor=white
+[android-release]: https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.3.0
+[ios-release]: https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.5.0
+[android-badge]: https://img.shields.io/badge/Android-1.3.0-3DDC84?logo=android&logoColor=white
+[ios-badge]: https://img.shields.io/badge/iOS-0.5.0%20test-000000?logo=apple&logoColor=white
 [license-badge]: https://img.shields.io/badge/license-GPL--3.0--only-blue
 [platform-badge]: https://img.shields.io/badge/platform-Android%20%7C%20iOS-4C8BF5

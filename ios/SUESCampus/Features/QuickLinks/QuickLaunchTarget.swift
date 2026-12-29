@@ -46,18 +46,18 @@ enum BuiltinExternalApp: String, CaseIterable, Identifiable {
     var displayName: String {
         switch self {
         case .perfectCampus:
-            return "完美校园"
+            return L10n.text("完美校园")
         case .qiAnXinVPN:
-            return "奇安信VPN"
+            return L10n.text("奇安信VPN")
         case .ujing:
-            return "U净"
+            return L10n.text("U净")
         }
     }
 
     var symbol: String {
         switch self {
         case .perfectCampus:
-            return "完"
+            return L10n.text("完")
         case .qiAnXinVPN:
             return "V"
         case .ujing:
@@ -152,18 +152,18 @@ enum ExternalAppLaunchPolicy {
     }
 
     static func failureTitle(for app: BuiltinExternalApp) -> String {
-        "无法打开\(app.displayName)"
+        L10n.format("无法打开%@", app.displayName)
     }
 
     /// 失败提示既要说明是哪个 App，也要给出可执行的下一步（安装或手动打开）。
     static func failureHint(for app: BuiltinExternalApp) -> String {
         switch app {
         case .perfectCampus:
-            return "无法直接打开完美校园。请确认已安装官方 App；若已安装仍无法从本页打开，请手动打开 App，或前往 App Store 检查。"
+            return L10n.text("无法直接打开完美校园。请确认已安装官方 App；若已安装仍无法从本页打开，请手动打开 App，或前往 App Store 检查。")
         case .qiAnXinVPN:
-            return "无法直接打开奇安信VPN。请确认已从 App Store 安装官方 App 并手动连接校园节点；若已安装仍无法打开，请手动打开 VPN App。"
+            return L10n.text("无法直接打开奇安信VPN。请确认已从 App Store 安装官方 App 并手动连接校园节点；若已安装仍无法打开，请手动打开 VPN App。")
         case .ujing:
-            return "无法直接打开U净。请确认已安装官方 App；若已安装仍无法从本页打开，请手动打开 App，或前往 App Store 检查。"
+            return L10n.text("无法直接打开U净。请确认已安装官方 App；若已安装仍无法从本页打开，请手动打开 App，或前往 App Store 检查。")
         }
     }
 }

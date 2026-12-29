@@ -43,6 +43,7 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.exifinterface.media.ExifInterface
+import com.sues.campusassistant.R
 import com.sues.campusassistant.ui.theme.SuesDesignTokens
 import kotlin.math.max
 import kotlin.math.min
@@ -237,7 +238,13 @@ fun rememberFixedImageCropperState(inputUri: Uri): FixedImageCropperState {
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Throwable) {
-                state.failed(error.message ?: "无法加载所选图片")
+                state.failed(
+                    if (error is ImageTooLargeException) {
+                        context.getString(R.string.str_0781)
+                    } else {
+                        context.getString(R.string.str_0788)
+                    },
+                )
                 return@LaunchedEffect
             }
             val loaded = pending ?: return@LaunchedEffect

@@ -1,6 +1,7 @@
 package com.sues.campusassistant.data
 
 import android.content.Context
+import android.util.Log
 import com.sues.campusassistant.model.LearningItem
 import com.sues.campusassistant.model.LearningItemKind
 import com.sues.campusassistant.model.LearningSnapshot
@@ -9,9 +10,11 @@ import org.json.JSONObject
 
 /** 一次读取得到的快照与写入戳；两者在同一把锁内读取，保证彼此对应。 */
 data class LearningStoreState(
-    val snapshot: LearningSnapshot?,
+    val readResult: CacheReadResult<LearningSnapshot>,
     val stamp: LearningStoreStamp,
-)
+) {
+    val snapshot: LearningSnapshot? get() = readResult.valueOrNull()
+}
 
 class LearningStore(context: Context) {
     private val preferences = context.getSharedPreferences("learning", Context.MODE_PRIVATE)
@@ -20,7 +23,9 @@ class LearningStore(context: Context) {
         LearningStoreState(readSnapshotLocked(), readStampLocked())
     }
 
-    fun read(): LearningSnapshot? = synchronized(lock) { readSnapshotLocked() }
+    fun readResult(): CacheReadResult<LearningSnapshot> = synchronized(lock) { readSnapshotLocked() }
+
+    fun read(): LearningSnapshot? = readResult().valueOrNull()
 
     /** 无条件整包写入，仍递增 revision，让更早启动的任务在 CAS 时失败。 */
     fun write(snapshot: LearningSnapshot) {
@@ -42,7 +47,7 @@ class LearningStore(context: Context) {
         canCommit: () -> Boolean = { true },
     ): LearningCommitDecision = synchronized(lock) {
         val current = readStampLocked()
-        val stored = readSnapshotLocked()
+        val stored = readSnapshotLocked().valueOrNull()
         val decision = LearningCommitPolicy.decide(
             started = started,
             current = current,
@@ -67,44 +72,24 @@ class LearningStore(context: Context) {
         }
     }
 
-    private fun readSnapshotLocked(): LearningSnapshot? {
-        val raw = preferences.getString(KEY_SNAPSHOT, null) ?: return null
-        return runCatching {
-            val root = JSONObject(raw)
-            val rows = root.optJSONArray("items") ?: JSONArray()
-            val fetchedAt = root.optLong("fetchedAt")
-            LearningSnapshot(
-                displayName = root.optString("displayName"),
-                fetchedAt = fetchedAt,
-                items = buildList {
-                    for (index in 0 until rows.length()) {
-                        val row = rows.optJSONObject(index) ?: continue
-                        val kind = runCatching {
-                            LearningItemKind.valueOf(row.optString("kind"))
-                        }.getOrNull() ?: continue
-                        val detail = row.optString("detail")
-                        val savedEventAt = if (row.isNull("eventAt")) {
-                            ChaoxingParser.parseEventTime(detail, fetchedAt)
-                        } else {
-                            row.optLong("eventAt")
-                        }
-                        add(
-                            LearningItem(
-                                id = row.optString("id"),
-                                kind = kind,
-                                title = row.optString("title"),
-                                course = row.optString("course"),
-                                status = row.optString("status"),
-                                detail = detail,
-                                url = row.optString("url"),
-                                active = row.optBoolean("active"),
-                                eventAt = savedEventAt,
-                            )
-                        )
-                    }
-                },
-            )
-        }.getOrNull()
+    private fun readSnapshotLocked(): CacheReadResult<LearningSnapshot> {
+        val stored = preferences.getString(KEY_SNAPSHOT, null)
+        val encrypted = stored?.let(LocalCacheCrypto::isEncrypted) == true
+        val result = cacheRead(stored != null) {
+            val raw = if (encrypted) LocalCacheCrypto.decrypt(stored!!) else stored!!
+            parseLearningSnapshot(raw)
+        }
+        if (result is CacheReadResult.Corrupt) {
+            Log.w(TAG, "Ignoring unreadable learning cache", result.cause)
+        } else if (result is CacheReadResult.Ok && stored != null && !encrypted) {
+            // 旧版本明文缓存：解析成功后立即加密覆盖。
+            runCatching {
+                preferences.edit()
+                    .putString(KEY_SNAPSHOT, LocalCacheCrypto.encrypt(stored))
+                    .apply()
+            }.onFailure { Log.w(TAG, "Failed to encrypt learning cache", it) }
+        }
+        return result
     }
 
     private fun persistLocked(snapshot: LearningSnapshot, stamp: LearningStoreStamp) {
@@ -128,7 +113,7 @@ class LearningStore(context: Context) {
                 }
             })
         preferences.edit()
-            .putString(KEY_SNAPSHOT, root.toString())
+            .putString(KEY_SNAPSHOT, LocalCacheCrypto.encrypt(root.toString()))
             .putLong(KEY_OWNER_EPOCH, stamp.ownerEpoch)
             .putLong(KEY_REVISION, stamp.revision)
             .apply()
@@ -142,8 +127,46 @@ class LearningStore(context: Context) {
     private companion object {
         // 进程内所有 LearningStore 实例共享锁：@Synchronized 只是实例锁，无法保护多实例/Worker 的读改写。
         val lock = Any()
+        const val TAG = "LearningStore"
         const val KEY_SNAPSHOT = "snapshot-v1"
         const val KEY_OWNER_EPOCH = "owner-epoch-v1"
         const val KEY_REVISION = "revision-v1"
     }
+}
+
+internal fun parseLearningSnapshot(raw: String): LearningSnapshot {
+    val root = JSONObject(raw)
+    val rows = root.optJSONArray("items") ?: JSONArray()
+    val fetchedAt = root.optLong("fetchedAt")
+    return LearningSnapshot(
+        displayName = root.optString("displayName"),
+        fetchedAt = fetchedAt,
+        items = buildList {
+            for (index in 0 until rows.length()) {
+                val row = rows.optJSONObject(index) ?: continue
+                val kind = runCatching {
+                    LearningItemKind.valueOf(row.optString("kind"))
+                }.getOrNull() ?: continue
+                val detail = row.optString("detail")
+                val savedEventAt = if (row.isNull("eventAt")) {
+                    ChaoxingParser.parseEventTime(detail, fetchedAt)
+                } else {
+                    row.optLong("eventAt")
+                }
+                add(
+                    LearningItem(
+                        id = row.optString("id"),
+                        kind = kind,
+                        title = row.optString("title"),
+                        course = row.optString("course"),
+                        status = row.optString("status"),
+                        detail = detail,
+                        url = row.optString("url"),
+                        active = row.optBoolean("active"),
+                        eventAt = savedEventAt,
+                    )
+                )
+            }
+        },
+    )
 }

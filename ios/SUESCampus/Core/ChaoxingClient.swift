@@ -22,10 +22,10 @@ enum ChaoxingError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .signedOut: "学习通登录已失效，请重新登录"
-        case .invalidData: "学习通返回的数据无法识别"
-        case .partial: "学习通部分数据未能更新，已保留原有缓存"
-        case .staleSession: "学习通登录状态已变化，请重新同步"
+        case .signedOut: L10n.text("学习通登录已失效，请重新登录")
+        case .invalidData: L10n.text("学习通返回的数据无法识别")
+        case .partial: L10n.text("学习通部分数据未能更新，已保留原有缓存")
+        case .staleSession: L10n.text("学习通登录状态已变化，请重新同步")
         }
     }
 }
@@ -216,7 +216,7 @@ struct ChaoxingClient {
                 name: firstNonEmpty(
                     string(item["name"]),
                     string(item["courseName"]),
-                    "课程 \(courseId)"
+                    L10n.format("课程 %@", courseId)
                 )
             ))
         }

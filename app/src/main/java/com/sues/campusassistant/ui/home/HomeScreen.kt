@@ -50,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -152,27 +153,31 @@ fun HomeScreen(
             accessibilityEnabled = viewModel.accessibilityEnabled,
         )
     }
-    val actions = HomeWidgetActions(
-        onOpen = onOpenWidget,
-        onConfigureRoom = onConfigureRoom,
-        onAccessibilityPrompt = { accessibilityPromptVisible = true },
-        onQueryElectricity = {
-            when {
-                !viewModel.roomPath.all(String::isNotBlank) -> onConfigureRoom()
-                !viewModel.accessibilityEnabled -> accessibilityPromptVisible = true
-                !viewModel.startElectricityAutomation() ->
-                    Toast.makeText(context, context.getString(R.string.str_0146), Toast.LENGTH_SHORT).show()
-            }
-        },
-        onRechargeElectricity = {
-            when {
-                !viewModel.roomPath.all(String::isNotBlank) -> onConfigureRoom()
-                !viewModel.accessibilityEnabled -> accessibilityPromptVisible = true
-                !viewModel.startElectricityRecharge() ->
-                    Toast.makeText(context, context.getString(R.string.str_0147), Toast.LENGTH_SHORT).show()
-            }
-        },
-    )
+    val currentOnOpenWidget by rememberUpdatedState(onOpenWidget)
+    val currentOnConfigureRoom by rememberUpdatedState(onConfigureRoom)
+    val actions = remember(viewModel, context) {
+        HomeWidgetActions(
+            onOpen = { currentOnOpenWidget(it) },
+            onConfigureRoom = { currentOnConfigureRoom() },
+            onAccessibilityPrompt = { accessibilityPromptVisible = true },
+            onQueryElectricity = {
+                when {
+                    !viewModel.roomPath.all(String::isNotBlank) -> currentOnConfigureRoom()
+                    !viewModel.accessibilityEnabled -> accessibilityPromptVisible = true
+                    !viewModel.startElectricityAutomation() ->
+                        Toast.makeText(context, context.getString(R.string.str_0146), Toast.LENGTH_SHORT).show()
+                }
+            },
+            onRechargeElectricity = {
+                when {
+                    !viewModel.roomPath.all(String::isNotBlank) -> currentOnConfigureRoom()
+                    !viewModel.accessibilityEnabled -> accessibilityPromptVisible = true
+                    !viewModel.startElectricityRecharge() ->
+                        Toast.makeText(context, context.getString(R.string.str_0147), Toast.LENGTH_SHORT).show()
+                }
+            },
+        )
+    }
     // 已放置的模块一律渲染：余电/快递在工具箱里关闭时，卡片由组件自身显示「已关闭」，
     // 而不是从首页消失，免得用户以为布局被重置（isAvailable 只用于「能否添加」）。
     val visibleItems = ordered
@@ -363,7 +368,7 @@ fun HomeScreen(
                 if (viewModel.message.isNotBlank()) {
                     Text(
                         viewModel.message,
-                        color = if (HomeWidgetSelectors.isSuccessMessage(viewModel.message)) {
+                        color = if (viewModel.messageIsSuccess) {
                             HomeWidgetTokens.Success
                         } else {
                             HomeWidgetTokens.Notice
@@ -506,7 +511,7 @@ fun HomeScreen(
                                 Box(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .height(cardHeight)
+                                        .heightIn(min = cardHeight)
                                         .then(if (reduceMotion) Modifier else Modifier.animateItem())
                                         .clip(RoundedCornerShape(HomeWidgetTokens.CardRadius))
                                         .background(
@@ -597,7 +602,8 @@ fun HomeScreen(
                                         },
                                 ) {
                                     Box(
-                                        modifier = Modifier.fillMaxSize(),
+                                        modifier = Modifier.fillMaxWidth(),
+                                        propagateMinConstraints = true,
                                     ) {
                                         val contentMode = if (layoutMode) {
                                             HomeWidgetRenderMode.PREVIEW
@@ -680,7 +686,7 @@ fun HomeScreen(
                         )
                     }
                     .width(width)
-                    .height(cardHeight)
+                    .heightIn(min = cardHeight)
                     .zIndex(20f)
                     .graphicsLayer {
                         scaleX = 1.02f

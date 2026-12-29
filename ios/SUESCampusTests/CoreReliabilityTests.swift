@@ -864,6 +864,65 @@ final class CoreReliabilityTests: XCTestCase {
         }
     }
 
+    // MARK: - 首页分钟时钟、状态严重级别与排期结果
+
+    func testHomeClockSchedulesNextMinuteBoundary() {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
+        let date = calendar.date(from: DateComponents(
+            year: 2026, month: 12, day: 29, hour: 10, minute: 5, second: 30
+        ))!
+
+        let boundary = HomeClock.nextMinuteBoundary(after: date, calendar: calendar)
+        XCTAssertEqual(boundary.timeIntervalSince(date), 30, accuracy: 0.001)
+        XCTAssertEqual(calendar.component(.minute, from: boundary), 6)
+        XCTAssertEqual(calendar.component(.second, from: boundary), 0)
+
+        // 恰好落在整分钟时继续推进到下一分钟，避免 sleep 返回后立刻空转。
+        let next = HomeClock.nextMinuteBoundary(after: boundary, calendar: calendar)
+        XCTAssertEqual(next.timeIntervalSince(boundary), 60, accuracy: 0.001)
+    }
+
+    func testHomeClockCountdownTextUsesStableMinuteSecondFormat() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000)
+
+        XCTAssertEqual(HomeClock.countdownText(to: now.addingTimeInterval(-5), from: now), "00:00")
+        XCTAssertEqual(HomeClock.countdownText(to: now, from: now), "00:00")
+        XCTAssertEqual(HomeClock.countdownText(to: now.addingTimeInterval(59), from: now), "00:59")
+        XCTAssertEqual(HomeClock.countdownText(to: now.addingTimeInterval(3599.9), from: now), "59:59")
+        XCTAssertEqual(HomeClock.countdownText(to: now.addingTimeInterval(3600), from: now), "1:00:00")
+        XCTAssertEqual(HomeClock.countdownText(to: now.addingTimeInterval(3661), from: now), "1:01:01")
+    }
+
+    func testReminderScheduleOutcomeClassifiesFailureExplicitly() {
+        XCTAssertTrue(ReminderScheduleOutcome.unauthorized.isFailure)
+        XCTAssertTrue(ReminderScheduleOutcome.scheduled(count: 3, failed: 1).isFailure)
+        XCTAssertFalse(ReminderScheduleOutcome.scheduled(count: 3, failed: 0).isFailure)
+        XCTAssertFalse(ReminderScheduleOutcome.scheduled(count: 0, failed: 0).isFailure)
+        XCTAssertFalse(ReminderScheduleOutcome.coalesced.isFailure)
+    }
+
+    @MainActor
+    func testEmptyAcademicSyncReportsFailureStatus() {
+        let store = AppStore(secureStore: makeTestSecureStore())
+        store.applyAcademic(
+            AcademicSyncResult(
+                semester: "",
+                semesterStart: .distantPast,
+                currentWeek: 0,
+                courses: [],
+                exams: [],
+                scores: []
+            )
+        )
+
+        XCTAssertEqual(
+            store.status,
+            StatusUpdate(text: "教务数据解析为空，已保留原有内容", severity: .failure)
+        )
+        XCTAssertTrue(store.status.isError)
+    }
+
     private func makeStubSession(
         _ handler: @escaping (URLRequest) throws -> (Int, Data)
     ) -> URLSession {

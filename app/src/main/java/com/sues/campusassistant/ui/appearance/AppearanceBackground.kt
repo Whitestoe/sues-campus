@@ -7,8 +7,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.graphics.Color
@@ -18,6 +22,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.sues.campusassistant.ui.theme.SuesDesignTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -39,6 +46,20 @@ fun imageBackdropScrim(palette: SemanticPalette, dimAmount: Float): Color {
     }
 }
 
+/**
+ * 外观页「遮罩」滑块的映射：在可读安全下限之上叠加用户额外强度，
+ * 使 0% 仍不低于安全遮罩、100% 收到完全不透明，同时不改变旧 dimAmount 语义。
+ */
+fun effectiveImageScrim(palette: SemanticPalette, backgroundScrim: Float): Float {
+    val floor = if (palette.mode == ThemeMode.LIGHT) {
+        SuesDesignTokens.Opacity.ImageScrimLight
+    } else {
+        SuesDesignTokens.Opacity.ImageScrimDark
+    }
+    val strength = if (backgroundScrim.isFinite()) backgroundScrim.coerceIn(0f, 1f) else 0f
+    return floor + strength * (1f - floor)
+}
+
 @Composable
 fun AppearanceBackground(
     settings: AppearanceSettings,
@@ -54,14 +75,37 @@ fun AppearanceBackground(
     Box(modifier = modifier.then(base)) {
         if (settings.backgroundMode == BackgroundMode.IMAGE) {
             val context = LocalContext.current
+            val appearanceStore = remember(context) {
+                AppearanceStore(context.applicationContext)
+            }
             val path = settings.imagePath
-            val imageFile = AppearanceStore(context).persistedImage(settings, preview = false)
-            val imageRevision = imageFile?.lastModified() ?: 0L
-            val bitmap by produceState<ImageBitmap?>(initialValue = null, path, imageRevision) {
+            // 选图返回前台后刷新一次，覆盖“同一路径覆盖写入、设置对象恰好相等”的场景。
+            var resumeRevision by remember { mutableIntStateOf(0) }
+            val lifecycleOwner = LocalLifecycleOwner.current
+            DisposableEffect(lifecycleOwner) {
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) resumeRevision++
+                }
+                lifecycleOwner.lifecycle.addObserver(observer)
+                onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+            }
+            val imageFile by produceState<Pair<java.io.File, Long>?>(
+                initialValue = null,
+                path,
+                resumeRevision,
+            ) {
                 value = withContext(Dispatchers.IO) {
-                    imageFile?.let { file ->
-                        runCatching { BitmapFactory.decodeFile(file.path)?.asImageBitmap() }.getOrNull()
-                    }
+                    appearanceStore.persistedImage(settings, preview = false)
+                        ?.let { file -> file to file.lastModified() }
+                }
+            }
+            val bitmap by produceState<ImageBitmap?>(initialValue = null, imageFile) {
+                val file = imageFile?.first
+                val revision = imageFile?.second
+                value = withContext(Dispatchers.IO) {
+                    runCatching {
+                        decodeSampledBackground(file?.path)
+                    }.getOrNull()
                 }
             }
             bitmap?.let { image ->
@@ -88,10 +132,37 @@ fun AppearanceBackground(
                 Box(
                     Modifier
                         .matchParentSize()
-                        .background(imageBackdropScrim(palette, settings.dimAmount)),
+                        .background(
+                            imageBackdropScrim(
+                                palette,
+                                effectiveImageScrim(palette, settings.backgroundScrim),
+                            ),
+                        ),
                 )
             }
         }
         content()
     }
 }
+
+/**
+ * 背景图只按屏幕背景展示，不需要保留 2048px 原图。按最大边 1440px 采样解码，
+ * 将常驻 ImageBitmap 的内存从约 16MB 降到约 4MB；解码必须在 IO 线程调用。
+ */
+private fun decodeSampledBackground(path: String?): ImageBitmap? {
+    if (path == null) return null
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(path, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    var sampleSize = 1
+    while (
+        bounds.outWidth / sampleSize > MAX_BACKGROUND_EDGE ||
+        bounds.outHeight / sampleSize > MAX_BACKGROUND_EDGE
+    ) {
+        sampleSize *= 2
+    }
+    val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+    return BitmapFactory.decodeFile(path, options)?.asImageBitmap()
+}
+
+private const val MAX_BACKGROUND_EDGE = 1440

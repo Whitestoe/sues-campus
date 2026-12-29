@@ -1,6 +1,7 @@
 package com.sues.campusassistant
 
 import android.content.Context
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 
 /**
@@ -34,6 +35,11 @@ object L10n {
         if (resolver != null) return resolver(id, args)
         val context = appContext ?: return ""
         return if (args.isEmpty()) context.getString(id) else context.getString(id, *args)
+    }
+
+    fun pluralStr(@PluralsRes id: Int, quantity: Int, vararg args: Any): String {
+        val context = appContext ?: return ""
+        return context.resources.getQuantityString(id, quantity, *args)
     }
 }
 

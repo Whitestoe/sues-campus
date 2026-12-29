@@ -5,7 +5,7 @@ struct LearningSyncView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.dismiss) private var dismiss
     @State private var busy = false
-    @State private var status = "请先完成学习通登录"
+    @State private var status = L10n.text("请先完成学习通登录")
     @State private var errorVisible = false
 
     var body: some View {
@@ -33,7 +33,7 @@ struct LearningSyncView: View {
                     Button {
                         Task { await sync() }
                     } label: {
-                        Label(busy ? "正在读取" : "读取学习通信息", systemImage: "arrow.down.doc.fill")
+                        Label(busy ? L10n.text("正在读取") : L10n.text("读取学习通信息"), systemImage: "arrow.down.doc.fill")
                     }
                     .disabled(busy)
                 }
@@ -48,14 +48,14 @@ struct LearningSyncView: View {
 
     private func sync() async {
         busy = true
-        status = "正在验证学习通登录"
+        status = L10n.text("正在验证学习通登录")
         defer { busy = false }
         do {
             let cookies = await ChaoxingClient.cookieHeader()
             guard cookies.contains("_uid=") || cookies.contains("UID=") else {
                 throw ChaoxingError.signedOut
             }
-            status = "正在读取学习通事项"
+            status = L10n.text("正在读取学习通事项")
             let tasks = try await store.syncLearning(cookieHeader: cookies)
             store.applyLearning(tasks)
             dismiss()

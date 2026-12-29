@@ -45,8 +45,8 @@ class TimetableMetricsTest {
         rows.zipWithNext().forEach { (smaller, larger) ->
             assertTrue("row should grow: $smaller -> $larger", larger > smaller)
         }
-        assertEquals(81.dp, TimetableMetrics.rowHeight(1f))
-        assertEquals(149.dp, TimetableMetrics.rowHeight(2f))
+        assertEquals(105.dp, TimetableMetrics.rowHeight(1f))
+        assertEquals(197.dp, TimetableMetrics.rowHeight(2f))
     }
 
     @Test
@@ -58,16 +58,16 @@ class TimetableMetricsTest {
             assertTrue("fontScale=$scale header=$header needed=$needed", header >= needed)
         }
         assertEquals(34.dp, TimetableMetrics.headerHeight(1f))
-        assertEquals(34.dp, TimetableMetrics.headerHeight(1.3f))
-        assertEquals(42.dp, TimetableMetrics.headerHeight(2f))
-        assertEquals(55.dp, TimetableMetrics.headerHeight(3f))
+        assertEquals(36.8f, TimetableMetrics.headerHeight(1.3f).value, 0.01f)
+        assertEquals(48.dp, TimetableMetrics.headerHeight(2f))
+        assertEquals(64.dp, TimetableMetrics.headerHeight(3f))
     }
 
     @Test
     fun `卡片文字提升到可读字号`() {
-        assertTrue(TimetableMetrics.TitleFontSp >= 9f)
-        assertTrue(TimetableMetrics.DetailFontSp >= 9f)
-        assertTrue(TimetableMetrics.HeaderFontSp >= 9f)
+        assertTrue(TimetableMetrics.TitleFontSp >= 12f)
+        assertTrue(TimetableMetrics.DetailFontSp >= 12f)
+        assertTrue(TimetableMetrics.HeaderFontSp >= 12f)
     }
 
     @Test

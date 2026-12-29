@@ -1,6 +1,7 @@
 name: SUESCampus
 options:
   bundleIdPrefix: com.sues
+  developmentLanguage: zh-Hans
   deploymentTarget:
     iOS: "17.0"
   groupSortPosition: top
@@ -18,8 +19,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.sues.campusassistant.ios
         PRODUCT_NAME: SUESCampus
-        MARKETING_VERSION: "0.4.1"
-        CURRENT_PROJECT_VERSION: "27"
+        MARKETING_VERSION: "0.5.0"
+        CURRENT_PROJECT_VERSION: "28"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: "SUES 校园通"
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.education

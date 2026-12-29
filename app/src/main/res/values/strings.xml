@@ -593,16 +593,24 @@
     <string name="kind_ujing_wash">洗衣</string>
     <string name="kind_ujing_water">饮水</string>
     <string name="widget_amount_cny">%1$s 元</string>
-    <string name="widget_campus_month_count">本月 %1$d 笔</string>
-    <string name="widget_campus_month_transactions">本月 %1$d 笔交易</string>
+    <plurals name="widget_campus_month_count">
+        <item quantity="other">本月 %d 笔</item>
+    </plurals>
+    <plurals name="widget_campus_month_transactions">
+        <item quantity="other">本月 %d 笔交易</item>
+    </plurals>
     <string name="widget_classroom">教室 %1$s</string>
     <string name="widget_countdown_days">天%1$d小时</string>
     <string name="widget_countdown_hours">小时%1$d分</string>
     <string name="widget_countdown_minutes">分钟</string>
-    <string name="widget_courses_count">%1$d 门课程</string>
+    <plurals name="widget_courses_count">
+        <item quantity="other">%d 门课程</item>
+    </plurals>
     <string name="widget_courses_credits">%1$d 门 · %2$s 学分</string>
     <string name="widget_credits">%1$s 学分</string>
-    <string name="widget_exams_upcoming">%1$d 场待考</string>
+    <plurals name="widget_exams_upcoming">
+        <item quantity="other">%d 场待考</item>
+    </plurals>
     <string name="widget_expense">支出</string>
     <string name="widget_highest">最高 %1$s</string>
     <string name="widget_income">收入</string>
@@ -614,7 +622,9 @@
     <string name="widget_no_snapshot">同步课表后显示下一节课</string>
     <string name="widget_not_updated">尚未更新</string>
     <string name="widget_opens_in">%1$s%2$s后开课</string>
-    <string name="widget_parcels_completed">已完成 %1$d</string>
+    <plurals name="widget_parcels_completed">
+        <item quantity="other">已完成 %d</item>
+    </plurals>
     <string name="widget_parcels_pending">%1$d 待取</string>
     <string name="widget_past">已结束</string>
     <string name="widget_remaining_days">剩余 %1$d天%2$d小时</string>
@@ -655,25 +665,41 @@
     <string name="str_0615">未登录</string>
     <string name="str_0616">预计剩余 · %1$s</string>
     <string name="str_0617">%1$s订单</string>
-    <string name="str_0618">最近 30 天 %1$d 条记录</string>
-    <string name="str_0619">待办 %1$d</string>
+    <plurals name="str_0618">
+        <item quantity="other">最近 30 天 %d 条记录</item>
+    </plurals>
+    <plurals name="str_0619">
+        <item quantity="other">待办 %d</item>
+    </plurals>
     <string name="str_0620">%1$s%2$s后截止</string>
     <string name="str_0621">%1$s%2$s后结束</string>
     <string name="str_0622">%1$s%2$s后开考</string>
     <string name="str_0623">随后：%1$s</string>
-    <string name="str_0624">%1$s %2$d 次 · ¥%3$s</string>
+    <plurals name="str_0624">
+        <item quantity="other">%1$s %2$d 次 · ¥%3$s</item>
+    </plurals>
     <string name="str_0625">最近：%1$s · %2$s</string>
     <string name="str_0626">第 %1$d 周</string>
-    <string name="str_0627">%1$d 门课程</string>
+    <plurals name="str_0627">
+        <item quantity="other">%d 门课程</item>
+    </plurals>
     <string name="str_0628">累计 GPA %1$s</string>
     <string name="str_0629">本学期</string>
     <string name="str_0630">所选学期</string>
     <string name="str_0631">已评学分 %1$s</string>
     <string name="str_0632">%1$s 暂无成绩</string>
-    <string name="str_0633">%1$d 场已完成考试</string>
-    <string name="str_0634">%1$d 场待考 · 共 %2$d 场</string>
-    <string name="str_0635">待考 %1$d</string>
-    <string name="str_0636">已完成 %1$d</string>
+    <plurals name="str_0633">
+        <item quantity="other">%d 场已完成考试</item>
+    </plurals>
+    <plurals name="str_0634">
+        <item quantity="other">%1$d 场待考 · 共 %2$d 场</item>
+    </plurals>
+    <plurals name="str_0635">
+        <item quantity="other">待考 %d</item>
+    </plurals>
+    <plurals name="str_0636">
+        <item quantity="other">已完成 %d</item>
+    </plurals>
     <string name="str_0637">%1$s学时</string>
     <string name="str_0638">当前</string>
     <string name="str_0639">本周</string>
@@ -700,22 +726,38 @@
     <string name="str_0651">项待办 · %1$s %2$s</string>
     <string name="str_0652">共 %1$d 项待办</string>
     <string name="str_0653">%1$s · 点按查看全部</string>
-    <string name="str_0654">本月 %1$d 笔交易</string>
-    <string name="str_0655">今日后续 %1$d 节 · 点按查看课表</string>
-    <string name="str_0656">明日 %1$d 节 · 点按查看课表</string>
-    <string name="str_0657">%1$d 场待考</string>
-    <string name="str_0658">共 %1$d 场待考</string>
-    <string name="str_0659">下一场 %1$d 场 · 点按查看全部</string>
+    <plurals name="str_0654">
+        <item quantity="other">本月 %d 笔交易</item>
+    </plurals>
+    <plurals name="str_0655">
+        <item quantity="other">今日后续 %d 节 · 点按查看课表</item>
+    </plurals>
+    <plurals name="str_0656">
+        <item quantity="other">明日 %d 节 · 点按查看课表</item>
+    </plurals>
+    <plurals name="str_0657">
+        <item quantity="other">%d 场待考</item>
+    </plurals>
+    <plurals name="str_0658">
+        <item quantity="other">共 %d 场待考</item>
+    </plurals>
+    <plurals name="str_0659">
+        <item quantity="other">下一场 %d 场 · 点按查看全部</item>
+    </plurals>
     <string name="str_0660">%1$s%2$s 元</string>
     <string name="str_0661">学习通</string>
     <string name="str_0662">尚未连接完美校园</string>
     <string name="str_0663">学习通作业提醒已开启，更新学习通信息后生效</string>
-    <string name="str_0664">已更新 %1$d 条校园取件通知</string>
+    <plurals name="str_0664">
+        <item quantity="other">已更新 %d 条校园取件通知</item>
+    </plurals>
     <string name="str_0665">订单状态：%1$s</string>
     <string name="str_0666">等待启动</string>
     <string name="str_0667">校园卡数据已更新</string>
     <string name="str_0668">%1$s · 本月花费</string>
-    <string name="str_0669">最近 30 天 %1$d 条记录</string>
+    <plurals name="str_0669">
+        <item quantity="other">最近 30 天 %d 条记录</item>
+    </plurals>
     <string name="str_0670">%1$s记录</string>
     <string name="str_0671">最近 30 天没有%1$s记录</string>
     <string name="str_0672">记录尾号 %1$s</string>
@@ -732,7 +774,9 @@
     <string name="str_0683">通知来源：%1$s</string>
     <string name="str_0684">请在 %1$s 前取件</string>
     <string name="str_0685">收到 %1$s</string>
-    <string name="str_0686">%1$d 项</string>
+    <plurals name="str_0686">
+        <item quantity="other">%d 项</item>
+    </plurals>
     <string name="str_0687">卡号  %1$s</string>
     <string name="str_0688">更新时间  %1$s</string>
     <string name="str_0689">共 %1$d 笔</string>
@@ -793,7 +837,9 @@
     <string name="str_0744">完成</string>
     <string name="str_0745">缩放</string>
     <string name="str_0747">解析作业入口 %1$d/%2$d · %3$s</string>
-    <string name="timetable_block_more">等 %1$d 条</string>
+    <plurals name="timetable_block_more">
+        <item quantity="other">等 %d 条</item>
+    </plurals>
     <string name="widget_open_card">打开卡片</string>
     <string name="widget_query_unavailable">查询入口不可用</string>
     <string name="widget_learning_todo_count">待办 %1$d</string>
@@ -803,4 +849,60 @@
     <string name="home_move_top">置顶</string>
     <string name="home_move_bottom">置底</string>
     <string name="str_0748">未读取到学生信息或成绩</string>
+    <string name="str_0749">部分本地缓存已损坏，已忽略损坏内容</string>
+    <string name="str_0750">部分本地数据未能清除，请重试</string>
+    <string name="str_0751">%1$s同步中…</string>
+    <string name="str_0752">待考试</string>
+    <plurals name="str_0753">
+        <item quantity="other">同一时段 · %1$d 门课</item>
+    </plurals>
+    <string name="str_0754">课程号 %1$s</string>
+    <string name="str_0755">更换图片</string>
+    <string name="str_0756">选择图片</string>
+    <string name="str_0757">- 平台：Android %1$s</string>
+    <string name="str_0758">- 版本：%1$s</string>
+    <string name="str_0759">添加网站快捷</string>
+    <string name="str_0760">编辑网站快捷</string>
+    <string name="str_0761">发现新版本 %1$s</string>
+    <string name="str_0762">当前版本 %1$s → 新版本 %2$s</string>
+    <string name="str_0763">正在下载：%1$d%%</string>
+    <string name="str_0764">关闭</string>
+    <string name="str_0765">%1$s 学分 · 绩点 %2$s</string>
+    <string name="str_0766">打开导航</string>
+    <string name="str_0767">关闭导航</string>
+    <string name="str_0768">拖动排序</string>
+    <string name="str_0769">石墨</string>
+    <string name="str_0770">暖沙</string>
+    <string name="str_0771">靛蓝</string>
+    <string name="str_0772">雾蓝</string>
+    <string name="str_0773">鸢尾</string>
+    <string name="str_0774">陶土</string>
+    <string name="str_0775">学习规划</string>
+    <string name="str_0776">校园生活</string>
+    <string name="str_0777">学业数据</string>
+    <string name="str_0778">不是支持的图片</string>
+    <string name="str_0779">无法识别图片</string>
+    <string name="str_0780">无法读取图片</string>
+    <string name="str_0781">图片超过 30 MB</string>
+    <string name="str_0782">无法解码图片</string>
+    <string name="str_0783">压缩后的图片仍超过 3 MB</string>
+    <string name="str_0784">无法保存图片</string>
+    <string name="str_0785">无法创建图片缓存目录</string>
+    <string name="str_0786">无法保存裁切图片</string>
+    <string name="str_0787">无法打开所选图片</string>
+    <string name="str_0788">无法加载所选图片</string>
+    <string name="str_0789">已添加</string>
+    <string name="str_0790">正在下载校园通 %1$s</string>
+    <string name="str_0791">已下载 %1$d%%</string>
+    <string name="str_0792">正在连接更新源</string>
+    <string name="str_0793">校园通 %1$s 等待重试</string>
+    <string name="str_0794">校园通 %1$s 已下载</string>
+    <string name="str_0795">更新下载失败</string>
+    <string name="str_0796">U净订单</string>
+    <string name="str_0797">已到预计结束时间，请及时取出衣物。</string>
+    <string name="appearance_selected">已选中</string>
+    <string name="appearance_widget_preview">外观预览</string>
+    <string name="appearance_background_preview">背景预览</string>
+    <string name="appearance_scrim_label">背景遮罩</string>
+    <string name="appearance_scrim_hint">遮罩越强，照片越暗、文字越清晰；即使调到最低，仍保留保证可读的安全遮罩。</string>
 </resources>

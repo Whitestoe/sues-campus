@@ -15,8 +15,8 @@ object HomeWidgetTokens {
     val CardPadding = 12.dp
     val CardRadius = 24.dp
     val HeaderHeight = 20.dp
-    val ActionHeight = 44.dp
-    val RemoveTouchSize = 44.dp
+    val ActionHeight = 48.dp
+    val RemoveTouchSize = 48.dp
     val WidePrimaryFraction = 0.60f
 
     val TitleSize = 13.sp

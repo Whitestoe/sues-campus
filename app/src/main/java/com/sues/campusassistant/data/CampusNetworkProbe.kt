@@ -16,7 +16,7 @@ object CampusNetworkProbe {
     private const val PROBE_HOST = "jxfw.sues.edu.cn"
     private const val USER_AGENT = "SUES-Campus-Network-Probe/1.0"
 
-    private val client = OkHttpClient.Builder()
+    private val client = OkHttpProvider.shared.newBuilder()
         .connectTimeout(3, TimeUnit.SECONDS)
         .readTimeout(3, TimeUnit.SECONDS)
         .callTimeout(4, TimeUnit.SECONDS)

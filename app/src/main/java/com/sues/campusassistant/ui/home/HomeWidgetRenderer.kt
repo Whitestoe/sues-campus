@@ -2,10 +2,13 @@ package com.sues.campusassistant.ui.home
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.remember
 import com.sues.campusassistant.ui.appearance.LocalAppearancePalette
 import com.sues.campusassistant.ui.appearance.LocalAppearanceSettings
 import com.sues.campusassistant.ui.home.theme.LocalWidgetTheme
+import com.sues.campusassistant.ui.home.theme.LocalWidgetTier
 import com.sues.campusassistant.ui.home.theme.widgetTheme
+import com.sues.campusassistant.ui.theme.CardTier
 import com.sues.campusassistant.ui.home.components.CampusCardCompactWidget
 import com.sues.campusassistant.ui.home.components.CampusCardWideWidget
 import com.sues.campusassistant.ui.home.components.DeliveryCompactWidget
@@ -39,18 +42,35 @@ fun HomeWidgetRenderer(
     actions: HomeWidgetActions = HomeWidgetActions(),
 ) {
     val interactive = mode == HomeWidgetRenderMode.CONTENT
-    val onOpen: (() -> Unit)? = if (interactive) {
-        { actions.onOpen(widgetId) }
-    } else {
-        null
+    val onOpen: (() -> Unit)? = remember(interactive, actions, widgetId) {
+        if (interactive) {
+            { actions.onOpen(widgetId) }
+        } else {
+            null
+        }
     }
-    val onQuery = if (interactive) actions.onQueryElectricity else null
-    val onRecharge = if (interactive) actions.onRechargeElectricity else null
-    val widgetTheme = widgetTheme(
-        palette = LocalAppearancePalette.current,
-        settings = LocalAppearanceSettings.current,
-    )
-    CompositionLocalProvider(LocalWidgetTheme provides widgetTheme) {
+    val onQuery = remember(interactive, actions) {
+        if (interactive) actions.onQueryElectricity else null
+    }
+    val onRecharge = remember(interactive, actions) {
+        if (interactive) actions.onRechargeElectricity else null
+    }
+    val palette = LocalAppearancePalette.current
+    val appearanceSettings = LocalAppearanceSettings.current
+    val resolvedWidgetTheme = remember(palette, appearanceSettings) {
+        widgetTheme(palette = palette, settings = appearanceSettings)
+    }
+    val tier = if (
+        widgetId == HomeWidgetId.CAMPUS_CARD_COMPACT || widgetId == HomeWidgetId.CAMPUS_CARD_WIDE
+    ) {
+        CardTier.PRIMARY
+    } else {
+        CardTier.STANDARD
+    }
+    CompositionLocalProvider(
+        LocalWidgetTheme provides resolvedWidgetTheme,
+        LocalWidgetTier provides tier,
+    ) {
     when (widgetId) {
         HomeWidgetId.NEXT_CLASS_COMPACT -> NextClassCompactWidget(
             snapshot = state.academic,

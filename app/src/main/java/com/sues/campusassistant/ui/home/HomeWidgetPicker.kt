@@ -33,6 +33,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -134,7 +140,7 @@ fun HomeWidgetPicker(
                                 span = { GridItemSpan(maxLineSpan) },
                             ) {
                                 Text(
-                                    category.label,
+                                    stringResource(category.labelRes),
                                     color = palette.primaryText,
                                     fontSize = HomeWidgetTokens.TitleSize,
                                     fontWeight = FontWeight.SemiBold,
@@ -178,18 +184,34 @@ private fun WidgetPickerItem(
     onAdd: (HomeWidgetId) -> Unit,
 ) {
     val palette = LocalAppearancePalette.current
+    val addedLabel = stringResource(R.string.str_0789)
+    val statusText = when {
+        added -> addedLabel
+        !available -> stringResource(R.string.str_0163)
+        else -> null
+    }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         val widgetHeight = HomeWidgetTokens.heightForContentWidth(
             maxWidth,
             LocalDensity.current.fontScale,
         )
+        val tileModifier = Modifier
+            .fillMaxWidth()
+            .height(widgetHeight)
+            .clip(RoundedCornerShape(HomeWidgetTokens.CardRadius))
+            .alpha(if (available) 1f else 0.42f)
+            .clickable(enabled = available && !added, role = Role.Button) { onAdd(widgetId) }
+            .semantics {
+                selected = added
+                if (!available) {
+                    disabled()
+                }
+                if (statusText != null) {
+                    stateDescription = statusText
+                }
+            }
         Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(widgetHeight)
-                .clip(RoundedCornerShape(HomeWidgetTokens.CardRadius))
-                .alpha(if (available) 1f else 0.42f)
-                .clickable(enabled = available && !added) { onAdd(widgetId) },
+            modifier = tileModifier,
         ) {
             HomeWidgetRenderer(
                 widgetId = widgetId,
@@ -209,7 +231,8 @@ private fun WidgetPickerItem(
                         .align(Alignment.TopEnd)
                         .padding(8.dp)
                         .size(22.dp)
-                        .background(palette.surfaceRaised, CircleShape),
+                        .background(palette.surfaceRaised, CircleShape)
+                        .semantics { contentDescription = addedLabel },
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(

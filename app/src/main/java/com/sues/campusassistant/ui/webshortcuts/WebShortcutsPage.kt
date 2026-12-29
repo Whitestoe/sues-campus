@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -39,8 +40,6 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
@@ -57,8 +56,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -66,6 +63,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -82,10 +80,10 @@ import com.sues.campusassistant.ui.appearance.SHORTCUT_ICON_MAX_EDGE
 import com.sues.campusassistant.ui.appearance.copyPickedImage
 import com.sues.campusassistant.ui.appearance.decodeBoundedBitmap
 import com.sues.campusassistant.ui.theme.DialogDismissButton
+import com.sues.campusassistant.ui.theme.CardTier
 import com.sues.campusassistant.ui.theme.SuesColors
 import com.sues.campusassistant.ui.theme.SuesDesignTokens
-import com.sues.campusassistant.ui.theme.SurfaceKind
-import com.sues.campusassistant.ui.theme.surfaceSpec
+import com.sues.campusassistant.ui.theme.containerSpec
 import com.sues.campusassistant.ui.theme.suesScreenBackground
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -392,31 +390,16 @@ fun WebShortcutsPage(
 
 @Composable
 private fun ShortcutCard(content: @Composable ColumnScope.() -> Unit) {
-    val spec = surfaceSpec(SurfaceKind.SECTION_CARD)
-    Card(
-        colors = CardDefaults.cardColors(containerColor = Color.Transparent),
-        shape = spec.shape,
+    val spec = containerSpec(CardTier.TONAL)
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = spec.elevation,
-                shape = spec.shape,
-                ambientColor = spec.ambientColor,
-                spotColor = spec.spotColor,
-            )
+            .clip(spec.shape)
             .background(spec.brush, spec.shape)
-            .border(
-                1.dp,
-                spec.outlineColor.copy(alpha = spec.outlineAlpha),
-                spec.shape,
-            ),
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-            content = content,
-        )
-    }
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        content = content,
+    )
 }
 
 private val ShortcutIconSize = 56.dp
@@ -452,20 +435,14 @@ private fun ShortcutTile(
         val compact = maxWidth < 96.dp
         val iconSize = entryIconSize(maxWidth)
         val cardHeight = entryTileHeight(maxWidth)
+        val tileSpec = containerSpec(CardTier.OUTLINED)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(cardHeight)
-                .clip(RoundedCornerShape(SuesDesignTokens.Radius.EntryTile))
-                .background(
-                    SuesColors.EntryBrush,
-                    RoundedCornerShape(SuesDesignTokens.Radius.EntryTile),
-                )
-                .border(
-                    1.dp,
-                    SuesColors.EntryOutline,
-                    RoundedCornerShape(SuesDesignTokens.Radius.EntryTile),
-                )
+                .clip(tileSpec.shape)
+                .background(tileSpec.brush, tileSpec.shape)
+                .border(tileSpec.outlineWidth, tileSpec.outlineColor, tileSpec.shape)
                 .clickable(onClick = onClick)
                 .padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -543,20 +520,14 @@ private fun AddShortcutTile(modifier: Modifier, onClick: () -> Unit) {
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
         val cardHeight = entryTileHeight(maxWidth)
         val iconSize = entryIconSize(maxWidth)
+        val tileSpec = containerSpec(CardTier.OUTLINED)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(cardHeight)
-                .clip(RoundedCornerShape(SuesDesignTokens.Radius.EntryTile))
-                .background(
-                    SuesColors.EntryBrush,
-                    RoundedCornerShape(SuesDesignTokens.Radius.EntryTile),
-                )
-                .border(
-                    1.dp,
-                    SuesColors.EntryOutline,
-                    RoundedCornerShape(SuesDesignTokens.Radius.EntryTile),
-                )
+                .clip(tileSpec.shape)
+                .background(tileSpec.brush, tileSpec.shape)
+                .border(tileSpec.outlineWidth, tileSpec.outlineColor, tileSpec.shape)
                 .clickable(onClick = onClick),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center,
@@ -595,20 +566,14 @@ private fun QuickLaunchTile(
         val compact = maxWidth < 96.dp
         val cardHeight = entryTileHeight(maxWidth)
         val iconSize = entryIconSize(maxWidth)
+        val tileSpec = containerSpec(CardTier.OUTLINED)
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(cardHeight)
-                .clip(RoundedCornerShape(SuesDesignTokens.Radius.EntryTile))
-                .background(
-                    SuesColors.EntryBrush,
-                    RoundedCornerShape(SuesDesignTokens.Radius.EntryTile),
-                )
-                .border(
-                    1.dp,
-                    SuesColors.EntryOutline,
-                    RoundedCornerShape(SuesDesignTokens.Radius.EntryTile),
-                )
+                .clip(tileSpec.shape)
+                .background(tileSpec.brush, tileSpec.shape)
+                .border(tileSpec.outlineWidth, tileSpec.outlineColor, tileSpec.shape)
                 .clickable(onClick = onClick)
                 .padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -744,7 +709,13 @@ private fun WebShortcutDialog(
 
     AlertDialog(
         onDismissRequest = { if (!saving) onDismiss() },
-        title = { Text(if (initial == null) "添加网站快捷" else "编辑网站快捷") },
+        title = {
+            Text(
+                stringResource(
+                    if (initial == null) R.string.str_0759 else R.string.str_0760
+                )
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
@@ -800,7 +771,14 @@ private fun WebShortcutDialog(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .toggleable(
+                            value = requiresVpn,
+                            enabled = !saving,
+                            role = Role.Switch,
+                            onValueChange = { requiresVpn = it },
+                        ),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -813,7 +791,7 @@ private fun WebShortcutDialog(
                     }
                     Switch(
                         checked = requiresVpn,
-                        onCheckedChange = { requiresVpn = it },
+                        onCheckedChange = null,
                         enabled = !saving,
                     )
                 }

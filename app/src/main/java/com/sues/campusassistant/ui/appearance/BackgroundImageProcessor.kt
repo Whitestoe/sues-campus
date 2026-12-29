@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.util.AtomicFile
 import androidx.exifinterface.media.ExifInterface
+import com.sues.campusassistant.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -22,13 +23,13 @@ class BackgroundImageProcessor(private val context: Context) {
     suspend fun import(uri: Uri): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
             val mime = context.contentResolver.getType(uri)
-            require(mime == null || mime.startsWith("image/")) { "不是支持的图片" }
+            require(mime == null || mime.startsWith("image/")) { context.getString(R.string.str_0778) }
             val source = File.createTempFile("appearance-source-", ".img", context.cacheDir)
             try {
                 copyBounded(uri, source)
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeFile(source.path, bounds)
-                require(bounds.outWidth > 0 && bounds.outHeight > 0) { "无法识别图片" }
+                require(bounds.outWidth > 0 && bounds.outHeight > 0) { context.getString(R.string.str_0779) }
                 val decoded = decode(source, bounds)
                 try {
                     writeWithLimit(decoded, store.backgroundFile())
@@ -50,7 +51,7 @@ class BackgroundImageProcessor(private val context: Context) {
 
     private fun copyBounded(uri: Uri, target: File) {
         context.contentResolver.openInputStream(uri).use { input ->
-            requireNotNull(input) { "无法读取图片" }
+            requireNotNull(input) { context.getString(R.string.str_0780) }
             FileOutputStream(target).use { output ->
                 val buffer = ByteArray(16 * 1024)
                 var total = 0L
@@ -58,7 +59,7 @@ class BackgroundImageProcessor(private val context: Context) {
                     val count = input.read(buffer)
                     if (count < 0) break
                     total += count
-                    require(total <= MAX_SOURCE_BYTES) { "图片超过 30 MB" }
+                    require(total <= MAX_SOURCE_BYTES) { context.getString(R.string.str_0781) }
                     output.write(buffer, 0, count)
                 }
             }
@@ -83,7 +84,7 @@ class BackgroundImageProcessor(private val context: Context) {
             }
             BitmapFactory.decodeFile(source.path, options)?.rotateFromExif(source)
         }
-        val decoded = requireNotNull(bitmap) { "无法解码图片" }
+        val decoded = requireNotNull(bitmap) { context.getString(R.string.str_0782) }
         val scaled = decoded.scaleTo(MAX_BACKGROUND_EDGE)
         if (scaled !== decoded) decoded.recycle()
         return scaled
@@ -130,7 +131,7 @@ class BackgroundImageProcessor(private val context: Context) {
             if (target.length() <= MAX_BACKGROUND_BYTES) return
         }
         target.delete()
-        error("压缩后的图片仍超过 3 MB")
+        error(context.getString(R.string.str_0783))
     }
 
     private fun write(bitmap: Bitmap, target: File, quality: Int) {
@@ -144,7 +145,7 @@ class BackgroundImageProcessor(private val context: Context) {
                 @Suppress("DEPRECATION")
                 Bitmap.CompressFormat.WEBP
             }
-            require(bitmap.compress(format, quality, output)) { "无法保存图片" }
+            require(bitmap.compress(format, quality, output)) { context.getString(R.string.str_0784) }
             output.flush()
             atomic.finishWrite(output)
         } catch (error: Throwable) {

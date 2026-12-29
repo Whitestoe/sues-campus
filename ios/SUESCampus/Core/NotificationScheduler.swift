@@ -1,6 +1,27 @@
 import Foundation
 import UserNotifications
 
+/// 排期结果的结构化表达：调用方不再根据中文提示文案判断成功或失败。
+enum ReminderScheduleOutcome: Equatable, Sendable {
+    /// 当前没有通知权限；待发请求已清空。
+    case unauthorized
+    /// 本轮排期执行完成，`count` 为本轮保留的请求数，`failed` 为系统拒绝加入的数量。
+    case scheduled(count: Int, failed: Int)
+    /// 已有排期循环在执行，本次快照已并入最新值；结果由那次循环负责。
+    case coalesced
+
+    var isFailure: Bool {
+        switch self {
+        case .unauthorized:
+            return true
+        case let .scheduled(_, failed):
+            return failed > 0
+        case .coalesced:
+            return false
+        }
+    }
+}
+
 /// 与 Android 三个 ReminderScheduler 对齐：
 /// 课程未来 14 天最多 80 条、考试/学习通考试提前 2 小时、学习通作业按截止时间、
 /// U净按预计结束时间；四类开关默认关闭。
@@ -86,18 +107,26 @@ enum NotificationScheduler {
 
     private static let runner = LatestTaskRunner()
 
-    static func schedule(snapshot: AppSnapshot) async {
-        await runner.submit {
-            await performSchedule(snapshot: snapshot)
-        }
+    /// 仅在调用方自己的快照真正执行时写入结果，避免把别的快照结果误报给当前调用。
+    private final class OutcomeBox: @unchecked Sendable {
+        var outcome: ReminderScheduleOutcome?
     }
 
-    private static func performSchedule(snapshot: AppSnapshot) async {
+    @discardableResult
+    static func schedule(snapshot: AppSnapshot) async -> ReminderScheduleOutcome {
+        let box = OutcomeBox()
+        await runner.submit {
+            box.outcome = await performSchedule(snapshot: snapshot)
+        }
+        return box.outcome ?? .coalesced
+    }
+
+    private static func performSchedule(snapshot: AppSnapshot) async -> ReminderScheduleOutcome {
         guard await authorizationGranted() else {
             // 权限被拒绝或撤销后，旧请求不会消失；留着会让用户重新授权时
             // 收到与当前课表/考试不一致的过期提醒，这里一并清空待发请求。
             UNUserNotificationCenter.current().removeAllPendingNotificationRequests()
-            return
+            return .unauthorized
         }
         let center = UNUserNotificationCenter.current()
         let now = Date()
@@ -119,7 +148,7 @@ enum NotificationScheduler {
             requests.append(request(
                 id: "laundry-\(order.orderId)",
                 title: laundryTitle(order.kind),
-                body: "\(order.storeName) · \(order.deviceNo)\n已到预计结束时间，请及时取出衣物。",
+                body: L10n.format("%@ · %@\n已到预计结束时间，请及时取出衣物。", order.storeName, order.deviceNo),
                 fireDate: order.estimatedEnd
             ))
         }
@@ -162,6 +191,7 @@ enum NotificationScheduler {
         if !stale.isEmpty {
             center.removePendingNotificationRequests(withIdentifiers: stale)
         }
+        return .scheduled(count: selected.count, failed: failed)
     }
 
     // MARK: - 课程（未来 14 天，最多 80 条，提前 15 分钟）
@@ -201,7 +231,7 @@ enum NotificationScheduler {
                 if !item.1.endTime.isEmpty { body += "–\(item.1.endTime)" }
                 return request(
                     id: "course-\(index)",
-                    title: "课程提醒",
+                    title: L10n.text("课程提醒"),
                     body: body,
                     fireDate: fireDate
                 )
@@ -218,12 +248,12 @@ enum NotificationScheduler {
             .compactMap { exam in
                 let fireDate = exam.startAt.addingTimeInterval(-2 * 60 * 60)
                 guard fireDate > now else { return nil }
-                var body = exam.course.isEmpty ? "考试" : exam.course
+                var body = exam.course.isEmpty ? L10n.text("考试") : exam.course
                 body += "\n\(timeText(exam.startAt))"
                 if !exam.location.isEmpty { body += " · \(exam.location)" }
                 return request(
                     id: "exam-\(exam.id.uuidString)",
-                    title: "考试提醒",
+                    title: L10n.text("考试提醒"),
                     body: body,
                     fireDate: fireDate
                 )
@@ -249,8 +279,8 @@ enum NotificationScheduler {
                 guard fireDate > now else { return nil }
                 return request(
                     id: "homework-\(task.id.uuidString)",
-                    title: "学习通作业提醒",
-                    body: "\(task.course.isEmpty ? task.title : task.course) · \(task.title)\n截止 \(timeText(dueAt))",
+                    title: L10n.text("学习通作业提醒"),
+                    body: L10n.format("%@ · %@\n截止 %@", task.course.isEmpty ? task.title : task.course, task.title, timeText(dueAt)),
                     fireDate: fireDate
                 )
             }
@@ -273,8 +303,8 @@ enum NotificationScheduler {
                 guard fireDate > now else { return nil }
                 return request(
                     id: "learning-exam-\(task.id.uuidString)",
-                    title: "学习通考试提醒",
-                    body: "\(task.course.isEmpty ? task.title : task.course) · \(task.title)\n开始 \(timeText(startAt))",
+                    title: L10n.text("学习通考试提醒"),
+                    body: L10n.format("%@ · %@\n开始 %@", task.course.isEmpty ? task.title : task.course, task.title, timeText(startAt)),
                     fireDate: fireDate
                 )
             }
@@ -284,9 +314,9 @@ enum NotificationScheduler {
 
     private static func laundryTitle(_ kind: LaundryKind) -> String {
         switch kind {
-        case .wash: "洗衣已完成"
-        case .dry: "烘干已完成"
-        case .water: "U净订单已完成"
+        case .wash: L10n.text("洗衣已完成")
+        case .dry: L10n.text("烘干已完成")
+        case .water: L10n.text("U净订单已完成")
         }
     }
 

@@ -8,8 +8,8 @@ enum CourseScheduleScope: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .currentWeek: "本周"
-        case .wholeSemester: "全学期"
+        case .currentWeek: L10n.text("本周")
+        case .wholeSemester: L10n.text("全学期")
         }
     }
 }

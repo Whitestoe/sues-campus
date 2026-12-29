@@ -46,7 +46,7 @@ data class CampusCardFetchResult(
 class CampusException(message: String, val code: Int? = null) : Exception(message)
 
 class PerfectCampusClient {
-    private val http = OkHttpClient.Builder()
+    private val http = OkHttpProvider.shared.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(25, TimeUnit.SECONDS)
         .callTimeout(35, TimeUnit.SECONDS)

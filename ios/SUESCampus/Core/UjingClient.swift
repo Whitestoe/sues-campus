@@ -45,8 +45,8 @@ enum UjingClientError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .invalidResponse: "U净返回了无法识别的数据"
-        case .unauthorized: "U净登录状态已失效，请重新登录"
+        case .invalidResponse: L10n.text("U净返回了无法识别的数据")
+        case .unauthorized: L10n.text("U净登录状态已失效，请重新登录")
         case .failed(let message): message
         }
     }
@@ -106,7 +106,7 @@ struct UjingClient {
             ],
             headers: loginHeaders
         )
-        _ = try await execute(request, fallback: "验证码发送失败")
+        _ = try await execute(request, fallback: L10n.text("验证码发送失败"))
     }
 
     func login(phone: String, code: String) async throws -> UjingSession {
@@ -120,10 +120,10 @@ struct UjingClient {
             headers: loginHeaders,
             body: body
         )
-        let root = try await execute(request, fallback: "U净登录失败")
+        let root = try await execute(request, fallback: L10n.text("U净登录失败"))
         let token = string(in: dictionary(root["data"]), key: "token")
         guard !token.isEmpty else {
-            throw UjingClientError.failed("U净登录未返回 token")
+            throw UjingClientError.failed(L10n.text("U净登录未返回 token"))
         }
         return UjingSession(token: token, phone: phone, savedAt: Date())
     }
@@ -185,7 +185,7 @@ struct UjingClient {
             path: "/api/v1/orders/running",
             headers: businessHeaders(token: auth.token)
         )
-        let root = try await execute(request, fallback: "读取洗衣订单失败")
+        let root = try await execute(request, fallback: L10n.text("读取洗衣订单失败"))
         let orderId = try runningOrderId(root)
         guard !orderId.isEmpty else { return .none }
 
@@ -194,7 +194,7 @@ struct UjingClient {
             query: [URLQueryItem(name: "additional", value: "price")],
             headers: businessHeaders(token: auth.token)
         )
-        let detailRoot = try await execute(detail, fallback: "读取洗衣订单详情失败")
+        let detailRoot = try await execute(detail, fallback: L10n.text("读取洗衣订单详情失败"))
         guard let data = dictionary(detailRoot["data"]),
               let id = nonEmpty(data["orderId"]) else {
             // 有订单号但详情不可解析：不能当成“没有运行订单”。
@@ -226,7 +226,7 @@ struct UjingClient {
             ],
             headers: businessHeaders(token: auth.token)
         )
-        let root = try await execute(request, fallback: "读取 U净洗衣记录失败")
+        let root = try await execute(request, fallback: L10n.text("读取 U净洗衣记录失败"))
         let rows = try historyRows(in: root)
         let records = try rows.map { row -> LaundryRecord in
             guard let id = nonEmpty(row["orderId"]),
@@ -255,7 +255,7 @@ struct UjingClient {
             headers: businessHeaders(token: auth.token),
             body: body
         )
-        let root = try await execute(request, fallback: "读取 U净饮水记录失败")
+        let root = try await execute(request, fallback: L10n.text("读取 U净饮水记录失败"))
         let rows = try historyRows(in: root)
         let records = try rows.map { row -> LaundryRecord in
             guard let id = nonEmpty(row["id"]) ?? nonEmpty(row["orderId"]),

@@ -1,6 +1,7 @@
 package com.sues.campusassistant.ui.home.components
 
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.sues.campusassistant.R
 
@@ -75,7 +76,7 @@ fun LearningCompactWidget(
         }
         AtomicWidgetSurface(
             title = stringResource(R.string.str_0224),
-            badge = WidgetBadge(visible?.kind?.label ?: stringResource(R.string.str_0619, pending)),
+            badge = WidgetBadge(visible?.kind?.label ?: pluralStringResource(R.plurals.str_0619, pending, pending)),
             onClick = onClick,
         ) {
             if (visible == null) {

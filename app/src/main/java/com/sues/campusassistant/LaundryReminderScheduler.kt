@@ -47,8 +47,8 @@ object LaundryReminderScheduler {
                     listOfNotNull(order.storeName, order.deviceNo)
                         .filter(String::isNotBlank)
                         .joinToString(" · ")
-                        .ifBlank { "U净订单" }
-                        .let { "$it\n已到预计结束时间，请及时取出衣物。" },
+                        .ifBlank { L10n.str(R.string.str_0796) }
+                        .let { "$it\n${L10n.str(R.string.str_0797)}" },
                 ),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )

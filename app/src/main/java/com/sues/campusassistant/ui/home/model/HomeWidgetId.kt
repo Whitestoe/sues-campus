@@ -1,6 +1,7 @@
 package com.sues.campusassistant.ui.home.model
 
 import androidx.compose.runtime.Immutable
+import com.sues.campusassistant.R
 
 /** 组件跨度：紧凑占 1 列，宽版占满 2 列。 */
 enum class HomeWidgetSpan {
@@ -8,10 +9,10 @@ enum class HomeWidgetSpan {
     WIDE,
 }
 
-enum class HomeWidgetCategory(val label: String) {
-    STUDY("学习规划"),
-    CAMPUS("校园生活"),
-    ACADEMIC("学业数据"),
+enum class HomeWidgetCategory(val labelRes: Int) {
+    STUDY(R.string.str_0775),
+    CAMPUS(R.string.str_0776),
+    ACADEMIC(R.string.str_0777),
 }
 
 /**

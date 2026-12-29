@@ -16,9 +16,9 @@ enum AppearanceMode: String, Codable, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .SYSTEM: "跟随系统"
-        case .LIGHT: "浅色"
-        case .DARK: "深色"
+        case .SYSTEM: L10n.text("跟随系统")
+        case .LIGHT: L10n.text("浅色")
+        case .DARK: L10n.text("深色")
         }
     }
 
@@ -43,12 +43,12 @@ enum ThemePreset: String, Codable, CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .graphite: "石墨"
-        case .warmSand: "暖沙"
-        case .deepBlue: "靛蓝"
-        case .oceanBlue: "雾蓝"
-        case .iris: "鸢尾"
-        case .clay: "陶土"
+        case .graphite: L10n.text("石墨")
+        case .warmSand: L10n.text("暖沙")
+        case .deepBlue: L10n.text("靛蓝")
+        case .oceanBlue: L10n.text("雾蓝")
+        case .iris: L10n.text("鸢尾")
+        case .clay: L10n.text("陶土")
         }
     }
 
@@ -85,9 +85,9 @@ enum HomeWidgetCategory: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .STUDY: "学习规划"
-        case .CAMPUS: "校园生活"
-        case .ACADEMIC: "学业数据"
+        case .STUDY: L10n.text("学习规划")
+        case .CAMPUS: L10n.text("校园生活")
+        case .ACADEMIC: L10n.text("学业数据")
         }
     }
 }

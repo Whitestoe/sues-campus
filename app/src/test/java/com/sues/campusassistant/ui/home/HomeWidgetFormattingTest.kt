@@ -9,8 +9,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 /**
- * 首页纯逻辑的边界测试：这些函数直接决定卡片上显示的数字和文案，
- * 之前只有 countdownParts 有覆盖，主文案与洗衣累计金额都没有回归保护。
+ * 首页纯逻辑的边界测试：这些函数直接决定卡片上显示的数字和文案。
+ * 文案由 Android 资源按语言生成，这里只验证与语言无关的分类计算。
  */
 class HomeWidgetFormattingTest {
 
@@ -28,28 +28,37 @@ class HomeWidgetFormattingTest {
         amountUnit = "元",
     )
 
-    // ---- HomeWidgetText.remainingTimeLabel ----
+    // ---- HomeWidgetText.remainingTimeState ----
 
     @Test
-    fun remainingTimeLabel_fallsBackWhenTimeUnknown() {
+    fun remainingTimeState_marksUnknownWhenTimeMissing() {
         val now = LocalDateTime.of(2026, 12, 9, 10, 0)
-        assertEquals("时间待确认", remainingTimeLabel(null, now))
-        assertEquals("时间待确认", remainingTimeLabel(0L, now))
+        assertEquals(RemainingTimeState.Unknown, remainingTimeState(null, now))
+        assertEquals(RemainingTimeState.Unknown, remainingTimeState(0L, now))
     }
 
     @Test
-    fun remainingTimeLabel_usesPastLabelForFinishedEvents() {
+    fun remainingTimeState_marksPastForFinishedEvents() {
         val now = LocalDateTime.of(2026, 12, 9, 10, 0)
-        assertEquals("截止", remainingTimeLabel(millisOf(now), now, "截止"))
-        assertEquals("截止", remainingTimeLabel(millisOf(now.minusMinutes(5)), now, "截止"))
+        assertEquals(RemainingTimeState.Past, remainingTimeState(millisOf(now), now))
+        assertEquals(RemainingTimeState.Past, remainingTimeState(millisOf(now.minusMinutes(5)), now))
     }
 
     @Test
-    fun remainingTimeLabel_reportsMinutesHoursAndDays() {
+    fun remainingTimeState_reportsMinutesHoursAndDays() {
         val now = LocalDateTime.of(2026, 12, 9, 10, 0)
-        assertEquals("剩余 30分钟", remainingTimeLabel(millisOf(now.plusMinutes(30)), now))
-        assertEquals("剩余 2小时15分钟", remainingTimeLabel(millisOf(now.plusMinutes(135)), now))
-        assertEquals("剩余 1天2小时", remainingTimeLabel(millisOf(now.plusMinutes(1_560)), now))
+        assertEquals(
+            RemainingTimeState.Minutes(30),
+            remainingTimeState(millisOf(now.plusMinutes(30)), now),
+        )
+        assertEquals(
+            RemainingTimeState.Hours(2, 15),
+            remainingTimeState(millisOf(now.plusMinutes(135)), now),
+        )
+        assertEquals(
+            RemainingTimeState.Days(1, 2),
+            remainingTimeState(millisOf(now.plusMinutes(1_560)), now),
+        )
     }
 
     // ---- HomeWidgetText.formatLaundryCountdown ----
@@ -77,11 +86,18 @@ class HomeWidgetFormattingTest {
     }
 
     @Test
-    fun lastUpdatedLabel_handlesMissingRecentAndOldData() {
+    fun lastUpdatedState_handlesMissingRecentAndOldData() {
         val now = 100_000_000L
-        assertEquals("尚未更新", HomeWidgetSelectors.lastUpdatedLabel(0L, now))
-        assertEquals("刚刚更新", HomeWidgetSelectors.lastUpdatedLabel(now, now))
-        assertEquals("5 分钟前更新", HomeWidgetSelectors.lastUpdatedLabel(now - 5 * 60_000L, now))
+        assertEquals(UpdatedLabelState.Never, HomeWidgetSelectors.lastUpdatedState(0L, now))
+        assertEquals(UpdatedLabelState.JustNow, HomeWidgetSelectors.lastUpdatedState(now, now))
+        assertEquals(
+            UpdatedLabelState.MinutesAgo(5),
+            HomeWidgetSelectors.lastUpdatedState(now - 5 * 60_000L, now),
+        )
+        assertEquals(
+            UpdatedLabelState.At(formatMonthDayTime(now - 2 * 60 * 60_000L)),
+            HomeWidgetSelectors.lastUpdatedState(now - 2 * 60 * 60_000L, now),
+        )
     }
 
     @Test

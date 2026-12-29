@@ -69,7 +69,7 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
             Text(
                 when {
                     state.checking -> stringResource(R.string.str_0165)
-                    release != null -> "发现新版本 ${release.versionName}"
+                    release != null -> stringResource(R.string.str_0761, release.versionName)
                     else -> stringResource(R.string.str_0166)
                 }
             )
@@ -78,8 +78,11 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (release != null) {
                     Text(
-                        "当前版本 ${viewModel.currentVersionName} → " +
-                            "新版本 ${release.versionName}"
+                        stringResource(
+                            R.string.str_0762,
+                            viewModel.currentVersionName,
+                            release.versionName,
+                        )
                     )
                     Text(stringResource(R.string.str_0167))
                     Box(
@@ -108,7 +111,7 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
                     }
                     state.downloading -> {
                         Text(
-                            state.progress?.let { "正在下载：$it%" }
+                            state.progress?.let { stringResource(R.string.str_0763, it) }
                                 ?: stringResource(R.string.str_0172)
                         )
                         Text(stringResource(R.string.str_0173))
@@ -179,7 +182,7 @@ fun AndroidUpdateHost(viewModel: AndroidUpdateViewModel) {
             DialogDismissButton(
                 text = when {
                     state.downloading -> stringResource(R.string.str_0181)
-                    release == null -> "关闭"
+                    release == null -> stringResource(R.string.str_0764)
                     else -> stringResource(R.string.str_0182)
                 },
                 onClick = viewModel::hideDialog,

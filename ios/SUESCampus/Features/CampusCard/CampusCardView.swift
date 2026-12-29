@@ -1,10 +1,19 @@
 import SwiftUI
 
+/// 校园卡交易行布局策略：辅助功能字号下把分类汇总与交易明细改为纵向排列，
+/// 金额与说明不再被横向挤压，说明允许换行而不截断。
+enum CampusCardLayoutPolicy {
+    static func stacksTransactionRows(for dynamicTypeSize: DynamicTypeSize) -> Bool {
+        dynamicTypeSize.isAccessibilitySize
+    }
+}
+
 /// 校园卡页：对应 Android `MainActivity.kt:2388-2449` 的 `CampusCardPage`。
 /// 结构：状态卡（标题/状态/未登录按钮）+ 单张内容卡（余额/卡号/更新时间/本月交易/全部明细）。
 /// 登录入口只在账户页，本页不重复渲染登录表单（Android 同）。
 struct CampusCardView: View {
     @EnvironmentObject private var store: AppStore
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     private var card: CampusCardSnapshot { store.snapshot.card }
 
@@ -37,20 +46,20 @@ struct CampusCardView: View {
     }
 
     private var statusText: String {
-        if store.campusLoggedIn { return "本月余额与消费记录 · 下拉刷新" }
-        if hasCachedCard { return "登录已失效，可继续查看上次缓存" }
-        return "尚未连接完美校园"
+        if store.campusLoggedIn { return L10n.text("本月余额与消费记录 · 下拉刷新") }
+        if hasCachedCard { return L10n.text("登录已失效，可继续查看上次缓存") }
+        return L10n.text("尚未连接完美校园")
     }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
-                SectionCard {
+                SectionCard(variant: .standard) {
                     VStack(alignment: .leading, spacing: 3) {
                         Text("校园卡")
                             .font(.app(19, weight: .semibold))
                         Text(statusText)
-                            .font(.app(11))
+                            .font(.app(12))
                             .foregroundStyle(store.campusLoggedIn ? AppTheme.success : AppTheme.warning)
                         if !store.campusLoggedIn {
                             Button {
@@ -73,15 +82,15 @@ struct CampusCardView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                SectionCard {
+                SectionCard(variant: hasCachedCard ? .primary : .outlined) {
                     if hasCachedCard {
                         cardContent
                     } else {
-                        Text("暂无校园卡缓存")
-                            .font(.app(16, weight: .semibold))
-                        Text("连接完美校园并下拉更新成功后，本月消费会保存在本机。")
-                            .font(.app(11))
-                            .foregroundStyle(AppTheme.textSecondary)
+                        EmptyHint(
+                            icon: "creditcard",
+                            title: L10n.text("暂无校园卡缓存"),
+                            detail: L10n.text("连接完美校园并下拉更新成功后，本月消费会保存在本机。")
+                        )
                     }
                 }
             }
@@ -104,12 +113,12 @@ struct CampusCardView: View {
                 .font(.app(12))
                 .foregroundStyle(AppTheme.textSecondary)
             if let number = card.cardNumber, !number.isEmpty {
-                Text("卡号  \(maskedCardNumber(number))")
+                Text(L10n.format("卡号  %@", maskedCardNumber(number)))
                     .font(.app(12))
             }
             // Android `str_0272` + `formatMonthDayTime`：MM-dd HH:mm。
-            Text("更新时间 \(Formatters.dateTime.string(from: card.fetchedAt))")
-                .font(.app(10))
+            Text(L10n.format("更新时间 %@", Formatters.dateTime.string(from: card.fetchedAt)))
+                .font(.app(12))
                 .foregroundStyle(AppTheme.textTertiary)
 
             Divider().overlay(AppTheme.divider)
@@ -121,19 +130,11 @@ struct CampusCardView: View {
                     .font(.app(12))
                     .foregroundStyle(AppTheme.textSecondary)
             } else {
-                Text("共 \(monthTransactions.count) 笔")
-                    .font(.app(10))
+                Text(L10n.format("共 %lld 笔", monthTransactions.count))
+                    .font(.app(12))
                     .foregroundStyle(AppTheme.textTertiary)
                 ForEach(categorySummary, id: \.category) { item in
-                    HStack {
-                        Text("\(item.category)  \(item.count) 笔")
-                            .font(.app(12))
-                        Spacer()
-                        Text(signedAmount(item.total))
-                            .font(.app(12))
-                            .foregroundStyle(item.total >= 0 ? AppTheme.success : AppTheme.textPrimary)
-                            .monospacedDigit()
-                    }
+                    categoryRow(item)
                 }
             }
 
@@ -147,31 +148,82 @@ struct CampusCardView: View {
                     .foregroundStyle(AppTheme.textSecondary)
             } else {
                 ForEach(card.transactions) { transaction in
-                    HStack(alignment: .center, spacing: 10) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(transaction.place.isEmpty ? "未知地点" : transaction.place)
-                                .font(.app(12))
-                                .lineLimit(1)
-                            Text(
-                                "\(transaction.time) · \(transaction.category.isEmpty ? "其他" : transaction.category) · \(transaction.isExpense ? "支出" : "入账")"
-                            )
-                            .font(.app(10))
-                            .foregroundStyle(AppTheme.textTertiary)
-                        }
-                        Spacer()
-                        Text(transaction.amount.map(signedAmount) ?? "金额未识别")
-                            .font(.app(12))
-                            .foregroundStyle(transaction.isExpense ? AppTheme.textPrimary : AppTheme.success)
-                            .monospacedDigit()
-                    }
-                    .padding(.vertical, 4)
+                    transactionRow(transaction)
                 }
             }
         }
     }
 
+    @ViewBuilder
+    private func categoryRow(_ item: (category: String, count: Int, total: Double)) -> some View {
+        let title = Text(L10n.format("%@  %lld 笔", L10n.text(item.category), item.count)).font(.app(12))
+        let amount = Text(signedAmount(item.total))
+            .font(.app(12))
+            .foregroundStyle(item.total >= 0 ? AppTheme.success : AppTheme.textPrimary)
+            .monospacedDigit()
+        if CampusCardLayoutPolicy.stacksTransactionRows(for: dynamicTypeSize) {
+            VStack(alignment: .leading, spacing: 2) {
+                title.fixedSize(horizontal: false, vertical: true)
+                amount.fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            HStack {
+                title
+                Spacer()
+                amount
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func transactionRow(_ transaction: CardTransaction) -> some View {
+        let place = transaction.place.isEmpty ? L10n.text("未知地点") : transaction.place
+        let meta = L10n.format(
+            "%@ · %@ · %@",
+            transaction.time,
+            L10n.text(transaction.category.isEmpty ? "其他" : transaction.category),
+            transaction.isExpense ? L10n.text("支出") : L10n.text("入账")
+        )
+        let amountText = transaction.amount.map(signedAmount) ?? L10n.text("金额未识别")
+        let amount = Text(amountText)
+            .font(.app(12))
+            .foregroundStyle(transaction.isExpense ? AppTheme.textPrimary : AppTheme.success)
+            .monospacedDigit()
+        if CampusCardLayoutPolicy.stacksTransactionRows(for: dynamicTypeSize) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(place)
+                    .font(.app(12))
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text(meta)
+                    .font(.app(12))
+                    .foregroundStyle(AppTheme.textTertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+                amount
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 4)
+        } else {
+            HStack(alignment: .center, spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(place)
+                        .font(.app(12))
+                        .lineLimit(1)
+                    Text(meta)
+                        .font(.app(12))
+                        .foregroundStyle(AppTheme.textTertiary)
+                }
+                Spacer()
+                amount
+            }
+            .padding(.vertical, 4)
+        }
+    }
+
     private func signedAmount(_ amount: Double) -> String {
-        String(format: "%@¥%.2f 元", amount >= 0 ? "+" : "−", abs(amount))
+        L10n.format("%@¥%.2f 元", amount >= 0 ? "+" : "−", abs(amount))
     }
 
     /// 卡号只露末四位，前面固定 4 个星号（Android `卡号  ****1234`）。

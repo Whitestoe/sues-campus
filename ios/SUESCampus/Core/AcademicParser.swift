@@ -25,8 +25,8 @@ enum AcademicParserError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidData: "教务返回的数据格式无法识别"
-        case .empty: "教务页面未返回课程或考试数据"
+        case .invalidData: L10n.text("教务返回的数据格式无法识别")
+        case .empty: L10n.text("教务页面未返回课程或考试数据")
         }
     }
 }
@@ -90,8 +90,8 @@ enum AcademicParser {
 
         let droppedCount = max(0, textLineCount - textCourses.count)
         let diagnostics = activityCourses.isEmpty
-            ? "文本解析 \(textLineCount) 行：成功 \(textCourses.count)，丢弃 \(droppedCount)"
-            : "结构化 \(activityCourses.count) 条"
+            ? L10n.format("文本解析 %lld 行：成功 %lld，丢弃 %lld", textLineCount, textCourses.count, droppedCount)
+            : L10n.format("结构化 %lld 条", activityCourses.count)
         if !droppedSamples.isEmpty {
             NSLog("[Academic] 未识别课表行：%@", droppedSamples.joined(separator: " || "))
         }
@@ -300,7 +300,7 @@ enum AcademicParser {
                 semester: firstNonEmpty(
                     string(row["semesterName"]),
                     string(row["semester"]),
-                    "当前学期"
+                    L10n.text("当前学期")
                 ),
                 evaluated: !grade.isEmpty && !grade.contains("评教")
             ))
@@ -339,14 +339,14 @@ enum AcademicParser {
             guard cells.count >= 2 else { continue }
             let date = parseExamDate(cells.joined(separator: " "))
             guard let date else { continue }
-            let type = cells.first { ["考试", "考查", "闭卷", "开卷", "机考", "口试"].contains(where: $0.contains) } ?? "考试"
+            let type = cells.first { ["考试", "考查", "闭卷", "开卷", "机考", "口试"].contains(where: $0.contains) } ?? L10n.text("考试")
             let location = cells.first {
                 $0.contains("教学楼") || $0.contains("教室") || $0.contains("校区") ||
                     $0.range(of: #"[A-Za-z]\d{3,}"#, options: .regularExpression) != nil
             } ?? ""
             let course = cells.first {
                 $0 != type && $0 != location && !containsDate($0) && !$0.isEmpty && $0.count > 1
-            } ?? "考试"
+            } ?? L10n.text("考试")
             exams.append(ExamEntry(course: course, type: type, startAt: date, location: location))
         }
         return uniqueExams(exams)

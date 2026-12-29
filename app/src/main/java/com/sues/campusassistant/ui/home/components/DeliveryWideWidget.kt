@@ -1,5 +1,6 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.sues.campusassistant.R
 
@@ -43,7 +44,11 @@ fun DeliveryWideWidget(
                         wide = true,
                     )
                     WidgetLine(
-                        stringResource(R.string.widget_parcels_completed, sections.completed.size),
+                        pluralStringResource(
+                            R.plurals.widget_parcels_completed,
+                            sections.completed.size,
+                            sections.completed.size,
+                        ),
                         color = HomeWidgetTokens.TertiaryText,
                         tertiary = true,
                     )

@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -124,10 +125,10 @@ class CropBackgroundActivity : ComponentActivity() {
         val saved = try {
             withContext(Dispatchers.IO) {
                 try {
-                    check(directory.mkdirs() || directory.isDirectory) { "无法创建图片缓存目录" }
+                    check(directory.mkdirs() || directory.isDirectory) { getString(R.string.str_0785) }
                     FileOutputStream(output).use { stream ->
                         check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, stream)) {
-                            "无法保存裁切图片"
+                            getString(R.string.str_0786)
                         }
                     }
                     true
@@ -139,7 +140,7 @@ class CropBackgroundActivity : ComponentActivity() {
         } catch (cancelled: CancellationException) {
             throw cancelled
         }
-        if (!saved) return Result.failure(IllegalStateException("无法保存裁切图片"))
+        if (!saved) return Result.failure(IllegalStateException(getString(R.string.str_0786)))
         return try {
             val outputUri = FileProvider.getUriForFile(
                 this,
@@ -265,7 +266,7 @@ private fun CropContent(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(44.dp),
+                    .heightIn(min = SuesDesignTokens.Touch.MinTarget),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 TextButton(
@@ -382,7 +383,7 @@ private fun CropPanel(
 
 internal fun copyPickedImage(context: Context, source: Uri, prefix: String): Uri {
     val directory = File(context.cacheDir, "appearance-crop").apply {
-        check(mkdirs() || isDirectory) { "无法创建图片缓存目录" }
+        check(mkdirs() || isDirectory) { context.getString(R.string.str_0785) }
     }
     val extension = when (context.contentResolver.getType(source)) {
         "image/png" -> "png"
@@ -392,7 +393,7 @@ internal fun copyPickedImage(context: Context, source: Uri, prefix: String): Uri
     }
     val target = File(directory, "$prefix.$extension")
     try {
-        val input = context.contentResolver.openInputStream(source) ?: error("无法打开所选图片")
+        val input = context.contentResolver.openInputStream(source) ?: error(context.getString(R.string.str_0787))
         input.use { sourceStream ->
             target.outputStream().use { outputStream ->
                 copyImageWithLimit(sourceStream, outputStream)
@@ -405,6 +406,9 @@ internal fun copyPickedImage(context: Context, source: Uri, prefix: String): Uri
         )
     } catch (error: Throwable) {
         target.delete()
+        if (error is ImageTooLargeException) {
+            throw IllegalStateException(context.getString(R.string.str_0781), error)
+        }
         throw error
     }
 }

@@ -2,6 +2,23 @@ import Foundation
 import SwiftUI
 import WebKit
 
+/// 全局状态提示：成功/失败由产生状态的调用方显式标注，
+/// 展示层不再根据中文文案猜测颜色。
+struct StatusUpdate: Equatable, Sendable {
+    enum Severity: Equatable, Sendable {
+        case info
+        case success
+        case failure
+    }
+
+    var text: String = ""
+    var severity: Severity = .info
+
+    var isError: Bool { severity == .failure }
+
+    static let empty = StatusUpdate()
+}
+
 @MainActor
 final class AppStore: ObservableObject {
     @Published var page: AppPage = .home {
@@ -13,7 +30,7 @@ final class AppStore: ObservableObject {
     @Published var homeWidgets: [HomeWidgetKind]
     @Published var academicHistory: [AcademicTermSnapshot]
     @Published var isDemoData: Bool
-    @Published var statusMessage = ""
+    @Published private(set) var status = StatusUpdate.empty
     @Published var ujingBusy = false
     @Published var ujingLoggedIn = false
     @Published var ujingStatus = ""
@@ -33,6 +50,9 @@ final class AppStore: ObservableObject {
     @Published var ujingPhoneMasked = ""
     /// 最近一次教务同步时间，对应 Android 课表页汇总行里的同步时间。
     @Published var academicUpdatedAt: Date?
+
+    /// 兼容只读取文案的展示层（如账户页）。
+    var statusMessage: String { status.text }
 
     private let secureStore: any SecureStoring
     private let ujingClient: UjingClient
@@ -230,15 +250,19 @@ final class AppStore: ObservableObject {
         persistWidgets()
     }
 
+    private func report(_ text: String, severity: StatusUpdate.Severity = .success) {
+        status = StatusUpdate(text: text, severity: severity)
+    }
+
     func saveSnapshot() {
         guard !isDemoData else {
-            statusMessage = "演示数据不会保存到本机"
+            report(L10n.text("演示数据不会保存到本机"), severity: .info)
             return
         }
         if Self.save(snapshot, key: snapshotKey) {
-            statusMessage = "已保存到本机"
+            report(L10n.text("已保存到本机"))
         } else {
-            statusMessage = "保存失败，请重试"
+            report(L10n.text("保存失败，请重试"), severity: .failure)
         }
     }
 
@@ -246,7 +270,8 @@ final class AppStore: ObservableObject {
         // 教务页面偶尔解析失败会返回空数组；空结果不得覆盖已有缓存，
         // 否则一次教务改版或半途失败就会清空历史成绩和考试。
         if result.courses.isEmpty, result.exams.isEmpty, result.scores.isEmpty {
-            statusMessage = "教务数据解析为空，已保留原有内容"
+            // 空结果视为失败：保留旧数据是对的，但这次同步没有成功。
+            report(L10n.text("教务数据解析为空，已保留原有内容"), severity: .failure)
             return
         }
         beginRealSessionIfNeeded()
@@ -279,10 +304,14 @@ final class AppStore: ObservableObject {
         isDemoData = false
         let saved = persistSnapshot()
         let updatedMessage = result.diagnostics.isEmpty
-            ? "教务信息已更新"
-            : "教务信息已更新 · \(result.diagnostics)"
+            ? L10n.text("教务信息已更新")
+            : L10n.format("教务信息已更新 · %@", result.diagnostics)
         // 保存失败时不能报“已更新”成功态；内存里仍展示本次已解析的数据。
-        statusMessage = saved ? updatedMessage : "教务信息已更新，但本机保存失败，请重试"
+        if saved {
+            report(updatedMessage)
+        } else {
+            report(L10n.text("教务信息已更新，但本机保存失败，请重试"), severity: .failure)
+        }
         if !result.diagnostics.isEmpty {
             NSLog("[Academic] %@", result.diagnostics)
         }
@@ -407,16 +436,18 @@ final class AppStore: ObservableObject {
         let saved = persistSnapshot()
         learningLoggedIn = true
         if result.hasUnknownScopes {
-            learningStatus = "学习通部分数据未能更新，已保留旧缓存"
+            learningStatus = L10n.text("学习通部分数据未能更新，已保留旧缓存")
             learningStatusIsError = true
-            statusMessage = saved
-                ? "学习通部分更新，部分旧数据已保留"
-                : "学习通部分更新，但本机保存失败，请重试"
+            if saved {
+                report(L10n.text("学习通部分更新，部分旧数据已保留"), severity: .info)
+            } else {
+                report(L10n.text("学习通部分更新，但本机保存失败，请重试"), severity: .failure)
+            }
         } else {
-            learningStatus = saved ? "学习通已更新" : "学习通已更新，但本机保存失败，请重试"
+            learningStatus = saved ? L10n.text("学习通已更新") : L10n.text("学习通已更新，但本机保存失败，请重试")
             learningStatusIsError = !saved
             learningUpdatedAt = Date()
-            statusMessage = learningStatus
+            report(learningStatus, severity: saved ? .success : .failure)
         }
         Task {
             await NotificationScheduler.schedule(snapshot: notificationSnapshot)
@@ -429,10 +460,10 @@ final class AppStore: ObservableObject {
         snapshot.learning = tasks
         let saved = persistSnapshot()
         learningLoggedIn = true
-        learningStatus = saved ? "学习通已更新" : "学习通已更新，但本机保存失败，请重试"
+        learningStatus = saved ? L10n.text("学习通已更新") : L10n.text("学习通已更新，但本机保存失败，请重试")
         learningStatusIsError = !saved
         learningUpdatedAt = Date()
-        statusMessage = learningStatus
+        report(learningStatus, severity: saved ? .success : .failure)
         Task {
             await NotificationScheduler.schedule(snapshot: notificationSnapshot)
         }
@@ -449,7 +480,11 @@ final class AppStore: ObservableObject {
         UserDefaults.standard.removeObject(forKey: Self.learningNameKey)
         UserDefaults.standard.set(false, forKey: NotificationScheduler.Key.learning)
         let saved = updatePersistedSnapshot { $0.learning = [] }
-        statusMessage = saved ? "已退出学习通" : "已退出学习通，但本机数据保存失败"
+        if saved {
+            report(L10n.text("已退出学习通"))
+        } else {
+            report(L10n.text("已退出学习通，但本机数据保存失败"), severity: .failure)
+        }
         Task {
             await ChaoxingClient.clearCookies()
             await NotificationScheduler.schedule(snapshot: notificationSnapshot)
@@ -474,7 +509,7 @@ final class AppStore: ObservableObject {
         do {
             try await ujingClient.sendCode(phone: phone.trimmingCharacters(in: .whitespacesAndNewlines))
             guard context.epoch == ujingEpoch, context.token == ujingRequestToken else { return }
-            ujingStatus = "验证码已发送"
+            ujingStatus = L10n.text("验证码已发送")
         } catch {
             guard context.epoch == ujingEpoch, context.token == ujingRequestToken else { return }
             ujingStatus = error.localizedDescription
@@ -498,14 +533,14 @@ final class AppStore: ObservableObject {
                 secureStore.remove("ujing.session")
                 ujingSession = nil
                 ujingLoggedIn = false
-                ujingStatus = "登录成功但会话保存失败，请重试"
+                ujingStatus = L10n.text("登录成功但会话保存失败，请重试")
                 return
             }
             ujingSession = session
             ujingLoggedIn = true
             ujingPhoneMasked = Self.maskPhone(phone)
             UserDefaults.standard.set(ujingPhoneMasked, forKey: Self.ujingPhoneKey)
-            ujingStatus = "U净登录成功"
+            ujingStatus = L10n.text("U净登录成功")
             await refreshUjing()
         } catch {
             guard context.epoch == ujingEpoch, context.token == ujingRequestToken else { return }
@@ -535,7 +570,7 @@ final class AppStore: ObservableObject {
         guard epoch == ujingEpoch, token == ujingRequestToken else { return }
         guard let session = ujingSession else {
             ujingLoggedIn = false
-            ujingStatus = "请先登录 U净"
+            ujingStatus = L10n.text("请先登录 U净")
             return
         }
         ujingBusy = true
@@ -551,7 +586,7 @@ final class AppStore: ObservableObject {
             let runningState = result.runningState
             let history = result.history
             guard runningState != .unknown || history != nil else {
-                ujingStatus = "U净数据未能确认，已保留旧缓存"
+                ujingStatus = L10n.text("U净数据未能确认，已保留旧缓存")
                 return
             }
             // 退出演示前先恢复盘上的真实快照，避免只保留本轮 U净数据而覆盖其他域。
@@ -560,10 +595,10 @@ final class AppStore: ObservableObject {
             let saved = persistSnapshot()
             if partial {
                 ujingStatus = saved
-                    ? "U净部分数据已更新，未能确认的部分保留旧缓存"
-                    : "U净部分数据已更新，但本机保存失败，请重试"
+                    ? L10n.text("U净部分数据已更新，未能确认的部分保留旧缓存")
+                    : L10n.text("U净部分数据已更新，但本机保存失败，请重试")
             } else {
-                ujingStatus = saved ? "U净已更新" : "U净已更新，但本机保存失败，请重试"
+                ujingStatus = saved ? L10n.text("U净已更新") : L10n.text("U净已更新，但本机保存失败，请重试")
             }
             await NotificationScheduler.schedule(snapshot: notificationSnapshot)
         } catch {
@@ -573,8 +608,8 @@ final class AppStore: ObservableObject {
                 // 只清内存会让旧 token 在下次启动时从 Keychain 复活，必须同步清理持久会话。
                 let saved = clearExpiredUjingSession()
                 ujingStatus = saved
-                    ? "U净登录已失效，请重新登录"
-                    : "U净登录已失效，请重新登录；本机清理保存失败"
+                    ? L10n.text("U净登录已失效，请重新登录")
+                    : L10n.text("U净登录已失效，请重新登录；本机清理保存失败")
             } else {
                 ujingStatus = error.localizedDescription
             }
@@ -590,8 +625,8 @@ final class AppStore: ObservableObject {
         let removedSession = secureStore.remove("ujing.session")
         let saved = clearPersistedRunningOrder()
         ujingStatus = removedSession && saved
-            ? "已退出 U净"
-            : "已退出 U净，但本机清理保存失败"
+            ? L10n.text("已退出 U净")
+            : L10n.text("已退出 U净，但本机清理保存失败")
         Task {
             await NotificationScheduler.schedule(snapshot: notificationSnapshot)
         }
@@ -612,7 +647,7 @@ final class AppStore: ObservableObject {
                 phone: phone.trimmingCharacters(in: .whitespacesAndNewlines)
             )
             guard context.epoch == campusEpoch, context.token == campusRequestToken else { return }
-            campusStatus = "完美校园验证码已发送"
+            campusStatus = L10n.text("完美校园验证码已发送")
         } catch {
             guard context.epoch == campusEpoch, context.token == campusRequestToken else { return }
             pendingCampusLogin = nil
@@ -646,13 +681,13 @@ final class AppStore: ObservableObject {
                 perfectSession = nil
                 campusLoggedIn = false
                 pendingCampusLogin = nil
-                campusStatus = "登录成功但会话保存失败，请重试"
+                campusStatus = L10n.text("登录成功但会话保存失败，请重试")
                 return
             }
             perfectSession = session
             campusLoggedIn = true
             pendingCampusLogin = nil
-            campusStatus = "完美校园登录成功"
+            campusStatus = L10n.text("完美校园登录成功")
             await refreshCampusCard()
         } catch {
             guard context.epoch == campusEpoch, context.token == campusRequestToken else { return }
@@ -682,7 +717,7 @@ final class AppStore: ObservableObject {
         guard epoch == campusEpoch, token == campusRequestToken else { return }
         guard let session = perfectSession else {
             campusLoggedIn = false
-            campusStatus = "请先登录完美校园"
+            campusStatus = L10n.text("请先登录完美校园")
             return
         }
         campusBusy = true
@@ -699,11 +734,11 @@ final class AppStore: ObservableObject {
             snapshot.card = result.merged(into: snapshot.card)
             let saved = persistSnapshot()
             if result.transactionsConfirmed {
-                campusStatus = saved ? "校园卡已更新" : "校园卡已更新，但本机保存失败，请重试"
+                campusStatus = saved ? L10n.text("校园卡已更新") : L10n.text("校园卡已更新，但本机保存失败，请重试")
             } else {
                 campusStatus = saved
-                    ? "校园卡余额已更新，交易明细未能确认，已保留旧缓存"
-                    : "校园卡余额已更新，但交易明细未能确认且本机保存失败，请重试"
+                    ? L10n.text("校园卡余额已更新，交易明细未能确认，已保留旧缓存")
+                    : L10n.text("校园卡余额已更新，但交易明细未能确认且本机保存失败，请重试")
             }
         } catch {
             guard epoch == campusEpoch, token == campusRequestToken else { return }
@@ -711,7 +746,7 @@ final class AppStore: ObservableObject {
             let message = Self.campusMessage(error)
             if Self.isUnauthorized(error) {
                 let saved = clearExpiredCampusSession()
-                campusStatus = saved ? message : "\(message)；本机清理保存失败"
+                campusStatus = saved ? message : L10n.format("%@；本机清理保存失败", message)
             } else {
                 campusStatus = message
             }
@@ -727,22 +762,22 @@ final class AppStore: ObservableObject {
         if let urlError = error as? URLError {
             switch urlError.code {
             case .notConnectedToInternet, .networkConnectionLost:
-                return "网络连接不可用，请检查网络后重试"
+                return L10n.text("网络连接不可用，请检查网络后重试")
             case .timedOut:
-                return "校园卡服务响应超时，请稍后重试"
+                return L10n.text("校园卡服务响应超时，请稍后重试")
             case .cannotFindHost, .cannotConnectToHost, .dnsLookupFailed:
-                return "无法连接校园卡服务，请确认网络或 VPN 后重试"
+                return L10n.text("无法连接校园卡服务，请确认网络或 VPN 后重试")
             case .secureConnectionFailed, .serverCertificateUntrusted:
-                return "HTTPS 握手失败，请确认系统时间或代理设置"
+                return L10n.text("HTTPS 握手失败，请确认系统时间或代理设置")
             default:
-                return "网络请求失败（\(urlError.code.rawValue)），请稍后重试"
+                return L10n.format("网络请求失败（%lld），请稍后重试", urlError.code.rawValue)
             }
         }
         let nsError = error as NSError
         if nsError.domain == NSCocoaErrorDomain {
-            return "校园卡服务返回的内容无法解析，可能被校园网或 VPN 拦截，请稍后重试"
+            return L10n.text("校园卡服务返回的内容无法解析，可能被校园网或 VPN 拦截，请稍后重试")
         }
-        return "校园卡服务暂不可用，请稍后重试"
+        return L10n.text("校园卡服务暂不可用，请稍后重试")
     }
 
     private static func isUnauthorized(_ error: Error) -> Bool {
@@ -766,12 +801,12 @@ final class AppStore: ObservableObject {
         perfectSession = nil
         pendingCampusLogin = nil
         campusLoggedIn = false
-        campusStatus = "已退出完美校园"
+        campusStatus = L10n.text("已退出完美校园")
         let removedSession = secureStore.remove("perfect-campus.session")
         snapshot.card.needsLogin = true
         let saved = updatePersistedSnapshot { $0.card.needsLogin = true }
         if !removedSession || !saved {
-            statusMessage = "已退出完美校园，但本机数据保存失败"
+            report(L10n.text("已退出完美校园，但本机数据保存失败"), severity: .failure)
         }
     }
 
@@ -820,7 +855,7 @@ final class AppStore: ObservableObject {
         UserDefaults.standard.set(deviceId, forKey: Self.deviceIdKey)
         persistWidgets()
         isDemoData = false
-        statusMessage = "本地数据已清空"
+        report(L10n.text("本地数据已清空"))
         // 让排期器在已失效的旧排期之后补跑一次空快照，确保清空后没有残留提醒。
         Task {
             await NotificationScheduler.schedule(snapshot: .empty)
@@ -832,7 +867,7 @@ final class AppStore: ObservableObject {
         // 重启后仍能回到原来的真实数据（isDemoData 由加载逻辑重新判断）。
         snapshot = .demo
         isDemoData = true
-        statusMessage = "已载入演示数据，重启 App 后恢复真实数据"
+        report(L10n.text("已载入演示数据，重启 App 后恢复真实数据"), severity: .info)
     }
 
     @discardableResult
@@ -848,15 +883,15 @@ final class AppStore: ObservableObject {
                 throw NSError(
                     domain: "AppStore.Keychain",
                     code: 1,
-                    userInfo: [NSLocalizedDescriptionKey: "钥匙串写入校验失败，请重试"]
+                    userInfo: [NSLocalizedDescriptionKey: L10n.text("钥匙串写入校验失败，请重试")]
                 )
             }
-            statusMessage = "教务账号已保存到 Keychain"
+            report(L10n.text("教务账号已保存到 Keychain"))
             return true
         } catch {
             restoreCredential(oldUsername, key: "academic.username")
             restoreCredential(oldPassword, key: "academic.password")
-            statusMessage = "账号保存失败：\(error.localizedDescription)"
+            report(L10n.format("账号保存失败：%@", error.localizedDescription), severity: .failure)
             return false
         }
     }
@@ -999,7 +1034,7 @@ final class AppStore: ObservableObject {
             try secureStore.set(text, for: "ujing.session")
             return true
         } catch {
-            ujingStatus = "会话保存失败：\(error.localizedDescription)"
+            ujingStatus = L10n.format("会话保存失败：%@", error.localizedDescription)
             return false
         }
     }
@@ -1019,7 +1054,7 @@ final class AppStore: ObservableObject {
             try secureStore.set(text, for: "perfect-campus.session")
             return true
         } catch {
-            campusStatus = "会话保存失败：\(error.localizedDescription)"
+            campusStatus = L10n.format("会话保存失败：%@", error.localizedDescription)
             return false
         }
     }

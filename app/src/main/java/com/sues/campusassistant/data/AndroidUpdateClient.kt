@@ -452,7 +452,7 @@ internal class AndroidUpdateClient(context: Context) {
         "android-update-check",
         Context.MODE_PRIVATE,
     )
-    private val http = OkHttpClient.Builder()
+    private val http = OkHttpProvider.shared.newBuilder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
         .followRedirects(true)

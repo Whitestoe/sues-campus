@@ -399,16 +399,28 @@
     <string name="kind_ujing_wash">Wash</string>
     <string name="kind_ujing_water">Water</string>
     <string name="widget_amount_cny">RMB %1$s</string>
-    <string name="widget_campus_month_count">%1$d this month</string>
-    <string name="widget_campus_month_transactions">This month · %1$d transactions</string>
+    <plurals name="widget_campus_month_count">
+        <item quantity="one">%d this month</item>
+        <item quantity="other">%d this month</item>
+    </plurals>
+    <plurals name="widget_campus_month_transactions">
+        <item quantity="one">This month · %d transaction</item>
+        <item quantity="other">This month · %d transactions</item>
+    </plurals>
     <string name="widget_classroom">Room %1$s</string>
     <string name="widget_countdown_days">d %1$d h</string>
     <string name="widget_countdown_hours">h %1$d min</string>
     <string name="widget_countdown_minutes">min</string>
-    <string name="widget_courses_count">%1$d courses</string>
+    <plurals name="widget_courses_count">
+        <item quantity="one">%d course</item>
+        <item quantity="other">%d courses</item>
+    </plurals>
     <string name="widget_courses_credits">%1$d · %2$s credits</string>
     <string name="widget_credits">%1$s credits</string>
-    <string name="widget_exams_upcoming">%1$d upcoming</string>
+    <plurals name="widget_exams_upcoming">
+        <item quantity="one">%d upcoming</item>
+        <item quantity="other">%d upcoming</item>
+    </plurals>
     <string name="widget_expense">Spent</string>
     <string name="widget_highest">Highest %1$s</string>
     <string name="widget_income">Top-up</string>
@@ -420,7 +432,10 @@
     <string name="widget_no_snapshot">Sync your timetable to see the next class</string>
     <string name="widget_not_updated">Not updated yet</string>
     <string name="widget_opens_in">Starts in %1$s %2$s</string>
-    <string name="widget_parcels_completed">%1$d collected</string>
+    <plurals name="widget_parcels_completed">
+        <item quantity="one">%d collected</item>
+        <item quantity="other">%d collected</item>
+    </plurals>
     <string name="widget_parcels_pending">%1$d to collect</string>
     <string name="widget_past">Ended</string>
     <string name="widget_remaining_days">%1$d d %2$d h left</string>
@@ -654,25 +669,49 @@
     <string name="str_0615">Not signed in</string>
     <string name="str_0616">Remaining · %1$s</string>
     <string name="str_0617">%1$s order</string>
-    <string name="str_0618">%1$d records in the last 30 days</string>
-    <string name="str_0619">%1$d pending</string>
+    <plurals name="str_0618">
+        <item quantity="one">%d record in the last 30 days</item>
+        <item quantity="other">%d records in the last 30 days</item>
+    </plurals>
+    <plurals name="str_0619">
+        <item quantity="one">%d pending</item>
+        <item quantity="other">%d pending</item>
+    </plurals>
     <string name="str_0620">Due in %1$s %2$s</string>
     <string name="str_0621">Ends in %1$s %2$s</string>
     <string name="str_0622">Starts in %1$s %2$s</string>
     <string name="str_0623">Next: %1$s</string>
-    <string name="str_0624">%1$s %2$d times · ¥%3$s</string>
+    <plurals name="str_0624">
+        <item quantity="one">%1$s %2$d time · ¥%3$s</item>
+        <item quantity="other">%1$s %2$d times · ¥%3$s</item>
+    </plurals>
     <string name="str_0625">Latest: %1$s · %2$s</string>
     <string name="str_0626">Week %1$d</string>
-    <string name="str_0627">%1$d courses</string>
+    <plurals name="str_0627">
+        <item quantity="one">%d course</item>
+        <item quantity="other">%d courses</item>
+    </plurals>
     <string name="str_0628">Cumulative GPA %1$s</string>
     <string name="str_0629">This semester</string>
     <string name="str_0630">Selected semester</string>
     <string name="str_0631">%1$s credits graded</string>
     <string name="str_0632">No grades for %1$s</string>
-    <string name="str_0633">%1$d finished exams</string>
-    <string name="str_0634">%1$d upcoming · %2$d total</string>
-    <string name="str_0635">%1$d upcoming</string>
-    <string name="str_0636">%1$d finished</string>
+    <plurals name="str_0633">
+        <item quantity="one">%d finished exam</item>
+        <item quantity="other">%d finished exams</item>
+    </plurals>
+    <plurals name="str_0634">
+        <item quantity="one">%1$d upcoming · %2$d total</item>
+        <item quantity="other">%1$d upcoming · %2$d total</item>
+    </plurals>
+    <plurals name="str_0635">
+        <item quantity="one">%d upcoming</item>
+        <item quantity="other">%d upcoming</item>
+    </plurals>
+    <plurals name="str_0636">
+        <item quantity="one">%d finished</item>
+        <item quantity="other">%d finished</item>
+    </plurals>
     <string name="str_0637">%1$s hrs</string>
     <string name="str_0638">Current</string>
     <string name="str_0639">This week</string>
@@ -699,22 +738,46 @@
     <string name="str_0651">to-dos · %1$s %2$s</string>
     <string name="str_0652">%1$d to-dos in total</string>
     <string name="str_0653">%1$s · tap to view all</string>
-    <string name="str_0654">%1$d transactions this month</string>
-    <string name="str_0655">%1$d more classes today · tap for schedule</string>
-    <string name="str_0656">%1$d classes tomorrow · tap for schedule</string>
-    <string name="str_0657">%1$d upcoming exams</string>
-    <string name="str_0658">%1$d upcoming exams in total</string>
-    <string name="str_0659">%1$d exams in total · tap to view all</string>
+    <plurals name="str_0654">
+        <item quantity="one">%d transaction this month</item>
+        <item quantity="other">%d transactions this month</item>
+    </plurals>
+    <plurals name="str_0655">
+        <item quantity="one">%d more class today · tap for schedule</item>
+        <item quantity="other">%d more classes today · tap for schedule</item>
+    </plurals>
+    <plurals name="str_0656">
+        <item quantity="one">%d class tomorrow · tap for schedule</item>
+        <item quantity="other">%d classes tomorrow · tap for schedule</item>
+    </plurals>
+    <plurals name="str_0657">
+        <item quantity="one">%d upcoming exam</item>
+        <item quantity="other">%d upcoming exams</item>
+    </plurals>
+    <plurals name="str_0658">
+        <item quantity="one">%d upcoming exam in total</item>
+        <item quantity="other">%d upcoming exams in total</item>
+    </plurals>
+    <plurals name="str_0659">
+        <item quantity="one">%d exam in total · tap to view all</item>
+        <item quantity="other">%d exams in total · tap to view all</item>
+    </plurals>
     <string name="str_0660">%1$s%2$s</string>
     <string name="str_0661">Chaoxing</string>
     <string name="str_0662">Not connected to Perfect Campus</string>
     <string name="str_0663">Chaoxing homework reminders are on; they take effect after the next Chaoxing refresh</string>
-    <string name="str_0664">%1$d parcel notices updated</string>
+    <plurals name="str_0664">
+        <item quantity="one">%d parcel notice updated</item>
+        <item quantity="other">%d parcel notices updated</item>
+    </plurals>
     <string name="str_0665">Order status: %1$s</string>
     <string name="str_0666">Waiting to start</string>
     <string name="str_0667">Campus card data updated</string>
     <string name="str_0668">%1$s · this month</string>
-    <string name="str_0669">%1$d records in the last 30 days</string>
+    <plurals name="str_0669">
+        <item quantity="one">%d record in the last 30 days</item>
+        <item quantity="other">%d records in the last 30 days</item>
+    </plurals>
     <string name="str_0670">%1$s records</string>
     <string name="str_0671">No %1$s records in the last 30 days</string>
     <string name="str_0672">Order ending %1$s</string>
@@ -731,7 +794,10 @@
     <string name="str_0683">Source: %1$s</string>
     <string name="str_0684">Pick up before %1$s</string>
     <string name="str_0685">Received %1$s</string>
-    <string name="str_0686">%1$d items</string>
+    <plurals name="str_0686">
+        <item quantity="one">%d item</item>
+        <item quantity="other">%d items</item>
+    </plurals>
     <string name="str_0687">Card no. %1$s</string>
     <string name="str_0688">Updated %1$s</string>
     <string name="str_0689">%1$d in total</string>
@@ -792,7 +858,10 @@
     <string name="str_0744">Done</string>
     <string name="str_0745">Zoom</string>
     <string name="str_0747">Preparing homework entry %1$d/%2$d · %3$s</string>
-    <string name="timetable_block_more">+%1$d more</string>
+    <plurals name="timetable_block_more">
+        <item quantity="one">+%d more</item>
+        <item quantity="other">+%d more</item>
+    </plurals>
     <string name="widget_open_card">Open card</string>
     <string name="widget_query_unavailable">Query unavailable</string>
     <string name="widget_learning_todo_count">To-do %1$d</string>
@@ -802,4 +871,61 @@
     <string name="home_move_top">Move to top</string>
     <string name="home_move_bottom">Move to bottom</string>
     <string name="str_0748">Student information or grades were not returned</string>
+    <string name="str_0749">Some local cache was unreadable and has been ignored</string>
+    <string name="str_0750">Some local data could not be cleared. Please try again</string>
+    <string name="str_0751">%1$s syncing…</string>
+    <string name="str_0752">Upcoming</string>
+    <plurals name="str_0753">
+        <item quantity="one">%1$d class in this slot</item>
+        <item quantity="other">%1$d classes in this slot</item>
+    </plurals>
+    <string name="str_0754">Course code %1$s</string>
+    <string name="str_0755">Change image</string>
+    <string name="str_0756">Choose image</string>
+    <string name="str_0757">- Platform: Android %1$s</string>
+    <string name="str_0758">- Version: %1$s</string>
+    <string name="str_0759">Add website shortcut</string>
+    <string name="str_0760">Edit website shortcut</string>
+    <string name="str_0761">New version %1$s available</string>
+    <string name="str_0762">Current %1$s → new %2$s</string>
+    <string name="str_0763">Downloading: %1$d%%</string>
+    <string name="str_0764">Close</string>
+    <string name="str_0765">%1$s credits · GPA %2$s</string>
+    <string name="str_0766">Open navigation</string>
+    <string name="str_0767">Close navigation</string>
+    <string name="str_0768">Drag to reorder</string>
+    <string name="str_0769">Graphite</string>
+    <string name="str_0770">Warm Sand</string>
+    <string name="str_0771">Indigo</string>
+    <string name="str_0772">Mist Blue</string>
+    <string name="str_0773">Iris</string>
+    <string name="str_0774">Terracotta</string>
+    <string name="str_0775">Study planning</string>
+    <string name="str_0776">Campus life</string>
+    <string name="str_0777">Academic data</string>
+    <string name="str_0778">Unsupported image</string>
+    <string name="str_0779">Unrecognized image</string>
+    <string name="str_0780">Unable to read image</string>
+    <string name="str_0781">Image exceeds 30 MB</string>
+    <string name="str_0782">Unable to decode image</string>
+    <string name="str_0783">Compressed image still exceeds 3 MB</string>
+    <string name="str_0784">Unable to save image</string>
+    <string name="str_0785">Unable to create image cache directory</string>
+    <string name="str_0786">Unable to save cropped image</string>
+    <string name="str_0787">Unable to open selected image</string>
+    <string name="str_0788">Unable to load selected image</string>
+    <string name="str_0789">Added</string>
+    <string name="str_0790">Downloading Sues Campus %1$s</string>
+    <string name="str_0791">Downloaded %1$d%%</string>
+    <string name="str_0792">Connecting to update source</string>
+    <string name="str_0793">Sues Campus %1$s will retry</string>
+    <string name="str_0794">Sues Campus %1$s downloaded</string>
+    <string name="str_0795">Update download failed</string>
+    <string name="str_0796">Ujing order</string>
+    <string name="str_0797">The estimated end time has passed. Please take out your laundry.</string>
+    <string name="appearance_selected">Selected</string>
+    <string name="appearance_widget_preview">Appearance preview</string>
+    <string name="appearance_background_preview">Background preview</string>
+    <string name="appearance_scrim_label">Background dimming</string>
+    <string name="appearance_scrim_hint">Stronger dimming darkens the photo and improves text contrast; even at the minimum, the readability floor remains.</string>
 </resources>

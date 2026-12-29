@@ -20,15 +20,15 @@ struct LearningView: View {
                     // Android `MainActivity.kt:2454-2540`：已登录显示学习通姓名，否则固定「学习通」。
                     title: store.learningLoggedIn && !store.learningDisplayName.isEmpty
                         ? store.learningDisplayName
-                        : "学习通",
+                        : L10n.text("学习通"),
                     status: store.learningStatusIsError && !store.learningStatus.isEmpty
                         ? store.learningStatus
-                        : (store.learningLoggedIn ? "独立网页会话已连接" : "尚未登录学习通"),
+                        : (store.learningLoggedIn ? L10n.text("独立网页会话已连接") : L10n.text("尚未登录学习通")),
                     statusColor: store.learningLoggedIn && !store.learningStatusIsError
                         ? AppTheme.success : AppTheme.warning,
-                    detail: "独立会话，不保存密码；下拉刷新。",
+                    detail: L10n.text("独立会话，不保存密码；下拉刷新。"),
                     footnote: store.learningUpdatedAt.map {
-                        "更新于 \(Formatters.dateTime.string(from: $0))"
+                        L10n.format("更新于 %@", Formatters.dateTime.string(from: $0))
                     }
                 ) {
                     // Android `MainActivity.kt:2454-2540`：只有完全没有快照时才显示整行登录按钮。
@@ -63,21 +63,19 @@ struct LearningView: View {
 
     /// 对齐 Android `LearningSection`：一张卡里放段标题、计数和全部行。
     private func sectionCard(_ section: TaskSection) -> some View {
-        SectionCard {
+        SectionCard(variant: .standard) {
             HStack {
                 Text(section.title)
-                    .font(.app(20, weight: .semibold))
+                    .font(.app(20, style: .sectionTitle, weight: .semibold))
                 Spacer()
                 if !section.items.isEmpty {
-                    Text("\(section.items.count) 项")
+                    Text(L10n.format("%lld 项", section.items.count))
                         .font(.app(12))
                         .foregroundStyle(AppTheme.accent)
                 }
             }
             if section.items.isEmpty {
-                Text(section.emptyText)
-                    .font(.app(11))
-                    .foregroundStyle(AppTheme.textTertiary)
+                EmptyHint(icon: emptyIcon(section.kind), title: section.emptyText)
             } else {
                 ForEach(Array(section.items.enumerated()), id: \.element.id) { index, item in
                     if index > 0 {
@@ -97,18 +95,18 @@ struct LearningView: View {
                 .frame(width: 7, height: 7)
                 .padding(.top, 4)
             VStack(alignment: .leading, spacing: 2) {
-                Text(item.title.isEmpty ? item.kind.rawValue : item.title)
+                Text(item.title.isEmpty ? L10n.text(item.kind.rawValue) : L10n.text(item.title))
                     .font(.app(13))
                 Text(
-                    [item.course, item.status]
+                    [item.course, L10n.text(item.status)]
                         .filter { !$0.isEmpty }
                         .joined(separator: " · ")
                 )
-                .font(.app(10))
+                .font(.app(12))
                 .foregroundStyle(item.active ? AppTheme.success : AppTheme.textSecondary)
                 if let dueAt = item.dueAt {
-                    Text("\(deadlinePrefix(item.kind)) \(Formatters.dateTime.string(from: dueAt))")
-                        .font(.app(10, weight: .medium))
+                    Text(L10n.format("%@ %@", deadlinePrefix(item.kind), Formatters.dateTime.string(from: dueAt)))
+                        .font(.app(12, weight: .medium))
                         .foregroundStyle(AppTheme.textPrimary)
                     TimelineView(.periodic(from: .now, by: 30)) { context in
                         let countdown = Formatters.countdownParts(
@@ -119,9 +117,9 @@ struct LearningView: View {
                         Text(
                             countdown.unit.isEmpty
                                 ? countdown.value
-                                : "剩余 \(countdown.value)\(countdown.unit)"
+                                : L10n.format("剩余 %@%@", countdown.value, countdown.unit)
                         )
-                        .font(.app(10, weight: .medium))
+                        .font(.app(12, weight: .medium))
                         .foregroundStyle(dueAt > context.date ? AppTheme.accent : AppTheme.textTertiary)
                     }
                 }
@@ -136,6 +134,14 @@ struct LearningView: View {
         return AppTheme.textTertiary
     }
 
+    private func emptyIcon(_ kind: LearningKind) -> String {
+        switch kind {
+        case .homework: return "doc.text"
+        case .exam: return "graduationcap"
+        case .signIn: return "checkmark.circle"
+        }
+    }
+
     /// 与 Android `LearningPage` 一致：作业/考试/签到三段，前两类按截止时间升序、同学期再按课程名，
     /// 签到把进行中置顶。`kind` 的顺序即页面顺序。
     private var sections: [TaskSection] {
@@ -147,9 +153,9 @@ struct LearningView: View {
         let signIns = items.filter { $0.kind == .signIn }
             .sorted(by: signInSort)
         return [
-            TaskSection(kind: .homework, title: "待交作业", emptyText: "暂无需要处理的作业", items: homework),
-            TaskSection(kind: .exam, title: "考试", emptyText: "暂无待考或待查看考试", items: exams),
-            TaskSection(kind: .signIn, title: "签到", emptyText: "暂无进行中或近期签到", items: signIns)
+            TaskSection(kind: .homework, title: L10n.text("待交作业"), emptyText: L10n.text("暂无需要处理的作业"), items: homework),
+            TaskSection(kind: .exam, title: L10n.text("考试"), emptyText: L10n.text("暂无待考或待查看考试"), items: exams),
+            TaskSection(kind: .signIn, title: L10n.text("签到"), emptyText: L10n.text("暂无进行中或近期签到"), items: signIns)
         ]
     }
 
@@ -167,17 +173,17 @@ struct LearningView: View {
 
     private func deadlinePrefix(_ kind: LearningKind) -> String {
         switch kind {
-        case .homework: "截止"
-        case .signIn: "结束"
-        case .exam: "开始"
+        case .homework: L10n.text("截止")
+        case .signIn: L10n.text("结束")
+        case .exam: L10n.text("开始")
         }
     }
 
     private func pastLabel(_ kind: LearningKind) -> String {
         switch kind {
-        case .homework: "已截止"
-        case .signIn: "签到已结束"
-        case .exam: "考试已开始"
+        case .homework: L10n.text("已截止")
+        case .signIn: L10n.text("签到已结束")
+        case .exam: L10n.text("考试已开始")
         }
     }
 }

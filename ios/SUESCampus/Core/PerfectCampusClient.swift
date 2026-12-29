@@ -28,9 +28,9 @@ enum PerfectCampusError: LocalizedError, Equatable {
 
     var errorDescription: String? {
         switch self {
-        case .invalidResponse: "完美校园返回了无法识别的数据"
-        case .crypto: "完美校园加密会话建立失败"
-        case .unauthorized: "完美校园登录状态已失效，请重新登录"
+        case .invalidResponse: L10n.text("完美校园返回了无法识别的数据")
+        case .crypto: L10n.text("完美校园加密会话建立失败")
+        case .unauthorized: L10n.text("完美校园登录状态已失效，请重新登录")
         case .failed(let message): message
         }
     }
@@ -134,7 +134,7 @@ struct PerfectCampusClient {
             payload: payload,
             pending: pending
         )
-        try requireSuccess(response, fallback: "验证码发送失败")
+        try requireSuccess(response, fallback: L10n.text("验证码发送失败"))
     }
 
     func loginWithSms(
@@ -162,7 +162,7 @@ struct PerfectCampusClient {
             payload: payload,
             pending: pending
         )
-        try requireSuccess(response, fallback: "短信登录失败")
+        try requireSuccess(response, fallback: L10n.text("短信登录失败"))
         let user = try sessionUser(response, pending: pending)
         return PerfectCampusSession(
             deviceId: pending.deviceId,
@@ -183,7 +183,7 @@ struct PerfectCampusClient {
 
     func fetchCard(session auth: PerfectCampusSession) async throws -> CampusCardFetchResult {
         let root = try await cardRequest(session: auth, method: "XYK_BASE_INFO", param: [:])
-        try requireCampusSuccess(root, fallback: "校园卡查询失败")
+        try requireCampusSuccess(root, fallback: L10n.text("校园卡查询失败"))
         guard let body = cardBody(root) else {
             throw PerfectCampusError.invalidResponse
         }
@@ -265,7 +265,7 @@ struct PerfectCampusClient {
         request.setValue(sha256(body), forHTTPHeaderField: "campusSign")
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            throw PerfectCampusError.failed("完美校园服务暂不可用")
+            throw PerfectCampusError.failed(L10n.text("完美校园服务暂不可用"))
         }
         return try jsonObject(data)
     }
@@ -279,14 +279,14 @@ struct PerfectCampusClient {
         request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request)
         guard let http = response as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            throw PerfectCampusError.failed("完美校园服务暂不可用")
+            throw PerfectCampusError.failed(L10n.text("完美校园服务暂不可用"))
         }
         guard let text = String(data: data, encoding: .utf8) else {
             Self.logBody(data, where: "postText \(url.path)")
             throw PerfectCampusError.invalidResponse
         }
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { throw PerfectCampusError.failed("完美校园返回了空响应") }
+        guard !trimmed.isEmpty else { throw PerfectCampusError.failed(L10n.text("完美校园返回了空响应")) }
         return trimmed
     }
 
@@ -321,7 +321,7 @@ struct PerfectCampusClient {
             if http.statusCode == 401 || http.statusCode == 403 {
                 throw PerfectCampusError.unauthorized
             }
-            throw PerfectCampusError.failed("校园卡服务暂不可用")
+            throw PerfectCampusError.failed(L10n.text("校园卡服务暂不可用"))
         }
         return try jsonObject(data)
     }
@@ -345,7 +345,7 @@ struct PerfectCampusClient {
 
     /// 业务失败或结构无法识别时抛错；只有服务端明确给出空列表才算“没有交易”。
     func parseTransactions(_ root: [String: Any]) throws -> [CardTransaction] {
-        try requireCampusSuccess(root, fallback: "校园卡交易明细查询失败")
+        try requireCampusSuccess(root, fallback: L10n.text("校园卡交易明细查询失败"))
         let body = root["body"] ?? root["data"]
         let resolved: Any
         if let text = body as? String {
@@ -383,7 +383,7 @@ struct PerfectCampusClient {
                 string(row, "dscrp"),
                 string(row, "merchant")
             )
-            let description = place.isEmpty ? "校园卡交易" : place
+            let description = place.isEmpty ? L10n.text("校园卡交易") : place
             let rawAmount = decimal(
                 row,
                 "tranamt", "tranAmt", "transAmount", "amount", "money",
@@ -524,6 +524,8 @@ struct PerfectCampusClient {
 
     private func classify(_ description: String, isExpense: Bool) -> String {
         let text = description
+        // 存储稳定分类标识，不要在持久化模型中写入已本地化的显示文案；
+        // 否则切换语言后旧缓存的分类会停留在旧语言，并与新记录拆成两组。
         if ["电费", "购电", "电控", "电表"].contains(where: text.contains) { return "电费" }
         if ["水费", "热水", "开水", "饮水", "洗浴"].contains(where: text.contains) { return "水费" }
         if ["食堂", "餐厅", "餐饮", "食品", "饭", "面", "粉", "奶茶", "咖啡", "水果"].contains(where: text.contains) {

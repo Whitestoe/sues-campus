@@ -40,12 +40,12 @@ struct AcademicSyncView: View {
                     Button {
                         showBrowser.toggle()
                         if showBrowser {
-                            controller.status = "请完成登录或验证后关闭网页"
+                            controller.status = L10n.text("请完成登录或验证后关闭网页")
                         } else {
                             controller.status = ""
                         }
                     } label: {
-                        Label(showBrowser ? "隐藏网页" : "打开网页",
+                        Label(showBrowser ? L10n.text("隐藏网页") : L10n.text("打开网页"),
                               systemImage: showBrowser ? "rectangle.slash" : "safari")
                     }
                 }
@@ -147,6 +147,10 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     private var loginProbeRetries = 0
     /// 每轮同步的代际号：取消或重新开始都会 +1，旧轮询回调据此直接丢弃。
     private var generation = 0
+    /// 当前这一轮加载对应的代际；取消/失败/完成后旧导航的 didFinish 不能再推进状态机。
+    private var navigationGeneration = 0
+    /// 最近一次开始加载的 WKNavigation；用于丢弃被新导航取代后迟到的失败回调。
+    private weak var activeNavigation: WKNavigation?
     /// 会话失效后的自动重登次数：整轮最多 1 次，避免反复重放密码触发锁定。
     private var reloginAttempts = 0
 
@@ -196,12 +200,14 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     """#
 
     func cancelSync() {
-        guard syncing else { return }
-        syncing = false
+        let wasSyncing = syncing
         generation += 1
-        pollCount = 60 * 1024
         disarmWatchdog()
-        status = "已取消同步"
+        if wasSyncing {
+            syncing = false
+            pollCount = 60 * 1024
+            status = L10n.text("已取消同步")
+        }
         webView?.stopLoading()
     }
 
@@ -226,9 +232,12 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         decisionHandler(allowed ? .allow : .cancel)
     }
 
-    func startSync(userInitiated: Bool = false) {
+    func startSync(userInitiated: Bool = false, restarting: Bool = false) {
         guard let webView else { return }
+        // 已在同步中时忽略重复入口；仅“登录完成后自动续跑”允许显式重启当前轮。
+        if syncing && !restarting { return }
         generation += 1
+        navigationGeneration = generation
         if userInitiated { reloginAttempts = 0 }
         loginProbeRetries = 0
         // 重新同步必须清掉上一轮残留，否则半途失败会把旧学期/旧成绩混进这次结果。
@@ -241,7 +250,7 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         loginFilled = false
         // 整轮包含 5 个学期 × 3 类页面，180s 会误杀正常流程。
         armWatchdog(420)
-        status = "正在打开课程表页面"
+        status = L10n.text("正在打开课程表页面")
         phase = .waitingCoursePage
         if let url = Self.academicURL("/student/for-std/course-table") {
             webView.load(URLRequest(url: url))
@@ -252,9 +261,10 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     /// Android 侧依靠轮询上限失败，这里用独立看门狗保证界面一定能退出 loading。
     private func armWatchdog(_ seconds: TimeInterval = 420) {
         watchdog?.cancel()
+        let expectedGeneration = generation
         let item = DispatchWorkItem { [weak self] in
-            guard let self, self.syncing else { return }
-            self.fail("同步超时，请确认已登录并连接 VPN 后重试")
+            guard let self, self.syncing, self.generation == expectedGeneration else { return }
+            self.fail(L10n.text("同步超时，请确认已登录并连接 VPN 后重试"))
         }
         watchdog = item
         DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: item)
@@ -266,20 +276,25 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     }
 
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+        guard navigationGeneration == generation else { return }
+        // 同一轮同步里会连续加载登录页/课程页/成绩页；被新导航取代的旧 didFinish 不能推进状态机。
+        if let navigation, let activeNavigation, navigation !== activeNavigation { return }
+        let expectedGeneration = generation
         switch phase {
         case .login:
             guard !username.isEmpty && !password.isEmpty else { return }
             // 刚自动填写过登录表单：等跳转完成、页面上没有密码框，说明已登录成功，
             // 直接续跑同步，用户不需要再点一次「读取教务信息」。
             webView.evaluateJavaScript(Self.passwordFieldScript) { [weak self] value, _ in
-                guard let self else { return }
+                guard let self, self.generation == expectedGeneration else { return }
                 let hasPasswordField = (value as? Bool) ?? (Self.unwrapJavaScript(value) == "true")
                 if !hasPasswordField {
                     // 仍在登录页但表单还没渲染出来：稍等再探测，避免把“页面加载中”当成已登录。
                     let path = webView.url?.path ?? ""
                     if path.contains("/login"), self.loginProbeRetries < 3 {
                         self.loginProbeRetries += 1
-                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) {
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1.0) { [weak self] in
+                            guard let self, self.generation == expectedGeneration else { return }
                             self.webView(webView, didFinish: nil)
                         }
                         return
@@ -288,9 +303,9 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
                     self.loginProbeRetries = 0
                     self.loginFilled = false
                     if self.syncing {
-                        self.startSync()
+                        self.startSync(restarting: true)
                     } else {
-                        self.status = "已登录教务系统，点「读取教务信息」开始同步"
+                        self.status = L10n.text("已登录教务系统，点「读取教务信息」开始同步")
                     }
                     return
                 }
@@ -298,42 +313,45 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
                 if self.loginFilled {
                     // 填完仍停在登录页：只尝试一次，避免反复提交造成账号被锁。
                     self.loginFilled = false
-                    self.fail("自动登录失败，请点「打开网页」手动登录后重试")
+                    self.fail(L10n.text("自动登录失败，请点「打开网页」手动登录后重试"))
                     return
                 }
                 webView.evaluateJavaScript(
                     Self.loginScript(username: self.username, password: self.password)
                 ) { [weak self] value, _ in
-                    guard let self else { return }
+                    guard let self, self.generation == expectedGeneration else { return }
                     let result = Self.unwrapJavaScript(value)
                     if result == "FILLED" {
                         self.loginFilled = true
-                        self.status = "已自动填写账号，等待登录完成…"
+                        self.status = L10n.text("已自动填写账号，等待登录完成…")
                     } else if result == "NO_FORM" {
-                        self.status = "未找到登录表单，请点「打开网页」手动登录"
+                        self.status = L10n.text("未找到登录表单，请点「打开网页」手动登录")
                     }
                 }
             }
         case .waitingCoursePage:
+            guard syncing else { return }
             phase = .pollingCourses
             pollCount = 0
-            status = "正在读取课程表"
+            status = L10n.text("正在读取课程表")
             webView.evaluateJavaScript(Self.courseScript)
             pollVariable("__suesCourseData") { [weak self] value in
                 self?.finishCourses(value, webView: webView)
             }
         case .waitingExamPage:
+            guard syncing else { return }
             phase = .pollingExams
             pollCount = 0
-            status = "正在读取考试安排"
+            status = L10n.text("正在读取考试安排")
             webView.evaluateJavaScript(Self.examScript)
             pollVariable("__suesExamHtml") { [weak self] value in
                 self?.finishExams(value, webView: webView)
             }
         case .waitingExamPageForHistory:
+            guard syncing else { return }
             phase = .pollingHistoryExams
             pollCount = 0
-            status = "正在读取历史学期考试"
+            status = L10n.text("正在读取历史学期考试")
             webView.evaluateJavaScript(Self.examScript)
             pollVariable("__suesExamHtml") { [weak self] value in
                 self?.finishHistoryExam(value, webView: webView)
@@ -343,8 +361,15 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         }
     }
 
+    func webView(
+        _ webView: WKWebView,
+        didStartProvisionalNavigation navigation: WKNavigation!
+    ) {
+        activeNavigation = navigation
+    }
+
     func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) {
-        handleNavigationFailure(error)
+        handleNavigationFailure(error, navigation: navigation)
     }
 
     func webView(
@@ -352,13 +377,20 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         didFailProvisionalNavigation navigation: WKNavigation!,
         withError error: Error
     ) {
-        handleNavigationFailure(error)
+        handleNavigationFailure(error, navigation: navigation)
+    }
+
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        guard syncing else { return }
+        fail(L10n.text("教务页面异常退出，请重试。"))
     }
 
     /// 页面加载失败（断网、VPN 掉线、DNS 失败）时必须结束同步，
     /// 否则多学期串行流程会永远停在 `syncing = true`，弹层无法关闭。
-    private func handleNavigationFailure(_ error: Error) {
+    private func handleNavigationFailure(_ error: Error, navigation: WKNavigation?) {
         guard syncing else { return }
+        // 新导航开始后，旧导航迟到的失败回调不能再结束当前这一轮同步。
+        if let navigation, let activeNavigation, navigation !== activeNavigation { return }
         let nsError = error as NSError
         // 被新导航取代的加载会报 -999，属于正常流程，不算失败。
         if nsError.domain == NSURLErrorDomain, nsError.code == NSURLErrorCancelled {
@@ -368,7 +400,7 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         if phase == .waitingExamPageForHistory, historyExamIndex < historyTerms.count {
             let termName = historyTerms[historyExamIndex].name
             skippedTerms.append(termName)
-            status = "跳过 \(termName) 的考试页"
+            status = L10n.format("跳过 %@ 的考试页", termName)
             historyExamIndex += 1
             loadNextHistoryExam()
             return
@@ -383,9 +415,9 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
                 // 探测期间可能已取消并开始新一轮同步；旧探测不能结束新任务。
                 guard let self, self.syncing, self.generation == requestGeneration else { return }
                 if reachable {
-                    self.fail("页面加载失败：\(detail)")
+                    self.fail(L10n.format("页面加载失败：%@", detail))
                 } else {
-                    self.fail("无法访问教务系统：请连接校园网或 VPN 后重试")
+                    self.fail(L10n.text("无法访问教务系统：请连接校园网或 VPN 后重试"))
                 }
             }
         }
@@ -396,20 +428,47 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         attempts: Int = 60,
         completion: @escaping (String) -> Void
     ) {
-        guard let webView else { return }
-        let gen = generation
+        guard let webView, syncing else { return }
+        pollVariable(
+            name,
+            attempts: attempts,
+            generation: generation,
+            webView: webView,
+            completion: completion
+        )
+    }
+
+    /// 递归轮询必须一直沿用发起时的 generation，不能在每次递归时重新读取当前值，
+    /// 否则旧轮次的定时回调会“继承”新一轮的代数并干扰新页面。
+    private func pollVariable(
+        _ name: String,
+        attempts: Int,
+        generation expectedGeneration: Int,
+        webView: WKWebView,
+        completion: @escaping (String) -> Void
+    ) {
+        guard syncing, generation == expectedGeneration else { return }
         pollCount += 1
         webView.evaluateJavaScript("window['\(name)'] || ''") { [weak self] value, _ in
-            guard let self, self.generation == gen, self.syncing else { return }
+            guard let self, self.syncing, self.generation == expectedGeneration else { return }
             let text = Self.unwrapJavaScript(value)
             if !text.isEmpty {
                 completion(text)
             } else if self.pollCount < attempts {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-                    self.pollVariable(name, attempts: attempts, completion: completion)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+                    guard let self, self.syncing, self.generation == expectedGeneration else {
+                        return
+                    }
+                    self.pollVariable(
+                        name,
+                        attempts: attempts,
+                        generation: expectedGeneration,
+                        webView: webView,
+                        completion: completion
+                    )
                 }
             } else {
-                self.fail("教务页面未返回数据，请确认已登录并连接 VPN")
+                self.fail(L10n.text("教务页面未返回数据，请确认已登录并连接 VPN"))
             }
         }
     }
@@ -420,41 +479,42 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
             // 会话过期：有已保存账号就自动重登一次，登完由 didFinish(.login) 续跑同步；
             // 没保存账号则明确提示去网页登录，避免“输出未返回数据”误导。
             guard !username.isEmpty, !password.isEmpty else {
-                fail("教务登录已失效，请点「打开网页」手动登录后重试")
+                fail(L10n.text("教务登录已失效，请点「打开网页」手动登录后重试"))
                 return
             }
             guard reloginAttempts < 1 else {
-                fail("教务登录状态异常，请点「打开网页」手动登录后重试")
+                fail(L10n.text("教务登录状态异常，请点「打开网页」手动登录后重试"))
                 return
             }
             reloginAttempts += 1
             syncing = true
             phase = .login
             loginFilled = false
-            status = "教务登录已失效，正在重新登录"
+            status = L10n.text("教务登录已失效，正在重新登录")
+            let expectedGeneration = generation
             webView.evaluateJavaScript(
                 Self.loginScript(username: username, password: password)
             ) { [weak self] value, _ in
-                guard let self else { return }
+                guard let self, self.generation == expectedGeneration else { return }
                 if Self.unwrapJavaScript(value) == "FILLED" {
                     self.loginFilled = true
-                    self.status = "已自动填写账号，等待登录完成…"
+                    self.status = L10n.text("已自动填写账号，等待登录完成…")
                 } else {
-                    self.fail("教务登录已失效，请点「打开网页」手动登录后重试")
+                    self.fail(L10n.text("教务登录已失效，请点「打开网页」手动登录后重试"))
                 }
             }
             return
         }
         guard encoded != "ERROR",
               let parsed = try? AcademicParser.parseCourses(base64: encoded) else {
-            fail("课程表数据无法识别")
+            fail(L10n.text("课程表数据无法识别"))
             return
         }
         parsedCourses = parsed
         if !parsed.semesterIds.isEmpty, !parsed.semesterId.isEmpty {
             phase = .pollingHistory
             pollCount = 0
-            status = "正在读取历史学期课表"
+            status = L10n.text("正在读取历史学期课表")
             webView.evaluateJavaScript(
                 Self.historyScript(
                     semesterIds: parsed.semesterIds,
@@ -479,7 +539,7 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
 
     private func beginExams(_ webView: WKWebView) {
         phase = .waitingExamPage
-        status = "课程表已读取，正在打开考试页面"
+        status = L10n.text("课程表已读取，正在打开考试页面")
         if let url = Self.academicURL("/student/for-std/exam-arrange") {
             webView.load(URLRequest(url: url))
         }
@@ -488,7 +548,7 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     private func finishExams(_ encoded: String, webView: WKWebView) {
         guard syncing else { return }
         guard var result = parsedCourses else {
-            fail("课程数据缺失，请重试")
+            fail(L10n.text("课程数据缺失，请重试"))
             return
         }
         // 考试页只是整轮的一部分：解码/解析失败时保留已读到的课程与历史，
@@ -500,11 +560,11 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
            !exams.isEmpty {
             result.exams = exams
         } else {
-            status = "考试页无法解析，保留原有考试"
+            status = L10n.text("考试页无法解析，保留原有考试")
         }
         parsedCourses = result
         if !result.studentInternalId.isEmpty && !result.semesterIds.isEmpty {
-            status = "正在读取本学期成绩"
+            status = L10n.text("正在读取本学期成绩")
             phase = .pollingScores
             pollCount = 0
             webView.evaluateJavaScript(
@@ -559,16 +619,16 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         }
         let term = historyTerms[historyExamIndex]
         phase = .waitingExamPageForHistory
-        status = "正在读取 \(term.name) 考试 (\(historyExamIndex + 1)/\(historyTerms.count))"
+        status = L10n.format("正在读取 %@ 考试 (%lld/%lld)", term.name, historyExamIndex + 1, historyTerms.count)
         guard var components = URLComponents(
             string: "https://jxfw.sues.edu.cn/student/for-std/exam-arrange"
         ) else {
-            fail("考试页面地址无效")
+            fail(L10n.text("考试页面地址无效"))
             return
         }
         components.queryItems = [URLQueryItem(name: "semester", value: term.id)]
         guard let url = components.url else {
-            fail("学期编号无效，无法打开考试页面")
+            fail(L10n.text("学期编号无效，无法打开考试页面"))
             return
         }
         webView.load(URLRequest(url: url))
@@ -589,18 +649,24 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
 
     private func complete(_ result: AcademicSyncResult) {
         syncing = false
+        generation += 1
         disarmWatchdog()
         if skippedTerms.isEmpty {
-            status = "教务信息已更新"
+            status = L10n.text("教务信息已更新")
         } else {
             // 部分成功不能显示成完全成功，否则用户会以为历史考试已经补齐。
-            status = "教务信息已更新（\(skippedTerms.count) 个学期考试未读取：\(skippedTerms.joined(separator: "、"))）"
+            status = L10n.format(
+                "教务信息已更新（%lld 个学期考试未读取：%@）",
+                skippedTerms.count,
+                skippedTerms.joined(separator: L10n.text("、"))
+            )
         }
         self.result = result
     }
 
     private func fail(_ message: String) {
         syncing = false
+        generation += 1
         disarmWatchdog()
         status = message
         showingError = true

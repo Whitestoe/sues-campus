@@ -12,6 +12,7 @@ import com.sues.campusassistant.data.ExpressParcelSections
 import com.sues.campusassistant.data.expressParcelSections
 import com.sues.campusassistant.model.AcademicSnapshot
 import com.sues.campusassistant.model.ExamItem
+import com.sues.campusassistant.model.ExamStatus
 import com.sues.campusassistant.model.ExpressParcel
 import com.sues.campusassistant.model.LaundryOrder
 import com.sues.campusassistant.model.LearningItem
@@ -23,6 +24,14 @@ import java.math.BigDecimal
 import java.math.RoundingMode
 import java.time.LocalDate
 import java.time.ZoneId
+
+/** 首页更新时间文本的纯分类结果；显示文案由资源按当前语言提供。 */
+internal sealed interface UpdatedLabelState {
+    data class MinutesAgo(val minutes: Long) : UpdatedLabelState
+    data class At(val formatted: String) : UpdatedLabelState
+    data object Never : UpdatedLabelState
+    data object JustNow : UpdatedLabelState
+}
 
 /**
  * 组件派生数据的唯一来源。首页正文与添加面板预览都调用这里，
@@ -39,20 +48,20 @@ object HomeWidgetSelectors {
     fun courseWeekLabel(
         snapshot: AcademicSnapshot,
         nowMillis: Long,
-        res: Resources? = null,
+        res: Resources,
     ): String {
         val week = AcademicRules.currentWeek(
             snapshot.semesterStartDate,
             snapshot.currentWeek,
             localDateTimeOf(nowMillis).toLocalDate(),
         )
-        return res?.getString(R.string.widget_week, week) ?: "第 $week 周"
+        return res.getString(R.string.widget_week, week)
     }
 
     fun courseTimeLabel(
         course: CourseOccurrence,
         nowMillis: Long,
-        res: Resources? = null,
+        res: Resources,
     ): String {
         val classTime = ClassTimeTable.forPeriods(course.entry.periods, course.entry.room)
         return listOfNotNull(
@@ -116,7 +125,7 @@ object HomeWidgetSelectors {
     fun upcomingExams(exams: List<ExamItem>, nowMillis: Long): List<ExamOccurrence> {
         val now = localDateTimeOf(nowMillis)
         return exams.asSequence()
-            .filter { it.status != "已结束" }
+            .filter { !ExamStatus.isFinished(it.status) }
             .mapNotNull(AcademicSchedule::examOccurrence)
             .filter { it.startsAt >= now }
             .sortedBy { it.startsAt }
@@ -141,7 +150,7 @@ object HomeWidgetSelectors {
         nowMillis: Long,
     ): List<UjingUsageRecord> {
         val monthStart = monthStartMillis(nowMillis)
-        return history.filter { it.createdAt >= monthStart && it.amountUnit == "元" }
+        return history.filter { it.createdAt >= monthStart && it.isCurrencyAmount }
     }
 
     fun monthlyLaundrySpend(records: List<UjingUsageRecord>): BigDecimal =
@@ -163,7 +172,7 @@ object HomeWidgetSelectors {
     ): BigDecimal {
         val monthStart = monthStartMillis(nowMillis)
         return history.filter {
-            it.createdAt >= monthStart && it.kind == kind && it.amountUnit == "元"
+            it.createdAt >= monthStart && it.kind == kind && it.isCurrencyAmount
         }.mapNotNull(UjingUsageRecord::amount).fold(BigDecimal.ZERO, BigDecimal::add)
     }
 
@@ -187,41 +196,23 @@ object HomeWidgetSelectors {
 
     fun money(value: BigDecimal): String = value.setScale(2, RoundingMode.HALF_UP).toPlainString()
 
-    /**
-     * 首页消息条的“成功”判定。ViewModel 目前只暴露已本地化的文本，没有成功/提示的类型，
-     * 因此这里按已知的成功文案匹配；这是兜底，根治应在 ViewModel 用枚举/结构化状态下发语义。
-     * 只收录确实表示“操作已成功”的文案，避免把 “failed” / “Not updated yet” 等误判为成功。
-     */
-    private val successMessageMarkers = listOf(
-        "已更新",
-        "Balance updated",
-        "Chaoxing info updated",
-        "parcel notices updated",
-        "Campus card data updated",
-        "Grades updated",
-        "Schedule updated",
-        "Academic info updated",
-        "Exam info updated",
-    )
-
-    fun isSuccessMessage(message: String): Boolean =
-        successMessageMarkers.any { message.contains(it, ignoreCase = true) }
-
-    fun lastUpdatedLabel(fetchedAt: Long, nowMillis: Long, res: Resources? = null): String {
-        val minutes = ((nowMillis - fetchedAt).coerceAtLeast(0)) / 60_000
-        if (res != null) {
-            if (fetchedAt <= 0L) return res.getString(R.string.widget_not_updated)
-            return when {
-                minutes < 1 -> res.getString(R.string.widget_updated_just_now)
-                minutes < 60 -> res.getString(R.string.widget_updated_minutes_ago, minutes)
-                else -> res.getString(R.string.widget_updated_at, formatMonthDayTime(fetchedAt))
-            }
+    fun lastUpdatedLabel(fetchedAt: Long, nowMillis: Long, res: Resources): String =
+        when (val state = lastUpdatedState(fetchedAt, nowMillis)) {
+            UpdatedLabelState.Never -> res.getString(R.string.widget_not_updated)
+            UpdatedLabelState.JustNow -> res.getString(R.string.widget_updated_just_now)
+            is UpdatedLabelState.MinutesAgo ->
+                res.getString(R.string.widget_updated_minutes_ago, state.minutes)
+            is UpdatedLabelState.At ->
+                res.getString(R.string.widget_updated_at, state.formatted)
         }
-        if (fetchedAt <= 0L) return "尚未更新"
+
+    internal fun lastUpdatedState(fetchedAt: Long, nowMillis: Long): UpdatedLabelState {
+        if (fetchedAt <= 0L) return UpdatedLabelState.Never
+        val minutes = ((nowMillis - fetchedAt).coerceAtLeast(0)) / 60_000
         return when {
-            minutes < 1 -> "刚刚更新"
-            minutes < 60 -> "$minutes 分钟前更新"
-            else -> "${formatMonthDayTime(fetchedAt)} 更新"
+            minutes < 1 -> UpdatedLabelState.JustNow
+            minutes < 60 -> UpdatedLabelState.MinutesAgo(minutes)
+            else -> UpdatedLabelState.At(formatMonthDayTime(fetchedAt))
         }
     }
 }

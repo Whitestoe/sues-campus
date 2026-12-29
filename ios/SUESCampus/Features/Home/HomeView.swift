@@ -2,6 +2,22 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
+/// 首页组件列数策略：xxxLarge 及辅助功能字号下改为单列，让紧凑组件占满整行，
+/// 避免两列并排把标题/主数值压窄裁切。
+enum HomeWidgetLayoutPolicy {
+    static func columnCount(baseColumns: Int, dynamicTypeSize: DynamicTypeSize) -> Int {
+        if dynamicTypeSize == .xxxLarge || dynamicTypeSize.isAccessibilitySize {
+            return 1
+        }
+        return max(1, baseColumns)
+    }
+
+    /// 辅助功能字号下首页编辑栏的两个按钮纵向堆叠，标题不被挤成多行。
+    static func stacksEditingActions(for dynamicTypeSize: DynamicTypeSize) -> Bool {
+        dynamicTypeSize.isAccessibilitySize
+    }
+}
+
 struct HomeView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -16,7 +32,11 @@ struct HomeView: View {
             // 与 Android HomeScreen 对齐：页边距固定 16，栅格间距 12，列数走共享断点
             let pagePadding = GeneratedDesignTokens.Widget.screenPadding
             let contentWidth = max(0, proxy.size.width - pagePadding * 2)
-            let columns = GeneratedDesignTokens.Layout.homeColumns(contentWidth: contentWidth)
+            let baseColumns = GeneratedDesignTokens.Layout.homeColumns(contentWidth: contentWidth)
+            let columns = HomeWidgetLayoutPolicy.columnCount(
+                baseColumns: baseColumns,
+                dynamicTypeSize: dynamicTypeSize
+            )
             let cardHeight = widgetCardHeight(contentWidth: contentWidth, columns: columns)
             // 与 Android LazyVerticalGrid 对齐：compact 卡固定占 1 列宽，
             // 末行不足一列时留空，而不是被 HStack 拉伸成整行（否则会看起来像“大空隙”）。
@@ -37,7 +57,7 @@ struct HomeView: View {
                 }
 
                 ForEach(Array(widgetRows(columns: columns).enumerated()), id: \.offset) { _, row in
-                    HStack(spacing: GeneratedDesignTokens.Space.gridGap) {
+                    HStack(alignment: .top, spacing: GeneratedDesignTokens.Space.gridGap) {
                         ForEach(row) { widget in
                             if widget.span == .wide {
                                 widgetCell(widget, height: cardHeight)
@@ -52,17 +72,22 @@ struct HomeView: View {
                 }
 
                 if store.homeEditing {
-                    RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.lg)
-                        .strokeBorder(
-                            AppTheme.accent.opacity(0.34),
-                            style: StrokeStyle(lineWidth: 1, dash: [5, 5])
-                        )
-                        .frame(height: 58)
-                        .overlay {
-                            Text("拖到这里移到末尾")
-                                .font(.caption2)
-                                .foregroundStyle(AppTheme.textTertiary)
+                    Text("拖到这里移到末尾")
+                        .font(.caption2)
+                        .foregroundStyle(AppTheme.textTertiary)
+                        .multilineTextAlignment(.center)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, minHeight: 58)
+                        .padding(.horizontal, 12)
+                        .background {
+                            RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.lg)
+                                .strokeBorder(
+                                    AppTheme.accent.opacity(0.34),
+                                    style: StrokeStyle(lineWidth: 1, dash: [5, 5])
+                                )
                         }
+                        .contentShape(Rectangle())
                         .onDrop(
                             of: [UTType.text],
                             delegate: HomeWidgetEndDropDelegate(
@@ -91,11 +116,11 @@ struct HomeView: View {
 
                 if store.homeWidgets.isEmpty {
                     // 与 Android `HomeScreen.kt:340-362` 的卡片空态对齐。
-                    SectionCard(title: "首页还没有模块") {
+                    SectionCard(title: L10n.text("首页还没有模块"), variant: .outlined) {
                         Text(
                             store.homeEditing
-                                ? "点击屏幕下方的“添加模块”开始配置。"
-                                : "点击右上角“布局”，再添加需要的模块。"
+                                ? L10n.text("点击屏幕下方的“添加模块”开始配置。")
+                                : L10n.text("点击右上角“布局”，再添加需要的模块。")
                         )
                         .font(.caption)
                         .foregroundStyle(AppTheme.textSecondary)
@@ -116,33 +141,16 @@ struct HomeView: View {
         .appScreen()
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if store.homeEditing {
-                HStack(spacing: 10) {
-                    Button {
-                        showingPicker = true
-                    } label: {
-                        Label("添加组件", systemImage: "plus")
-                            .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.bordered)
-                    .tint(AppTheme.accent)
-
-                    Button {
-                        withAnimation(
-                            reduceMotion
-                                ? nil
-                                : .timingCurve(
-                                    0.2, 0, 0, 1,
-                                    duration: DesignTokens.Motion.standard
-                                )
-                        ) {
-                            store.homeEditing = false
+                Group {
+                    if HomeWidgetLayoutPolicy.stacksEditingActions(for: dynamicTypeSize) {
+                        VStack(spacing: 10) {
+                            editingBarButtons
                         }
-                    } label: {
-                        Text("完成布局")
-                            .frame(maxWidth: .infinity)
+                    } else {
+                        HStack(spacing: 10) {
+                            editingBarButtons
+                        }
                     }
-                    .appProminentButton()
-                    .tint(AppTheme.accent)
                 }
                 .controlSize(.large)
                 .padding(.horizontal, 16)
@@ -155,9 +163,13 @@ struct HomeView: View {
         }
         .task {
             while !Task.isCancelled {
-                now = Date()
+                let current = Date()
+                now = current
+                let nextTick = HomeClock.nextMinuteBoundary(after: current)
                 do {
-                    try await Task.sleep(nanoseconds: 1_000_000_000)
+                    try await Task.sleep(
+                        for: .seconds(max(0.05, nextTick.timeIntervalSince(current)))
+                    )
                 } catch {
                     return
                 }
@@ -178,6 +190,36 @@ struct HomeView: View {
         .onDisappear {
             clearDragState()
         }
+    }
+
+    @ViewBuilder
+    private var editingBarButtons: some View {
+        Button {
+            showingPicker = true
+        } label: {
+            Label("添加组件", systemImage: "plus")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        .tint(AppTheme.accent)
+
+        Button {
+            withAnimation(
+                reduceMotion
+                    ? nil
+                    : .timingCurve(
+                        0.2, 0, 0, 1,
+                        duration: DesignTokens.Motion.standard
+                    )
+            ) {
+                store.homeEditing = false
+            }
+        } label: {
+            Text("完成布局")
+                .frame(maxWidth: .infinity)
+        }
+        .appProminentButton()
+        .tint(AppTheme.accent)
     }
 
     private func clearDragState() {
@@ -238,16 +280,29 @@ struct HomeView: View {
     }
 
     @ViewBuilder
+    private func widgetSizedContent(widget: HomeWidgetKind, height: CGFloat) -> some View {
+        // 紧凑卡允许内容把卡片撑高（minHeight），元信息换行时不再裁切；
+        // 整行卡内部是 GeometryReader，需要明确的 proposal，继续用固定高度保持原有宽版布局。
+        if widget.span == .wide {
+            WidgetContentView(widget: widget, now: now)
+                .frame(height: height)
+        } else {
+            WidgetContentView(widget: widget, now: now)
+                .environment(\.cardMinHeight, height)
+                .frame(minHeight: height, alignment: .top)
+        }
+    }
+
+    @ViewBuilder
     private func widgetCell(_ widget: HomeWidgetKind, height: CGFloat) -> some View {
         let isDragging = draggingWidget == widget
         let cell = ZStack(alignment: .topTrailing) {
-            WidgetContentView(widget: widget, now: now)
+            widgetSizedContent(widget: widget, height: height)
                 .homeWidgetCategory(widget.category)
-                .frame(height: height)
                 .contentShape(Rectangle())
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)
-                .accessibilityHint("打开对应页面")
+                .accessibilityHint(L10n.text("打开对应页面"))
                 .onTapGesture {
                     guard !store.homeEditing else { return }
                     store.navigate(targetPage(for: widget))
@@ -271,7 +326,7 @@ struct HomeView: View {
                 }
                 .buttonStyle(.plain)
                 .padding(5)
-                .accessibilityLabel("删除\(widget.title)组件")
+                .accessibilityLabel(L10n.format("删除%@组件", widget.title))
             }
         }
         .overlay {
@@ -403,6 +458,7 @@ private struct HomeWidgetEndDropDelegate: DropDelegate {
 struct WidgetContentView: View {
     @EnvironmentObject private var store: AppStore
     @EnvironmentObject private var appearance: AppearanceStore
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let widget: HomeWidgetKind
     let now: Date
 
@@ -426,31 +482,33 @@ struct WidgetContentView: View {
         let calendar = Calendar.current
         let day: String
         if calendar.isDate(start, inSameDayAs: now) {
-            day = "今天"
+            day = L10n.text("今天")
         } else if let tomorrow = calendar.date(byAdding: .day, value: 1, to: now),
                   calendar.isDate(start, inSameDayAs: tomorrow) {
-            day = "明天"
+            day = L10n.text("明天")
         } else {
             day = start.formatted(
-                .dateTime.month().day().locale(Locale(identifier: "zh_CN"))
+                .dateTime.month().day().locale(Locale.current)
             )
         }
-        return "\(day) · \(course.startTime) - \(course.endTime)"
+        return L10n.format("%@ · %@ - %@", day, course.startTime, course.endTime)
     }
 
     /// Android `HomeWidgetSelectors`：下一节课右列第一行「学期 · 第 N 周」。
     private var termWeekLine: String {
         let week = store.snapshot.currentWeek
         let semester = store.snapshot.semester
-        guard !semester.isEmpty else { return week > 0 ? "第 \(week) 周" : "" }
-        return week > 0 ? "\(semester) · 第 \(week) 周" : semester
+        guard !semester.isEmpty else {
+            return week > 0 ? L10n.format("第 %lld 周", week) : ""
+        }
+        return week > 0 ? L10n.format("%@ · 第 %lld 周", semester, week) : semester
     }
 
     /// Android 下一节课卡片：`明天 · 13:20 - 14:40 · 6~7节`。
     private func courseWhenLine(_ course: CourseEntry, start: Date) -> String {
         let anchor = courseAnchor(course, start: start)
         guard course.startPeriod > 0, course.endPeriod >= course.startPeriod else { return anchor }
-        return "\(anchor) · \(course.startPeriod)~\(course.endPeriod)节"
+        return L10n.format("%@ · %lld~%lld节", anchor, course.startPeriod, course.endPeriod)
     }
 
     var body: some View {
@@ -459,21 +517,22 @@ struct WidgetContentView: View {
             SectionCard(
                 title: widget.title,
                 badge: next.map {
-                    Formatters.remainingBadge($0.1, now: now, pastLabel: "上课中")
-                } ?? "近期",
-                badgeColor: AppTheme.warning
+                    Formatters.remainingBadge($0.1, now: now, pastLabel: L10n.text("上课中"))
+                } ?? L10n.text("近期"),
+                badgeColor: AppTheme.warning,
+                variant: .standard
             ) {
                 if let (course, start) = next {
                     let countdown = Formatters.countdownParts(
                         start,
                         now: now,
-                        pastLabel: "上课中"
+                        pastLabel: L10n.text("上课中")
                     )
                     MetricText(
                         value: countdown.value,
                         caption: countdown.unit.isEmpty
-                            ? "上课中"
-                            : "\(countdown.unit)后开课"
+                            ? L10n.text("上课中")
+                            : L10n.format("%@后开课", countdown.unit)
                     )
                     Text(course.name)
                         .font(.callout.weight(.semibold))
@@ -481,13 +540,13 @@ struct WidgetContentView: View {
                         .lineLimit(2)
                     WidgetChip(text: courseAnchor(course, start: start))
                     if !course.room.isEmpty {
-                        Text("教室 \(course.room)")
+                        Text(L10n.format("教室 %@", course.room))
                             .font(.caption)
                             .foregroundStyle(AppTheme.textSecondary)
                             .lineLimit(2)
                     }
                 } else {
-                    EmptyHint(text: "近期没有课程安排")
+                    EmptyHint(text: L10n.text("近期没有课程安排"))
                 }
             }
         case .nextClassWide:
@@ -495,15 +554,16 @@ struct WidgetContentView: View {
             SectionCard(
                 title: widget.title,
                 badge: next.map {
-                    Formatters.remainingBadge($0.1, now: now, pastLabel: "上课中")
-                } ?? "近期",
-                badgeColor: AppTheme.warning
+                    Formatters.remainingBadge($0.1, now: now, pastLabel: L10n.text("上课中"))
+                } ?? L10n.text("近期"),
+                badgeColor: AppTheme.warning,
+                variant: .standard
             ) {
                 if let (course, start) = next {
                     let countdown = Formatters.countdownParts(
                         start,
                         now: now,
-                        pastLabel: "上课中"
+                        pastLabel: L10n.text("上课中")
                     )
                     WidgetWideLayout(
                         primary: {
@@ -511,8 +571,8 @@ struct WidgetContentView: View {
                                 MetricText(
                                     value: countdown.value,
                                     caption: countdown.unit.isEmpty
-                                        ? "上课中"
-                                        : "\(countdown.unit)后开课",
+                                        ? L10n.text("上课中")
+                                        : L10n.format("%@后开课", countdown.unit),
                                     wide: true
                                 )
                                 Text(course.name)
@@ -529,10 +589,10 @@ struct WidgetContentView: View {
                                 }
                                 WidgetChip(text: courseWhenLine(course, start: start))
                                 if !course.room.isEmpty {
-                                    Text("教室 \(course.room)")
+                                    Text(L10n.format("教室 %@", course.room))
                                 }
                                 if !course.teacher.isEmpty {
-                                    Text("教师 \(course.teacher)")
+                                    Text(L10n.format("教师 %@", course.teacher))
                                 }
                             }
                             .font(.caption)
@@ -540,43 +600,45 @@ struct WidgetContentView: View {
                         }
                     )
                 } else {
-                    EmptyHint(text: "近期没有课程安排")
+                    EmptyHint(text: L10n.text("近期没有课程安排"))
                 }
             }
         case .campusCardCompact:
             SectionCard(
                 title: widget.title,
-                badge: store.snapshot.card.needsLogin ? "需登录" : "本月",
-                badgeColor: store.snapshot.card.needsLogin ? AppTheme.warning : AppTheme.accent
+                badge: store.snapshot.card.needsLogin ? L10n.text("需登录") : L10n.text("本月"),
+                badgeColor: store.snapshot.card.needsLogin ? AppTheme.warning : AppTheme.accent,
+                variant: .primary
             ) {
                 let card = store.snapshot.card
                 MetricText(
                     value: card.needsLogin ? "—" : money(card.balance),
-                    caption: card.needsLogin ? "余额 · 元（登录后更新）" : "余额 · 元"
+                    caption: card.needsLogin ? L10n.text("余额 · 元（登录后更新）") : L10n.text("余额 · 元")
                 )
-                Text("本月 \(card.transactions.count) 笔交易")
+                Text(L10n.format("本月 %lld 笔交易", card.transactions.count))
                     .font(.body)
                     .foregroundStyle(AppTheme.textPrimary)
                     .lineLimit(2)
-                Text(card.needsLogin ? "登录后同步余额和交易" : "校园卡数据已同步")
+                Text(card.needsLogin ? L10n.text("登录后同步余额和交易") : L10n.text("校园卡数据已同步"))
                     .font(.caption)
                     .foregroundStyle(card.needsLogin ? AppTheme.warning : AppTheme.success)
             }
         case .campusCardWide:
             SectionCard(
                 title: widget.title,
-                badge: store.snapshot.card.needsLogin ? "需登录" : "本月",
-                badgeColor: store.snapshot.card.needsLogin ? AppTheme.warning : AppTheme.accent
+                badge: store.snapshot.card.needsLogin ? L10n.text("需登录") : L10n.text("本月"),
+                badgeColor: store.snapshot.card.needsLogin ? AppTheme.warning : AppTheme.accent,
+                variant: .primary
             ) {
                 let card = store.snapshot.card
                 WidgetWideLayout(
                     primary: {
                         MetricText(
                             value: card.needsLogin ? "—" : money(card.balance),
-                            caption: card.needsLogin ? "余额 · 元（登录后更新）" : "余额 · 元",
+                            caption: card.needsLogin ? L10n.text("余额 · 元（登录后更新）") : L10n.text("余额 · 元"),
                             wide: true
                         )
-                        Text("本月 \(card.transactions.count) 笔")
+                        Text(L10n.format("本月 %lld 笔", card.transactions.count))
                             .font(.caption)
                             .foregroundStyle(AppTheme.accent)
                     },
@@ -588,17 +650,20 @@ struct WidgetContentView: View {
                                     .foregroundStyle(AppTheme.textTertiary)
                             } else {
                                 ForEach(card.transactions.prefix(2)) { item in
-                                    Text("\(item.time) \(item.place)")
+                                    Text(L10n.format("%@ %@", item.time, item.place))
                                         .font(.caption)
                                         .foregroundStyle(AppTheme.textPrimary)
-                                        .lineLimit(1)
+                                        .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                                     Text(
-                                        "\(item.isExpense ? "支出" : "收入") "
-                                            + (item.amount.map { "\(signed($0)) 元" } ?? "金额未识别")
+                                        L10n.format(
+                                            "%@ %@",
+                                            item.isExpense ? L10n.text("支出") : L10n.text("收入"),
+                                            item.amount.map { signed($0) } ?? L10n.text("金额未识别")
+                                        )
                                     )
                                     .font(.caption)
                                     .foregroundStyle(item.isExpense ? AppTheme.warning : AppTheme.success)
-                                    .lineLimit(1)
+                                    .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                                 }
                             }
                         }
@@ -613,9 +678,9 @@ struct WidgetContentView: View {
             let countdown = Formatters.countdownParts(
                 candidates.first?.dueAt,
                 now: now,
-                pastLabel: candidates.first.map { learningPastLabel($0.kind) } ?? "已结束"
+                pastLabel: candidates.first.map { learningPastLabel($0.kind) } ?? L10n.text("已结束")
             )
-            SectionCard(title: widget.title, badge: "\(counts.total) 项") {
+            SectionCard(title: widget.title, badge: L10n.format("%lld 项", counts.total), variant: .standard) {
                 if let first = candidates.first {
                     WidgetWideLayout(
                         primary: {
@@ -627,11 +692,11 @@ struct WidgetContentView: View {
                         },
                         secondary: {
                             VStack(alignment: .leading, spacing: 5) {
-                                Text(first.title).lineLimit(1)
-                                Text("作业 \(counts.homework) · 签到 \(counts.signIns)")
-                                Text("考试 \(counts.exams)")
+                                Text(first.title).lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
+                                Text(L10n.format("作业 %lld · 签到 %lld", counts.homework, counts.signIns))
+                                Text(L10n.format("考试 %lld", counts.exams))
                                 if let second = candidates.dropFirst().first {
-                                    Text("随后：\(second.title)").lineLimit(1)
+                                    Text(L10n.format("随后：%@", second.title)).lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                                 }
                             }
                             .font(.caption)
@@ -639,7 +704,7 @@ struct WidgetContentView: View {
                         }
                     )
                 } else {
-                    EmptyHint(text: "暂无待交作业或签到")
+                    EmptyHint(text: L10n.text("暂无待交作业或签到"))
                 }
             }
         case .examCompact:
@@ -648,33 +713,34 @@ struct WidgetContentView: View {
                 .sorted { $0.startAt < $1.startAt }
             SectionCard(
                 title: widget.title,
-                badge: "\(upcoming.count) 场待考",
-                badgeColor: AppTheme.warning
+                badge: L10n.format("%lld 场待考", upcoming.count),
+                badgeColor: AppTheme.warning,
+                variant: .standard
             ) {
                 if let exam = upcoming.first {
                     let countdown = Formatters.countdownParts(
                         exam.startAt,
                         now: now,
-                        pastLabel: "考试已开始"
+                        pastLabel: L10n.text("考试已开始")
                     )
                     MetricText(
                         value: countdown.value,
                         caption: countdown.unit.isEmpty
                             ? countdown.value
-                            : "\(countdown.unit)后开考"
+                            : L10n.format("%@后开考", countdown.unit)
                     )
-                    Text(exam.course.isEmpty ? "考试" : exam.course)
+                    Text(exam.course.isEmpty ? L10n.text("考试") : exam.course)
                         .font(.callout.weight(.semibold))
                         .lineLimit(2)
                     WidgetChip(text: Formatters.dateTime.string(from: exam.startAt))
                     if !exam.location.isEmpty {
-                        Text("地点 \(exam.location)")
+                        Text(L10n.format("地点 %@", exam.location))
                             .font(.caption)
                             .foregroundStyle(AppTheme.textSecondary)
                             .lineLimit(2)
                     }
                 } else {
-                    EmptyHint(text: "暂无待考考试\n同步教务后显示最近安排")
+                    EmptyHint(text: L10n.text("暂无待考考试\n同步教务后显示最近安排"))
                 }
             }
         case .examWide:
@@ -683,14 +749,15 @@ struct WidgetContentView: View {
                 .sorted { $0.startAt < $1.startAt }
             SectionCard(
                 title: widget.title,
-                badge: "\(upcoming.count) 场待考",
-                badgeColor: AppTheme.warning
+                badge: L10n.format("%lld 场待考", upcoming.count),
+                badgeColor: AppTheme.warning,
+                variant: .standard
             ) {
                 if let exam = upcoming.first {
                     let countdown = Formatters.countdownParts(
                         exam.startAt,
                         now: now,
-                        pastLabel: "考试已开始"
+                        pastLabel: L10n.text("考试已开始")
                     )
                     WidgetWideLayout(
                         primary: {
@@ -698,10 +765,10 @@ struct WidgetContentView: View {
                                 value: countdown.value,
                                 caption: countdown.unit.isEmpty
                                     ? countdown.value
-                                    : "\(countdown.unit)后开考",
+                                    : L10n.format("%@后开考", countdown.unit),
                                 wide: true
                             )
-                            Text(exam.course.isEmpty ? "考试" : exam.course)
+                            Text(exam.course.isEmpty ? L10n.text("考试") : exam.course)
                                 .font(.callout.weight(.semibold))
                                 .lineLimit(2)
                         },
@@ -716,7 +783,7 @@ struct WidgetContentView: View {
                                     Text(place)
                                 }
                                 if upcoming.count > 1 {
-                                    Text("下一场：\(upcoming[1].course)")
+                                    Text(L10n.format("下一场：%@", upcoming[1].course))
                                         .foregroundStyle(AppTheme.textTertiary)
                                     Text(Formatters.dateTime.string(from: upcoming[1].startAt))
                                         .foregroundStyle(AppTheme.textTertiary)
@@ -727,21 +794,21 @@ struct WidgetContentView: View {
                         }
                     )
                 } else {
-                    EmptyHint(text: "暂无待考考试，同步教务考试后显示最近安排")
+                    EmptyHint(text: L10n.text("暂无待考考试，同步教务考试后显示最近安排"))
                 }
             }
         case .gradesCompact:
-            SectionCard(title: widget.title, badge: "本学期") {
+            SectionCard(title: widget.title, badge: L10n.text("本学期"), variant: .tonal) {
                 MetricText(value: gpaText, caption: "GPA")
-                Text("\(store.snapshot.evaluatedScores.count) 门课程")
+                Text(L10n.format("%lld 门课程", store.snapshot.evaluatedScores.count))
                     .font(.body)
                     .foregroundStyle(AppTheme.textPrimary)
-                Text("\(creditText) 学分")
+                Text(L10n.format("%@ 学分", creditText))
                     .font(.caption)
                     .foregroundStyle(accent)
             }
         case .gradesWide:
-            SectionCard(title: widget.title, badge: "本学期") {
+            SectionCard(title: widget.title, badge: L10n.text("本学期"), variant: .tonal) {
                 WidgetWideLayout(
                     primary: {
                         MetricText(
@@ -753,10 +820,10 @@ struct WidgetContentView: View {
                     secondary: {
                         VStack(alignment: .leading, spacing: 5) {
                             if let best = store.snapshot.evaluatedScores.max(by: { $0.gradePoint < $1.gradePoint }) {
-                                Text("最高 \(best.grade) · \(best.course)")
+                                Text(L10n.format("最高 %@ · %@", best.grade, best.course))
                             }
                             if let lowest = store.snapshot.evaluatedScores.min(by: { $0.gradePoint < $1.gradePoint }) {
-                                Text("最低 \(lowest.grade) · \(lowest.course)")
+                                Text(L10n.format("最低 %@ · %@", lowest.grade, lowest.course))
                             }
                         }
                         .font(.caption)
@@ -770,23 +837,25 @@ struct WidgetContentView: View {
             let loggedIn = store.ujingLoggedIn
             SectionCard(
                 title: widget.title,
-                badge: running != nil ? "运行中" : (loggedIn ? "本月" : "未登录"),
-                badgeColor: running != nil ? AppTheme.success : AppTheme.accent
+                badge: running != nil ? L10n.text("运行中") : (loggedIn ? L10n.text("本月") : L10n.text("未登录")),
+                badgeColor: running != nil ? AppTheme.success : AppTheme.accent,
+                variant: .standard
             ) {
-                MetricText(
-                    value: running.map { countdown($0.estimatedEnd) }
-                        ?? latest?.kind.rawValue
-                        ?? (loggedIn ? "无记录" : "未登录"),
-                    caption: running.map { "预计剩余 · \($0.kind.rawValue)" }
-                        ?? (latest.map { $0.title.isEmpty ? "最近一次使用" : $0.title }
-                            ?? (loggedIn ? "最近一次使用" : "登录后查看 U净")),
-                    color: running != nil ? AppTheme.success : AppTheme.textPrimary
-                )
+                if let running {
+                    RunningLaundryMetric(running: running, now: now)
+                } else {
+                    MetricText(
+                        value: latest.map { L10n.text($0.kind.rawValue) } ?? (loggedIn ? L10n.text("无记录") : L10n.text("未登录")),
+                        caption: latest.map { $0.title.isEmpty ? L10n.text("最近一次使用") : $0.title }
+                            ?? (loggedIn ? L10n.text("最近一次使用") : L10n.text("登录后查看 U净")),
+                        color: AppTheme.textPrimary
+                    )
+                }
                 if let running {
                     let place = [running.storeName, running.deviceNo]
                         .filter { !$0.isEmpty }
                         .joined(separator: " · ")
-                    Text(place.isEmpty ? "\(running.kind.rawValue)订单" : place)
+                    Text(place.isEmpty ? L10n.format("%@订单", L10n.text(running.kind.rawValue)) : place)
                         .font(.caption)
                         .foregroundStyle(accent)
                         .lineLimit(2)
@@ -796,19 +865,19 @@ struct WidgetContentView: View {
                     )
                     .tint(AppTheme.success)
                 } else {
-                    Text(loggedIn ? "最近 30 天 \(store.snapshot.laundry.count) 条记录" : "登录后同步 U净记录")
+                    Text(loggedIn ? L10n.format("最近 30 天 %lld 条记录", store.snapshot.laundry.count) : L10n.text("登录后同步 U净记录"))
                         .font(.caption)
                         .foregroundStyle(loggedIn ? accent : AppTheme.warning)
                         .lineLimit(2)
                 }
                 Text(
                     latest.map {
-                        "\($0.kind.rawValue) · \(Formatters.dateTime.string(from: $0.createdAt))"
-                    } ?? "暂无 U净记录"
+                        L10n.format("%@ · %@", L10n.text($0.kind.rawValue), Formatters.dateTime.string(from: $0.createdAt))
+                    } ?? L10n.text("暂无 U净记录")
                 )
                 .font(.caption)
                 .foregroundStyle(AppTheme.textTertiary)
-                .lineLimit(1)
+                .lineLimit(2)
             }
         case .ujingWide:
             let running = store.snapshot.runningLaundry.flatMap { $0.running ? $0 : nil }
@@ -816,22 +885,18 @@ struct WidgetContentView: View {
             let latest = store.snapshot.laundry.max(by: { $0.createdAt < $1.createdAt })
             SectionCard(
                 title: widget.title,
-                badge: running != nil ? "运行中" : (loggedIn ? "本月" : "未登录"),
-                badgeColor: running != nil ? AppTheme.success : AppTheme.accent
+                badge: running != nil ? L10n.text("运行中") : (loggedIn ? L10n.text("本月") : L10n.text("未登录")),
+                badgeColor: running != nil ? AppTheme.success : AppTheme.accent,
+                variant: .standard
             ) {
                 WidgetWideLayout(
                     primary: {
                         if let running {
-                            MetricText(
-                                value: countdown(running.estimatedEnd),
-                                caption: "预计剩余 · \(running.kind.rawValue)",
-                                color: AppTheme.success,
-                                wide: true
-                            )
+                            RunningLaundryMetric(running: running, now: now, wide: true)
                         } else {
                             MetricText(
                                 value: money(store.thisMonthLaundrySpend),
-                                caption: loggedIn ? "本月花费" : "登录后查看",
+                                caption: loggedIn ? L10n.text("本月花费") : L10n.text("登录后查看"),
                                 wide: true
                             )
                         }
@@ -839,12 +904,12 @@ struct WidgetContentView: View {
                             let place = [running.storeName, running.deviceNo]
                                 .filter { !$0.isEmpty }
                                 .joined(separator: " · ")
-                            Text(place.isEmpty ? "\(running.kind.rawValue)订单" : place)
+                            Text(place.isEmpty ? L10n.format("%@订单", L10n.text(running.kind.rawValue)) : place)
                                 .font(.caption)
                                 .foregroundStyle(accent)
                                 .lineLimit(2)
                         } else {
-                            Text("最近 30 天 \(store.snapshot.laundry.count) 条记录")
+                            Text(L10n.format("最近 30 天 %lld 条记录", store.snapshot.laundry.count))
                                 .font(.caption)
                                 .foregroundStyle(accent)
                         }
@@ -854,12 +919,12 @@ struct WidgetContentView: View {
                             ForEach(LaundryKind.allCases, id: \.self) { kind in
                                 let records = store.snapshot.laundry.filter { $0.kind == kind }
                                 let total = records.compactMap(\.amount).reduce(0, +)
-                                Text("\(kind.rawValue) \(records.count) 次 · \(money(total))")
+                                Text(L10n.format("%@ %lld 次 · %@", L10n.text(kind.rawValue), records.count, money(total)))
                                     .foregroundStyle(AppTheme.textSecondary)
                             }
                             Text(
-                                latest.map { "最近：\($0.kind.rawValue) · \($0.title)" }
-                                    ?? "暂无 U净记录"
+                                latest.map { L10n.format("最近：%@ · %@", L10n.text($0.kind.rawValue), $0.title) }
+                                    ?? L10n.text("暂无 U净记录")
                             )
                             .foregroundStyle(AppTheme.textTertiary)
                         }
@@ -875,15 +940,28 @@ struct WidgetContentView: View {
     }
 
     private func signed(_ value: Double?) -> String {
-        guard let value else { return "金额未识别" }
-        return String(format: "%+.2f 元", value)
+        guard let value else { return L10n.text("金额未识别") }
+        return L10n.format("%+.2f 元", value)
     }
 
-    private func countdown(_ date: Date) -> String {
-        let seconds = max(0, Int(date.timeIntervalSinceNow))
-        let hours = seconds / 3_600
-        let minutes = seconds % 3_600 / 60
-        return hours > 0 ? String(format: "%d:%02d:%02d", hours, minutes, seconds % 60) : String(format: "%02d:%02d", minutes, seconds % 60)
+}
+
+/// 运行中的 U净订单是首页唯一显示到秒的模块。
+/// 把秒级时钟限制在这个指标内部，而不是驱动整个首页重算。
+private struct RunningLaundryMetric: View {
+    let running: LaundryOrder
+    let now: Date
+    var wide = false
+
+    var body: some View {
+        TimelineView(.periodic(from: now, by: 1)) { context in
+            MetricText(
+                value: HomeClock.countdownText(to: running.estimatedEnd, from: context.date),
+                caption: L10n.format("预计剩余 · %@", L10n.text(running.kind.rawValue)),
+                color: AppTheme.success,
+                wide: wide
+            )
+        }
     }
 }
 
@@ -904,10 +982,11 @@ private struct LearningCompactHomeWidget: View {
 
         ZStack {
             SectionCard(
-                title: "学习通",
+                title: L10n.text("学习通"),
                 badge: selected.map { learningBadgeLabel($0.kind) }
-                    ?? (candidates.isEmpty ? "0 项" : "\(candidates.count) 项"),
-                badgeColor: AppTheme.warning
+                    ?? (candidates.isEmpty ? L10n.text("0 项") : L10n.format("%lld 项", candidates.count)),
+                badgeColor: AppTheme.warning,
+                variant: .standard
             ) {
                 if let selected {
                     let countdown = Formatters.countdownParts(
@@ -919,7 +998,7 @@ private struct LearningCompactHomeWidget: View {
                         value: countdown.value,
                         caption: countdown.unit.isEmpty
                             ? learningPastLabel(selected.kind)
-                            : "\(countdown.unit)后截止"
+                            : L10n.format("%@后截止", countdown.unit)
                     )
                     Text(selected.title)
                         .font(.app(16, weight: .semibold))
@@ -931,12 +1010,12 @@ private struct LearningCompactHomeWidget: View {
                         .lineLimit(2)
                     if let due = selected.dueAt {
                         WidgetChip(
-                            text: "\(learningDeadlinePrefix(selected.kind)) \(Formatters.dateTime.string(from: due))",
+                            text: L10n.format("%@ %@", learningDeadlinePrefix(selected.kind), Formatters.dateTime.string(from: due)),
                             color: AppTheme.warning
                         )
                     }
                 } else {
-                    EmptyHint(text: "暂无即将到期事项")
+                    EmptyHint(text: L10n.text("暂无即将到期事项"))
                 }
             }
             .id(selected?.id)
@@ -965,54 +1044,74 @@ private struct LearningCompactHomeWidget: View {
     }
 }
 
+/// 首页分钟级时钟的纯函数：避免整个首页为了分钟级展示每秒重算。
+enum HomeClock {
+    /// 下一个整分钟边界。以 `calendar` 的分钟起点为基准，避免 sleep 漂移累积。
+    static func nextMinuteBoundary(after date: Date, calendar: Calendar = .current) -> Date {
+        let minuteStart = calendar.dateInterval(of: .minute, for: date)?.start ?? date
+        return minuteStart.addingTimeInterval(60)
+    }
+
+    /// U净运行中订单的 `H:MM:SS` / `MM:SS` 倒计时，统一使用 `now` 以便测试。
+    static func countdownText(to date: Date, from now: Date) -> String {
+        let seconds = max(0, Int(date.timeIntervalSince(now)))
+        let hours = seconds / 3_600
+        let minutes = seconds % 3_600 / 60
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, minutes, seconds % 60)
+        }
+        return String(format: "%02d:%02d", minutes, seconds % 60)
+    }
+}
+
 private func learningPastLabel(_ kind: LearningKind) -> String {
     switch kind {
-    case .homework: "已截止"
-    case .signIn: "签到已结束"
-    case .exam: "考试已开始"
+    case .homework: L10n.text("已截止")
+    case .signIn: L10n.text("签到已结束")
+    case .exam: L10n.text("考试已开始")
     }
 }
 
 /// Android `LearningCompactWidget` 右上角徽标 = 当前轮换事项的类型名。
 private func learningBadgeLabel(_ kind: LearningKind) -> String {
     switch kind {
-    case .homework: "作业"
-    case .signIn: "签到"
-    case .exam: "考试"
+    case .homework: L10n.text("作业")
+    case .signIn: L10n.text("签到")
+    case .exam: L10n.text("考试")
     }
 }
 
 /// Android `LearningCompactWidget` 的倒计时徽标：「1天1小时后截止」。
 private func learningCountdownLabel(_ task: LearningTask, now: Date) -> String {
-    guard let dueAt = task.dueAt else { return "截止时间待确认" }
+    guard let dueAt = task.dueAt else { return L10n.text("截止时间待确认") }
     let seconds = Int(dueAt.timeIntervalSince(now))
     if seconds <= 0 { return learningPastLabel(task.kind) }
     let days = seconds / 86_400
     let hours = seconds % 86_400 / 3_600
     let minutes = seconds % 3_600 / 60
-    let suffix = task.kind == .homework ? "截止" : "到期"
-    if days > 0 { return "\(days)天\(hours)小时后\(suffix)" }
-    if hours > 0 { return "\(hours)小时\(minutes)分后\(suffix)" }
-    return "\(minutes)分钟后\(suffix)"
+    let suffix = task.kind == .homework ? L10n.text("截止") : L10n.text("到期")
+    if days > 0 { return L10n.format("%lld天%lld小时后%@", days, hours, suffix) }
+    if hours > 0 { return L10n.format("%lld小时%lld分后%@", hours, minutes, suffix) }
+    return L10n.format("%lld分钟后%@", minutes, suffix)
 }
 
 private func learningDeadlinePrefix(_ kind: LearningKind) -> String {
     switch kind {
-    case .homework: "截止"
-    case .signIn: "结束"
-    case .exam: "开始"
+    case .homework: L10n.text("截止")
+    case .signIn: L10n.text("结束")
+    case .exam: L10n.text("开始")
     }
 }
 
 private func learningDeadlineLabel(_ task: LearningTask) -> String {
-    guard let dueAt = task.dueAt else { return "截止时间待确认" }
+    guard let dueAt = task.dueAt else { return L10n.text("截止时间待确认") }
     let prefix: String
     switch task.kind {
-    case .homework: prefix = "截止"
-    case .signIn: prefix = "结束"
-    case .exam: prefix = "开始"
+    case .homework: prefix = L10n.text("截止")
+    case .signIn: prefix = L10n.text("结束")
+    case .exam: prefix = L10n.text("开始")
     }
-    return "\(prefix) \(Formatters.dateTime.string(from: dueAt))"
+    return L10n.format("%@ %@", prefix, Formatters.dateTime.string(from: dueAt))
 }
 
 private struct WidgetPickerView: View {
@@ -1020,6 +1119,7 @@ private struct WidgetPickerView: View {
     @EnvironmentObject private var appearance: AppearanceStore
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         NavigationStack {
@@ -1040,10 +1140,13 @@ private struct WidgetPickerView: View {
                             .foregroundStyle(AppTheme.textSecondary)
 
                         LazyVGrid(
-                            columns: [
-                                GridItem(.flexible(), spacing: 10),
-                                GridItem(.flexible(), spacing: 10)
-                            ],
+                            columns: Array(
+                                repeating: GridItem(.flexible(), spacing: 10),
+                                count: HomeWidgetLayoutPolicy.columnCount(
+                                    baseColumns: 2,
+                                    dynamicTypeSize: dynamicTypeSize
+                                )
+                            ),
                             spacing: 10
                         ) {
                             ForEach(compactWidgets) { widget in
@@ -1120,7 +1223,7 @@ private struct WidgetPickerCard: View {
                     .allowsHitTesting(false)
 
                 HStack {
-                    Text(widget.span == .wide ? "整行组件" : "半屏组件")
+                    Text(widget.span == .wide ? L10n.text("整行组件") : L10n.text("半屏组件"))
                         .font(.caption2)
                         .foregroundStyle(AppTheme.textSecondary)
                     Spacer()
@@ -1158,6 +1261,6 @@ private struct WidgetPickerCard: View {
         .buttonStyle(.plain)
         .disabled(added)
         .opacity(added ? 0.62 : 1)
-        .accessibilityLabel("\(widget.title)，\(widget.span == .wide ? "整行组件" : "半屏组件")")
+        .accessibilityLabel(L10n.format("%@，%@", widget.title, widget.span == .wide ? L10n.text("整行组件") : L10n.text("半屏组件")))
     }
 }

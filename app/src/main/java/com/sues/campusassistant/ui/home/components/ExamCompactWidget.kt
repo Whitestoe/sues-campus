@@ -1,5 +1,6 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.sues.campusassistant.R
 
@@ -30,7 +31,7 @@ fun ExamCompactWidget(
     AtomicWidgetSurface(
         title = stringResource(R.string.str_0209),
         badge = WidgetBadge(
-            stringResource(R.string.widget_exams_upcoming, upcoming.size),
+            pluralStringResource(R.plurals.widget_exams_upcoming, upcoming.size, upcoming.size),
             color = HomeWidgetTokens.Warning,
         ),
         onClick = onClick,

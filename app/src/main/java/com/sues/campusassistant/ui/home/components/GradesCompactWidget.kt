@@ -1,5 +1,6 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.sues.campusassistant.R
 
@@ -32,7 +33,7 @@ fun GradesCompactWidget(
             },
             secondary = {
                 WidgetLine(
-                    stringResource(R.string.widget_courses_count, scores.size),
+                    pluralStringResource(R.plurals.widget_courses_count, scores.size, scores.size),
                     color = HomeWidgetTokens.PrimaryText,
                 )
                 WidgetLine(

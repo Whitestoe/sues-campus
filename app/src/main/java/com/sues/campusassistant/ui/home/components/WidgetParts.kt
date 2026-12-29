@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,6 +44,16 @@ internal fun WidgetPrimaryValue(
     valueColor: Color = HomeWidgetTokens.PrimaryText,
 ) {
     Column(modifier = modifier) {
+        // 信息顺序：标签 → 主值 → 元信息。标签先行，避免大字号下主值被固定高度裁切。
+        if (caption.isNotBlank()) {
+            Text(
+                caption,
+                color = HomeWidgetTokens.SecondaryText,
+                fontSize = HomeWidgetTokens.PrimaryUnitSize,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Text(
             value,
             color = valueColor,
@@ -54,15 +65,6 @@ internal fun WidgetPrimaryValue(
             maxLines = SuesDesignTokens.Type.MaxLinesPrimaryValue,
             overflow = TextOverflow.Ellipsis,
         )
-        if (caption.isNotBlank()) {
-            Text(
-                caption,
-                color = HomeWidgetTokens.SecondaryText,
-                fontSize = HomeWidgetTokens.PrimaryUnitSize,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }
 
@@ -71,7 +73,7 @@ internal fun WidgetLine(
     text: String,
     modifier: Modifier = Modifier,
     color: Color = HomeWidgetTokens.SecondaryText,
-    maxLines: Int = 1,
+    maxLines: Int = 2,
     tertiary: Boolean = false,
     semibold: Boolean = false,
 ) {
@@ -99,8 +101,8 @@ internal fun WidgetEmptyHint(text: String, modifier: Modifier = Modifier) {
 @Composable
 internal fun TimeAnchorChip(
     text: String,
-    color: Color = HomeWidgetTokens.Accent,
     modifier: Modifier = Modifier,
+    color: Color = HomeWidgetTokens.Accent,
 ) {
     Text(
         text = text,
@@ -118,8 +120,8 @@ internal fun TimeAnchorChip(
 @Composable
 internal fun ProgressMeter(
     fraction: Float,
-    color: Color = HomeWidgetTokens.Accent,
     modifier: Modifier = Modifier,
+    color: Color = HomeWidgetTokens.Accent,
 ) {
     BoxWithConstraints(
         modifier = modifier
@@ -140,8 +142,8 @@ internal fun ProgressMeter(
 @Composable
 internal fun DenseStateLine(
     text: String,
-    color: Color = HomeWidgetTokens.SecondaryText,
     modifier: Modifier = Modifier,
+    color: Color = HomeWidgetTokens.SecondaryText,
 ) {
     Text(
         text = text,
@@ -214,9 +216,14 @@ internal fun RowScope.WidgetActionButton(
 ) {
     val modifier = Modifier
         .weight(1f)
-        .height(HomeWidgetTokens.ActionHeight)
+        .heightIn(min = HomeWidgetTokens.ActionHeight)
     val label: @Composable () -> Unit = {
-        Text(text, fontSize = HomeWidgetTokens.ActionTextSize, maxLines = 1)
+        Text(
+            text,
+            fontSize = HomeWidgetTokens.ActionTextSize,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
     if (outlined) {
         OutlinedButton(

@@ -33,6 +33,11 @@ data class AppearanceSettings(
     val blurRadius: Float = 0f,
     val widgetOpacity: Float = 0.92f,
     val widgetCategoryThemes: Map<String, String> = emptyMap(),
+    /**
+     * 背景遮罩在可读安全下限之上额外增加的强度（0f..1f）。
+     * 与固定的 dimAmount 安全下限分离，既保留旧设置兼容，也允许用户调节遮罩深浅。
+     */
+    val backgroundScrim: Float = 0f,
 ) {
     fun normalized(): AppearanceSettings {
         val preset = AppearancePalettes.find(themePreset).id
@@ -57,6 +62,7 @@ data class AppearanceSettings(
             blurRadius = blurRadius.finiteOr(0f).coerceIn(0f, 24f),
             widgetOpacity = widgetOpacity.finiteOr(0.92f).coerceIn(0.5f, 1f),
             widgetCategoryThemes = emptyMap(),
+            backgroundScrim = backgroundScrim.finiteOr(0f).coerceIn(0f, 1f),
         )
     }
 
@@ -74,6 +80,7 @@ data class AppearanceSettings(
         .put("dimAmount", dimAmount.toDouble())
         .put("blurRadius", blurRadius.toDouble())
         .put("widgetOpacity", widgetOpacity.toDouble())
+        .put("backgroundScrim", backgroundScrim.toDouble())
         .put("widgetCategoryThemes", JSONObject().apply {
             widgetCategoryThemes.forEach { (key, value) -> put(key, value) }
         })
@@ -108,6 +115,7 @@ data class AppearanceSettings(
                 blurRadius = root.optDouble("blurRadius", 0.0).toFloat(),
                 widgetOpacity = root.optDouble("widgetOpacity", 0.92).toFloat(),
                 widgetCategoryThemes = categories,
+                backgroundScrim = root.optDouble("backgroundScrim", 0.0).toFloat(),
             ).normalized()
         }
 

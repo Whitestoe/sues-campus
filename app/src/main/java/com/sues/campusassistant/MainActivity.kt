@@ -1,5 +1,6 @@
 package com.sues.campusassistant
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 
 import android.Manifest
@@ -73,6 +74,8 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
@@ -133,6 +136,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -148,6 +158,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.sues.campusassistant.data.AcademicSchedule
 import com.sues.campusassistant.data.AcademicRules
 import com.sues.campusassistant.data.AcademicSyncStatus
+import com.sues.campusassistant.data.AcademicSyncPhase
 import com.sues.campusassistant.data.AcademicMetrics
 import com.sues.campusassistant.data.AccessibilityStatus
 import com.sues.campusassistant.data.AndroidUpdateViewModel
@@ -189,8 +200,19 @@ import com.sues.campusassistant.ui.motion.ROTATION_INTERVAL_MS
 import com.sues.campusassistant.ui.schedule.courseColor
 import com.sues.campusassistant.ui.schedule.formatCourseNumber
 import com.sues.campusassistant.ui.theme.SuesColors
+import com.sues.campusassistant.ui.theme.CardTier
 import com.sues.campusassistant.ui.theme.DialogDismissButton
+import com.sues.campusassistant.ui.theme.SettingsActionRow
+import com.sues.campusassistant.ui.theme.SettingsDivider
+import com.sues.campusassistant.ui.theme.SettingsGlyph
+import com.sues.campusassistant.ui.theme.SettingsGlyphIcon
+import com.sues.campusassistant.ui.theme.SettingsGroup
+import com.sues.campusassistant.ui.theme.SettingsRow
+import com.sues.campusassistant.ui.theme.SettingsSwitchRow
 import com.sues.campusassistant.ui.theme.SuesDesignTokens
+import com.sues.campusassistant.ui.theme.SuesMaterialShapes
+import com.sues.campusassistant.ui.theme.SuesMaterialTypography
+import com.sues.campusassistant.ui.theme.containerSpec
 import com.sues.campusassistant.ui.theme.suesScreenBackground
 import com.sues.campusassistant.ui.update.AndroidUpdateHost
 import com.sues.campusassistant.ui.webshortcuts.WebShortcutsPage
@@ -450,6 +472,8 @@ private fun SuesTheme(mode: ThemeMode, content: @Composable () -> Unit) {
     }
     MaterialTheme(
         colorScheme = colors,
+        typography = SuesMaterialTypography,
+        shapes = SuesMaterialShapes,
     ) {
         CompositionLocalProvider(
             LocalContentColor provides SuesColors.PrimaryText,
@@ -731,11 +755,18 @@ private fun CampusApp(
             AdaptiveTopBar(
                 navigationIcon = {
                     if (showNavigationIcon) {
+                        val navigationLabel = stringResource(
+                            if (navigationVisible) R.string.str_0767 else R.string.str_0766
+                        )
                         IconButton(
                             onClick = { navigationVisible = !navigationVisible },
+                            modifier = Modifier.semantics {
+                                contentDescription = navigationLabel
+                            },
                         ) {
                             Text(
                                 if (navigationVisible) "✕" else "☰",
+                                modifier = Modifier.clearAndSetSemantics { },
                                 fontSize = 21.sp,
                                 color = SuesColors.PrimaryText,
                             )
@@ -789,13 +820,16 @@ private fun CampusApp(
                             Text(
                                 if (AcademicSyncStatus.running) {
                                     when {
-                                        AcademicSyncStatus.label == "连接 VPN" ->
+                                        AcademicSyncStatus.phase == AcademicSyncPhase.CONNECT_VPN ->
                                             stringResource(R.string.str_0251)
-                                        AcademicSyncStatus.label == "断开 VPN" ->
+                                        AcademicSyncStatus.phase == AcademicSyncPhase.DISCONNECT_VPN ->
                                             stringResource(R.string.str_0252)
                                         AcademicSyncStatus.progress in 1..99 ->
                                             "${AcademicSyncStatus.label} ${AcademicSyncStatus.progress}%"
-                                        else -> "${AcademicSyncStatus.label}同步…"
+                                        else -> stringResource(
+                                            R.string.str_0751,
+                                            AcademicSyncStatus.label,
+                                        )
                                     }
                                 } else {
                                     stringResource(R.string.str_0253)
@@ -1176,14 +1210,8 @@ private fun LaundryPage(
     val selectedKind = runCatching {
         UjingUsageKind.valueOf(selectedKindName)
     }.getOrDefault(UjingUsageKind.WASH)
-    var now by remember { mutableStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(60_000)
-            now = System.currentTimeMillis()
-        }
-    }
-    val cutoff = now - 30L * 24 * 60 * 60 * 1_000
+    // 历史列表只需要在进入页面或数据变化时按 30 天窗口计算；不再让整页每分钟重组。
+    val cutoff = System.currentTimeMillis() - 30L * 24 * 60 * 60 * 1_000
     val recent = viewModel.laundryHistory.filter { it.createdAt >= cutoff }
     val counts = UjingUsageKind.entries
         .filter { it != UjingUsageKind.OTHER }
@@ -1195,7 +1223,7 @@ private fun LaundryPage(
         .toInstant()
         .toEpochMilli()
     val monthlyAmount = selectedRecords
-        .filter { it.createdAt >= monthStart && it.amountUnit == "元" }
+        .filter { it.createdAt >= monthStart && it.isCurrencyAmount }
         .mapNotNull(UjingUsageRecord::amount)
         .fold(BigDecimal.ZERO, BigDecimal::add)
     SuesPullRefreshBox(
@@ -1226,12 +1254,12 @@ private fun LaundryPage(
                         },
                         color = if (viewModel.laundryLoggedIn) SuesColors.Success
                         else SuesColors.Notice,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                     )
                     Text(
                         stringResource(R.string.str_0270),
                         color = SuesColors.SecondaryText,
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                     )
                     if (!viewModel.laundryLoggedIn) {
                         Button(onClick = onAccounts) { Text(stringResource(R.string.str_0271)) }
@@ -1240,7 +1268,7 @@ private fun LaundryPage(
                         Text(
                             viewModel.laundryMessage,
                             color = SuesColors.Primary,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                         )
                     }
                 }
@@ -1255,14 +1283,15 @@ private fun LaundryPage(
                         UjingUsageKind.DRY,
                         UjingUsageKind.WATER,
                     ).forEach { kind ->
-                        val selected = kind == selectedKind
+                        val isSelected = kind == selectedKind
                         val label = "${kind.label} ${counts[kind] ?: 0}"
-                        if (selected) {
+                        if (isSelected) {
                             Button(
                                 onClick = { selectedKindName = kind.name },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(SuesDesignTokens.Touch.MinTarget),
+                                    .heightIn(min = SuesDesignTokens.Touch.MinTarget)
+                                    .semantics { this.selected = isSelected },
                                 contentPadding = PaddingValues(horizontal = 2.dp),
                                 shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
                                 colors = ButtonDefaults.buttonColors(
@@ -1275,7 +1304,8 @@ private fun LaundryPage(
                                 onClick = { selectedKindName = kind.name },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(SuesDesignTokens.Touch.MinTarget),
+                                    .heightIn(min = SuesDesignTokens.Touch.MinTarget)
+                                    .semantics { this.selected = isSelected },
                                 contentPadding = PaddingValues(horizontal = 2.dp),
                                 shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
                                 border = BorderStroke(1.dp, SuesColors.CardOutline),
@@ -1293,21 +1323,30 @@ private fun LaundryPage(
                     Text(
                         stringResource(R.string.str_0668, selectedKind.label),
                         color = SuesColors.SecondaryText,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                     )
                     Text(
                         "¥${monthlyAmount.setScale(2, RoundingMode.HALF_UP)}",
                         fontSize = 22.sp,
                     )
                     Text(
-                        stringResource(R.string.str_0669, selectedRecords.size),
+                        pluralStringResource(R.plurals.str_0669, selectedRecords.size, selectedRecords.size),
                         color = SuesColors.Primary,
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                     )
                 }
             }
             viewModel.laundryOrder?.takeIf { it.running }?.let { order ->
                 item(key = "active-order") {
+                    var activeNowMillis by remember {
+                        mutableLongStateOf(System.currentTimeMillis())
+                    }
+                    LaunchedEffect(order) {
+                        while (true) {
+                            delay(1_000)
+                            activeNowMillis = System.currentTimeMillis()
+                        }
+                    }
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -1322,7 +1361,7 @@ private fun LaundryPage(
                             order = viewModel.laundryOrder,
                             history = viewModel.laundryHistory,
                             loggedIn = viewModel.laundryLoggedIn,
-                            nowMillis = System.currentTimeMillis(),
+                            nowMillis = activeNowMillis,
                             onClick = null,
                         )
                     }
@@ -1333,7 +1372,7 @@ private fun LaundryPage(
                     Text(
                         stringResource(R.string.str_0670, selectedKind.label),
                         color = SuesColors.SecondaryText,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
@@ -1344,7 +1383,7 @@ private fun LaundryPage(
                             Text(
                                 stringResource(R.string.str_0272),
                                 color = SuesColors.SecondaryText,
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                             )
                         }
                     }
@@ -1387,58 +1426,20 @@ private fun LaundryHistoryCard(order: UjingUsageRecord) {
             )
         }
         order.storeName?.let {
-            Text(it, color = SuesColors.Primary, fontSize = 11.sp)
+            Text(it, color = SuesColors.Primary, fontSize = 12.sp)
         }
         Text(
             formatMonthDayTime(order.createdAt),
             color = SuesColors.TertiaryText,
-            fontSize = 10.sp,
+            fontSize = 12.sp,
         )
         order.amountText?.let {
-            Text(it, color = SuesColors.Success, fontSize = 10.sp)
+            Text(it, color = SuesColors.Success, fontSize = 12.sp)
         }
         Text(
             stringResource(R.string.str_0672, order.id.drop(1).takeLast(6)),
             color = SuesColors.TertiaryText,
-            fontSize = 9.sp,
-        )
-    }
-}
-
-@Composable
-private fun PermissionTile(
-    title: String,
-    detail: String,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Column(
-        modifier = modifier
-            .heightIn(min = 84.dp)
-            .clip(RoundedCornerShape(SuesDesignTokens.Radius.EntryTile))
-            .background(SuesColors.CardAlt)
-            .border(
-                1.dp,
-                SuesColors.CardOutline,
-                RoundedCornerShape(SuesDesignTokens.Radius.EntryTile),
-            )
-            .clickable(onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 9.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(title, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-        Text(
-            if (enabled) stringResource(R.string.str_0274) else stringResource(R.string.str_0275),
-            color = if (enabled) SuesColors.Success else SuesColors.Notice,
-            fontSize = 10.sp,
-        )
-        Text(
-            detail,
-            color = SuesColors.TertiaryText,
-            fontSize = 9.sp,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
+            fontSize = 12.sp,
         )
     }
 }
@@ -1466,280 +1467,192 @@ private fun AccountPage(
     ) {
         item { Spacer(Modifier.height(4.dp)) }
         item {
-            CardBlock {
-                AccountSectionTitle(stringResource(R.string.str_0012))
-                AccountStatusText(
-                    text = if (viewModel.hasAcademicCredentials) {
+            SettingsGroup(title = stringResource(R.string.str_0012)) {
+                SettingsRow(
+                    title = if (viewModel.hasAcademicCredentials) {
                         stringResource(R.string.str_0673, viewModel.academicUsername)
                     } else {
                         stringResource(R.string.str_0276)
                     },
-                    active = viewModel.hasAcademicCredentials,
+                    titleColor = if (viewModel.hasAcademicCredentials) {
+                        SuesColors.Success
+                    } else {
+                        SuesColors.Notice
+                    },
+                    description = stringResource(R.string.str_0277),
+                    icon = { SettingsGlyphIcon(SettingsGlyph.DOC) },
                 )
-                AccountDescription(
-                    stringResource(R.string.str_0277),
-                )
-                AccountSecondaryButton(
-                    text = stringResource(R.string.str_0278),
+                SettingsDivider()
+                SettingsActionRow(
+                    title = stringResource(R.string.str_0278),
                     onClick = onConfigureAcademic,
-                    modifier = Modifier.fillMaxWidth(),
+                    icon = { SettingsGlyphIcon(SettingsGlyph.LOCK) },
                 )
             }
         }
         item {
-            CardBlock {
+            SettingsGroup(
+                title = stringResource(R.string.str_0224),
+                footer = stringResource(R.string.str_0280),
+            ) {
                 val snapshot = viewModel.learningSnapshot
-                AccountSectionTitle(stringResource(R.string.str_0224))
-                AccountStatusText(
-                    text = if (snapshot == null) stringResource(R.string.str_0674) else {
+                SettingsRow(
+                    title = if (snapshot == null) stringResource(R.string.str_0674) else {
                         snapshot.displayName.takeIf(String::isNotBlank) ?: stringResource(R.string.str_0279)
                     },
-                    active = snapshot != null,
+                    titleColor = if (snapshot != null) SuesColors.Success else SuesColors.Notice,
+                    icon = { SettingsGlyphIcon(SettingsGlyph.GRID) },
                 )
-                AccountDescription(
-                    stringResource(R.string.str_0280),
-                )
+                SettingsDivider()
                 if (snapshot == null) {
-                    AccountPrimaryButton(
-                        text = stringResource(R.string.str_0281),
+                    SettingsActionRow(
+                        title = stringResource(R.string.str_0281),
                         onClick = onLearning,
-                        modifier = Modifier.fillMaxWidth(),
+                        icon = { SettingsGlyphIcon(SettingsGlyph.LINK) },
                     )
                 } else {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        AccountSecondaryButton(
-                            text = stringResource(R.string.str_0282),
-                            onClick = onLearning,
-                            modifier = Modifier.weight(1f),
-                        )
-                        AccountDangerButton(
-                            text = stringResource(R.string.str_0283),
-                            onClick = onLogoutLearning,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
+                    SettingsActionRow(
+                        title = stringResource(R.string.str_0282),
+                        onClick = onLearning,
+                        icon = { SettingsGlyphIcon(SettingsGlyph.LINK) },
+                    )
+                    SettingsDivider()
+                    SettingsActionRow(
+                        title = stringResource(R.string.str_0283),
+                        titleColor = SuesColors.Error,
+                        icon = { SettingsGlyphIcon(SettingsGlyph.LOCK, tint = SuesColors.Error) },
+                        onClick = onLogoutLearning,
+                    )
                 }
             }
         }
         item {
-            CardBlock {
-                AccountSectionTitle(stringResource(R.string.str_0121))
+            SettingsGroup(
+                title = stringResource(R.string.str_0121),
+                footer = stringResource(R.string.str_0289),
+            ) {
                 val connected = viewModel.loggedIn && !viewModel.cardNeedsLogin
-                AccountStatusText(
-                    text = when {
+                SettingsRow(
+                    title = when {
                         viewModel.cardNeedsLogin -> stringResource(R.string.str_0284)
                         viewModel.loggedIn -> stringResource(R.string.str_0285)
                         else -> stringResource(R.string.str_0286)
                     },
-                    active = connected,
+                    titleColor = if (connected) SuesColors.Success else SuesColors.Notice,
+                    icon = { SettingsGlyphIcon(SettingsGlyph.CARD) },
                 )
+                SettingsDivider()
                 if (viewModel.loggedIn) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        AccountSecondaryButton(
-                            text = stringResource(R.string.str_0267),
-                            onClick = onLogin,
-                            modifier = Modifier.weight(1f),
-                        )
-                        AccountDangerButton(
-                            text = stringResource(R.string.str_0287),
-                            onClick = viewModel::disconnect,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                } else {
-                    AccountPrimaryButton(
-                        text = stringResource(R.string.str_0288),
+                    SettingsActionRow(
+                        title = stringResource(R.string.str_0267),
                         onClick = onLogin,
-                        modifier = Modifier.fillMaxWidth(),
+                        icon = { SettingsGlyphIcon(SettingsGlyph.CARD) },
+                    )
+                    SettingsDivider()
+                    SettingsActionRow(
+                        title = stringResource(R.string.str_0287),
+                        titleColor = SuesColors.Error,
+                        icon = { SettingsGlyphIcon(SettingsGlyph.LOCK, tint = SuesColors.Error) },
+                        onClick = viewModel::disconnect,
+                    )
+                } else {
+                    SettingsActionRow(
+                        title = stringResource(R.string.str_0288),
+                        onClick = onLogin,
+                        icon = { SettingsGlyphIcon(SettingsGlyph.CARD) },
                     )
                 }
-                AccountDescription(stringResource(R.string.str_0289))
             }
         }
         item {
-            CardBlock {
-                AccountSectionTitle(stringResource(R.string.str_0124))
-                AccountStatusText(
-                    text = if (viewModel.laundryLoggedIn) {
+            SettingsGroup(
+                title = stringResource(R.string.str_0124),
+                footer = stringResource(R.string.str_0291),
+            ) {
+                SettingsRow(
+                    title = if (viewModel.laundryLoggedIn) {
                         stringResource(R.string.str_0675, viewModel.laundryPhoneMasked)
                     } else {
                         stringResource(R.string.str_0290)
                     },
-                    active = viewModel.laundryLoggedIn,
+                    titleColor = if (viewModel.laundryLoggedIn) SuesColors.Success else SuesColors.Notice,
+                    icon = { SettingsGlyphIcon(SettingsGlyph.PHONE) },
                 )
-                AccountDescription(
-                    stringResource(R.string.str_0291),
-                )
+                SettingsDivider()
                 if (viewModel.laundryLoggedIn) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        AccountSecondaryButton(
-                            text = stringResource(R.string.str_0267),
-                            onClick = onLaundryLogin,
-                            enabled = !viewModel.laundryBusy,
-                            modifier = Modifier.weight(1f),
-                        )
-                        AccountDangerButton(
-                            text = stringResource(R.string.str_0292),
-                            onClick = viewModel::logoutLaundry,
-                            enabled = !viewModel.laundryBusy,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                } else {
-                    AccountPrimaryButton(
-                        text = stringResource(R.string.str_0031),
+                    SettingsActionRow(
+                        title = stringResource(R.string.str_0267),
                         onClick = onLaundryLogin,
-                        modifier = Modifier.fillMaxWidth(),
+                        enabled = !viewModel.laundryBusy,
+                        icon = { SettingsGlyphIcon(SettingsGlyph.PHONE) },
                     )
-                }
-            }
-        }
-        item {
-            CardBlock {
-                AccountSectionTitle(stringResource(R.string.str_0123))
-                AccountStatusText(
-                    text = if (vpnConnected) stringResource(R.string.str_0293) else stringResource(R.string.str_0294),
-                    active = vpnConnected,
-                )
-                AccountDescription(
-                    stringResource(R.string.str_0295),
-                )
-                if (!viewModel.accessibilityEnabled) {
-                    Text(
-                        stringResource(R.string.str_0296),
-                        color = SuesColors.Notice,
-                        fontSize = 10.sp,
-                    )
-                }
-                if (vpnConnected) {
-                    AccountDangerButton(
-                        text = stringResource(R.string.str_0297),
-                        onClick = onDisconnectVpn,
-                        modifier = Modifier.fillMaxWidth(),
+                    SettingsDivider()
+                    SettingsActionRow(
+                        title = stringResource(R.string.str_0292),
+                        titleColor = SuesColors.Error,
+                        icon = { SettingsGlyphIcon(SettingsGlyph.LOCK, tint = SuesColors.Error) },
+                        onClick = viewModel::logoutLaundry,
+                        enabled = !viewModel.laundryBusy,
                     )
                 } else {
-                    AccountPrimaryButton(
-                        text = stringResource(R.string.str_0298),
-                        onClick = onConnectVpn,
-                        modifier = Modifier.fillMaxWidth(),
+                    SettingsActionRow(
+                        title = stringResource(R.string.str_0031),
+                        onClick = onLaundryLogin,
+                        enabled = !viewModel.laundryBusy,
+                        icon = { SettingsGlyphIcon(SettingsGlyph.PHONE) },
                     )
                 }
             }
         }
         item {
-            CardBlock {
-                AccountSectionTitle(stringResource(R.string.str_0299))
-                AccountDescription(
-                    stringResource(R.string.str_0300),
+            SettingsGroup(
+                title = stringResource(R.string.str_0123),
+                footer = stringResource(R.string.str_0295),
+            ) {
+                SettingsRow(
+                    title = if (vpnConnected) stringResource(R.string.str_0293) else stringResource(R.string.str_0294),
+                    titleColor = if (vpnConnected) SuesColors.Success else SuesColors.Notice,
+                    supporting = if (!viewModel.accessibilityEnabled) {
+                        stringResource(R.string.str_0296)
+                    } else {
+                        null
+                    },
+                    supportingColor = SuesColors.Notice,
+                    icon = { SettingsGlyphIcon(SettingsGlyph.SHIELD) },
                 )
-                AccountDangerButton(
-                    text = stringResource(R.string.str_0301),
+                SettingsDivider()
+                if (vpnConnected) {
+                    SettingsActionRow(
+                        title = stringResource(R.string.str_0297),
+                        titleColor = SuesColors.Error,
+                        icon = { SettingsGlyphIcon(SettingsGlyph.LOCK, tint = SuesColors.Error) },
+                        onClick = onDisconnectVpn,
+                    )
+                } else {
+                    SettingsActionRow(
+                        title = stringResource(R.string.str_0298),
+                        onClick = onConnectVpn,
+                        icon = { SettingsGlyphIcon(SettingsGlyph.SHIELD) },
+                    )
+                }
+            }
+        }
+        item {
+            SettingsGroup(
+                title = stringResource(R.string.str_0299),
+                footer = stringResource(R.string.str_0300),
+            ) {
+                SettingsActionRow(
+                    title = stringResource(R.string.str_0301),
+                    titleColor = SuesColors.Error,
+                    icon = { SettingsGlyphIcon(SettingsGlyph.LOCK, tint = SuesColors.Error) },
                     onClick = onClearLocalData,
                     enabled = !viewModel.busy && !AcademicSyncStatus.running,
-                    modifier = Modifier.fillMaxWidth(),
                 )
             }
         }
         item { Spacer(Modifier.height(16.dp)) }
     }
-}
-
-@Composable
-private fun AccountSectionTitle(text: String) {
-    Text(
-        text,
-        color = SuesColors.PrimaryText,
-        fontSize = 18.sp,
-        fontWeight = FontWeight.SemiBold,
-    )
-}
-
-@Composable
-private fun AccountStatusText(text: String, active: Boolean) {
-    Text(
-        text,
-        color = if (active) SuesColors.Success else SuesColors.Notice,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Medium,
-    )
-}
-
-@Composable
-private fun AccountDescription(text: String) {
-    Text(
-        text,
-        color = SuesColors.SecondaryText,
-        fontSize = 10.sp,
-    )
-}
-
-@Composable
-private fun AccountPrimaryButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    Button(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.height(44.dp),
-        shape = RoundedCornerShape(50),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = SuesColors.Primary,
-            contentColor = SuesColors.OnPrimary,
-            disabledContainerColor = SuesColors.PrimaryContainer,
-            disabledContentColor = SuesColors.TertiaryText,
-        ),
-    ) { Text(text) }
-}
-
-@Composable
-private fun AccountSecondaryButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.height(44.dp),
-        shape = RoundedCornerShape(50),
-        border = BorderStroke(
-            1.dp,
-            if (enabled) SuesColors.Primary.copy(alpha = 0.72f) else SuesColors.Outline,
-        ),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = SuesColors.SurfaceVariant,
-            contentColor = SuesColors.PrimaryText,
-            disabledContentColor = SuesColors.TertiaryText,
-        ),
-    ) { Text(text) }
-}
-
-@Composable
-private fun AccountDangerButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-    enabled: Boolean = true,
-) {
-    OutlinedButton(
-        onClick = onClick,
-        enabled = enabled,
-        modifier = modifier.height(44.dp),
-        shape = RoundedCornerShape(50),
-        border = BorderStroke(
-            1.dp,
-            if (enabled) SuesColors.Error.copy(alpha = 0.72f) else SuesColors.Outline,
-        ),
-        colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = SuesColors.Error.copy(alpha = 0.12f),
-            contentColor = SuesColors.Error,
-            disabledContentColor = SuesColors.TertiaryText,
-        ),
-    ) { Text(text) }
 }
 
 @Composable
@@ -1887,15 +1800,21 @@ private fun ToolboxPage(
     val pageListState = rememberLazyListState()
     val navigationListState = rememberLazyListState()
     var navigationOrderDirty by remember { mutableStateOf(false) }
+    val moveNavigationPage: (Page, Int) -> Unit = { page, targetIndex ->
+        val fromIndex = navigationPages.indexOf(page)
+        if (fromIndex >= 0 && targetIndex in navigationPages.indices && fromIndex != targetIndex) {
+            navigationPages = navigationPages.toMutableList().also {
+                it.add(targetIndex, it.removeAt(fromIndex))
+            }
+            navigationOrderDirty = true
+            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+        }
+    }
     val navigationReorderState = rememberReorderableLazyListState(navigationListState) { from, to ->
         val fromIndex = navigationPages.indexOfFirst { it.name == from.key }
         val toIndex = navigationPages.indexOfFirst { it.name == to.key }
         if (fromIndex >= 0 && toIndex >= 0 && fromIndex != toIndex) {
-            navigationPages = navigationPages.toMutableList().also {
-                it.add(toIndex, it.removeAt(fromIndex))
-            }
-            navigationOrderDirty = true
-            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+            moveNavigationPage(navigationPages[fromIndex], toIndex)
         }
     }
     LaunchedEffect(navigationReorderState.isAnyItemDragging, navigationOrderDirty) {
@@ -1919,142 +1838,110 @@ private fun ToolboxPage(
     ) {
         item { Spacer(Modifier.height(4.dp)) }
         item {
-            CardBlock {
-                Text(stringResource(R.string.str_0244), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Column(
+                modifier = Modifier.padding(horizontal = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                Text(stringResource(R.string.str_0244), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text(
                     stringResource(R.string.str_0311),
                     color = SuesColors.SecondaryText,
-                    fontSize = 11.sp,
+                    fontSize = 13.sp,
                 )
             }
         }
         item {
-            CardBlock {
-                Text(stringResource(R.string.str_0312), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.str_0313), fontSize = 13.sp)
-                        Text(stringResource(R.string.str_0314), color = SuesColors.SecondaryText, fontSize = 10.sp)
-                    }
-                    Switch(
-                        checked = viewModel.courseRemindersEnabled,
-                        onCheckedChange = { enabled ->
-                            if (enabled && needsNotificationPermission) {
-                                requestReminderNotificationPermission("course")
-                            } else {
-                                viewModel.updateCourseReminders(enabled)
-                            }
-                        },
-                    )
-                }
-                HorizontalDivider(color = SuesColors.Divider)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.str_0315), fontSize = 13.sp)
-                        Text(
-                            stringResource(R.string.str_0316),
-                            color = SuesColors.SecondaryText,
-                            fontSize = 10.sp,
-                        )
-                    }
-                    Switch(
-                        checked = viewModel.examRemindersEnabled,
-                        onCheckedChange = { enabled ->
-                            if (enabled && needsNotificationPermission) {
-                                requestReminderNotificationPermission("exam")
-                            } else {
-                                viewModel.updateExamReminders(enabled)
-                            }
-                        },
-                    )
-                }
-                HorizontalDivider(color = SuesColors.Divider)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.str_0317), fontSize = 13.sp)
-                        Text(stringResource(R.string.str_0318), color = SuesColors.SecondaryText, fontSize = 10.sp)
-                    }
-                    Switch(
-                        checked = viewModel.learningHomeworkRemindersEnabled,
-                        onCheckedChange = { enabled ->
-                            if (enabled && needsNotificationPermission) {
-                                requestReminderNotificationPermission("learning")
-                            } else {
-                                viewModel.updateLearningHomeworkReminders(enabled)
-                            }
-                        },
-                    )
-                }
-                HorizontalDivider(color = SuesColors.Divider)
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.str_0319), fontSize = 13.sp)
-                        Text(
-                            stringResource(R.string.str_0320),
-                            color = SuesColors.SecondaryText,
-                            fontSize = 10.sp,
-                        )
-                    }
-                    Switch(
-                        checked = viewModel.laundryReminderEnabled,
-                        onCheckedChange = { enabled ->
-                            if (enabled && needsNotificationPermission) {
-                                requestReminderNotificationPermission("laundry")
-                            } else {
-                                viewModel.updateLaundryReminder(enabled)
-                            }
-                        },
-                    )
-                }
+            SettingsGroup(title = stringResource(R.string.str_0312)) {
+                SettingsSwitchRow(
+                    title = stringResource(R.string.str_0313),
+                    description = stringResource(R.string.str_0314),
+                    icon = { SettingsGlyphIcon(SettingsGlyph.BELL) },
+                    checked = viewModel.courseRemindersEnabled,
+                    onCheckedChange = { enabled ->
+                        if (enabled && needsNotificationPermission) {
+                            requestReminderNotificationPermission("course")
+                        } else {
+                            viewModel.updateCourseReminders(enabled)
+                        }
+                    },
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = stringResource(R.string.str_0315),
+                    description = stringResource(R.string.str_0316),
+                    icon = { SettingsGlyphIcon(SettingsGlyph.BELL) },
+                    checked = viewModel.examRemindersEnabled,
+                    onCheckedChange = { enabled ->
+                        if (enabled && needsNotificationPermission) {
+                            requestReminderNotificationPermission("exam")
+                        } else {
+                            viewModel.updateExamReminders(enabled)
+                        }
+                    },
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = stringResource(R.string.str_0317),
+                    description = stringResource(R.string.str_0318),
+                    icon = { SettingsGlyphIcon(SettingsGlyph.BELL) },
+                    checked = viewModel.learningHomeworkRemindersEnabled,
+                    onCheckedChange = { enabled ->
+                        if (enabled && needsNotificationPermission) {
+                            requestReminderNotificationPermission("learning")
+                        } else {
+                            viewModel.updateLearningHomeworkReminders(enabled)
+                        }
+                    },
+                )
+                SettingsDivider()
+                SettingsSwitchRow(
+                    title = stringResource(R.string.str_0319),
+                    description = stringResource(R.string.str_0320),
+                    icon = { SettingsGlyphIcon(SettingsGlyph.BELL) },
+                    checked = viewModel.laundryReminderEnabled,
+                    onCheckedChange = { enabled ->
+                        if (enabled && needsNotificationPermission) {
+                            requestReminderNotificationPermission("laundry")
+                        } else {
+                            viewModel.updateLaundryReminder(enabled)
+                        }
+                    },
+                )
                 if (!exactAlarmAllowed) {
-                    HorizontalDivider(color = SuesColors.Divider)
-                    Text(
-                        stringResource(R.string.str_0321),
-                        color = SuesColors.Notice,
-                        fontSize = 10.sp,
+                    SettingsDivider()
+                    SettingsRow(
+                        title = stringResource(R.string.str_0321),
+                        titleColor = SuesColors.Notice,
+                        icon = { SettingsGlyphIcon(SettingsGlyph.INFO) },
                     )
-                    OutlinedButton(
+                    SettingsDivider()
+                    SettingsActionRow(
+                        title = stringResource(R.string.str_0322),
+                        icon = { SettingsGlyphIcon(SettingsGlyph.UPDATE) },
                         onClick = { openExactAlarmSettings(context) },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(stringResource(R.string.str_0322))
-                    }
+                    )
                 }
             }
         }
         item {
-            CardBlock {
-                Text(stringResource(R.string.str_0323), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    stringResource(R.string.str_0324),
-                    color = SuesColors.SecondaryText,
-                    fontSize = 10.sp,
-                )
-                TestFeatureToggle(
+            SettingsGroup(
+                title = stringResource(R.string.str_0323),
+                footer = stringResource(R.string.str_0324),
+            ) {
+                SettingsSwitchRow(
                     title = stringResource(R.string.str_0325),
                     description = stringResource(R.string.str_0326),
-                    status = if (viewModel.electricityFeatureEnabled) {
+                    supporting = if (viewModel.electricityFeatureEnabled) {
                         stringResource(R.string.str_0327)
                     } else {
                         stringResource(R.string.str_0328)
                     },
-                    statusColor = if (viewModel.electricityFeatureEnabled) {
+                    supportingColor = if (viewModel.electricityFeatureEnabled) {
                         SuesColors.Success
                     } else {
                         SuesColors.TertiaryText
                     },
+                    icon = { SettingsGlyphIcon(SettingsGlyph.BOLT) },
                     checked = viewModel.electricityFeatureEnabled,
                     onCheckedChange = { enabled ->
                         viewModel.updateElectricityFeature(enabled)
@@ -2067,53 +1954,49 @@ private fun ToolboxPage(
                     },
                 )
                 if (viewModel.electricityFeatureEnabled) {
-                    Text(
-                        if (viewModel.accessibilityEnabled) {
+                    SettingsDivider()
+                    SettingsRow(
+                        title = if (viewModel.accessibilityEnabled) {
                             stringResource(R.string.str_0330)
                         } else {
                             stringResource(R.string.str_0331)
                         },
-                        color = if (viewModel.accessibilityEnabled) {
+                        titleColor = if (viewModel.accessibilityEnabled) {
                             SuesColors.Success
                         } else {
                             SuesColors.Notice
                         },
-                        fontSize = 10.sp,
-                    )
-                    Text(
-                        if (viewModel.roomPath.all(String::isNotBlank)) {
+                        description = if (viewModel.roomPath.all(String::isNotBlank)) {
                             stringResource(R.string.str_0676, viewModel.roomPath.joinToString(" / "))
                         } else {
                             stringResource(R.string.str_0332)
                         },
-                        color = SuesColors.SecondaryText,
-                        fontSize = 10.sp,
+                        icon = { SettingsGlyphIcon(SettingsGlyph.INFO) },
                     )
-                    OutlinedButton(
+                    SettingsDivider()
+                    SettingsActionRow(
+                        title = stringResource(R.string.str_0333),
+                        icon = { SettingsGlyphIcon(SettingsGlyph.BOLT) },
                         onClick = onConfigureRoom,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(40.dp),
-                    ) {
-                        Text(stringResource(R.string.str_0333))
-                    }
+                    )
                 }
-                HorizontalDivider(color = SuesColors.Divider)
-                TestFeatureToggle(
+                SettingsDivider()
+                SettingsSwitchRow(
                     title = stringResource(R.string.str_0334),
                     description = stringResource(R.string.str_0335),
-                    status = when {
+                    supporting = when {
                         !viewModel.expressSmsPermissionGranted ->
                             stringResource(R.string.str_0336)
                         viewModel.expressFeatureEnabled ->
                             stringResource(R.string.str_0337)
                         else -> stringResource(R.string.str_0328)
                     },
-                    statusColor = when {
+                    supportingColor = when {
                         !viewModel.expressSmsPermissionGranted -> SuesColors.Notice
                         viewModel.expressFeatureEnabled -> SuesColors.Success
                         else -> SuesColors.TertiaryText
                     },
+                    icon = { SettingsGlyphIcon(SettingsGlyph.PHONE) },
                     checked = viewModel.expressFeatureEnabled &&
                         viewModel.expressSmsPermissionGranted,
                     onCheckedChange = { enabled ->
@@ -2144,11 +2027,11 @@ private fun ToolboxPage(
                         }
                     },
                 )
-                HorizontalDivider(color = SuesColors.Divider)
-                TestFeatureToggle(
+                SettingsDivider()
+                SettingsSwitchRow(
                     title = stringResource(R.string.str_0338),
                     description = stringResource(R.string.str_0339),
-                    status = when {
+                    supporting = when {
                         viewModel.learningMonitorPendingEnable ->
                             stringResource(R.string.str_0340)
                         !viewModel.learningMonitorSmsGranted ->
@@ -2161,7 +2044,7 @@ private fun ToolboxPage(
                             stringResource(R.string.str_0343)
                         else -> stringResource(R.string.str_0344)
                     },
-                    statusColor = when {
+                    supportingColor = when {
                         viewModel.learningMonitorEffective &&
                             viewModel.appNotificationsAllowed -> SuesColors.Success
                         viewModel.learningMonitorEnabled ||
@@ -2171,6 +2054,7 @@ private fun ToolboxPage(
                             SuesColors.Notice
                         else -> SuesColors.TertiaryText
                     },
+                    icon = { SettingsGlyphIcon(SettingsGlyph.INFO) },
                     checked = viewModel.learningMonitorEnabled,
                     onCheckedChange = { enabled ->
                         if (!enabled) {
@@ -2194,27 +2078,22 @@ private fun ToolboxPage(
             }
         }
         item {
-            CardBlock {
-                Text(stringResource(R.string.str_0246), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    stringResource(R.string.str_0345),
-                    color = SuesColors.SecondaryText,
-                    fontSize = 10.sp,
-                )
-                Button(
+            SettingsGroup(
+                title = stringResource(R.string.str_0246),
+                footer = stringResource(R.string.str_0345),
+            ) {
+                SettingsActionRow(
+                    title = stringResource(R.string.str_0346),
+                    icon = { SettingsGlyphIcon(SettingsGlyph.PALETTE) },
                     onClick = onOpenAppearance,
-                    modifier = Modifier.fillMaxWidth().height(42.dp),
-                ) { Text(stringResource(R.string.str_0346)) }
+                )
             }
         }
         item {
-            CardBlock {
-                Text(stringResource(R.string.str_0347), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    stringResource(R.string.str_0348),
-                    color = SuesColors.SecondaryText,
-                    fontSize = 10.sp,
-                )
+            SettingsGroup(
+                title = stringResource(R.string.str_0347),
+                footer = stringResource(R.string.str_0348),
+            ) {
                 LazyColumn(
                     state = navigationListState,
                     modifier = Modifier
@@ -2233,10 +2112,36 @@ private fun ToolboxPage(
                             val interactionSource = remember {
                                 MutableInteractionSource()
                             }
+                            val reorderLabel = stringResource(R.string.str_0768)
+                            val moveUpLabel = stringResource(R.string.home_move_up)
+                            val moveDownLabel = stringResource(R.string.home_move_down)
+                            val pageIndex = navigationPages.indexOf(navigationPage)
+                            val pageVisible = viewModel.isNavigationVisible(navigationPage.name)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .heightIn(min = 56.dp)
+                                    .semantics(mergeDescendants = true) {
+                                        contentDescription = reorderLabel
+                                        customActions = buildList {
+                                            if (pageIndex > 0) {
+                                                add(
+                                                    CustomAccessibilityAction(moveUpLabel) {
+                                                        moveNavigationPage(navigationPage, pageIndex - 1)
+                                                        true
+                                                    },
+                                                )
+                                            }
+                                            if (pageIndex in 0 until navigationPages.lastIndex) {
+                                                add(
+                                                    CustomAccessibilityAction(moveDownLabel) {
+                                                        moveNavigationPage(navigationPage, pageIndex + 1)
+                                                        true
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    }
                                     .graphicsLayer {
                                         scaleX = if (isDragging) 1.015f else 1f
                                         scaleY = if (isDragging) 1.015f else 1f
@@ -2275,10 +2180,25 @@ private fun ToolboxPage(
                                             )
                                         },
                                     )
+                                    .toggleable(
+                                        value = pageVisible,
+                                        role = Role.Switch,
+                                        onValueChange = {
+                                            viewModel.updateNavigationVisibility(
+                                                navigationPage.name,
+                                                it,
+                                            )
+                                        },
+                                    )
                                     .padding(horizontal = 12.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Text("⋮⋮", color = SuesColors.TertiaryText, fontSize = 11.sp)
+                                Text(
+                                    "⋮⋮",
+                                    color = SuesColors.TertiaryText,
+                                    fontSize = 12.sp,
+                                    modifier = Modifier.clearAndSetSemantics { },
+                                )
                                 Spacer(Modifier.width(7.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(
@@ -2287,13 +2207,8 @@ private fun ToolboxPage(
                                     )
                                 }
                                 Switch(
-                                    checked = viewModel.isNavigationVisible(navigationPage.name),
-                                    onCheckedChange = {
-                                        viewModel.updateNavigationVisibility(
-                                            navigationPage.name,
-                                            it,
-                                        )
-                                    },
+                                    checked = pageVisible,
+                                    onCheckedChange = null,
                                 )
                             }
                         }
@@ -2302,117 +2217,162 @@ private fun ToolboxPage(
             }
         }
         item {
-            CardBlock {
-                Text(stringResource(R.string.str_0349), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    stringResource(R.string.str_0350),
-                    color = SuesColors.SecondaryText,
-                    fontSize = 10.sp,
+            SettingsGroup(title = stringResource(R.string.str_0349)) {
+                SettingsRow(
+                    title = stringResource(R.string.str_0350),
+                    icon = { SettingsGlyphIcon(SettingsGlyph.INFO) },
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PermissionTile(
-                        title = stringResource(R.string.str_0351),
-                        detail = stringResource(R.string.str_0352),
-                        enabled = viewModel.appNotificationsAllowed,
-                        modifier = Modifier.weight(1f),
-                        onClick = openAppNotificationSettings,
-                    )
-                    PermissionTile(
-                        title = stringResource(R.string.str_0353),
-                        detail = stringResource(R.string.str_0354),
-                        enabled = viewModel.learningMonitorSmsGranted,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            if (!viewModel.learningMonitorSmsGranted) {
-                                permissionManagerSmsLauncher.launch(
-                                    arrayOf(
-                                        Manifest.permission.READ_SMS,
-                                        Manifest.permission.RECEIVE_SMS,
-                                    )
+                SettingsDivider()
+                SettingsActionRow(
+                    title = stringResource(R.string.str_0351),
+                    description = stringResource(R.string.str_0352),
+                    supporting = if (viewModel.appNotificationsAllowed) {
+                        stringResource(R.string.str_0274)
+                    } else {
+                        stringResource(R.string.str_0275)
+                    },
+                    supportingColor = if (viewModel.appNotificationsAllowed) {
+                        SuesColors.Success
+                    } else {
+                        SuesColors.Notice
+                    },
+                    icon = { SettingsGlyphIcon(SettingsGlyph.BELL) },
+                    onClick = openAppNotificationSettings,
+                )
+                SettingsDivider()
+                SettingsActionRow(
+                    title = stringResource(R.string.str_0353),
+                    description = stringResource(R.string.str_0354),
+                    supporting = if (viewModel.learningMonitorSmsGranted) {
+                        stringResource(R.string.str_0274)
+                    } else {
+                        stringResource(R.string.str_0275)
+                    },
+                    supportingColor = if (viewModel.learningMonitorSmsGranted) {
+                        SuesColors.Success
+                    } else {
+                        SuesColors.Notice
+                    },
+                    icon = { SettingsGlyphIcon(SettingsGlyph.PHONE) },
+                    onClick = {
+                        if (!viewModel.learningMonitorSmsGranted) {
+                            permissionManagerSmsLauncher.launch(
+                                arrayOf(
+                                    Manifest.permission.READ_SMS,
+                                    Manifest.permission.RECEIVE_SMS,
                                 )
-                            } else {
-                                onOpenAppDetails()
-                            }
-                        },
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PermissionTile(
-                        title = stringResource(R.string.str_0355),
-                        detail = stringResource(R.string.str_0356),
-                        enabled = viewModel.accessibilityEnabled,
-                        modifier = Modifier.weight(1f),
-                        onClick = onAccessibilitySettings,
-                    )
-                    PermissionTile(
-                        title = stringResource(R.string.str_0357),
-                        detail = stringResource(R.string.str_0358),
-                        enabled = viewModel.learningNotificationAccessGranted,
-                        modifier = Modifier.weight(1f),
-                        onClick = openLearningMonitorNotificationSettings,
-                    )
-                }
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    PermissionTile(
-                        title = stringResource(R.string.str_0178),
-                        detail = stringResource(R.string.str_0359),
-                        enabled = viewModel.installUnknownAppsAllowed,
-                        modifier = Modifier.weight(1f),
-                        onClick = openUnknownAppSettings,
-                    )
-                    PermissionTile(
-                        title = stringResource(R.string.str_0360),
-                        detail = stringResource(R.string.str_0361),
-                        enabled = viewModel.exactAlarmAllowed,
-                        modifier = Modifier.weight(1f),
-                        onClick = {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                openExactAlarmSettings(context)
-                            } else {
-                                Toast.makeText(context, context.getString(R.string.str_0362),
-                                    Toast.LENGTH_SHORT,
-                                ).show()
-                            }
-                        },
-                    )
-                }
-                Text(
-                    stringResource(R.string.str_0363),
-                    color = SuesColors.Notice,
-                    fontSize = 9.sp,
+                            )
+                        } else {
+                            onOpenAppDetails()
+                        }
+                    },
+                )
+                SettingsDivider()
+                SettingsActionRow(
+                    title = stringResource(R.string.str_0355),
+                    description = stringResource(R.string.str_0356),
+                    supporting = if (viewModel.accessibilityEnabled) {
+                        stringResource(R.string.str_0274)
+                    } else {
+                        stringResource(R.string.str_0275)
+                    },
+                    supportingColor = if (viewModel.accessibilityEnabled) {
+                        SuesColors.Success
+                    } else {
+                        SuesColors.Notice
+                    },
+                    icon = { SettingsGlyphIcon(SettingsGlyph.SHIELD) },
+                    onClick = onAccessibilitySettings,
+                )
+                SettingsDivider()
+                SettingsActionRow(
+                    title = stringResource(R.string.str_0357),
+                    description = stringResource(R.string.str_0358),
+                    supporting = if (viewModel.learningNotificationAccessGranted) {
+                        stringResource(R.string.str_0274)
+                    } else {
+                        stringResource(R.string.str_0275)
+                    },
+                    supportingColor = if (viewModel.learningNotificationAccessGranted) {
+                        SuesColors.Success
+                    } else {
+                        SuesColors.Notice
+                    },
+                    icon = { SettingsGlyphIcon(SettingsGlyph.INFO) },
+                    onClick = openLearningMonitorNotificationSettings,
+                )
+                SettingsDivider()
+                SettingsActionRow(
+                    title = stringResource(R.string.str_0178),
+                    description = stringResource(R.string.str_0359),
+                    supporting = if (viewModel.installUnknownAppsAllowed) {
+                        stringResource(R.string.str_0274)
+                    } else {
+                        stringResource(R.string.str_0275)
+                    },
+                    supportingColor = if (viewModel.installUnknownAppsAllowed) {
+                        SuesColors.Success
+                    } else {
+                        SuesColors.Notice
+                    },
+                    icon = { SettingsGlyphIcon(SettingsGlyph.LOCK) },
+                    onClick = openUnknownAppSettings,
+                )
+                SettingsDivider()
+                SettingsActionRow(
+                    title = stringResource(R.string.str_0360),
+                    description = stringResource(R.string.str_0361),
+                    supporting = if (viewModel.exactAlarmAllowed) {
+                        stringResource(R.string.str_0274)
+                    } else {
+                        stringResource(R.string.str_0275)
+                    },
+                    supportingColor = if (viewModel.exactAlarmAllowed) {
+                        SuesColors.Success
+                    } else {
+                        SuesColors.Notice
+                    },
+                    icon = { SettingsGlyphIcon(SettingsGlyph.UPDATE) },
+                    onClick = {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            openExactAlarmSettings(context)
+                        } else {
+                            Toast.makeText(context, context.getString(R.string.str_0362),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    },
+                )
+                SettingsDivider()
+                SettingsRow(
+                    title = stringResource(R.string.str_0363),
+                    titleColor = SuesColors.Notice,
+                    icon = { SettingsGlyphIcon(SettingsGlyph.INFO, tint = SuesColors.Notice) },
                 )
             }
         }
         item {
-            CardBlock {
-                Text(stringResource(R.string.str_0364), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    stringResource(R.string.str_0365),
-                    color = SuesColors.SecondaryText,
-                    fontSize = 10.sp,
-                )
-                OutlinedButton(
+            SettingsGroup(
+                title = stringResource(R.string.str_0364),
+                footer = stringResource(R.string.str_0365),
+            ) {
+                SettingsActionRow(
+                    title = stringResource(R.string.str_0166),
+                    icon = { SettingsGlyphIcon(SettingsGlyph.UPDATE) },
                     onClick = onCheckUpdates,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(42.dp),
-                ) { Text(stringResource(R.string.str_0166)) }
+                )
             }
         }
         item {
-            CardBlock {
-                Text(stringResource(R.string.str_0002), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                Text(
-                    stringResource(R.string.str_0366),
-                    color = SuesColors.SecondaryText,
-                    fontSize = 10.sp,
-                )
-                OutlinedButton(
+            SettingsGroup(
+                title = stringResource(R.string.str_0002),
+                footer = stringResource(R.string.str_0366),
+            ) {
+                SettingsActionRow(
+                    title = stringResource(R.string.str_0367),
+                    icon = { SettingsGlyphIcon(SettingsGlyph.FEEDBACK) },
                     onClick = { feedbackVisible = true },
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Text(stringResource(R.string.str_0367))
-                }
+                )
             }
         }
         item { Spacer(Modifier.height(16.dp)) }
@@ -2420,31 +2380,6 @@ private fun ToolboxPage(
 
     if (feedbackVisible) {
         FeedbackDialog(onDismiss = { feedbackVisible = false })
-    }
-}
-
-@Composable
-private fun TestFeatureToggle(
-    title: String,
-    description: String,
-    status: String,
-    statusColor: Color,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(title, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-            Text(description, color = SuesColors.SecondaryText, fontSize = 9.sp)
-            Text(status, color = statusColor, fontSize = 9.sp)
-        }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
 
@@ -2481,7 +2416,7 @@ private fun CampusCardPage(
                         },
                         color = if (viewModel.loggedIn) SuesColors.Success
                         else SuesColors.Notice,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                     )
                     if (!viewModel.loggedIn) {
                         OutlinedButton(
@@ -2494,14 +2429,14 @@ private fun CampusCardPage(
                 }
             }
             item {
-                CardBlock {
+                PrimaryCardBlock {
                     val card = viewModel.card
                     if (card == null) {
                         Text(stringResource(R.string.str_0372), fontWeight = FontWeight.SemiBold)
                         Text(
                             stringResource(R.string.str_0373),
                             color = SuesColors.SecondaryText,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                         )
                     } else {
                         CardContent(card)
@@ -2523,13 +2458,6 @@ private fun LearningPage(
     onAccounts: () -> Unit,
 ) {
     val snapshot = viewModel.learningSnapshot
-    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-                delay(30_000)
-            nowMillis = System.currentTimeMillis()
-        }
-    }
     val lifecycleOwner = LocalLifecycleOwner.current
     var refreshing by remember { mutableStateOf(false) }
     DisposableEffect(lifecycleOwner) {
@@ -2580,12 +2508,12 @@ private fun LearningPage(
                     Text(
                         if (snapshot == null) stringResource(R.string.str_0677) else stringResource(R.string.str_0678),
                         color = if (snapshot == null) SuesColors.Notice else SuesColors.Success,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                     )
                     Text(
                         stringResource(R.string.str_0374),
                         color = SuesColors.SecondaryText,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                     )
                     if (snapshot == null) {
                         Button(
@@ -2599,7 +2527,7 @@ private fun LearningPage(
                         Text(
                             stringResource(R.string.str_0679, formatMonthDayTime(it.fetchedAt)),
                             color = SuesColors.TertiaryText,
-                            fontSize = 9.sp,
+                            fontSize = 12.sp,
                         )
                     }
                 }
@@ -2609,7 +2537,6 @@ private fun LearningPage(
                     title = stringResource(R.string.str_0375),
                     items = homeworks,
                     emptyText = stringResource(R.string.str_0376),
-                    nowMillis = nowMillis,
                 )
             }
             item {
@@ -2617,7 +2544,6 @@ private fun LearningPage(
                     title = stringResource(R.string.str_0211),
                     items = exams,
                     emptyText = stringResource(R.string.str_0377),
-                    nowMillis = nowMillis,
                 )
             }
             item {
@@ -2625,7 +2551,6 @@ private fun LearningPage(
                     title = stringResource(R.string.str_0378),
                     items = signIns,
                     emptyText = stringResource(R.string.str_0379),
-                    nowMillis = nowMillis,
                 )
             }
             item { Spacer(Modifier.height(16.dp)) }
@@ -2684,18 +2609,18 @@ private fun ExpressPage(
                         if (recent.isEmpty()) stringResource(R.string.str_0382)
                         else stringResource(R.string.str_0383),
                         color = SuesColors.Notice,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                     )
                     Text(
                         stringResource(R.string.str_0384),
                         color = SuesColors.SecondaryText,
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                     )
                     if (viewModel.expressMessage.isNotBlank()) {
                         Text(
                             viewModel.expressMessage,
                             color = SuesColors.Primary,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                         )
                     }
                 }
@@ -2705,7 +2630,7 @@ private fun ExpressPage(
                     Text(
                         stringResource(R.string.str_0680, pending.size),
                         color = SuesColors.SecondaryText,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                     )
                 }
             }
@@ -2763,32 +2688,32 @@ private fun ExpressParcelCard(
                     Text(
                         stringResource(R.string.str_0683, parcel.source),
                         color = SuesColors.TertiaryText,
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                     )
                 }
             }
             if (parcel.picked) {
-                Text(stringResource(R.string.str_0385), color = SuesColors.TertiaryText, fontSize = 10.sp)
+                Text(stringResource(R.string.str_0385), color = SuesColors.TertiaryText, fontSize = 12.sp)
             }
         }
-        Text(stringResource(R.string.str_0386), color = SuesColors.SecondaryText, fontSize = 9.sp)
+        Text(stringResource(R.string.str_0386), color = SuesColors.SecondaryText, fontSize = 12.sp)
         Text(
             parcel.shelfCode,
             fontSize = 24.sp,
             color = if (parcel.picked) SuesColors.TertiaryText else SuesColors.PrimaryText,
         )
-        Text(parcel.location, color = SuesColors.SecondaryText, fontSize = 11.sp)
+        Text(parcel.location, color = SuesColors.SecondaryText, fontSize = 12.sp)
         if (parcel.deadline.isNotBlank()) {
             Text(
                 stringResource(R.string.str_0684, parcel.deadline),
                 color = SuesColors.Notice,
-                fontSize = 10.sp,
+                fontSize = 12.sp,
             )
         }
         Text(
             stringResource(R.string.str_0685, formatMonthDayTime(parcel.receivedAt)),
             color = SuesColors.TertiaryText,
-            fontSize = 9.sp,
+            fontSize = 12.sp,
         )
         if (!parcel.picked && onMarkPicked != null) {
             Button(onClick = onMarkPicked) { Text(stringResource(R.string.str_0387)) }
@@ -2801,8 +2726,16 @@ private fun LearningSection(
     title: String,
     items: List<LearningItem>,
     emptyText: String,
-    nowMillis: Long,
 ) {
+    // 倒计时时钟下沉到每个分区，整页的列表过滤/排序不会随 30 秒时钟重组。
+    val res = LocalContext.current.resources
+    var nowMillis by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            delay(30_000)
+            nowMillis = System.currentTimeMillis()
+        }
+    }
     CardBlock {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -2811,11 +2744,11 @@ private fun LearningSection(
         ) {
             Text(title, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             if (items.isNotEmpty()) {
-                Text(stringResource(R.string.str_0686, items.size), color = SuesColors.Primary, fontSize = 10.sp)
+                Text(pluralStringResource(R.plurals.str_0686, items.size, items.size), color = SuesColors.Primary, fontSize = 12.sp)
             }
         }
         if (items.isEmpty()) {
-            Text(emptyText, color = SuesColors.TertiaryText, fontSize = 11.sp)
+            Text(emptyText, color = SuesColors.TertiaryText, fontSize = 12.sp)
         } else {
             items.forEachIndexed { index, item ->
                 if (index > 0) HorizontalDivider(color = SuesColors.Divider)
@@ -2844,7 +2777,7 @@ private fun LearningSection(
                             listOf(item.course, item.status).filter(String::isNotBlank)
                                 .joinToString(" · "),
                             color = if (item.active) SuesColors.Success else SuesColors.SecondaryText,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                         )
                         item.eventAt?.let { eventAt ->
                             val pastLabel = when (item.kind) {
@@ -2860,7 +2793,7 @@ private fun LearningSection(
                             Text(
                                 "$deadlinePrefix ${formatMonthDayTime(eventAt)}",
                                 color = SuesColors.PrimaryText,
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
                             )
                             Text(
@@ -2868,13 +2801,14 @@ private fun LearningSection(
                                     eventAt = eventAt,
                                     nowMillis = nowMillis,
                                     pastLabel = pastLabel,
+                                    res = res,
                                 ),
                                 color = if (eventAt > nowMillis) {
                                     SuesColors.Primary
                                 } else {
                                     SuesColors.TertiaryText
                                 },
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.Medium,
                             )
                         }
@@ -2972,7 +2906,7 @@ private fun SideNavigation(
                             fontSize = 20.sp,
                             fontWeight = FontWeight.Bold,
                         )
-                        Text(stringResource(R.string.str_0388), color = SuesColors.TertiaryText, fontSize = 11.sp)
+                        Text(stringResource(R.string.str_0388), color = SuesColors.TertiaryText, fontSize = 12.sp)
                     }
                 }
                 Spacer(Modifier.height(10.dp))
@@ -3012,7 +2946,7 @@ private fun SideNavItem(label: String, active: Boolean, onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(SuesDesignTokens.Touch.MinTarget)
+            .heightIn(min = SuesDesignTokens.Touch.MinTarget)
             .clip(shape)
             .then(
                 if (active) {
@@ -3023,7 +2957,7 @@ private fun SideNavItem(label: String, active: Boolean, onClick: () -> Unit) {
                     Modifier
                 }
             )
-            .clickable(onClick = onClick)
+            .selectable(selected = active, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -3040,9 +2974,7 @@ private fun SideNavItem(label: String, active: Boolean, onClick: () -> Unit) {
             color = if (active) SuesColors.PrimaryText else SuesColors.NavInactive,
             fontSize = 13.sp,
             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-            // v1.3：188dp 起即可完整容纳最长 4 字标签，单行显示且不依赖省略号。
-            maxLines = 1,
-            softWrap = false,
+            maxLines = 2,
         )
     }
 }
@@ -3057,7 +2989,7 @@ private fun CardContent(card: CampusCard) {
     card.cardNumber?.let { Text(stringResource(R.string.str_0687, maskCardNumber(it)), fontSize = 12.sp) }
     Text(
         stringResource(R.string.str_0688, formatMonthDayTime(card.fetchedAt)),
-        fontSize = 10.sp,
+        fontSize = 12.sp,
         color = SuesColors.TertiaryText,
     )
     HorizontalDivider(color = SuesColors.Divider)
@@ -3066,7 +2998,7 @@ private fun CardContent(card: CampusCard) {
         Text(stringResource(R.string.str_0391), color = SuesColors.SecondaryText, fontSize = 12.sp)
         return
     }
-    Text(stringResource(R.string.str_0689, card.transactions.size), color = SuesColors.TertiaryText, fontSize = 10.sp)
+    Text(stringResource(R.string.str_0689, card.transactions.size), color = SuesColors.TertiaryText, fontSize = 12.sp)
     TransactionCategory.entries.forEach { category ->
         val items = card.transactions.filter { it.category == category }
         if (items.isNotEmpty()) {
@@ -3097,7 +3029,7 @@ private fun CardContent(card: CampusCard) {
                 Text(
                     "${transaction.time} · ${transaction.category.label} · ${if (transaction.isExpense) stringResource(R.string.str_0692) else stringResource(R.string.str_0693)}",
                     color = SuesColors.TertiaryText,
-                    fontSize = 10.sp,
+                    fontSize = 12.sp,
                 )
             }
             Text(
@@ -3114,24 +3046,45 @@ internal fun CardBlock(
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val spec = com.sues.campusassistant.ui.theme.surfaceSpec(
-        com.sues.campusassistant.ui.theme.SurfaceKind.SECTION_CARD
-    )
+    TieredCardBlock(tier = CardTier.STANDARD, modifier = modifier, content = content)
+}
+
+/** 每页至多一个的主强调容器（如校园卡余额主卡）。 */
+@Composable
+internal fun PrimaryCardBlock(
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    TieredCardBlock(tier = CardTier.PRIMARY, modifier = modifier, content = content)
+}
+
+@Composable
+private fun TieredCardBlock(
+    tier: CardTier,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    val spec = containerSpec(tier)
+    var surface = Modifier.fillMaxWidth()
+    if (spec.elevation > 0.dp) {
+        surface = surface.shadow(
+            elevation = spec.elevation,
+            shape = spec.shape,
+            ambientColor = spec.ambientColor,
+            spotColor = spec.spotColor,
+        )
+    }
     Box(
         modifier = modifier
-            .fillMaxWidth()
-            .shadow(
-                elevation = spec.elevation,
-                shape = spec.shape,
-                ambientColor = spec.ambientColor,
-                spotColor = spec.spotColor,
-            )
+            .then(surface)
             .clip(spec.shape)
             .background(spec.brush)
-            .border(
-                1.dp,
-                spec.outlineColor.copy(alpha = spec.outlineAlpha),
-                spec.shape,
+            .then(
+                if (spec.outlineWidth > 0.dp) {
+                    Modifier.border(spec.outlineWidth, spec.outlineColor, spec.shape)
+                } else {
+                    Modifier
+                }
             ),
     ) {
         Column(
@@ -3193,6 +3146,10 @@ private fun openUjing(context: Context) {
 }
 
 private fun openExactAlarmSettings(context: Context) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+        Toast.makeText(context, context.getString(R.string.str_0397), Toast.LENGTH_SHORT).show()
+        return
+    }
     val intent = Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM).apply {
         data = Uri.parse("package:${context.packageName}")
         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

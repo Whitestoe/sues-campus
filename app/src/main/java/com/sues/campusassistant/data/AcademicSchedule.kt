@@ -3,6 +3,7 @@ package com.sues.campusassistant.data
 import com.sues.campusassistant.model.AcademicSnapshot
 import com.sues.campusassistant.model.CourseScheduleEntry
 import com.sues.campusassistant.model.ExamItem
+import com.sues.campusassistant.model.ExamStatus
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -88,7 +89,7 @@ object AcademicSchedule {
     fun nextExam(snapshot: AcademicSnapshot?, now: LocalDateTime): ExamOccurrence? =
         snapshot?.exams.orEmpty()
             .asSequence()
-            .filter { it.status != "已结束" }
+            .filter { !ExamStatus.isFinished(it.status) }
             .mapNotNull(::examOccurrence)
             .filter { it.startsAt >= now }
             .minByOrNull(ExamOccurrence::startsAt)

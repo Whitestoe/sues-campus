@@ -12,11 +12,11 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.work.Constraints
+import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkManager
-import androidx.work.Worker
 import androidx.work.WorkerParameters
 import com.sues.campusassistant.data.ChaoxingClient
 import com.sues.campusassistant.data.ChaoxingSessionExpiredException
@@ -27,12 +27,13 @@ import com.sues.campusassistant.data.LearningSessionStore
 import com.sues.campusassistant.model.LearningItem
 import com.sues.campusassistant.model.LearningSnapshot
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 
 class LearningBackgroundWorker(
     appContext: Context,
     workerParams: WorkerParameters,
-) : Worker(appContext, workerParams) {
-    override fun doWork(): Result {
+) : CoroutineWorker(appContext, workerParams) {
+    override suspend fun doWork(): Result {
         val context = applicationContext
         return try {
             if (isStopped) return Result.success()
@@ -70,6 +71,8 @@ class LearningBackgroundWorker(
             LearningReminderScheduler.refresh(context, snapshot)
             previous?.let { notifyNewItems(context, it, snapshot) }
             Result.success()
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: ChaoxingSessionExpiredException) {
             notifyLoginExpired(context)
             Result.failure()

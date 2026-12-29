@@ -27,8 +27,8 @@ data class UjingState(
 class UjingStore(context: Context) {
     private val file = AtomicFile(File(context.noBackupFilesDir, "ujing-laundry.bin"))
 
-    @Synchronized
-    fun read(): UjingState? = runCatching {
+    fun read(): UjingState? = synchronized(LOCK) {
+        runCatching {
         if (!file.baseFile.exists()) return null
         val bytes = file.readFully()
         require(bytes.size > 28 && bytes.copyOfRange(0, 4).contentEquals(HEADER))
@@ -47,10 +47,11 @@ class UjingStore(context: Context) {
             order = root.optJSONObject("order")?.toOrder(),
             history = root.optJSONArray("history")?.toHistory().orEmpty(),
         )
-    }.getOrNull()
+        }.getOrNull()
+    }
 
-    @Synchronized
     fun write(state: UjingState) {
+        synchronized(LOCK) {
         val root = JSONObject()
             .put("token", state.session.token)
             .put("phone", state.session.phone)
@@ -65,6 +66,7 @@ class UjingStore(context: Context) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
         cipher.updateAAD(AAD)
+        require(cipher.iv.size == 12)
         val encrypted = cipher.doFinal(root.toString().toByteArray(Charsets.UTF_8))
         val bytes = ByteBuffer.allocate(16 + encrypted.size)
             .put(HEADER)
@@ -79,11 +81,11 @@ class UjingStore(context: Context) {
             file.failWrite(stream)
             throw error
         }
+        }
     }
 
-    @Synchronized
     fun clear() {
-        file.delete()
+        synchronized(LOCK) { file.delete() }
     }
 
     private fun LaundryOrder.toJson(): JSONObject = JSONObject()
@@ -166,6 +168,7 @@ class UjingStore(context: Context) {
     }
 
     private companion object {
+        val LOCK = Any()
         const val ALIAS = "SuesCampus.ujing.laundry.v1"
         val HEADER = byteArrayOf(83, 67, 85, 1)
         val AAD = "sues-campus/ujing-laundry/v1".toByteArray()

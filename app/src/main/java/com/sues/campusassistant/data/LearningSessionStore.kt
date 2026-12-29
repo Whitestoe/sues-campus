@@ -32,23 +32,22 @@ class LearningSessionStore(context: Context) {
     private val file = AtomicFile(File(context.noBackupFilesDir, "learning-session-v2.bin"))
     private val legacy = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    @Synchronized
-    fun read(): LearningRouteSession? {
+    fun read(): LearningRouteSession? = synchronized(LOCK) {
         val encrypted = runCatching { readEncrypted() }.getOrNull()
-        if (encrypted != null) return encrypted
+        if (encrypted != null) return@synchronized encrypted
         val migrated = readLegacy() ?: return null
         if (runCatching { writeInternal(migrated) }.isSuccess) {
             legacy.edit().clear().apply()
         }
-        return migrated
+        migrated
     }
 
-    @Synchronized
     fun write(
         displayName: String,
         courses: List<ChaoxingCourse>,
         homeworkUrls: Map<String, String>,
     ) {
+        synchronized(LOCK) {
         writeInternal(
             LearningRouteSession(
                 displayName = displayName,
@@ -58,12 +57,14 @@ class LearningSessionStore(context: Context) {
             )
         )
         legacy.edit().clear().apply()
+        }
     }
 
-    @Synchronized
     fun clear() {
-        file.delete()
-        legacy.edit().clear().apply()
+        synchronized(LOCK) {
+            file.delete()
+            legacy.edit().clear().apply()
+        }
     }
 
     private fun readEncrypted(): LearningRouteSession? {
@@ -88,6 +89,7 @@ class LearningSessionStore(context: Context) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
         cipher.updateAAD(AAD)
+        require(cipher.iv.size == 12)
         val encrypted = cipher.doFinal(root.toString().toByteArray(Charsets.UTF_8))
         val bytes = ByteBuffer.allocate(16 + encrypted.size)
             .put(HEADER)
@@ -179,6 +181,7 @@ class LearningSessionStore(context: Context) {
     }
 
     private companion object {
+        val LOCK = Any()
         const val PREFS = "learning-session"
         const val KEY_SESSION = "route-session-v1"
         const val ALIAS = "SuesCampus.learning.session.v1"

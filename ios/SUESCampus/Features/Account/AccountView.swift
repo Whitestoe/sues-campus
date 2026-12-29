@@ -1,12 +1,30 @@
 import SwiftUI
 
+/// 验证码行布局策略：辅助功能字号下把发送按钮移到输入框下方，
+/// 不再用固定 90pt 宽度挤压验证码输入框与按钮标题。
+enum AccountLoginLayoutPolicy {
+    static func stacksCodeRow(for dynamicTypeSize: DynamicTypeSize) -> Bool {
+        dynamicTypeSize.isAccessibilitySize
+    }
+}
+
+/// 账户卡片操作行布局策略：辅助功能字号下把并排的两个胶囊按钮改为纵向堆叠，
+/// 避免 12sp 按钮标题在大字号下被挤成多行并与胶囊底重叠。
+enum AccountActionLayoutPolicy {
+    static func stacksButtonRow(for dynamicTypeSize: DynamicTypeSize) -> Bool {
+        dynamicTypeSize.isAccessibilitySize
+    }
+}
+
 /// 账户页：对应 Android `MainActivity.kt:1382-1578` 的 `AccountPage`。
-/// 结构：无页面大标题，若干卡片；每张卡 18sp 半粗标题、12sp 状态、10sp 说明；
+/// 结构：inset grouped 列表，按教务/学习通/完美校园/U净/本地数据分组；
+/// 每组一个 Section header/footer，服务行是图标 + 标题 + 状态 + 操作按钮；
 /// 主按钮 44pt 填充、次按钮 44pt 描边、危险按钮浅红底。
 /// 登录输入全部放进弹窗（Android 用 `onConfigureAcademic` / `onLogin` 打开对话框），
 /// 页面本身只保留状态与按钮。
 struct AccountView: View {
     @EnvironmentObject private var store: AppStore
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showingAcademicSettings = false
     @State private var showingCampusLogin = false
     @State private var showingUjingLogin = false
@@ -16,24 +34,165 @@ struct AccountView: View {
     @State private var openSyncAfterAcademicSettings = false
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                academicCard
-                learningCard
-                campusCard
-                ujingCard
-                localDataCard
-                if !store.statusMessage.isEmpty {
+        List {
+            Section {
+                serviceRow(
+                    icon: "graduationcap",
+                    title: L10n.text("教务账号"),
+                    status: store.savedAcademicUsername.isEmpty
+                        ? L10n.text("尚未保存教务账号")
+                        : L10n.format("已在本机加密保存：%@", store.savedAcademicUsername),
+                    active: !store.savedAcademicUsername.isEmpty,
+                    extra: nil
+                ) {
+                    Button("设置账号") { showingAcademicSettings = true }
+                        .modifier(AccountSecondaryButtonStyle())
+                }
+                .appListRow()
+            } header: {
+                SettingsSectionHeader(title: L10n.text("教务"))
+            } footer: {
+                SettingsSectionFooter(text: L10n.text("账号仅用于自动填写，密码加密保存在本机。无法直连时再使用 VPN。"))
+            }
+
+            Section {
+                serviceRow(
+                    icon: "book.closed",
+                    title: L10n.text("学习通"),
+                    status: store.learningLoggedIn
+                        ? (store.learningDisplayName.isEmpty ? L10n.text("已登录") : store.learningDisplayName)
+                        : L10n.text("尚未登录"),
+                    active: store.learningLoggedIn,
+                    extra: nil
+                ) {
+                    if store.learningLoggedIn {
+                        Button("切换账号") { showingLearningSync = true }
+                            .modifier(AccountSecondaryButtonStyle())
+                    } else {
+                        Button("登录学习通") { showingLearningSync = true }
+                            .modifier(AccountPrimaryButtonStyle())
+                    }
+                }
+                .appListRow()
+            } header: {
+                SettingsSectionHeader(title: L10n.text("学习通"))
+            } footer: {
+                SettingsSectionFooter(text: L10n.text("独立网页会话，不保存密码。"))
+            }
+
+            Section {
+                serviceRow(
+                    icon: "creditcard",
+                    title: L10n.text("完美校园"),
+                    status: store.campusLoggedIn ? L10n.text("已连接本机账户") : L10n.text("尚未连接"),
+                    active: store.campusLoggedIn,
+                    extra: store.campusStatus.isEmpty ? nil : store.campusStatus
+                ) {
+                    if store.campusLoggedIn {
+                        Button("重新登录") { showingCampusLogin = true }
+                            .modifier(AccountSecondaryButtonStyle())
+                    } else {
+                        Button("连接账号") { showingCampusLogin = true }
+                            .modifier(AccountPrimaryButtonStyle())
+                    }
+                }
+                .appListRow()
+            } header: {
+                SettingsSectionHeader(title: L10n.text("完美校园"))
+            } footer: {
+                SettingsSectionFooter(text: L10n.text("单会话登录，可能使官方完美校园下线。"))
+            }
+
+            Section {
+                serviceRow(
+                    icon: "washer",
+                    title: L10n.text("U净"),
+                    status: store.ujingLoggedIn
+                        ? (store.ujingPhoneMasked.isEmpty ? L10n.text("已登录") : L10n.format("已登录 %@", store.ujingPhoneMasked))
+                        : L10n.text("尚未登录"),
+                    active: store.ujingLoggedIn,
+                    extra: store.ujingStatus.isEmpty ? nil : store.ujingStatus
+                ) {
+                    if store.ujingLoggedIn {
+                        Button("重新登录") { showingUjingLogin = true }
+                            .modifier(AccountSecondaryButtonStyle())
+                    } else {
+                        Button("登录 U净") { showingUjingLogin = true }
+                            .modifier(AccountPrimaryButtonStyle())
+                    }
+                }
+                .appListRow()
+            } header: {
+                SettingsSectionHeader(title: L10n.text("U净"))
+            } footer: {
+                SettingsSectionFooter(text: L10n.text("只读洗衣、烘干和饮水记录；可能使官方 U净下线。"))
+            }
+
+            if !store.statusMessage.isEmpty {
+                Section {
                     Text(store.statusMessage)
-                        .font(.app(10))
+                        .font(.app(12))
                         .foregroundStyle(AppTheme.textSecondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .appListRow()
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.top, 4)
-            .padding(.bottom, 24)
+
+            if store.learningLoggedIn || store.campusLoggedIn || store.ujingLoggedIn {
+                Section {
+                    if store.learningLoggedIn {
+                        SettingsDestructiveRow(
+                            title: L10n.text("退出学习通"),
+                            subtitle: L10n.text("清除本机的学习通网页会话，可随时重新登录。"),
+                            systemImage: "rectangle.portrait.and.arrow.right"
+                        ) {
+                            store.logoutLearning()
+                        }
+                        .appListRow()
+                    }
+                    if store.campusLoggedIn {
+                        SettingsDestructiveRow(
+                            title: L10n.text("断开完美校园"),
+                            subtitle: L10n.text("移除本机保存的完美校园账户。"),
+                            systemImage: "rectangle.portrait.and.arrow.right"
+                        ) {
+                            store.logoutPerfectCampus()
+                        }
+                        .appListRow()
+                    }
+                    if store.ujingLoggedIn {
+                        SettingsDestructiveRow(
+                            title: L10n.text("退出 U净"),
+                            subtitle: L10n.text("清除本机保存的 U净登录状态。"),
+                            systemImage: "rectangle.portrait.and.arrow.right"
+                        ) {
+                            store.logoutUjing()
+                        }
+                        .appListRow()
+                    }
+                } header: {
+                    SettingsSectionHeader(title: L10n.text("退出登录"))
+                } footer: {
+                    SettingsSectionFooter(text: L10n.text("仅影响保存在本机的登录状态，不会修改学校或官方账户。"))
+                }
+            }
+
+            Section {
+                SettingsDestructiveRow(
+                    title: L10n.text("清空本地数据"),
+                    subtitle: L10n.text("退出全部账号，并删除本机缓存、配置和网页会话。"),
+                    systemImage: "trash"
+                ) {
+                    confirmingClear = true
+                }
+                .appListRow()
+            } header: {
+                SettingsSectionHeader(title: L10n.text("本地数据"))
+            } footer: {
+                SettingsSectionFooter(text: L10n.text("此操作不可撤销，执行前会再次确认。"))
+            }
         }
+        .listStyle(.insetGrouped)
         .appScreen()
         .sheet(isPresented: $showingAcademicSettings, onDismiss: {
             // 先等设置页真正消失，再打开同步页，避免两个 sheet 抢同一个呈现事务。
@@ -76,140 +235,62 @@ struct AccountView: View {
         }
     }
 
-    // MARK: - 卡片
-
-    private var academicCard: some View {
-        accountCard("教务账号") {
-            let username = store.savedAcademicUsername
-            let saved = !username.isEmpty
-            accountStatus(
-                saved ? "已在本机加密保存：\(username)" : "尚未保存教务账号",
-                active: saved
-            )
-            accountDescription("账号仅用于自动填写，密码加密保存在本机。无法直连时再使用 VPN。")
-            Button("设置账号") { showingAcademicSettings = true }
-                .modifier(AccountSecondaryButtonStyle())
-        }
-    }
-
-    private var learningCard: some View {
-        accountCard("学习通") {
-            let connected = store.learningLoggedIn
-            accountStatus(
-                connected
-                    ? (store.learningDisplayName.isEmpty ? "已登录" : store.learningDisplayName)
-                    : "尚未登录",
-                active: connected
-            )
-            accountDescription("独立网页会话，不保存密码。")
-            if connected {
-                HStack(spacing: 10) {
-                    Button("切换账号") { showingLearningSync = true }
-                        .modifier(AccountSecondaryButtonStyle())
-                    Button("退出学习通") { store.logoutLearning() }
-                        .modifier(AccountDangerButtonStyle())
-                }
-            } else {
-                Button("登录学习通") { showingLearningSync = true }
-                    .modifier(AccountPrimaryButtonStyle())
-            }
-        }
-    }
-
-    private var campusCard: some View {
-        accountCard("完美校园") {
-            accountStatus(
-                store.campusLoggedIn ? "已连接本机账户" : "尚未连接",
-                active: store.campusLoggedIn
-            )
-            if store.campusLoggedIn {
-                HStack(spacing: 10) {
-                    Button("重新登录") { showingCampusLogin = true }
-                        .modifier(AccountSecondaryButtonStyle())
-                    Button("断开") { store.logoutPerfectCampus() }
-                        .modifier(AccountDangerButtonStyle())
-                }
-            } else {
-                Button("连接账号") { showingCampusLogin = true }
-                    .modifier(AccountPrimaryButtonStyle())
-            }
-            accountDescription("单会话登录，可能使官方完美校园下线。")
-            if !store.campusStatus.isEmpty {
-                Text(store.campusStatus)
-                    .font(.app(10))
-                    .foregroundStyle(AppTheme.textSecondary)
-            }
-        }
-    }
-
-    private var ujingCard: some View {
-        accountCard("U净") {
-            accountStatus(
-                store.ujingLoggedIn
-                    ? (store.ujingPhoneMasked.isEmpty ? "已登录" : "已登录 \(store.ujingPhoneMasked)")
-                    : "尚未登录",
-                active: store.ujingLoggedIn
-            )
-            accountDescription("只读洗衣、烘干和饮水记录；可能使官方 U净下线。")
-            if store.ujingLoggedIn {
-                HStack(spacing: 10) {
-                    Button("重新登录") { showingUjingLogin = true }
-                        .modifier(AccountSecondaryButtonStyle())
-                    Button("退出 U净") { store.logoutUjing() }
-                        .modifier(AccountDangerButtonStyle())
-                }
-            } else {
-                Button("登录 U净") { showingUjingLogin = true }
-                    .modifier(AccountPrimaryButtonStyle())
-            }
-            if !store.ujingStatus.isEmpty {
-                Text(store.ujingStatus)
-                    .font(.app(10))
-                    .foregroundStyle(AppTheme.textSecondary)
-            }
-        }
-    }
-
-    private var localDataCard: some View {
-        accountCard("本地数据") {
-            accountDescription("退出全部账号，并删除本机缓存、配置和网页会话。")
-            Button {
-                confirmingClear = true
-            } label: {
-                Text("清空本地数据")
-                    .frame(maxWidth: .infinity)
-            }
-            .modifier(AccountDangerButtonStyle())
-        }
-    }
-
     // MARK: - 样式
 
-    /// Android `CardBlock { AccountSectionTitle; ... }`：18sp 半粗标题，无强调条与徽标。
-    private func accountCard<Content: View>(
-        _ title: String,
+    @ViewBuilder
+    private func actionRow<Content: View>(
         @ViewBuilder content: () -> Content
     ) -> some View {
-        SectionCard {
-            Text(title)
-                .font(.app(18, weight: .semibold))
-            content()
+        if AccountActionLayoutPolicy.stacksButtonRow(for: dynamicTypeSize) {
+            VStack(spacing: 10) {
+                content()
+            }
+        } else {
+            HStack(spacing: 10) {
+                content()
+            }
         }
     }
 
-    /// Android `AccountStatusText`：12sp 半粗，已连接成功色、未连接提醒色。
-    private func accountStatus(_ text: String, active: Bool) -> some View {
-        Text(text)
-            .font(.app(12, weight: .medium))
-            .foregroundStyle(active ? AppTheme.success : AppTheme.warning)
-            .lineLimit(2)
-    }
-
-    /// Android `AccountDescription`：10sp 二级文字。
-    private func accountDescription(_ text: String) -> some View {
-        Text(text)
-            .font(.app(10))
-            .foregroundStyle(AppTheme.textSecondary)
+    /// 账户服务行：图标 + 标题 + 状态 + 可选额外说明 + 操作按钮区。
+    /// 放进 inset grouped 列表的独立 Section，说明文字移到 Section footer。
+    @ViewBuilder
+    private func serviceRow<Actions: View>(
+        icon: String,
+        title: String,
+        status: String,
+        active: Bool,
+        extra: String?,
+        @ViewBuilder actions: () -> Actions
+    ) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                SettingsIcon(
+                    systemName: icon,
+                    tint: active ? AppTheme.success : AppTheme.warning
+                )
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(title)
+                        .font(.app(15, weight: .semibold))
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(status)
+                        .font(.app(12, style: .footnote, weight: .medium))
+                        .foregroundStyle(active ? AppTheme.success : AppTheme.warning)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if let extra, !extra.isEmpty {
+                        Text(extra)
+                            .font(.app(12, style: .footnote))
+                            .foregroundStyle(AppTheme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                Spacer(minLength: 0)
+            }
+            actions()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, 4)
     }
 }
 
@@ -227,7 +308,7 @@ private struct AcademicAccountSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("账号仅用于自动填写，密码加密保存在本机 Keychain。")
-                        .font(.app(11))
+                        .font(.app(12))
                         .foregroundStyle(AppTheme.textSecondary)
                     TextField("学号或账号", text: $username)
                         .textInputAutocapitalization(.never)
@@ -271,6 +352,7 @@ private struct AcademicAccountSheet: View {
 private struct CampusLoginSheet: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var phone = ""
     @State private var code = ""
 
@@ -279,21 +361,22 @@ private struct CampusLoginSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("完美校园只允许一个有效会话，本 App 登录可能使官方 App 下线。")
-                        .font(.app(11))
+                        .font(.app(12))
                         .foregroundStyle(AppTheme.textSecondary)
                     TextField("完美校园手机号", text: $phone)
                         .keyboardType(.phonePad)
                         .textFieldStyle(.roundedBorder)
-                    HStack(spacing: 10) {
-                        TextField("短信验证码", text: $code)
-                            .keyboardType(.numberPad)
-                            .textFieldStyle(.roundedBorder)
-                        Button("发送") {
-                            Task { await store.sendPerfectCampusCode(phone: phone) }
+                    if AccountLoginLayoutPolicy.stacksCodeRow(for: dynamicTypeSize) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            codeField
+                            sendCodeButton
                         }
-                        .modifier(AccountSecondaryButtonStyle())
-                        .frame(width: 90)
-                        .disabled(phone.isEmpty || store.campusBusy)
+                    } else {
+                        HStack(spacing: 10) {
+                            codeField
+                            sendCodeButton
+                                .frame(width: 90)
+                        }
                     }
                     Button("连接账号") {
                         Task {
@@ -305,7 +388,7 @@ private struct CampusLoginSheet: View {
                     .disabled(phone.isEmpty || code.isEmpty || store.campusBusy)
                     if !store.campusStatus.isEmpty {
                         Text(store.campusStatus)
-                            .font(.app(10))
+                            .font(.app(12))
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
@@ -320,6 +403,22 @@ private struct CampusLoginSheet: View {
             }
         }
     }
+
+    private var codeField: some View {
+        TextField("短信验证码", text: $code)
+            .keyboardType(.numberPad)
+            .textFieldStyle(.roundedBorder)
+            .accessibilityLabel(Text("短信验证码"))
+    }
+
+    private var sendCodeButton: some View {
+        Button("发送") {
+            Task { await store.sendPerfectCampusCode(phone: phone) }
+        }
+        .modifier(AccountSecondaryButtonStyle())
+        .accessibilityLabel(Text("发送验证码"))
+        .disabled(phone.isEmpty || store.campusBusy)
+    }
 }
 
 // MARK: - U净登录弹窗
@@ -327,6 +426,7 @@ private struct CampusLoginSheet: View {
 private struct UjingLoginSheet: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var phone = ""
     @State private var code = ""
 
@@ -335,21 +435,22 @@ private struct UjingLoginSheet: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("会话保存在 Keychain，只读取订单和近 30 天记录。")
-                        .font(.app(11))
+                        .font(.app(12))
                         .foregroundStyle(AppTheme.textSecondary)
                     TextField("U净绑定手机号", text: $phone)
                         .keyboardType(.phonePad)
                         .textFieldStyle(.roundedBorder)
-                    HStack(spacing: 10) {
-                        TextField("短信验证码", text: $code)
-                            .keyboardType(.numberPad)
-                            .textFieldStyle(.roundedBorder)
-                        Button("发送") {
-                            Task { await store.sendUjingCode(phone: phone) }
+                    if AccountLoginLayoutPolicy.stacksCodeRow(for: dynamicTypeSize) {
+                        VStack(alignment: .leading, spacing: 10) {
+                            codeField
+                            sendCodeButton
                         }
-                        .modifier(AccountSecondaryButtonStyle())
-                        .frame(width: 90)
-                        .disabled(phone.isEmpty || store.ujingBusy)
+                    } else {
+                        HStack(spacing: 10) {
+                            codeField
+                            sendCodeButton
+                                .frame(width: 90)
+                        }
                     }
                     Button("登录 U净") {
                         Task {
@@ -361,7 +462,7 @@ private struct UjingLoginSheet: View {
                     .disabled(phone.isEmpty || code.isEmpty || store.ujingBusy)
                     if !store.ujingStatus.isEmpty {
                         Text(store.ujingStatus)
-                            .font(.app(10))
+                            .font(.app(12))
                             .foregroundStyle(AppTheme.textSecondary)
                     }
                 }
@@ -375,6 +476,22 @@ private struct UjingLoginSheet: View {
                 }
             }
         }
+    }
+
+    private var codeField: some View {
+        TextField("短信验证码", text: $code)
+            .keyboardType(.numberPad)
+            .textFieldStyle(.roundedBorder)
+            .accessibilityLabel(Text("短信验证码"))
+    }
+
+    private var sendCodeButton: some View {
+        Button("发送") {
+            Task { await store.sendUjingCode(phone: phone) }
+        }
+        .modifier(AccountSecondaryButtonStyle())
+        .accessibilityLabel(Text("发送验证码"))
+        .disabled(phone.isEmpty || store.ujingBusy)
     }
 }
 

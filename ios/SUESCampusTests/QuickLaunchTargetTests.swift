@@ -7,8 +7,11 @@ final class QuickLaunchTargetTests: XCTestCase {
             BuiltinExternalApp.allCases.map(\.target),
             [.externalApp(.perfectCampus), .externalApp(.qiAnXinVPN), .externalApp(.ujing)]
         )
-        XCTAssertEqual(Array(BuiltinExternalApp.allCases.map(\.displayName)), ["完美校园", "奇安信VPN", "U净"])
-        XCTAssertEqual(Array(BuiltinExternalApp.allCases.map(\.symbol)), ["完", "V", "U"])
+        XCTAssertEqual(
+            Array(BuiltinExternalApp.allCases.map(\.displayName)),
+            [L10n.text("完美校园"), L10n.text("奇安信VPN"), L10n.text("U净")]
+        )
+        XCTAssertEqual(Array(BuiltinExternalApp.allCases.map(\.symbol)), [L10n.text("完"), "V", "U"])
 
         // 回归：这三个入口曾错误地跳到 .campusCard / .account / .ujing 站内页。
         let unrelatedInAppPages: [QuickLaunchTarget] = [
@@ -93,7 +96,7 @@ final class QuickLaunchTargetTests: XCTestCase {
             XCTAssertTrue(title.contains(app.displayName))
             XCTAssertFalse(hint.isEmpty)
             XCTAssertTrue(hint.contains(app.displayName))
-            XCTAssertTrue(hint.contains("App Store") || hint.contains("手动打开"))
+            XCTAssertTrue(hint.contains("App Store") || hint.contains(L10n.text("手动打开")))
         }
     }
 

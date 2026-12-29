@@ -14,6 +14,12 @@ import androidx.compose.runtime.setValue
  * owner 集合做引用计数：只有最后一个持有者 stop 后才真正收尾，避免其中一个
  * 提前停止把还在进行的同步进度条清掉；超过 [WATCHDOG_MS] 没有心跳则强制收尾。
  */
+enum class AcademicSyncPhase {
+    CONNECT_VPN,
+    DISCONNECT_VPN,
+    OTHER,
+}
+
 object AcademicSyncStatus {
     private const val WATCHDOG_MS = 120_000L
 
@@ -27,13 +33,16 @@ object AcademicSyncStatus {
         private set
     var label by mutableStateOf("")
         private set
+    var phase by mutableStateOf(AcademicSyncPhase.OTHER)
+        private set
 
     /** 必须与 [stop] 成对调用；重复 start 同一个 owner 只保留一次。 */
-    fun start(owner: Any, label: String) {
+    fun start(owner: Any, label: String, phase: AcademicSyncPhase = AcademicSyncPhase.OTHER) {
         owners += owner
         running = true
         progress = 0
         this.label = label
+        this.phase = phase
         scheduleWatchdog()
     }
 
@@ -58,6 +67,7 @@ object AcademicSyncStatus {
         running = false
         progress = 0
         label = ""
+        phase = AcademicSyncPhase.OTHER
     }
 
     private fun scheduleWatchdog() {

@@ -2,6 +2,49 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [1.3.0] - 2026-12-29
+
+<!-- android-release-notes:start -->
+### Added
+
+- Home widgets now use a consistent primary/secondary card hierarchy: the Campus Card remains emphasized while other widgets use lighter flat surfaces; information is presented as label → value → metadata and wraps cleanly
+- Settings, Toolbox, and Account now use grouped lists; Appearance adds phone-proportioned theme previews, a background preview, and a dimming control
+- Expanded accessibility semantics, 48dp minimum touch targets, and large-text layouts
+- Complete Simplified Chinese and English interfaces, including reminders, home widgets, update prompts, and image cropping
+
+### Fixed
+
+- Fixed background syncs writing stale results after cancellation, non-cancellable Chaoxing requests, and stale writes after signing out or switching accounts
+- Fixed corrupted caches being treated as missing, partial clear-data failures being reported as complete, and academic/learning snapshots being saved without encryption
+- Fixed incorrect status handling and stale data in Ujing reminders, campus-card transactions, exam states, and update checks after malformed responses, concurrent refreshes, or expired sessions
+- Fixed SMS receiver storage work running on the main thread, invalid reminder-cancellation requests, and thread-safety risks in shared stores
+
+### Improved
+
+- Reduced page-wide clock recomposition, sampled background image decoding, and blur-related memory overhead
+- Unified HTTP clients, serialized shared storage access, and standardized local-cache read results for more reliable recovery
+<!-- android-release-notes:end -->
+
+## [iOS 0.5.0] - 2026-12-29
+
+### Added
+
+- New card hierarchy and clearer page information layout across Home, Schedule, Grades, Exams, Campus Card, Ujing, and Learning, while keeping the existing sidebar
+- Toolbox, Account, and Appearance now use grouped lists; Appearance adds phone-proportioned theme previews plus background, blur, and widget-opacity controls
+- Complete English interface: iOS now supports Simplified Chinese and English and follows the system language
+
+### Fixed
+
+- Fixed clipped or overlapping content at large text sizes: the schedule switches to a list at larger sizes, and grid row heights scale with text
+- Fixed reminder switches and scheduling getting out of sync after notification permission changes, and academic sync re-entry or stale callbacks overwriting newer results
+- Fixed corrupted versus missing local caches being conflated, partial local-data clearing being treated as successful, and stale data remaining after expired sessions
+- Fixed quick-link images being decoded synchronously in views, high-frequency home clock refreshes, and incomplete WebView subframe navigation checks
+
+### Improved
+
+- Unified cards, typography, settings rows, and 44pt minimum touch targets; added VoiceOver labels and hints to icon buttons and course blocks
+- Improved Home and quick-link refresh/image loading, plus notification scheduling, session-expiry, and local-storage error handling
+
 ## [1.2.4] - 2026-12-29
 
 <!-- android-release-notes:start -->

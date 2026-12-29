@@ -3,6 +3,20 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
+/// 便捷入口网格列数策略：xxxLarge 与辅助功能字号减少列数，让入口名称与状态行
+/// 有足够宽度换行，不再被固定三列压扁。
+enum QuickLinksLayoutPolicy {
+    static func columnCount(for dynamicTypeSize: DynamicTypeSize) -> Int {
+        if dynamicTypeSize == .xxxLarge || dynamicTypeSize.isAccessibilitySize {
+            return 1
+        }
+        if dynamicTypeSize == .xxLarge {
+            return 2
+        }
+        return 3
+    }
+}
+
 struct QuickLinksView: View {
     @EnvironmentObject private var store: AppStore
     @StateObject private var links = QuickLinkStore.shared
@@ -18,31 +32,34 @@ struct QuickLinksView: View {
     @State private var externalAppFailure: BuiltinExternalApp?
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
-    private let columns = Array(
-        repeating: GridItem(.flexible(), spacing: 10),
-        count: 3
-    )
+    private var columns: [GridItem] {
+        Array(
+            repeating: GridItem(.flexible(), spacing: 10),
+            count: QuickLinksLayoutPolicy.columnCount(for: dynamicTypeSize)
+        )
+    }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
                 // 与 Android `WebShortcutsPage.kt:159-202` 一致：标题卡右侧放「管理」。
-                SectionCard {
+                SectionCard(variant: .standard) {
                     HStack(alignment: .top) {
                         VStack(alignment: .leading, spacing: 3) {
                             Text("便捷入口")
                                 .font(.app(19, weight: .semibold))
                             Text(
                                 editing
-                                    ? "点击图标编辑，长按图标拖动排序，点击 × 删除。"
-                                    : "每行三个入口；自定义网站可设置图片和 VPN 要求。"
+                                    ? L10n.text("点击图标编辑，长按图标拖动排序，点击 × 删除。")
+                                    : L10n.text("每行三个入口；自定义网站可设置图片和 VPN 要求。")
                             )
-                            .font(.app(11))
+                            .font(.app(12))
                             .foregroundStyle(AppTheme.textSecondary)
                         }
                         Spacer(minLength: 8)
-                        Button(editing ? "完成" : "管理") {
+                        Button(editing ? L10n.text("完成") : L10n.text("管理")) {
                             editing.toggle()
                         }
                         .buttonStyle(.borderless)
@@ -79,7 +96,6 @@ struct QuickLinksView: View {
                     ForEach(links.items) { item in
                         QuickLinkTile(
                             item: item,
-                            image: links.icon(for: item),
                             editing: editing,
                             onOpen: { open(item) },
                             onEdit: { editingLink = item },
@@ -266,7 +282,7 @@ struct QuickLinksView: View {
             }
             if !Task.isCancelled {
                 await MainActor.run {
-                    vpnHint = "等待 30 秒仍未检测到校园网直连。请确认奇安信 VPN 已连接校园节点后重试。"
+                    vpnHint = L10n.text("等待 30 秒仍未检测到校园网直连。请确认奇安信 VPN 已连接校园节点后重试。")
                 }
             }
         }
@@ -374,7 +390,8 @@ struct QuickLinksView: View {
     }
 }
 
-/// Android `QuickLaunchTile`：内置入口与自定义入口同尺寸（宽高比 0.82、最小 136pt）。
+/// Android `QuickLaunchTile`：内置入口与自定义入口同为卡片，高度由内容与最小 136pt 决定，
+/// 大字号下随最小高度/系统字号增长，不再用固定宽高比裁切。
 private struct QuickLaunchTile: View {
     let name: String
     let symbol: String
@@ -382,32 +399,27 @@ private struct QuickLaunchTile: View {
 
     var body: some View {
         Button(action: action) {
-            GeometryReader { proxy in
-                let width = proxy.size.width
-                let iconSize: CGFloat = width < 120 ? 40 : 56
-                let compact = width < 96
-                VStack(spacing: compact ? 5 : 7) {
-                    Text(symbol)
-                        .font(.app(22, weight: .semibold))
-                        .foregroundStyle(AppTheme.accent)
-                        .frame(width: iconSize, height: iconSize)
-                        .background(AppTheme.accent.opacity(0.16))
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                    Text(name)
-                        .font(.app(13))
-                        .foregroundStyle(AppTheme.textPrimary)
-                        .lineLimit(2)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                }
-                .padding(12)
-                .frame(width: proxy.size.width, height: proxy.size.height)
+            VStack(spacing: 7) {
+                Text(symbol)
+                    .font(.app(22, weight: .semibold))
+                    .foregroundStyle(AppTheme.accent)
+                    .frame(width: 48, height: 48)
+                    .background(AppTheme.accent.opacity(0.16))
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                Text(name)
+                    .font(.app(13))
+                    .foregroundStyle(AppTheme.textPrimary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
             }
-            .aspectRatio(0.82, contentMode: .fit)
+            .padding(12)
+            .frame(maxWidth: .infinity)
             .frame(minHeight: 136 + Font.entryTileFontExtra)
             .background(QuickLinkCardBackground())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text(name))
     }
 }
 
@@ -417,98 +429,98 @@ private struct QuickLinkAddTile: View {
 
     var body: some View {
         Button(action: action) {
-            GeometryReader { proxy in
-                let width = proxy.size.width
-                let iconSize: CGFloat = width < 120 ? 40 : 56
-                VStack(spacing: 7) {
-                    Text("＋")
-                        .font(.app(26, weight: .semibold))
-                        .foregroundStyle(AppTheme.accent)
-                        .frame(width: iconSize, height: iconSize)
-                        .background(AppTheme.accent.opacity(0.16))
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-                    Text("添加网站")
-                        .font(.app(13))
-                        .foregroundStyle(AppTheme.accent)
-                }
-                .frame(width: proxy.size.width, height: proxy.size.height)
+            VStack(spacing: 7) {
+                Text("＋")
+                    .font(.app(26, weight: .semibold))
+                    .foregroundStyle(AppTheme.accent)
+                    .frame(width: 48, height: 48)
+                    .background(AppTheme.accent.opacity(0.16))
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+                Text("添加网站")
+                    .font(.app(13))
+                    .foregroundStyle(AppTheme.accent)
             }
-            .aspectRatio(0.82, contentMode: .fit)
+            .padding(12)
+            .frame(maxWidth: .infinity)
             .frame(minHeight: 136 + Font.entryTileFontExtra)
             .background(QuickLinkCardBackground())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel(Text("添加网站"))
     }
 }
 
 private struct QuickLinkTile: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let item: QuickLink
-    let image: UIImage?
+    @State private var image: UIImage? = nil
     let editing: Bool
     let onOpen: () -> Void
     let onEdit: () -> Void
     let onDelete: () -> Void
 
     var body: some View {
+        let iconSize: CGFloat = QuickLinksLayoutPolicy.columnCount(for: dynamicTypeSize) == 3 ? 44 : 56
         ZStack(alignment: .topTrailing) {
             Button(action: editing ? onEdit : onOpen) {
-                GeometryReader { proxy in
-                    // Android `WebShortcutsPage.kt:432-433`：窄卡用 40dp，宽卡 56dp。
-                    let iconSize: CGFloat = proxy.size.width < 120 ? 40 : 56
-                    let compact = proxy.size.width < 96
-                    // v1.3 三段固定结构：图标固定 / 名称吃掉剩余空间最多两行 /
-                    // VPN 独立不可压缩状态行。长名称不再把标签挤出卡片。
-                    VStack(spacing: compact ? 5 : 7) {
-                        Group {
-                            if let image {
-                                Image(uiImage: image)
-                                    .resizable()
-                                    .scaledToFill()
-                            } else {
-                                ZStack {
-                                    AppTheme.accent.opacity(0.16)
-                                    Text(String(item.name.prefix(1)).uppercased())
-                                        .font(.app(iconSize * 0.4, weight: .semibold))
-                                        .foregroundStyle(AppTheme.accent)
-                                }
+                // 三段结构：图标 / 名称（大字号可完整换行）/ VPN 状态行。
+                // 高度由内容与最小高度共同决定，不再用固定宽高比裁切。
+                VStack(spacing: 7) {
+                    Group {
+                        if let image {
+                            Image(uiImage: image)
+                                .resizable()
+                                .scaledToFill()
+                        } else {
+                            ZStack {
+                                AppTheme.accent.opacity(0.16)
+                                Text(String(item.name.prefix(1)).uppercased())
+                                    .font(.app(iconSize * 0.4, weight: .semibold))
+                                    .foregroundStyle(AppTheme.accent)
                             }
                         }
-                        .frame(width: iconSize, height: iconSize)
-                        .clipShape(RoundedRectangle(cornerRadius: 14))
-
-                        Text(item.name)
-                            .font(.app(13))
-                            .foregroundStyle(AppTheme.textPrimary)
-                            .lineLimit(DesignTokens.Typography.maxLinesEntryName)
-                            .multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)
-
-                        ZStack {
-                            if item.requiresVpn {
-                                Text("需 VPN")
-                                    .font(.app(DesignTokens.Typography.entryStatus,
-                                        weight: .semibold))
-                                    .foregroundStyle(AppTheme.textSecondary)
-                                    .padding(.horizontal, 5)
-                                    .padding(.vertical, 2)
-                                    .background(AppTheme.background.opacity(0.62), in: Capsule())
-                            }
-                        }
-                        .frame(
-                            maxWidth: .infinity,
-                            minHeight: DesignTokens.Typography.titleRowHeight
-                        )
-                        .fixedSize(horizontal: false, vertical: true)
                     }
-                    .padding(GeneratedDesignTokens.Space.xs)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .frame(width: iconSize, height: iconSize)
+                    .clipShape(RoundedRectangle(cornerRadius: 14))
+
+                    Text(item.name)
+                        .font(.app(13))
+                        .foregroundStyle(AppTheme.textPrimary)
+                        .lineLimit(
+                            dynamicTypeSize.isAccessibilitySize
+                                ? nil
+                                : DesignTokens.Typography.maxLinesEntryName
+                        )
+                        .multilineTextAlignment(.center)
+                        .frame(maxWidth: .infinity)
+
+                    ZStack {
+                        if item.requiresVpn {
+                            Text("需 VPN")
+                                .font(.app(DesignTokens.Typography.entryStatus,
+                                    weight: .semibold))
+                                .foregroundStyle(AppTheme.textSecondary)
+                                .padding(.horizontal, 5)
+                                .padding(.vertical, 2)
+                                .background(AppTheme.background.opacity(0.62), in: Capsule())
+                        }
+                    }
+                    .frame(
+                        maxWidth: .infinity,
+                        minHeight: DesignTokens.Typography.titleRowHeight
+                    )
+                    .fixedSize(horizontal: false, vertical: true)
                 }
-                .aspectRatio(0.82, contentMode: .fit)
+                .padding(GeneratedDesignTokens.Space.xs)
+                .frame(maxWidth: .infinity)
                 .frame(minHeight: minimumTileHeight + Font.entryTileFontExtra)
                 .background(QuickLinkCardBackground())
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(
+                Text(item.requiresVpn ? L10n.format("%@，需 VPN", item.name) : item.name)
+            )
+            .accessibilityHint(Text(editing ? L10n.text("编辑入口") : L10n.text("打开入口")))
 
             if editing {
                 Button(action: onDelete) {
@@ -530,7 +542,14 @@ private struct QuickLinkTile: View {
                 }
                 .buttonStyle(.plain)
                 .padding(5)
+                .accessibilityLabel(Text(L10n.format("删除%@", item.name)))
             }
+        }
+        .task(id: item.iconFileName) {
+            let loaded = await QuickLinkStore.shared.loadIcon(for: item)
+            // 图标被再次替换/移除时旧任务会取消，晚到的旧图不能覆盖当前状态。
+            guard !Task.isCancelled else { return }
+            image = loaded
         }
     }
 
@@ -727,7 +746,7 @@ private struct QuickLinkEditorView: View {
                         iconPreview
                         PhotosPicker(selection: $photoItem, matching: .images) {
                             Label(
-                                preparingIcon ? "正在准备图标…" : "选择并裁切图标",
+                                preparingIcon ? L10n.text("正在准备图标…") : L10n.text("选择并裁切图标"),
                                 systemImage: "photo"
                             )
                         }
@@ -761,7 +780,7 @@ private struct QuickLinkEditorView: View {
             .scrollContentBackground(.hidden)
             .background(AppTheme.background)
             .appScreen(standalone: true)
-            .navigationTitle(existing == nil ? "添加便捷入口" : "编辑便捷入口")
+            .navigationTitle(existing == nil ? L10n.text("添加便捷入口") : L10n.text("编辑便捷入口"))
             .navigationBarTitleDisplayMode(.inline)
             .onChange(of: name) { _, value in
                 if value.count > 30 {

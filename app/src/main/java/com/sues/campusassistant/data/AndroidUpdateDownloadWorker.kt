@@ -93,7 +93,6 @@ class AndroidUpdateDownloadWorker(
     }
 
     private fun createChannel() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = applicationContext.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(
@@ -126,8 +125,11 @@ class AndroidUpdateDownloadWorker(
     ): Notification =
         NotificationCompat.Builder(applicationContext, ANDROID_UPDATE_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("正在下载校园通 ${release.versionName}")
-            .setContentText(progress?.let { "已下载 $it%" } ?: "正在连接更新源")
+            .setContentTitle(L10n.str(R.string.str_0790, release.versionName))
+            .setContentText(
+                progress?.let { L10n.str(R.string.str_0791, it) }
+                    ?: L10n.str(R.string.str_0792)
+            )
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .setSilent(true)
@@ -138,7 +140,7 @@ class AndroidUpdateDownloadWorker(
     private fun retryNotification(release: AndroidAppRelease): Notification =
         NotificationCompat.Builder(applicationContext, ANDROID_UPDATE_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
-            .setContentTitle("校园通 ${release.versionName} 等待重试")
+            .setContentTitle(L10n.str(R.string.str_0793, release.versionName))
             .setContentText(L10n.str(R.string.str_0544))
             .setOnlyAlertOnce(true)
             .setOngoing(true)
@@ -153,7 +155,10 @@ class AndroidUpdateDownloadWorker(
         message: String = "",
     ) = NotificationCompat.Builder(applicationContext, ANDROID_UPDATE_CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_notification)
-        .setContentTitle(if (success) "校园通 ${release.versionName} 已下载" else "更新下载失败")
+        .setContentTitle(
+            if (success) L10n.str(R.string.str_0794, release.versionName)
+            else L10n.str(R.string.str_0795)
+        )
         .setContentText(if (success) L10n.str(R.string.str_0545) else message)
         .setContentIntent(openAppPendingIntent())
         .setAutoCancel(true)

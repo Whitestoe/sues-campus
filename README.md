@@ -26,8 +26,8 @@ local-first app.
 
 | Platform | Status | Requirements |
 | --- | --- | --- |
-| Android | `1.2.4` stable | Android 8.0+ (API 26) |
-| iOS / iPadOS | `0.4.1` test | iOS 17+; LiveContainer + SideStore or Xcode signing |
+| Android | `1.3.0` stable | Android 8.0+ (API 26) |
+| iOS / iPadOS | `0.5.0` test | iOS 17+; LiveContainer + SideStore or Xcode signing |
 
 iOS remains a test release until real-device verification is complete.
 WidgetKit is not included because the current free-signing distribution cannot
@@ -56,7 +56,7 @@ Apple ID, password, verification code, or provisioning profile.
 | Quick links | Three-column shortcut grid with custom names, icons, ordering, and VPN markers |
 | Reminders | Local notifications for courses, exams, Chaoxing tasks, and U净 orders |
 | Data | Local cache, independent page refreshes, and local data clearing |
-| Language | Simplified Chinese, Traditional Chinese, and English on Android with in-app switching; iOS currently shows a Chinese-only interface |
+| Language | Simplified Chinese and English; Android supports in-app switching, and iOS follows the system language |
 
 Android additionally supports parcel pickup parsing, dormitory electricity,
 assisted VPN connection, and in-app APK updates.
@@ -134,9 +134,9 @@ Exact revisions, dependency versions, and copyright notices are recorded in
 [changelog]: CHANGELOG_EN.md
 [third-party]: THIRD_PARTY_NOTICES.md
 [license]: LICENSE
-[android-release]: https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.2.4
-[ios-release]: https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.4.1
-[android-badge]: https://img.shields.io/badge/Android-1.2.4-3DDC84?logo=android&logoColor=white
-[ios-badge]: https://img.shields.io/badge/iOS-0.4.1%20test-000000?logo=apple&logoColor=white
+[android-release]: https://github.com/Whitestoe/sues-campus/releases/tag/android-v1.3.0
+[ios-release]: https://github.com/Whitestoe/sues-campus/releases/tag/ios-v0.5.0
+[android-badge]: https://img.shields.io/badge/Android-1.3.0-3DDC84?logo=android&logoColor=white
+[ios-badge]: https://img.shields.io/badge/iOS-0.5.0%20test-000000?logo=apple&logoColor=white
 [license-badge]: https://img.shields.io/badge/license-GPL--3.0--only-blue
 [platform-badge]: https://img.shields.io/badge/platform-Android%20%7C%20iOS-4C8BF5

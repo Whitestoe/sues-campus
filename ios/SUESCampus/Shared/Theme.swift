@@ -15,16 +15,98 @@ extension RGBColor {
     }
 }
 
-extension Font {
-    /// Android 的 sp 会跟随系统字体缩放；iOS 固定 pt 不会。
-    /// 这里统一走 UIFontMetrics，让所有固定字号也能响应动态字体，
-    /// 对齐 Android `LocalDensity.fontScale` 的行为。
-    static func app(_ size: CGFloat, weight: Font.Weight = .regular) -> Font {
-        .system(size: scaledValue(size), weight: weight)
+/// 语义字号角色：每个角色按对应的系统文本样式缩放，而不是全部挤在 `.body` 曲线上。
+/// 标题类在辅助功能档位下增长更克制，正文/脚注/说明各自跟随对应曲线。
+enum AppTextStyle: String, CaseIterable {
+    case pageTitle
+    case sectionTitle
+    case body
+    case footnote
+    case caption
+
+    var textStyle: Font.TextStyle {
+        switch self {
+        case .pageTitle: return .title2
+        case .sectionTitle: return .headline
+        case .body: return .body
+        case .footnote: return .footnote
+        case .caption: return .caption
+        }
     }
 
-    static func scaledValue(_ size: CGFloat) -> CGFloat {
-        UIFontMetrics(forTextStyle: .body).scaledValue(for: size)
+    var uiTextStyle: UIFont.TextStyle {
+        switch self {
+        case .pageTitle: return .title2
+        case .sectionTitle: return .headline
+        case .body: return .body
+        case .footnote: return .footnote
+        case .caption: return .caption
+        }
+    }
+
+    /// 未显式指定角色时的兜底：按原有固定字号落入最近的语义档位。
+    /// 旧调用点无需一次性改完，也能按标题/正文/说明各自的曲线缩放。
+    static func inferred(for size: CGFloat) -> AppTextStyle {
+        if size >= 18 { return .pageTitle }
+        if size >= 15 { return .sectionTitle }
+        if size >= 13 { return .body }
+        if size >= 11 { return .footnote }
+        return .caption
+    }
+}
+
+extension DynamicTypeSize {
+    /// SwiftUI 字号档位 → UIKit Content Size Category，供 UIFontMetrics 按指定档位求值。
+    var appContentSizeCategory: UIContentSizeCategory {
+        switch self {
+        case .xSmall: return .extraSmall
+        case .small: return .small
+        case .medium: return .medium
+        case .large: return .large
+        case .xLarge: return .extraLarge
+        case .xxLarge: return .extraExtraLarge
+        case .xxxLarge: return .extraExtraExtraLarge
+        case .accessibility1: return .accessibilityMedium
+        case .accessibility2: return .accessibilityLarge
+        case .accessibility3: return .accessibilityExtraLarge
+        case .accessibility4: return .accessibilityExtraExtraLarge
+        case .accessibility5: return .accessibilityExtraExtraExtraLarge
+        @unknown default: return .large
+        }
+    }
+}
+
+extension Font {
+    /// Android 的 sp 会跟随系统字体缩放；iOS 固定 pt 不会。
+    /// 这里按语义角色选择 UIFontMetrics 的文本样式，让固定字号随 Dynamic Type 缩放。
+    /// `style` 省略时按字号推断角色（见 `AppTextStyle.inferred(for:)`），保持旧的
+    /// `Font.app(size, weight:)` 调用兼容。
+    static func app(
+        _ size: CGFloat,
+        style: AppTextStyle? = nil,
+        weight: Font.Weight = .regular
+    ) -> Font {
+        .system(
+            size: scaledValue(size, style: style ?? .inferred(for: size)),
+            weight: weight
+        )
+    }
+
+    /// `style` 省略时保持旧的 `.body` 曲线；传入 `dynamicTypeSize` 时按该档位求值
+    /// （不依赖 UIKit 当前 trait，便于预览和单测）。
+    static func scaledValue(
+        _ size: CGFloat,
+        style: AppTextStyle = .body,
+        for dynamicTypeSize: DynamicTypeSize? = nil
+    ) -> CGFloat {
+        let metrics = UIFontMetrics(forTextStyle: style.uiTextStyle)
+        guard let dynamicTypeSize else {
+            return metrics.scaledValue(for: size)
+        }
+        let traits = UITraitCollection(
+            preferredContentSizeCategory: dynamicTypeSize.appContentSizeCategory
+        )
+        return metrics.scaledValue(for: size, compatibleWith: traits)
     }
 
     /// Android `calculatedEntryTileHeight` 的字体增量：`(fontScale - 1) * 56dp`。

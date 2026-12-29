@@ -15,6 +15,7 @@ import android.widget.Toast
 import com.sues.campusassistant.data.ElectricityAutomationStore
 import com.sues.campusassistant.data.ElectricityScreenParser
 import com.sues.campusassistant.data.AcademicSyncStatus
+import com.sues.campusassistant.data.AcademicSyncPhase
 import com.sues.campusassistant.data.VpnStatus
 import kotlin.math.abs
 
@@ -82,7 +83,11 @@ class ElectricityAutomationService : AccessibilityService() {
             pendingAcademicMode = savedMode
             vpnStage = VpnStage.CONNECTING
             vpnDeadline = System.currentTimeMillis() + VPN_TIMEOUT_MS
-            AcademicSyncStatus.start(this, L10n.str(R.string.str_0467))
+            AcademicSyncStatus.start(
+                this,
+                L10n.str(R.string.str_0467),
+                AcademicSyncPhase.CONNECT_VPN,
+            )
             scheduleVpn()
         }
     }
@@ -516,7 +521,11 @@ class ElectricityAutomationService : AccessibilityService() {
         vpnDeadline = System.currentTimeMillis() + VPN_TIMEOUT_MS
         vpnAgreementClickedAt = 0L
         vpnConnectClickedAt = 0L
-        AcademicSyncStatus.start(this, L10n.str(R.string.str_0494))
+        AcademicSyncStatus.start(
+            this,
+            L10n.str(R.string.str_0494),
+            AcademicSyncPhase.CONNECT_VPN,
+        )
         launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         startActivity(launch)
         scheduleVpn()
@@ -618,7 +627,11 @@ class ElectricityAutomationService : AccessibilityService() {
         vpnDeadline = System.currentTimeMillis() + VPN_TIMEOUT_MS
         vpnDisconnectStopClickedAt = 0L
         vpnDisconnectConfirmClickedAt = 0L
-        AcademicSyncStatus.start(this, L10n.str(R.string.str_0498))
+        AcademicSyncStatus.start(
+            this,
+            L10n.str(R.string.str_0498),
+            AcademicSyncPhase.DISCONNECT_VPN,
+        )
         startActivity(
             Intent(
                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS,

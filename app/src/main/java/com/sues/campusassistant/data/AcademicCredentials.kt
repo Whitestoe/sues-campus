@@ -18,25 +18,28 @@ data class AcademicCredential(val username: String, val password: String)
 class AcademicCredentials(private val context: Context) {
     private val file = AtomicFile(File(context.noBackupFilesDir, "academic-credentials.bin"))
 
-    @Synchronized
-    fun read(): AcademicCredential? = runCatching {
-        if (!file.baseFile.exists()) return null
-        val bytes = file.readFully()
-        require(bytes.size > 28 && bytes.copyOfRange(0, 4).contentEquals(HEADER))
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes.copyOfRange(4, 16)))
-        require(bytes.copyOfRange(4, 16).size == 12)
-        cipher.updateAAD(AAD)
-        val json = JSONObject(String(cipher.doFinal(bytes.copyOfRange(16, bytes.size)), Charsets.UTF_8))
-        AcademicCredential(json.getString("username"), json.getString("password"))
-    }.getOrNull()
+    fun read(): AcademicCredential? = synchronized(lock) {
+        runCatching {
+            if (!file.baseFile.exists()) return null
+            val bytes = file.readFully()
+            require(bytes.size > 28 && bytes.copyOfRange(0, 4).contentEquals(HEADER))
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes.copyOfRange(4, 16)))
+            require(bytes.copyOfRange(4, 16).size == 12)
+            cipher.updateAAD(AAD)
+            val json = JSONObject(
+                String(cipher.doFinal(bytes.copyOfRange(16, bytes.size)), Charsets.UTF_8)
+            )
+            AcademicCredential(json.getString("username"), json.getString("password"))
+        }.getOrNull()
+    }
 
-    @Synchronized
-    fun write(username: String, password: String) {
+    fun write(username: String, password: String) = synchronized(lock) {
         val json = JSONObject().put("username", username).put("password", password)
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
         cipher.updateAAD(AAD)
+        require(cipher.iv.size == 12)
         val encrypted = cipher.doFinal(json.toString().toByteArray(Charsets.UTF_8))
         val bytes = ByteBuffer.allocate(16 + encrypted.size)
             .put(HEADER)
@@ -53,8 +56,7 @@ class AcademicCredentials(private val context: Context) {
         }
     }
 
-    @Synchronized
-    fun clear() {
+    fun clear() = synchronized(lock) {
         file.delete()
     }
 
@@ -79,5 +81,6 @@ class AcademicCredentials(private val context: Context) {
         private const val ALIAS = "SuesCampus.academic.credentials.v1"
         private val HEADER = byteArrayOf(83, 67, 65, 1)
         private val AAD = "sues-campus/academic-credentials/v1".toByteArray()
+        private val lock = Any()
     }
 }

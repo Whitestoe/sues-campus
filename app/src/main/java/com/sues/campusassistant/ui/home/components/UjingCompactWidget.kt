@@ -1,5 +1,6 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.sues.campusassistant.R
 
@@ -72,7 +73,7 @@ fun UjingCompactWidget(
                     )
                 } else {
                     WidgetLine(
-                        if (loggedIn) stringResource(R.string.str_0618, history.size) else stringResource(R.string.str_0237),
+                        if (loggedIn) pluralStringResource(R.plurals.str_0618, history.size, history.size) else stringResource(R.string.str_0237),
                         maxLines = 2,
                         color = if (loggedIn) HomeWidgetTokens.Accent else HomeWidgetTokens.Notice,
                     )

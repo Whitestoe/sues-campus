@@ -2,8 +2,12 @@ package com.sues.campusassistant.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
@@ -70,8 +74,10 @@ object SuesDesignTokens {
         val SidebarItem = MD
         val EntryTile = LG
         val IconContainer = LG
-        val SectionCard = Card
-        val WidgetCard = Card
+        // 卡片体系收敛：普通容器不再使用 24dp 的大圆角与重阴影；
+        // 强调容器（PRIMARY）由 ContainerTiers 单独控制为 20dp + 轻微阴影。
+        val SectionCard = 18.dp
+        val WidgetCard = 18.dp
     }
 
     object Type {
@@ -142,9 +148,66 @@ object SuesDesignTokens {
     }
 
     object Touch {
-        val MinTarget = 44.dp
+        // Android 无障碍基线：Material 触控目标不小于 48dp（iOS 仍为 44pt）。
+        val MinTarget = 48.dp
     }
 }
+
+/**
+ * Material 3 语义排版映射。应用内自定义文本仍可显式使用 [SuesDesignTokens.Type]，
+ * 这里保证 Material 组件与默认文本在同一套字号/行高上缩放。
+ */
+val SuesMaterialTypography = Typography(
+    titleLarge = TextStyle(
+        fontSize = SuesDesignTokens.Type.PageTitle,
+        lineHeight = SuesDesignTokens.Type.PageTitle * 1.35f,
+        fontWeight = FontWeight.SemiBold,
+    ),
+    titleMedium = TextStyle(
+        fontSize = SuesDesignTokens.Type.SectionTitle,
+        lineHeight = SuesDesignTokens.Type.SectionTitle * 1.4f,
+        fontWeight = FontWeight.SemiBold,
+    ),
+    titleSmall = TextStyle(
+        fontSize = SuesDesignTokens.Type.WidgetTitle,
+        lineHeight = SuesDesignTokens.Type.WidgetTitle * 1.4f,
+        fontWeight = FontWeight.SemiBold,
+    ),
+    bodyLarge = TextStyle(
+        fontSize = 15.sp,
+        lineHeight = 22.sp,
+    ),
+    bodyMedium = TextStyle(
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+    ),
+    bodySmall = TextStyle(
+        fontSize = SuesDesignTokens.Type.PageSubtitle,
+        lineHeight = 18.sp,
+    ),
+    labelLarge = TextStyle(
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
+        fontWeight = FontWeight.Medium,
+    ),
+    labelMedium = TextStyle(
+        fontSize = SuesDesignTokens.Type.WidgetBadge,
+        lineHeight = 16.sp,
+        fontWeight = FontWeight.Medium,
+    ),
+    labelSmall = TextStyle(
+        fontSize = SuesDesignTokens.Type.MinSp,
+        lineHeight = 16.sp,
+    ),
+)
+
+val SuesMaterialShapes = Shapes(
+    extraSmall = RoundedCornerShape(SuesDesignTokens.Radius.XS),
+    small = RoundedCornerShape(SuesDesignTokens.Radius.SM),
+    medium = RoundedCornerShape(SuesDesignTokens.Radius.MD),
+    large = RoundedCornerShape(SuesDesignTokens.Radius.LG),
+    extraLarge = RoundedCornerShape(SuesDesignTokens.Radius.Card),
+)
 
 @Composable
 @ReadOnlyComposable
@@ -200,11 +263,12 @@ fun surfaceSpec(kind: SurfaceKind): SurfaceSpec {
         SurfaceKind.WIDGET,
         SurfaceKind.ENTRY_TILE -> effectiveSurfaceOpacity(settings, mode)
     }
+    // 普通卡片/入口瓦片默认无阴影，仅保留 1dp 描边区分边界；
+    // 强调层级由 containerSpec(CardTier.PRIMARY) 提供。
     val level = when (kind) {
         SurfaceKind.SECTION_CARD,
-        SurfaceKind.ENTRY_TILE -> SuesDesignTokens.Elevation.Level1
-
-        SurfaceKind.WIDGET -> SuesDesignTokens.Elevation.Level2
+        SurfaceKind.WIDGET,
+        SurfaceKind.ENTRY_TILE -> SuesDesignTokens.Elevation.Level0
         SurfaceKind.SHEET -> SuesDesignTokens.Elevation.Level3
     }
     val shape = RoundedCornerShape(

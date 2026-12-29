@@ -8,9 +8,9 @@ enum ImageProcessingError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidImage: "无法识别这张图片"
-        case .imageTooLarge: "图片超过 30 MB 或压缩后仍超过 3 MB"
-        case .exportFailed: "图片处理失败，请换一张重试"
+        case .invalidImage: L10n.text("无法识别这张图片")
+        case .imageTooLarge: L10n.text("图片超过 30 MB 或压缩后仍超过 3 MB")
+        case .exportFailed: L10n.text("图片处理失败，请换一张重试")
         }
     }
 }

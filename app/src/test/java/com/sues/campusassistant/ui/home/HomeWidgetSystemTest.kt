@@ -312,10 +312,10 @@ class HomeWidgetSystemTest {
     @Test
     fun `倒计时主数据按天小时分钟降级且到期后不再为负`() {
         val now = millis("2026-03-02T08:00:00")
-        assertEquals("45" to "分钟", countdownParts(now + 45 * 60_000, now))
-        assertEquals("2" to "小时15分", countdownParts(now + 135 * 60_000, now))
-        assertEquals("1" to "天2小时", countdownParts(now + 26 * 60 * 60_000L, now))
-        assertEquals("已结束" to "", countdownParts(now - 60_000, now))
-        assertEquals("—" to "时间待确认", countdownParts(null, now))
+        assertEquals(RemainingTimeState.Minutes(45), remainingTimeState(now + 45 * 60_000, now))
+        assertEquals(RemainingTimeState.Hours(2, 15), remainingTimeState(now + 135 * 60_000, now))
+        assertEquals(RemainingTimeState.Days(1, 2), remainingTimeState(now + 26 * 60 * 60_000L, now))
+        assertEquals(RemainingTimeState.Past, remainingTimeState(now - 60_000, now))
+        assertEquals(RemainingTimeState.Unknown, remainingTimeState(null, now))
     }
 }

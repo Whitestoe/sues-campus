@@ -16,16 +16,16 @@ enum AppPage: String, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .home: "首页"
-        case .campusCard: "校园卡"
-        case .schedule: "课表"
-        case .grades: "成绩"
-        case .exams: "考试"
-        case .learning: "学习通"
-        case .ujing: "U净"
-        case .quickLinks: "便捷入口"
-        case .toolbox: "工具箱"
-        case .account: "账户"
+        case .home: L10n.text("首页")
+        case .campusCard: L10n.text("校园卡")
+        case .schedule: L10n.text("课表")
+        case .grades: L10n.text("成绩")
+        case .exams: L10n.text("考试")
+        case .learning: L10n.text("学习通")
+        case .ujing: L10n.text("U净")
+        case .quickLinks: L10n.text("便捷入口")
+        case .toolbox: L10n.text("工具箱")
+        case .account: L10n.text("账户")
         }
     }
 
@@ -72,12 +72,12 @@ enum HomeWidgetKind: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .nextClassCompact, .nextClassWide: "下一节课"
-        case .campusCardCompact, .campusCardWide: "校园卡"
-        case .learningCompact, .learningWide: "学习通"
-        case .examCompact, .examWide: "考试安排"
-        case .gradesCompact, .gradesWide: "成绩"
-        case .ujingCompact, .ujingWide: "U净"
+        case .nextClassCompact, .nextClassWide: L10n.text("下一节课")
+        case .campusCardCompact, .campusCardWide: L10n.text("校园卡")
+        case .learningCompact, .learningWide: L10n.text("学习通")
+        case .examCompact, .examWide: L10n.text("考试安排")
+        case .gradesCompact, .gradesWide: L10n.text("成绩")
+        case .ujingCompact, .ujingWide: L10n.text("U净")
         }
     }
 }

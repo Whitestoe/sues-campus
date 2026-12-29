@@ -1,6 +1,7 @@
 package com.sues.campusassistant
 
 import androidx.compose.ui.res.stringArrayResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 
 import android.Manifest
@@ -194,6 +195,7 @@ import com.sues.campusassistant.model.CampusCard
 import com.sues.campusassistant.model.CourseCatalogEntry
 import com.sues.campusassistant.model.CourseScheduleEntry
 import com.sues.campusassistant.model.ExamItem
+import com.sues.campusassistant.model.ExamStatus
 import com.sues.campusassistant.model.ExpressParcel
 import com.sues.campusassistant.model.LearningItem
 import com.sues.campusassistant.model.LearningItemKind
@@ -297,14 +299,15 @@ internal fun AcademicPage(
                                     append(stringResource(R.string.str_0626, currentWeek))
                                     append(" · ")
                                 }
-                                append(stringResource(R.string.str_0627, courses.map(CourseScheduleEntry::course).distinct().size))
+                                val courseCount = courses.map(CourseScheduleEntry::course).distinct().size
+                                append(pluralStringResource(R.plurals.str_0627, courseCount, courseCount))
                                 if (snapshot.fetchedAt > 0) {
                                     append(" · ")
                                     append(formatMonthDayTime(snapshot.fetchedAt))
                                 }
                             },
                             color = SuesColors.SecondaryText,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                         )
                     }
                     if (terms.size > 1) {
@@ -334,7 +337,7 @@ internal fun AcademicPage(
                             stringResource(R.string.str_0041)
                         },
                         color = SuesColors.TertiaryText,
-                        fontSize = 9.sp,
+                        fontSize = 12.sp,
                     )
                 }
             }
@@ -502,7 +505,7 @@ internal fun GradesPage(
                                         .filter(String::isNotBlank)
                                         .joinToString(" · "),
                                     color = SuesColors.SecondaryText,
-                                    fontSize = 10.sp,
+                                    fontSize = 12.sp,
                                 )
                             }
                         }
@@ -516,17 +519,17 @@ internal fun GradesPage(
                         Text(
                             stringResource(if (activeSemester == currentSemester) R.string.str_0629 else R.string.str_0630),
                             color = SuesColors.SecondaryText,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                         )
                         Text(
                             "GPA ${formatGpa(AcademicMetrics.gpa(selectedScores))}",
                             color = SuesColors.Success,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                         )
                         Text(
                             stringResource(R.string.str_0631, formatCredit(AcademicMetrics.credits(selectedScores))),
                             color = SuesColors.SecondaryText,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                         )
                     }
                     if (termOptions.size > 1) {
@@ -559,7 +562,7 @@ internal fun GradesPage(
                             Text(
                                 "${formatGpa(AcademicMetrics.gpa(selectedScores))} GPA",
                                 color = SuesColors.Primary,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                             )
                         }
                         selectedScores.forEachIndexed { index, score ->
@@ -586,9 +589,13 @@ internal fun ScoreRow(score: ScoreRecord) {
         Column(Modifier.weight(1f)) {
             Text(score.course, fontSize = 12.sp, maxLines = 2)
             Text(
-                "${formatCredit(score.credit)} 学分 · 绩点 ${formatGpa(score.gradePoint)}",
+                stringResource(
+                    R.string.str_0765,
+                    formatCredit(score.credit),
+                    formatGpa(score.gradePoint),
+                ),
                 color = SuesColors.TertiaryText,
-                fontSize = 9.sp,
+                fontSize = 12.sp,
             )
         }
         Text(
@@ -614,8 +621,8 @@ internal fun ExamsPage(
     val exams = snapshot?.exams.orEmpty().sortedBy(ExamItem::time)
     // 默认只看待考：全部考试一次铺开太长；已结束的考试按需切换。
     var showFinished by rememberSaveable { mutableStateOf(false) }
-    val pendingExams = exams.filter { it.status != "已结束" }
-    val finishedExams = exams.filter { it.status == "已结束" }
+    val pendingExams = exams.filter { !ExamStatus.isFinished(it.status) }
+    val finishedExams = exams.filter { ExamStatus.isFinished(it.status) }
     val visibleExams = if (showFinished) finishedExams else pendingExams
     SuesPullRefreshBox(
         isSyncing = AcademicSyncStatus.running,
@@ -661,10 +668,10 @@ internal fun ExamsPage(
             }
             item {
                 Text(
-                    if (showFinished) stringResource(R.string.str_0633, visibleExams.size)
-                    else stringResource(R.string.str_0634, visibleExams.size, exams.size),
+                    if (showFinished) pluralStringResource(R.plurals.str_0633, visibleExams.size, visibleExams.size)
+                    else pluralStringResource(R.plurals.str_0634, visibleExams.size, visibleExams.size, exams.size),
                     color = SuesColors.SecondaryText,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                 )
             }
             if (visibleExams.isEmpty()) {
@@ -699,20 +706,20 @@ internal fun ExamsPage(
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                exam.type.ifBlank { exam.status },
-                                color = if (exam.status == "已结束") {
+                                exam.type.ifBlank { examStatusLabel(exam.status) },
+                                color = if (ExamStatus.isFinished(exam.status)) {
                                     SuesColors.TertiaryText
                                 } else {
                                     SuesColors.Secondary
                                 },
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                             )
                         }
                         Text(exam.time, color = SuesColors.Primary, fontSize = 12.sp)
                         Text(
                             exam.location,
                             color = SuesColors.SecondaryText,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                         )
                     }
                 }
@@ -731,7 +738,10 @@ private fun ExamFilterRow(
     onSelect: (Boolean) -> Unit,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(false to stringResource(R.string.str_0635, pendingCount), true to stringResource(R.string.str_0636, finishedCount)).forEach { (finished, label) ->
+        listOf(
+            false to pluralStringResource(R.plurals.str_0635, pendingCount, pendingCount),
+            true to pluralStringResource(R.plurals.str_0636, finishedCount, finishedCount),
+        ).forEach { (finished, label) ->
             val selected = showFinished == finished
             Box(
                 modifier = Modifier
@@ -743,7 +753,7 @@ private fun ExamFilterRow(
                 Text(
                     label,
                     color = if (selected) SuesColors.OnPrimary else SuesColors.SecondaryText,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 )
             }
@@ -813,7 +823,7 @@ internal fun CourseDetailDialog(
                     ).filter { (_, value) -> value != null && value > 0.0 }
                     if (components.isNotEmpty()) {
                         HorizontalDivider(color = SuesColors.Divider)
-                        Text(stringResource(R.string.str_0085), color = SuesColors.Primary, fontSize = 11.sp)
+                        Text(stringResource(R.string.str_0085), color = SuesColors.Primary, fontSize = 12.sp)
                         components.forEach { (label, value) ->
                             DetailLine(stringResource(R.string.str_0637, label), formatCourseNumber(value ?: 0.0))
                         }
@@ -839,7 +849,12 @@ internal fun OverlappingCoursesDialog(
     ) { entries.size }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("同一时段 · ${entries.size} 门课", fontWeight = FontWeight.SemiBold) },
+        title = {
+            Text(
+                pluralStringResource(R.plurals.str_0753, entries.size, entries.size),
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 HorizontalPager(
@@ -880,21 +895,23 @@ internal fun OverlappingCoursesDialog(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        val code = entry.courseCode.takeIf(String::isNotBlank)?.let { "课程号 $it" }
+                        val code = entry.courseCode.takeIf(String::isNotBlank)?.let {
+                            stringResource(R.string.str_0754, it)
+                        }
                         if (code != null) {
-                            Text(code, color = SuesColors.TertiaryText, fontSize = 10.sp)
+                            Text(code, color = SuesColors.TertiaryText, fontSize = 12.sp)
                         }
                         Text(
                             entry.periods,
                             color = SuesColors.SecondaryText,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             entry.weeks,
                             color = SuesColors.SecondaryText,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
@@ -905,7 +922,7 @@ internal fun OverlappingCoursesDialog(
                             Text(
                                 place,
                                 color = SuesColors.MutedText,
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
@@ -913,7 +930,7 @@ internal fun OverlappingCoursesDialog(
                         Text(
                             stringResource(R.string.str_0087),
                             color = color,
-                            fontSize = 10.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.Medium,
                         )
                     }
@@ -926,7 +943,7 @@ internal fun OverlappingCoursesDialog(
                     Text(
                         "${pagerState.currentPage + 1} / ${entries.size}",
                         color = SuesColors.TertiaryText,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                     )
                 }
             }
@@ -940,8 +957,8 @@ internal fun OverlappingCoursesDialog(
 @Composable
 internal fun DetailLine(label: String, value: String) {
     Row(Modifier.fillMaxWidth()) {
-        Text(label, modifier = Modifier.width(76.dp), color = SuesColors.SecondaryText, fontSize = 11.sp)
-        Text(value, modifier = Modifier.weight(1f), fontSize = 11.sp)
+        Text(label, modifier = Modifier.width(76.dp), color = SuesColors.SecondaryText, fontSize = 12.sp)
+        Text(value, modifier = Modifier.weight(1f), fontSize = 12.sp)
     }
 }
 
@@ -956,7 +973,7 @@ internal fun TermSelector(
         Text(
             stringResource(R.string.str_0088),
             color = SuesColors.SecondaryText,
-            fontSize = 10.sp,
+            fontSize = 12.sp,
         )
         Row(
             modifier = Modifier
@@ -979,7 +996,7 @@ internal fun TermSelector(
                     Text(
                         if (isCurrent) "${term.name} · ${stringResource(R.string.str_0638)}" else term.name,
                         color = if (active) SuesColors.OnPrimary else SuesColors.SecondaryText,
-                        fontSize = 10.sp,
+                        fontSize = 12.sp,
                         maxLines = 1,
                     )
                 }
@@ -1015,7 +1032,7 @@ internal fun ScheduleScopeSelector(
                 Text(
                     label,
                     color = if (selected) SuesColors.OnPrimary else SuesColors.SecondaryText,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 )
             }
@@ -1030,12 +1047,13 @@ internal fun ScheduleScopeSelector(
  * 并随 fontScale 线性增长。列宽随字号放大，但封顶到 [MaxWidthScale] 倍，避免大屏上过度横向滚动。
  */
 internal object TimetableMetrics {
-    const val TitleFontSp = 10f
-    const val TitleLineHeightSp = 12f
-    const val DetailFontSp = 9f
-    const val DetailLineHeightSp = 11f
-    const val HeaderFontSp = 10f
-    const val HeaderLineHeightSp = 13f
+    // 课表格子字号下限：课名/表头/详情均不低于 12sp（可读性基线）。
+    const val TitleFontSp = 12f
+    const val TitleLineHeightSp = 16f
+    const val DetailFontSp = 12f
+    const val DetailLineHeightSp = 15f
+    const val HeaderFontSp = 12f
+    const val HeaderLineHeightSp = 16f
     const val TitleMaxLines = 2
     const val TimeMaxLines = 2
     const val RoomMaxLines = 1
@@ -1261,7 +1279,7 @@ internal fun TimetableGrid(
                             )
                             if (block.entries.size > 1) {
                                 Text(
-                                    stringResource(R.string.timetable_block_more, block.entries.size),
+                                    pluralStringResource(R.plurals.timetable_block_more, block.entries.size, block.entries.size),
                                     modifier = Modifier.align(Alignment.End),
                                     color = SuesColors.Warning,
                                     fontSize = TimetableMetrics.DetailFontSize,
@@ -1276,6 +1294,13 @@ internal fun TimetableGrid(
             }
         }
     }
+}
+
+@Composable
+private fun examStatusLabel(status: String): String = when {
+    ExamStatus.isFinished(status) -> stringResource(R.string.str_0220)
+    ExamStatus.isPending(status) -> stringResource(R.string.str_0752)
+    else -> status
 }
 
 internal fun periodStartLabel(period: Int): String? = when (period) {

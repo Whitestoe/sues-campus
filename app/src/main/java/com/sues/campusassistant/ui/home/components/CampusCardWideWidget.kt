@@ -1,5 +1,6 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.sues.campusassistant.R
 
@@ -35,7 +36,11 @@ fun CampusCardWideWidget(
                     wide = true,
                 )
                 WidgetLine(
-                    stringResource(R.string.widget_campus_month_count, transactions.size),
+                    pluralStringResource(
+                        R.plurals.widget_campus_month_count,
+                        transactions.size,
+                        transactions.size,
+                    ),
                     color = HomeWidgetTokens.Accent,
                 )
             },

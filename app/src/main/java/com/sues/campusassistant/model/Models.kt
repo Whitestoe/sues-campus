@@ -88,6 +88,28 @@ data class ExamItem(
     val status: String,
 )
 
+/**
+ * 教务系统返回的考试状态是中文文案，不能直接用于界面展示或业务判断。
+ * 内部保留原始值以兼容缓存，所有筛选与配色都通过语义判断，展示时再本地化。
+ */
+object ExamStatus {
+    const val FINISHED = "已结束"
+    const val PENDING = "待考试"
+
+    fun isFinished(status: String): Boolean {
+        val value = status.trim()
+        return value == FINISHED || value.equals("Finished", ignoreCase = true) ||
+            value.equals("Ended", ignoreCase = true)
+    }
+
+    fun isPending(status: String): Boolean {
+        val value = status.trim()
+        return value == PENDING || value == "待考" || value == "未开始" ||
+            value.equals("Upcoming", ignoreCase = true) ||
+            value.equals("Scheduled", ignoreCase = true)
+    }
+}
+
 data class StudentProfile(
     val name: String,
     val studentNo: String,
@@ -265,9 +287,16 @@ data class UjingUsageRecord(
     val amount: BigDecimal?,
     val amountUnit: String,
 ) {
+    val isCurrencyAmount: Boolean
+        get() {
+            val unit = amountUnit.trim()
+            return unit == "元" || unit == "¥" || unit == "￥" ||
+                unit.equals("CNY", ignoreCase = true)
+        }
+
     val amountText: String?
         get() = amount?.let {
-            if (amountUnit == "元") "¥${it.setScale(2, java.math.RoundingMode.HALF_UP)}"
+            if (isCurrencyAmount) "¥${it.setScale(2, java.math.RoundingMode.HALF_UP)}"
             else "$it$amountUnit"
         }
 }

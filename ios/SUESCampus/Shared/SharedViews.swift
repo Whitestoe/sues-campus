@@ -1,12 +1,12 @@
 import SwiftUI
 
+/// 兼容旧调用点的卡片入口：默认降为普通 `.standard` 容器（无阴影/无渐变）；
+/// 需要强调的页面显式传 `.primary`（每页至多 1 个）。widget 仍保持原 widget 外观。
 struct SectionCard<Content: View>: View {
-    @EnvironmentObject private var appearance: AppearanceStore
-    @Environment(\.homeWidgetCategory) private var category
-    @Environment(\.colorScheme) private var colorScheme
     let title: String?
     let badge: String?
     let badgeColor: Color?
+    let variant: CardVariant
     let usesWidgetSurface: Bool
     let content: Content
 
@@ -14,118 +14,28 @@ struct SectionCard<Content: View>: View {
         title: String? = nil,
         badge: String? = nil,
         badgeColor: Color? = nil,
+        variant: CardVariant = .standard,
         usesWidgetSurface: Bool = false,
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
         self.badge = badge
         self.badgeColor = badgeColor
+        self.variant = variant
         self.usesWidgetSurface = usesWidgetSurface
         self.content = content()
     }
 
     var body: some View {
-        let usesWidgetStyle = category != nil || usesWidgetSurface
-        let mode = appearance.settings.appearanceMode.themeMode(
-            systemDark: colorScheme == .dark
-        )
-        let palette = AppPalette.resolve(appearance.settings, mode: mode)
-        let spec = surfaceSpec(
-            usesWidgetStyle ? .widget : .sectionCard,
-            appearance: appearance,
-            palette: palette,
-            mode: mode
-        )
-        VStack(
-            alignment: .leading,
-            // Android AtomicWidgetSurface：标题行与内容之间为 GridGap/3 = 4
-            spacing: usesWidgetStyle ? GeneratedDesignTokens.Space.xxs : 12
+        SurfaceCard(
+            title: title,
+            badge: badge,
+            badgeColor: badgeColor,
+            variant: variant,
+            usesWidgetSurface: usesWidgetSurface
         ) {
-            if title != nil || badge != nil {
-                HStack(spacing: 6) {
-                    if let title {
-                        HStack(spacing: 6) {
-                            RoundedRectangle(cornerRadius: GeneratedDesignTokens.Radius.accentBar)
-                                .fill(AppTheme.accent(for: category))
-                                .frame(
-                                    width: GeneratedDesignTokens.Widget.accentBarWidth,
-                                    height: GeneratedDesignTokens.Widget.accentBarHeight
-                                )
-                            Text(title)
-                                .font(.app(usesWidgetStyle
-                                        ? GeneratedDesignTokens.Typography.widgetTitle
-                                        : 18,
-                                    weight: usesWidgetStyle ? .medium : .semibold))
-                                .foregroundStyle(AppTheme.textSecondary)
-                        }
-                    }
-                    Spacer()
-                    if let badge {
-                        Text(badge)
-                            .font(.app(usesWidgetStyle
-                                    ? GeneratedDesignTokens.Typography.widgetBadge
-                                    : 12))
-                            .foregroundStyle(badgeColor ?? AppTheme.accent(for: category))
-                    }
-                }
-                .frame(minHeight: Font.scaledValue(GeneratedDesignTokens.Widget.titleRowHeight))
-            }
             content
-                // Android 内容区顶部额外 4pt
-                .padding(.top, usesWidgetStyle ? GeneratedDesignTokens.Space.xxs : 0)
         }
-        .padding(
-            usesWidgetStyle
-                ? DesignTokens.Typography.widgetPadding
-                : DesignTokens.Space.md
-        )
-        // Android AtomicWidgetSurface：Box(fillMaxSize) + Column(fillMaxSize)，
-        // 卡片背景必须铺满整格；否则固定 224/212pt 的格子只画出内容高度，
-        // 剩余高度会变成行与行之间的大片空白。
-        .frame(
-            maxWidth: .infinity,
-            maxHeight: usesWidgetStyle ? .infinity : nil,
-            alignment: .topLeading
-        )
-        .background {
-            RoundedRectangle(cornerRadius: spec.cornerRadius)
-                .fill(
-                    LinearGradient(
-                        colors: spec.colors,
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                )
-                .opacity(spec.surfaceOpacity)
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: spec.cornerRadius)
-                .stroke(spec.strokeColor.opacity(spec.strokeAlpha), lineWidth: 1)
-        }
-        .overlay(alignment: .top) {
-            // Android AtomicWidgetSurface：顶部 1pt 高光为「透明→白→透明」水平渐变
-            Rectangle()
-                .fill(
-                    LinearGradient(
-                        colors: [
-                            .clear,
-                            mode == .light
-                                ? Color.white.opacity(DesignTokens.Opacity.topHighlightLight)
-                                : Color.white.opacity(DesignTokens.Opacity.topHighlight),
-                            .clear
-                        ],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
-                )
-                .frame(height: 1)
-                .clipShape(RoundedRectangle(cornerRadius: spec.cornerRadius))
-        }
-        .shadow(
-            color: spec.shadowColor.opacity(spec.shadowAlpha),
-            radius: spec.shadowRadius,
-            y: spec.shadowY
-        )
     }
 }
 
@@ -193,14 +103,49 @@ struct MetricText: View {
     }
 }
 
+/// 统一空状态：SF Symbol 图标 + 标题 + 可选简短说明。
+/// `init(text:)` 保留旧调用兼容：首行作为标题，其余行作为说明。
 struct EmptyHint: View {
-    let text: String
+    let icon: String
+    let title: String
+    let detail: String?
+
+    init(text: String, icon: String = "tray") {
+        self.icon = icon
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: true)
+            .map(String.init)
+        self.title = lines.first ?? text
+        self.detail = lines.count > 1 ? lines.dropFirst().joined(separator: "\n") : nil
+    }
+
+    init(icon: String = "tray", title: String, detail: String? = nil) {
+        self.icon = icon
+        self.title = title
+        self.detail = detail
+    }
 
     var body: some View {
-        Text(text)
-            .font(.callout)
-            .foregroundStyle(AppTheme.textTertiary)
-            .frame(maxWidth: .infinity, minHeight: 70, alignment: .center)
+        VStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.title3)
+                .foregroundStyle(AppTheme.textTertiary)
+                .accessibilityHidden(true)
+            Text(title)
+                .font(.app(15, style: .sectionTitle, weight: .semibold))
+                .foregroundStyle(AppTheme.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if let detail, !detail.isEmpty {
+                Text(detail)
+                    .font(.app(12, style: .footnote))
+                    .foregroundStyle(AppTheme.textTertiary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, minHeight: 70, alignment: .center)
+        .padding(.vertical, 4)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -225,7 +170,7 @@ struct TermChipRow: View {
         let id: String
         let name: String
         var isCurrent = false
-        var label: String { isCurrent ? "\(name) · 当前" : name }
+        var label: String { isCurrent ? L10n.format("%@ · 当前", name) : name }
     }
 
     let terms: [Term]
@@ -235,7 +180,7 @@ struct TermChipRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text("学期")
-                .font(.app(10))
+                .font(.app(12, style: .caption))
                 .foregroundStyle(AppTheme.textSecondary)
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
@@ -245,17 +190,22 @@ struct TermChipRow: View {
                             onSelect(term.id)
                         } label: {
                             Text(term.label)
-                                .font(.app(10))
+                                .font(.app(12, style: .footnote))
                                 .lineLimit(1)
                                 .foregroundStyle(active ? AppTheme.onAccent : AppTheme.textSecondary)
                                 .padding(.horizontal, 12)
-                                .padding(.vertical, 8)
+                                .padding(.vertical, 10)
                                 .background(
                                     active ? AppTheme.accent : AppTheme.surface.opacity(0.9),
                                     in: RoundedRectangle(cornerRadius: 14, style: .continuous)
                                 )
+                                // 视觉胶囊保持紧凑，点击区域至少 44pt。
+                                .frame(minHeight: DesignTokens.Touch.minTarget)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
+                        .accessibilityLabel(Text(term.label))
+                        .accessibilityAddTraits(active ? .isSelected : [])
                     }
                 }
             }
@@ -305,26 +255,27 @@ struct PageIntroCard<Actions: View>: View {
     }
 
     var body: some View {
-        SectionCard {
+        // 页面头部直接落在页面背景上，不再额外套一层卡片，进一步降低卡片堆叠感。
+        SectionCard(variant: .plain) {
             // 卡片背景绘制在 SectionCard 内部，必须让内容本身撑满宽度，
             // 否则外层 frame 只扩了布局宽度、卡片视觉仍是内容宽度。
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.app(24, weight: .semibold))
+                    .font(.app(24, style: .pageTitle, weight: .semibold))
                 if let status {
                     Text(status)
-                        .font(.app(12))
+                        .font(.app(12, style: .footnote))
                         .foregroundStyle(statusColor ?? AppTheme.textSecondary)
                 }
                 if let detail {
                     Text(detail)
-                        .font(.app(11))
+                        .font(.app(12, style: .footnote))
                         .foregroundStyle(AppTheme.textSecondary)
                 }
                 actions
                 if let footnote {
                     Text(footnote)
-                        .font(.app(10))
+                        .font(.app(12, style: .caption))
                         .foregroundStyle(AppTheme.textTertiary)
                         .padding(.top, 2)
                 }
@@ -366,32 +317,33 @@ enum Formatters {
         return formatter
     }()
 
-    static func relative(_ date: Date?, pastLabel: String = "已结束") -> String {        guard let date else { return "时间待确认" }
+    static func relative(_ date: Date?, pastLabel: String = L10n.text("已结束")) -> String {
+        guard let date else { return L10n.text("时间待确认") }
         let seconds = Int(date.timeIntervalSinceNow)
         if seconds <= 0 { return pastLabel }
         let days = seconds / 86_400
         let hours = seconds % 86_400 / 3_600
         let minutes = seconds % 3_600 / 60
-        if days > 0 { return "\(days)天\(hours)小时后" }
-        if hours > 0 { return "\(hours)小时\(minutes)分钟后" }
-        return "\(minutes)分钟后"
+        if days > 0 { return L10n.format("%lld天%lld小时后", days, hours) }
+        if hours > 0 { return L10n.format("%lld小时%lld分钟后", hours, minutes) }
+        return L10n.format("%lld分钟后", minutes)
     }
 
     /// 对齐 Android `remainingTimeLabel`：徽标里的「剩余 N天M小时」。
     static func remainingBadge(
         _ date: Date?,
         now: Date,
-        pastLabel: String = "已结束"
+        pastLabel: String = L10n.text("已结束")
     ) -> String {
-        guard let date else { return "时间待确认" }
+        guard let date else { return L10n.text("时间待确认") }
         let seconds = Int(date.timeIntervalSince(now))
         if seconds <= 0 { return pastLabel }
         let days = seconds / 86_400
         let hours = seconds % 86_400 / 3_600
         let minutes = seconds % 3_600 / 60
-        if days > 0 { return "剩余 \(days)天\(hours)小时" }
-        if hours > 0 { return "剩余 \(hours)小时\(minutes)分钟" }
-        return "剩余 \(minutes)分钟"
+        if days > 0 { return L10n.format("剩余 %lld天%lld小时", days, hours) }
+        if hours > 0 { return L10n.format("剩余 %lld小时%lld分钟", hours, minutes) }
+        return L10n.format("剩余 %lld分钟", minutes)
     }
 
     static func countdownParts(
@@ -399,15 +351,15 @@ enum Formatters {
         now: Date,
         pastLabel: String
     ) -> (value: String, unit: String) {
-        guard let date else { return ("—", "时间待确认") }
+        guard let date else { return ("—", L10n.text("时间待确认")) }
         let seconds = Int(date.timeIntervalSince(now))
         if seconds <= 0 { return (pastLabel, "") }
         let days = seconds / 86_400
         let hours = seconds % 86_400 / 3_600
         let minutes = seconds % 3_600 / 60
-        if days > 0 { return ("\(days)", "天\(hours)小时") }
-        if hours > 0 { return ("\(hours)", "小时\(minutes)分") }
-        return ("\(minutes)", "分钟")
+        if days > 0 { return ("\(days)", L10n.format("天%lld小时", hours)) }
+        if hours > 0 { return ("\(hours)", L10n.format("小时%lld分", minutes)) }
+        return ("\(minutes)", L10n.text("分钟"))
     }
 
     /// 对齐 Android `HomeWidgetText.formatGpa`：>0 输出三位小数，否则「—」。

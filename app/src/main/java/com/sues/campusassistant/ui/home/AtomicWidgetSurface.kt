@@ -31,8 +31,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import com.sues.campusassistant.R
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
-import com.sues.campusassistant.ui.theme.SurfaceKind
-import com.sues.campusassistant.ui.theme.surfaceSpec
+import com.sues.campusassistant.ui.home.theme.LocalWidgetTier
+import com.sues.campusassistant.ui.theme.containerSpec
 
 data class WidgetBadge(
     val text: String,
@@ -62,7 +62,8 @@ fun AtomicWidgetSurface(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val spec = surfaceSpec(SurfaceKind.WIDGET)
+    val tier = LocalWidgetTier.current
+    val spec = containerSpec(tier)
     // 标题行高度跟随真实系统字号（不再封顶到 2 倍），用最小高度而不是固定高度，字体继续放大也不会截断。
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     val headerMinHeight = HomeWidgetTokens.HeaderHeight * fontScale
@@ -72,39 +73,53 @@ fun AtomicWidgetSurface(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .shadow(
-                elevation = spec.elevation,
-                shape = spec.shape,
-                ambientColor = spec.ambientColor,
-                spotColor = spec.spotColor,
+            .then(
+                if (spec.elevation > 0.dp) {
+                    Modifier.shadow(
+                        elevation = spec.elevation,
+                        shape = spec.shape,
+                        ambientColor = spec.ambientColor,
+                        spotColor = spec.spotColor,
+                    )
+                } else {
+                    Modifier
+                },
             )
             .clip(spec.shape)
             .background(spec.brush)
-            .border(
-                width = 1.dp,
-                color = spec.outlineColor.copy(alpha = spec.outlineAlpha),
-                shape = spec.shape,
+            .then(
+                if (spec.outlineWidth > 0.dp) {
+                    Modifier.border(
+                        width = spec.outlineWidth,
+                        color = spec.outlineColor,
+                        shape = spec.shape,
+                    )
+                } else {
+                    Modifier
+                },
             )
             .then(if (onClick != null) Modifier.clickable(onClickLabel = openCardLabel, onClick = onClick) else Modifier),
     ) {
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .fillMaxWidth()
-                .height(1.dp)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(
-                            Color.Transparent,
-                            HomeWidgetTokens.topHighlightColor,
-                            Color.Transparent,
+        if (spec.topHighlight > 0f) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(
+                                Color.Transparent,
+                                Color.White.copy(alpha = spec.topHighlight),
+                                Color.Transparent,
+                            )
                         )
-                    )
-                ),
-        )
+                    ),
+            )
+        }
         Column(
             modifier = Modifier
-                .fillMaxSize()
+                .fillMaxWidth()
                 .padding(HomeWidgetTokens.CardPadding),
         ) {
             if (stackBadgeBelowTitle) {
@@ -157,7 +172,7 @@ fun AtomicWidgetSurface(
                         color = HomeWidgetTokens.TitleColor,
                         fontSize = HomeWidgetTokens.TitleSize,
                         fontWeight = FontWeight.Medium,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
                     if (badge != null) {
@@ -165,7 +180,7 @@ fun AtomicWidgetSurface(
                             badge.text,
                             color = badge.color.takeIf { it != Color.Unspecified } ?: HomeWidgetTokens.Accent,
                             fontSize = HomeWidgetTokens.BadgeSize,
-                            maxLines = 1,
+                            maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
@@ -174,7 +189,6 @@ fun AtomicWidgetSurface(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1f)
                     .padding(top = 4.dp),
                 content = content,
             )

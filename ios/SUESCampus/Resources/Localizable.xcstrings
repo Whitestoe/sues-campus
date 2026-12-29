@@ -1,0 +1,5546 @@
+{
+  "sourceLanguage": "zh-Hans",
+  "strings": {
+    "洗衣机": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Washing machine"
+          }
+        }
+      }
+    },
+    "滚筒洗衣机": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Front-load washer"
+          }
+        }
+      }
+    },
+    "波轮洗衣机": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Top-load washer"
+          }
+        }
+      }
+    },
+    "烘干机": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dryer"
+          }
+        }
+      }
+    },
+    "洗鞋机": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shoe washer"
+          }
+        }
+      }
+    },
+    "饮水机": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Water dispenser"
+          }
+        }
+      }
+    },
+    "%@ · %@\n已到预计结束时间，请及时取出衣物。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@\nThe estimated end time has passed. Please take out your laundry."
+          }
+        }
+      }
+    },
+    "%@ · %@\n开始 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@\nStarts %@"
+          }
+        }
+      }
+    },
+    "%@ · %@\n截止 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@\nDue %@"
+          }
+        }
+      }
+    },
+    "%@号 · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No. %@ · %@"
+          }
+        }
+      }
+    },
+    "%@号饮水机": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dispenser No. %@"
+          }
+        }
+      }
+    },
+    "%@；本机清理保存失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@; clearing local data failed"
+          }
+        }
+      }
+    },
+    "HTTPS 握手失败，请确认系统时间或代理设置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "HTTPS handshake failed. Check the system time or proxy settings."
+          }
+        }
+      }
+    },
+    "U净": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UJing"
+          }
+        }
+      }
+    },
+    "U净已更新": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UJing updated"
+          }
+        }
+      }
+    },
+    "U净已更新，但本机保存失败，请重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UJing updated, but saving on this device failed. Please try again."
+          }
+        }
+      }
+    },
+    "U净数据未能确认，已保留旧缓存": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UJing data could not be confirmed; cached data was kept"
+          }
+        }
+      }
+    },
+    "U净登录失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't sign in to UJing"
+          }
+        }
+      }
+    },
+    "U净登录已失效，请重新登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UJing session expired. Please sign in again."
+          }
+        }
+      }
+    },
+    "U净登录已失效，请重新登录；本机清理保存失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UJing session expired. Please sign in again; clearing local data failed."
+          }
+        }
+      }
+    },
+    "U净登录成功": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed in to UJing"
+          }
+        }
+      }
+    },
+    "U净登录未返回 token": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UJing sign-in did not return a token"
+          }
+        }
+      }
+    },
+    "U净登录状态已失效，请重新登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UJing session expired. Please sign in again."
+          }
+        }
+      }
+    },
+    "U净订单已完成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UJing order finished"
+          }
+        }
+      }
+    },
+    "U净返回了无法识别的数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UJing returned unrecognized data"
+          }
+        }
+      }
+    },
+    "U净部分数据已更新，但本机保存失败，请重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some UJing data was updated, but saving on this device failed. Please try again."
+          }
+        }
+      }
+    },
+    "U净部分数据已更新，未能确认的部分保留旧缓存": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some UJing data was updated; unconfirmed parts kept their cached data"
+          }
+        }
+      }
+    },
+    "下一节课": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next class"
+          }
+        }
+      }
+    },
+    "会话保存失败：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save session: %@"
+          }
+        }
+      }
+    },
+    "便捷入口": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quick access"
+          }
+        }
+      }
+    },
+    "保存失败，请重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save. Please try again."
+          }
+        }
+      }
+    },
+    "充值": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Top-up"
+          }
+        }
+      }
+    },
+    "全学期": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Whole term"
+          }
+        }
+      }
+    },
+    "其他": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Other"
+          }
+        }
+      }
+    },
+    "图片处理失败，请换一张重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't process the image. Try a different one."
+          }
+        }
+      }
+    },
+    "图片超过 30 MB 或压缩后仍超过 3 MB": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The image exceeds 30 MB, or is still over 3 MB after compression"
+          }
+        }
+      }
+    },
+    "学业数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Academic data"
+          }
+        }
+      }
+    },
+    "学习规划": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Study planning"
+          }
+        }
+      }
+    },
+    "学习通": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaoxing"
+          }
+        }
+      }
+    },
+    "学习通作业提醒": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaoxing assignment reminder"
+          }
+        }
+      }
+    },
+    "学习通已更新": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaoxing updated"
+          }
+        }
+      }
+    },
+    "学习通已更新，但本机保存失败，请重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaoxing updated, but saving on this device failed. Please try again."
+          }
+        }
+      }
+    },
+    "学习通登录已失效，请重新登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaoxing session expired. Please sign in again."
+          }
+        }
+      }
+    },
+    "学习通登录状态已变化，请重新同步": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your Chaoxing session changed. Please sync again."
+          }
+        }
+      }
+    },
+    "学习通考试提醒": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaoxing exam reminder"
+          }
+        }
+      }
+    },
+    "学习通返回的数据无法识别": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaoxing returned unrecognized data"
+          }
+        }
+      }
+    },
+    "学习通部分数据未能更新，已保留原有缓存": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some Chaoxing data could not be updated; existing cached data was kept"
+          }
+        }
+      }
+    },
+    "学习通部分数据未能更新，已保留旧缓存": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some Chaoxing data could not be updated; cached data was kept"
+          }
+        }
+      }
+    },
+    "学习通部分更新，但本机保存失败，请重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some Chaoxing data was updated, but saving on this device failed. Please try again."
+          }
+        }
+      }
+    },
+    "学习通部分更新，部分旧数据已保留": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some Chaoxing data was updated; other cached data was kept"
+          }
+        }
+      }
+    },
+    "完美校园加密会话建立失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't establish a secure Perfect Campus session"
+          }
+        }
+      }
+    },
+    "完美校园服务暂不可用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perfect Campus is temporarily unavailable"
+          }
+        }
+      }
+    },
+    "完美校园登录成功": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed in to Perfect Campus"
+          }
+        }
+      }
+    },
+    "完美校园登录状态已失效，请重新登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perfect Campus session expired. Please sign in again."
+          }
+        }
+      }
+    },
+    "完美校园返回了无法识别的数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perfect Campus returned unrecognized data"
+          }
+        }
+      }
+    },
+    "完美校园返回了空响应": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perfect Campus returned an empty response"
+          }
+        }
+      }
+    },
+    "完美校园验证码已发送": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perfect Campus verification code sent"
+          }
+        }
+      }
+    },
+    "工具箱": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Toolbox"
+          }
+        }
+      }
+    },
+    "已保存到本机": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved on this device"
+          }
+        }
+      }
+    },
+    "已结束": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ended"
+          }
+        }
+      }
+    },
+    "已载入演示数据，重启 App 后恢复真实数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo data loaded. Restart the app to restore your real data."
+          }
+        }
+      }
+    },
+    "已退出 U净": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed out of UJing"
+          }
+        }
+      }
+    },
+    "已退出 U净，但本机清理保存失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed out of UJing, but clearing local data failed"
+          }
+        }
+      }
+    },
+    "已退出学习通": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed out of Chaoxing"
+          }
+        }
+      }
+    },
+    "已退出学习通，但本机数据保存失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed out of Chaoxing, but saving local data failed"
+          }
+        }
+      }
+    },
+    "已退出完美校园": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed out of Perfect Campus"
+          }
+        }
+      }
+    },
+    "已退出完美校园，但本机数据保存失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed out of Perfect Campus, but saving local data failed"
+          }
+        }
+      }
+    },
+    "当前学期": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current semester"
+          }
+        }
+      }
+    },
+    "待查看": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not viewed"
+          }
+        }
+      }
+    },
+    "成绩": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grades"
+          }
+        }
+      }
+    },
+    "教务信息已更新": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Academic data updated"
+          }
+        }
+      }
+    },
+    "教务信息已更新 · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Academic data updated · %@"
+          }
+        }
+      }
+    },
+    "教务信息已更新，但本机保存失败，请重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Academic data updated, but saving on this device failed. Please try again."
+          }
+        }
+      }
+    },
+    "教务数据解析为空，已保留原有内容": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No academic data could be parsed; existing data was kept"
+          }
+        }
+      }
+    },
+    "教务账号已保存到 Keychain": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Academic account saved to Keychain"
+          }
+        }
+      }
+    },
+    "教务返回的数据格式无法识别": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The academic system returned an unrecognized data format"
+          }
+        }
+      }
+    },
+    "教务页面未返回课程或考试数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The academic pages returned no course or exam data"
+          }
+        }
+      }
+    },
+    "文本解析 %lld 行：成功 %lld，丢弃 %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text parse: %lld lines, %lld succeeded, %lld discarded"
+          }
+        }
+      }
+    },
+    "无法识别这张图片": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This image isn't supported"
+          }
+        }
+      }
+    },
+    "无法连接校园卡服务，请确认网络或 VPN 后重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't reach the campus card service. Check your network or VPN and try again."
+          }
+        }
+      }
+    },
+    "暖沙": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Warm Sand"
+          }
+        }
+      }
+    },
+    "未交": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not submitted"
+          }
+        }
+      }
+    },
+    "本周": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This week"
+          }
+        }
+      }
+    },
+    "本地数据已清空": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local data cleared"
+          }
+        }
+      }
+    },
+    "校园卡": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Campus card"
+          }
+        }
+      }
+    },
+    "校园卡交易": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Campus card transaction"
+          }
+        }
+      }
+    },
+    "校园卡交易明细查询失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load campus card transactions"
+          }
+        }
+      }
+    },
+    "校园卡余额已更新，交易明细未能确认，已保留旧缓存": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Campus card balance updated; transactions could not be confirmed, so cached data was kept"
+          }
+        }
+      }
+    },
+    "校园卡余额已更新，但交易明细未能确认且本机保存失败，请重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Campus card balance updated, but transactions could not be confirmed and saving on this device failed. Please try again."
+          }
+        }
+      }
+    },
+    "校园卡已更新": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Campus card updated"
+          }
+        }
+      }
+    },
+    "校园卡已更新，但本机保存失败，请重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Campus card updated, but saving on this device failed. Please try again."
+          }
+        }
+      }
+    },
+    "校园卡服务响应超时，请稍后重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The campus card service timed out. Please try again later."
+          }
+        }
+      }
+    },
+    "校园卡服务暂不可用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The campus card service is temporarily unavailable"
+          }
+        }
+      }
+    },
+    "校园卡服务暂不可用，请稍后重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The campus card service is temporarily unavailable. Please try again later."
+          }
+        }
+      }
+    },
+    "校园卡服务返回的内容无法解析，可能被校园网或 VPN 拦截，请稍后重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The campus card service returned unreadable data. The campus network or VPN may be blocking it. Please try again later."
+          }
+        }
+      }
+    },
+    "校园卡查询失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load campus card data"
+          }
+        }
+      }
+    },
+    "校园生活": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Campus life"
+          }
+        }
+      }
+    },
+    "水费": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Water"
+          }
+        }
+      }
+    },
+    "洗衣已完成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Washing finished"
+          }
+        }
+      }
+    },
+    "洗衣设备": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laundry machine"
+          }
+        }
+      }
+    },
+    "浅色": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light"
+          }
+        }
+      }
+    },
+    "深色": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dark"
+          }
+        }
+      }
+    },
+    "演示数据不会保存到本机": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo data is not saved on this device"
+          }
+        }
+      }
+    },
+    "烘干已完成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drying finished"
+          }
+        }
+      }
+    },
+    "电费": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Electricity"
+          }
+        }
+      }
+    },
+    "登录成功但会话保存失败，请重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed in, but saving the session failed. Please try again."
+          }
+        }
+      }
+    },
+    "短信登录失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't sign in with SMS"
+          }
+        }
+      }
+    },
+    "石墨": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Graphite"
+          }
+        }
+      }
+    },
+    "签到": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check-in"
+          }
+        }
+      }
+    },
+    "结构化 %lld 条": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Structured data: %lld items"
+          }
+        }
+      }
+    },
+    "网络请求失败（%lld），请稍后重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Network request failed (%lld). Please try again later."
+          }
+        }
+      }
+    },
+    "网络连接不可用，请检查网络后重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No network connection. Check your connection and try again."
+          }
+        }
+      }
+    },
+    "考试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exams"
+          }
+        }
+      }
+    },
+    "考试安排": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exam schedule"
+          }
+        }
+      }
+    },
+    "考试提醒": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exam reminder"
+          }
+        }
+      }
+    },
+    "请先登录 U净": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to UJing first"
+          }
+        }
+      }
+    },
+    "请先登录完美校园": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to Perfect Campus first"
+          }
+        }
+      }
+    },
+    "读取 U净洗衣记录失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load UJing laundry records"
+          }
+        }
+      }
+    },
+    "读取 U净饮水记录失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load UJing water records"
+          }
+        }
+      }
+    },
+    "读取洗衣订单失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load laundry orders"
+          }
+        }
+      }
+    },
+    "读取洗衣订单详情失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load laundry order details"
+          }
+        }
+      }
+    },
+    "课程 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Course %@"
+          }
+        }
+      }
+    },
+    "课程提醒": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Class reminder"
+          }
+        }
+      }
+    },
+    "课表": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schedule"
+          }
+        }
+      }
+    },
+    "账号保存失败：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't save account: %@"
+          }
+        }
+      }
+    },
+    "账户": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Account"
+          }
+        }
+      }
+    },
+    "跟随系统": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Follow system"
+          }
+        }
+      }
+    },
+    "进行中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In progress"
+          }
+        }
+      }
+    },
+    "钥匙串写入校验失败，请重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keychain write verification failed. Please try again."
+          }
+        }
+      }
+    },
+    "陶土": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Terracotta"
+          }
+        }
+      }
+    },
+    "雾蓝": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mist Blue"
+          }
+        }
+      }
+    },
+    "靛蓝": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Indigo"
+          }
+        }
+      }
+    },
+    "饮水设备": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Water dispenser"
+          }
+        }
+      }
+    },
+    "饮食": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dining"
+          }
+        }
+      }
+    },
+    "首页": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home"
+          }
+        }
+      }
+    },
+    "验证码发送失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't send verification code"
+          }
+        }
+      }
+    },
+    "验证码已发送": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verification code sent"
+          }
+        }
+      }
+    },
+    "鸢尾": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Iris"
+          }
+        }
+      }
+    },
+    "%+.2f 元": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%+.2f CNY"
+          }
+        }
+      }
+    },
+    "%@  %lld 笔": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@  %lld transactions"
+          }
+        }
+      }
+    },
+    "%@ %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %@"
+          }
+        }
+      }
+    },
+    "%@ %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ %lld"
+          }
+        }
+      }
+    },
+    "%@ %lld 次 · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %lld times · %@"
+          }
+        }
+      }
+    },
+    "%@ · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@"
+          }
+        }
+      }
+    },
+    "%@ · %@ - %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@–%@"
+          }
+        }
+      }
+    },
+    "%@ · %@ · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · %@ · %@"
+          }
+        }
+      }
+    },
+    "%@ · %lld~%lld节": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Periods %lld–%lld"
+          }
+        }
+      }
+    },
+    "%@ · 当前": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Current"
+          }
+        }
+      }
+    },
+    "%@ · 本月花费": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Spent this month"
+          }
+        }
+      }
+    },
+    "%@ · 第 %lld 周": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ · Week %lld"
+          }
+        }
+      }
+    },
+    "%@ 学分": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ credits"
+          }
+        }
+      }
+    },
+    "%@ 学分 · 绩点 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ credits · GPA %@"
+          }
+        }
+      }
+    },
+    "%@ 暂无成绩": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ has no grades yet"
+          }
+        }
+      }
+    },
+    "%@¥%.2f 元": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@¥%.2f"
+          }
+        }
+      }
+    },
+    "%@后开考": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ until exam"
+          }
+        }
+      }
+    },
+    "%@后开课": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ until class"
+          }
+        }
+      }
+    },
+    "%@后截止": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ until due"
+          }
+        }
+      }
+    },
+    "%@订单": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ order"
+          }
+        }
+      }
+    },
+    "%@记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ records"
+          }
+        }
+      }
+    },
+    "%@，%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, %@"
+          }
+        }
+      }
+    },
+    "%@，需 VPN": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@, VPN required"
+          }
+        }
+      }
+    },
+    "%lld 场待考": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld upcoming"
+          }
+        }
+      }
+    },
+    "%lld 门课程": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld courses"
+          }
+        }
+      }
+    },
+    "%lld 项": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld items"
+          }
+        }
+      }
+    },
+    "%lld分钟后": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "in %lld min"
+          }
+        }
+      }
+    },
+    "%lld分钟后%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "in %lld min · %@"
+          }
+        }
+      }
+    },
+    "%lld天%lld小时后": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "in %lldd %lldh"
+          }
+        }
+      }
+    },
+    "%lld天%lld小时后%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "in %lldd %lldh · %@"
+          }
+        }
+      }
+    },
+    "%lld小时%lld分后%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "in %lldh %lldm · %@"
+          }
+        }
+      }
+    },
+    "%lld小时%lld分钟后": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "in %lldh %lldm"
+          }
+        }
+      }
+    },
+    "0 项": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "0 items"
+          }
+        }
+      }
+    },
+    "1 项": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 item"
+          }
+        }
+      }
+    },
+    "App 会先检测校园网是否可直连；iOS 不允许自动操作奇安信 VPN，无法直连时请先在官方 App 中连接，再返回同步。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app first checks whether the campus network is directly reachable. iOS does not allow apps to control Qianxin VPN automatically; if there is no direct connection, connect in the official app first, then come back to sync."
+          }
+        }
+      }
+    },
+    "GitHub Issue · 请勿填写账号、Cookie、寝室或其他隐私信息。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "GitHub Issue · Do not include your account, cookies, dorm room, or other private information."
+          }
+        }
+      }
+    },
+    "SUES 校园通": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SUES Campus"
+          }
+        }
+      }
+    },
+    "U净绑定手机号": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UJing phone number"
+          }
+        }
+      }
+    },
+    "U净记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "UJing records"
+          }
+        }
+      }
+    },
+    "VPN 与校园网": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN & Campus Network"
+          }
+        }
+      }
+    },
+    "iOS 受限功能": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Limited on iOS"
+          }
+        }
+      }
+    },
+    "• 宿舍余电和充值\n• 快递短信读取与快递页面\n• 跨 App 无障碍点击\n• 自动连接或操作奇安信 VPN\n• 小程序后台数据读取\n• 学习通短信监听与后台自动同步（App 内 WKWebView 登录后仍可手动刷新）\n• WidgetKit 桌面组件（免费签名路径）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "• Dorm electricity balance and top-ups\n• Reading parcel SMS messages and the Parcels page\n• Cross-app accessibility taps\n• Connecting to or controlling Qianxin VPN automatically\n• Reading mini-program data in the background\n• Chaoxing SMS monitoring and background auto-sync (manual refresh still works after signing in to the in-app WKWebView)\n• WidgetKit home screen widgets (with free provisioning)"
+          }
+        }
+      }
+    },
+    "、": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", "
+          }
+        }
+      }
+    },
+    "上移%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move %@ up"
+          }
+        }
+      }
+    },
+    "上课中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In class"
+          }
+        }
+      }
+    },
+    "下一场：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next: %@"
+          }
+        }
+      }
+    },
+    "下拉页面可单独刷新本学期及历史成绩，不会覆盖课表或考试。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pull down to refresh this semester's and past grades separately; your timetable and exams stay untouched."
+          }
+        }
+      }
+    },
+    "下拉页面可单独刷新考试安排。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pull down to refresh exams separately."
+          }
+        }
+      }
+    },
+    "下移%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Move %@ down"
+          }
+        }
+      }
+    },
+    "主题": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Theme"
+          }
+        }
+      }
+    },
+    "主题、模糊度和组件透明度会恢复默认；自定义图片背景会保留。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Theme, blur, and widget opacity will be reset to defaults. A custom photo background will be kept."
+          }
+        }
+      }
+    },
+    "主题、模糊度和组件透明度恢复默认；自定义图片背景会保留。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Theme, blur, and widget opacity reset to defaults. A custom photo background is kept."
+          }
+        }
+      }
+    },
+    "主题背景": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Theme background"
+          }
+        }
+      }
+    },
+    "事项与洗衣提醒": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Task & laundry reminders"
+          }
+        }
+      }
+    },
+    "事项提醒": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Task reminders"
+          }
+        }
+      }
+    },
+    "仅影响保存在本机的登录状态，不会修改学校或官方账户。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only affects sign-in state stored on this device. Your school or official account is not changed."
+          }
+        }
+      }
+    },
+    "今天": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Today"
+          }
+        }
+      }
+    },
+    "仍要打开": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open anyway"
+          }
+        }
+      }
+    },
+    "会话保存在 Keychain，只读取订单和近 30 天记录。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your session is kept in the Keychain; the app only reads orders and the last 30 days of records."
+          }
+        }
+      }
+    },
+    "余额 · 元": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balance · CNY"
+          }
+        }
+      }
+    },
+    "余额 · 元（登录后更新）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balance · CNY (updates after sign-in)"
+          }
+        }
+      }
+    },
+    "余额 · 本月 2 笔交易": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balance · 2 transactions this month"
+          }
+        }
+      }
+    },
+    "作业": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Homework"
+          }
+        }
+      }
+    },
+    "作业 %lld · 签到 %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Homework %lld · Check-ins %lld"
+          }
+        }
+      }
+    },
+    "使用中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In use"
+          }
+        }
+      }
+    },
+    "使用主题背景": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use theme background"
+          }
+        }
+      }
+    },
+    "使用自定义图片": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use custom photo"
+          }
+        }
+      }
+    },
+    "保存": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        }
+      }
+    },
+    "保存账号": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save account"
+          }
+        }
+      }
+    },
+    "入账": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credit"
+          }
+        }
+      }
+    },
+    "全部明细": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All transactions"
+          }
+        }
+      }
+    },
+    "六套主题、可裁切的图片背景与组件透明度": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Six themes, croppable photo backgrounds, and widget opacity"
+          }
+        }
+      }
+    },
+    "共 %lld 场已结束": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld finished exams"
+          }
+        }
+      }
+    },
+    "共 %lld 场待考 · 全部 %lld 场": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld upcoming · %lld total"
+          }
+        }
+      }
+    },
+    "共 %lld 笔": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld transactions"
+          }
+        }
+      }
+    },
+    "关闭": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        }
+      }
+    },
+    "关闭侧边栏": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close sidebar"
+          }
+        }
+      }
+    },
+    "分钟": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "m"
+          }
+        }
+      }
+    },
+    "切回「待考」可以查看后续安排。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch back to Upcoming to see what's next."
+          }
+        }
+      }
+    },
+    "切换账号": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch account"
+          }
+        }
+      }
+    },
+    "删除%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete %@"
+          }
+        }
+      }
+    },
+    "删除%@组件": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove %@ widget"
+          }
+        }
+      }
+    },
+    "删除图片": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove photo"
+          }
+        }
+      }
+    },
+    "到期": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due"
+          }
+        }
+      }
+    },
+    "前往 App Store": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Go to App Store"
+          }
+        }
+      }
+    },
+    "前往账户登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in from Account"
+          }
+        }
+      }
+    },
+    "前往账户页登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in in the Account tab"
+          }
+        }
+      }
+    },
+    "剩余 %@%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@%@ left"
+          }
+        }
+      }
+    },
+    "剩余 %lld分钟": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld min left"
+          }
+        }
+      }
+    },
+    "剩余 %lld天%lld小时": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lldd %lldh left"
+          }
+        }
+      }
+    },
+    "剩余 %lld小时%lld分钟": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lldh %lldm left"
+          }
+        }
+      }
+    },
+    "功能建议": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feature request"
+          }
+        }
+      }
+    },
+    "半屏组件": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Half-width widget"
+          }
+        }
+      }
+    },
+    "单会话登录，可能使官方完美校园下线。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Single-session sign-in; may sign you out of the official Perfect Campus app."
+          }
+        }
+      }
+    },
+    "卡号  %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Card no.  %@"
+          }
+        }
+      }
+    },
+    "历史学期按全学期显示；同一时段的多门课并排展示，横向拖动可查看整周。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Past semesters show the full term. Overlapping classes are shown side by side; drag horizontally to see the whole week."
+          }
+        }
+      }
+    },
+    "双击图片恢复居中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Double-tap the photo to recenter"
+          }
+        }
+      }
+    },
+    "发送": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send"
+          }
+        }
+      }
+    },
+    "发送验证码": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send verification code"
+          }
+        }
+      }
+    },
+    "取消": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel"
+          }
+        }
+      }
+    },
+    "取消同步": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancel sync"
+          }
+        }
+      }
+    },
+    "只读展示洗衣、烘干和饮水记录；金额来自官方订单详情或饮水记录。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read-only view of laundry, drying, and drinking water records. Amounts come from official order details or water records."
+          }
+        }
+      }
+    },
+    "只读洗衣、烘干和饮水记录；可能使官方 U净下线。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read-only access to laundry, drying, and drinking water records; may sign you out of the official UJing app."
+          }
+        }
+      }
+    },
+    "可切换到「已完成」查看历史考试。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Switch to Completed to see past exams."
+          }
+        }
+      }
+    },
+    "同一时段共 %lld 门课": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld classes in this time slot"
+          }
+        }
+      }
+    },
+    "同学": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Student"
+          }
+        }
+      }
+    },
+    "同步失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync failed"
+          }
+        }
+      }
+    },
+    "同步超时，请确认已登录并连接 VPN 后重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync timed out. Make sure you're signed in and connected to VPN, then try again."
+          }
+        }
+      }
+    },
+    "周一": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mon"
+          }
+        }
+      }
+    },
+    "周三": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wed"
+          }
+        }
+      }
+    },
+    "周二": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tue"
+          }
+        }
+      }
+    },
+    "周五": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fri"
+          }
+        }
+      }
+    },
+    "周六": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sat"
+          }
+        }
+      }
+    },
+    "周四": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thu"
+          }
+        }
+      }
+    },
+    "周日": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sun"
+          }
+        }
+      }
+    },
+    "周次": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weeks"
+          }
+        }
+      }
+    },
+    "周次未确定": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weeks not set"
+          }
+        }
+      }
+    },
+    "图标": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Icon"
+          }
+        }
+      }
+    },
+    "图片背景": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo background"
+          }
+        }
+      }
+    },
+    "地点 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Location %@"
+          }
+        }
+      }
+    },
+    "填写反馈": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send feedback"
+          }
+        }
+      }
+    },
+    "外观": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appearance"
+          }
+        }
+      }
+    },
+    "外观与导航": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appearance & navigation"
+          }
+        }
+      }
+    },
+    "外观设置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appearance"
+          }
+        }
+      }
+    },
+    "天%lld小时": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "d %lldh"
+          }
+        }
+      }
+    },
+    "奇安信VPN": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Qianxin VPN"
+          }
+        }
+      }
+    },
+    "学习通任务提醒": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaoxing task reminders"
+          }
+        }
+      }
+    },
+    "学习通同步": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaoxing sync"
+          }
+        }
+      }
+    },
+    "学习通同步失败": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chaoxing sync failed"
+          }
+        }
+      }
+    },
+    "学分": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credits"
+          }
+        }
+      }
+    },
+    "学号或账号": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Student ID or username"
+          }
+        }
+      }
+    },
+    "学期": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Semester"
+          }
+        }
+      }
+    },
+    "学期编号无效，无法打开考试页面": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid semester ID; can't open the exam page."
+          }
+        }
+      }
+    },
+    "完": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PC"
+          }
+        }
+      }
+    },
+    "完成": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
+    "完成布局": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        }
+      }
+    },
+    "完美校园": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perfect Campus"
+          }
+        }
+      }
+    },
+    "完美校园只允许一个有效会话，本 App 登录可能使官方 App 下线。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perfect Campus allows only one active session; signing in here may sign you out of the official app."
+          }
+        }
+      }
+    },
+    "完美校园手机号": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Perfect Campus phone number"
+          }
+        }
+      }
+    },
+    "密码": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Password"
+          }
+        }
+      }
+    },
+    "导航设置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Navigation"
+          }
+        }
+      }
+    },
+    "小时%lld分": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "h %lldm"
+          }
+        }
+      }
+    },
+    "尚未保存教务账号": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No academic account saved"
+          }
+        }
+      }
+    },
+    "尚未登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not signed in"
+          }
+        }
+      }
+    },
+    "尚未登录 U净": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not signed in to UJing"
+          }
+        }
+      }
+    },
+    "尚未登录学习通": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not signed in to Chaoxing"
+          }
+        }
+      }
+    },
+    "尚未连接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not connected"
+          }
+        }
+      }
+    },
+    "尚未连接完美校园": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not connected to Perfect Campus"
+          }
+        }
+      }
+    },
+    "已取消同步": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync cancelled"
+          }
+        }
+      }
+    },
+    "已在本机加密保存：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved encrypted on this device: %@"
+          }
+        }
+      }
+    },
+    "已完成 %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Completed %lld"
+          }
+        }
+      }
+    },
+    "已开启": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "On"
+          }
+        }
+      }
+    },
+    "已截止": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Closed"
+          }
+        }
+      }
+    },
+    "已按星期分组显示全部课程，点按课程可查看完整信息与详情。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "All courses are grouped by weekday. Tap a course for full details."
+          }
+        }
+      }
+    },
+    "已按星期分组显示本周课程，点按课程可查看完整信息与详情。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This week's courses are grouped by weekday. Tap a course for full details."
+          }
+        }
+      }
+    },
+    "已显示本学期全部课程；同一时段的多门课并排展示，点开可翻阅全部。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Showing all courses for this semester. Overlapping classes are shown side by side; tap one to view them all."
+          }
+        }
+      }
+    },
+    "已登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed in"
+          }
+        }
+      }
+    },
+    "已登录 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed in · %@"
+          }
+        }
+      }
+    },
+    "已登录教务系统，点「读取教务信息」开始同步": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed in to the academic system. Tap Read Academic Info to start syncing."
+          }
+        }
+      }
+    },
+    "已自动填写账号，等待登录完成…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Credentials filled automatically. Waiting for sign-in to complete…"
+          }
+        }
+      }
+    },
+    "已评学分 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Graded credits %@"
+          }
+        }
+      }
+    },
+    "已载入演示数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo data loaded"
+          }
+        }
+      }
+    },
+    "已连接本机账户": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local account connected"
+          }
+        }
+      }
+    },
+    "已隐藏": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hidden"
+          }
+        }
+      }
+    },
+    "布局": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Layout"
+          }
+        }
+      }
+    },
+    "开关控制是否显示在导航中；首页、工具箱和账户始终保留，避免隐藏后无法返回或进入设置。上下箭头用于调整功能页顺序。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the switches to show or hide pages in navigation. Home, Toolbox, and Account are always kept so you can't get locked out of settings. Use the arrows to reorder feature pages."
+          }
+        }
+      }
+    },
+    "开始": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Starts"
+          }
+        }
+      }
+    },
+    "开课部门": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Department"
+          }
+        }
+      }
+    },
+    "当前为演示数据；接入账户后可替换为真实教务、校园卡和 U净数据。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo data is shown. Connect your accounts to replace it with real academic, campus card, and UJing data."
+          }
+        }
+      }
+    },
+    "当前周次尚未确定，暂显示全部课程。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The current week isn't known yet, so all courses are shown for now."
+          }
+        }
+      }
+    },
+    "当前外观预览": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current appearance preview"
+          }
+        }
+      }
+    },
+    "当前未检测到校园网直连。iOS 不允许本 App 自动连接奇安信 VPN：请先连接 VPN，回到本页会自动重试；30 秒内未就绪会再次提示。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No direct campus network connection detected. iOS doesn't allow this app to connect to Qianxin VPN automatically. Connect to VPN first and this page will retry when you return; you'll be prompted again if it isn't ready within 30 seconds."
+          }
+        }
+      }
+    },
+    "待交作业": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pending homework"
+          }
+        }
+      }
+    },
+    "待考": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upcoming"
+          }
+        }
+      }
+    },
+    "待考 %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upcoming %lld"
+          }
+        }
+      }
+    },
+    "待考考试已全部结束": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No upcoming exams left"
+          }
+        }
+      }
+    },
+    "总学时": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Total hours"
+          }
+        }
+      }
+    },
+    "恢复默认": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset to defaults"
+          }
+        }
+      }
+    },
+    "恢复默认外观": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset appearance"
+          }
+        }
+      }
+    },
+    "恢复默认外观？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset appearance?"
+          }
+        }
+      }
+    },
+    "意见反馈": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feedback"
+          }
+        }
+      }
+    },
+    "截止": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Due"
+          }
+        }
+      }
+    },
+    "截止时间待确认": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deadline TBD"
+          }
+        }
+      }
+    },
+    "所选学期": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Selected semester"
+          }
+        }
+      }
+    },
+    "打开侧边栏": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open sidebar"
+          }
+        }
+      }
+    },
+    "打开入口": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open link"
+          }
+        }
+      }
+    },
+    "打开奇安信 VPN": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open Qianxin VPN"
+          }
+        }
+      }
+    },
+    "打开对应页面": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens the matching page"
+          }
+        }
+      }
+    },
+    "打开教务登录（网页）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open academic login (web)"
+          }
+        }
+      }
+    },
+    "打开网页": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show web page"
+          }
+        }
+      }
+    },
+    "拖到这里移到末尾": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drop here to move to the end"
+          }
+        }
+      }
+    },
+    "拖动并缩放图片，保留方形图标区域": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drag and pinch the image to fit the square icon area"
+          }
+        }
+      }
+    },
+    "按预计结束时间": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "At estimated end time"
+          }
+        }
+      }
+    },
+    "提前 15 分钟": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "15 min before"
+          }
+        }
+      }
+    },
+    "提前 2 小时": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 hours before"
+          }
+        }
+      }
+    },
+    "支出": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Expense"
+          }
+        }
+      }
+    },
+    "收入": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Income"
+          }
+        }
+      }
+    },
+    "教务": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Academics"
+          }
+        }
+      }
+    },
+    "教务信息已更新（%lld 个学期考试未读取：%@）": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Academic info updated (%lld semesters' exams not loaded: %@)"
+          }
+        }
+      }
+    },
+    "教务同步": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Academic sync"
+          }
+        }
+      }
+    },
+    "教务登录已失效，正在重新登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Academic login expired. Signing in again…"
+          }
+        }
+      }
+    },
+    "教务登录已失效，请点「打开网页」手动登录后重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Academic login expired. Tap Show Web Page to sign in manually, then try again."
+          }
+        }
+      }
+    },
+    "教务登录状态异常，请点「打开网页」手动登录后重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Academic login state is invalid. Tap Show Web Page to sign in manually, then try again."
+          }
+        }
+      }
+    },
+    "教务账号": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Academic account"
+          }
+        }
+      }
+    },
+    "教务页面异常退出，请重试。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The academic page closed unexpectedly. Please try again."
+          }
+        }
+      }
+    },
+    "教务页面未返回数据，请确认已登录并连接 VPN": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The academic page returned no data. Make sure you're signed in and connected to VPN."
+          }
+        }
+      }
+    },
+    "教学形式": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Format"
+          }
+        }
+      }
+    },
+    "教室": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Room"
+          }
+        }
+      }
+    },
+    "教室 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Room %@"
+          }
+        }
+      }
+    },
+    "教师": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instructor"
+          }
+        }
+      }
+    },
+    "教师 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Instructor %@"
+          }
+        }
+      }
+    },
+    "数值越低组件越通透，最低可设置为 50%。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lower values make widgets more transparent, down to 50%."
+          }
+        }
+      }
+    },
+    "数据错误": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Data error"
+          }
+        }
+      }
+    },
+    "整行组件": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Full-width widget"
+          }
+        }
+      }
+    },
+    "断开完美校园": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Disconnect Perfect Campus"
+          }
+        }
+      }
+    },
+    "无法打开%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Can't open %@"
+          }
+        }
+      }
+    },
+    "无法生成反馈链接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't create the feedback link"
+          }
+        }
+      }
+    },
+    "无法直接打开U净。请确认已安装官方 App；若已安装仍无法从本页打开，请手动打开 App，或前往 App Store 检查。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't open UJing directly. Make sure the official app is installed. If it still won't open from this page, open the app manually or check the App Store."
+          }
+        }
+      }
+    },
+    "无法直接打开奇安信VPN。请确认已从 App Store 安装官方 App 并手动连接校园节点；若已安装仍无法打开，请手动打开 VPN App。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't open Qianxin VPN directly. Make sure the official app is installed from the App Store and manually connect to the campus node. If it still won't open, open the VPN app manually."
+          }
+        }
+      }
+    },
+    "无法直接打开完美校园。请确认已安装官方 App；若已安装仍无法从本页打开，请手动打开 App，或前往 App Store 检查。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't open Perfect Campus directly. Make sure the official app is installed. If it still won't open from this page, open the app manually or check the App Store."
+          }
+        }
+      }
+    },
+    "无法直连时先手动连接 VPN": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If there's no direct connection, connect to VPN manually first"
+          }
+        }
+      }
+    },
+    "无法访问教务系统：请连接校园网或 VPN 后重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't reach the academic system. Connect to the campus network or VPN and try again."
+          }
+        }
+      }
+    },
+    "无记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No records"
+          }
+        }
+      }
+    },
+    "时间": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time"
+          }
+        }
+      }
+    },
+    "时间待确认": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Time TBD"
+          }
+        }
+      }
+    },
+    "明天": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tomorrow"
+          }
+        }
+      }
+    },
+    "明暗模式": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Appearance mode"
+          }
+        }
+      }
+    },
+    "显示%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show %@"
+          }
+        }
+      }
+    },
+    "显示与排序": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Visibility & order"
+          }
+        }
+      }
+    },
+    "显示在导航中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show in navigation"
+          }
+        }
+      }
+    },
+    "暂无 U净记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No UJing records yet"
+          }
+        }
+      }
+    },
+    "暂无%@记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No %@ records yet"
+          }
+        }
+      }
+    },
+    "暂无即将到期事项": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing due soon"
+          }
+        }
+      }
+    },
+    "暂无已完成考试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No completed exams yet"
+          }
+        }
+      }
+    },
+    "暂无待交作业或签到": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No homework or check-ins to do"
+          }
+        }
+      }
+    },
+    "暂无待考安排": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No upcoming exams"
+          }
+        }
+      }
+    },
+    "暂无待考或待查看考试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No upcoming or unviewed exams"
+          }
+        }
+      }
+    },
+    "暂无待考考试\n同步教务后显示最近安排": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No upcoming exams\nSync academics to see your latest schedule"
+          }
+        }
+      }
+    },
+    "暂无待考考试，同步教务考试后显示最近安排": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No upcoming exams. Sync academic exams to see the latest schedule."
+          }
+        }
+      }
+    },
+    "暂无最近交易": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No recent transactions"
+          }
+        }
+      }
+    },
+    "暂无校园卡缓存": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No campus card data yet"
+          }
+        }
+      }
+    },
+    "暂无进行中或近期签到": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No active or recent check-ins"
+          }
+        }
+      }
+    },
+    "暂无需要处理的作业": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No homework to do"
+          }
+        }
+      }
+    },
+    "更换图片": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change photo"
+          }
+        }
+      }
+    },
+    "更新于 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updated %@"
+          }
+        }
+      }
+    },
+    "更新时间 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last updated %@"
+          }
+        }
+      }
+    },
+    "最低 %@ · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Low %@ · %@"
+          }
+        }
+      }
+    },
+    "最近 30 天 %lld 条记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld records in the last 30 days"
+          }
+        }
+      }
+    },
+    "最近 30 天 · 下拉刷新": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last 30 days · Pull to refresh"
+          }
+        }
+      }
+    },
+    "最近一次使用": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last used"
+          }
+        }
+      }
+    },
+    "最近：%@ · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Latest: %@ · %@"
+          }
+        }
+      }
+    },
+    "最高 %@ · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "High %@ · %@"
+          }
+        }
+      }
+    },
+    "未上传图片时显示网站名称第一个字。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Without a photo, the first character of the site name is shown."
+          }
+        }
+      }
+    },
+    "未出分": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not graded"
+          }
+        }
+      }
+    },
+    "未命名考试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Untitled exam"
+          }
+        }
+      }
+    },
+    "未开启": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Off"
+          }
+        }
+      }
+    },
+    "未找到登录表单，请点「打开网页」手动登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Login form not found. Tap Show Web Page to sign in manually."
+          }
+        }
+      }
+    },
+    "未提供": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not provided"
+          }
+        }
+      }
+    },
+    "未登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signed out"
+          }
+        }
+      }
+    },
+    "未知": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown"
+          }
+        }
+      }
+    },
+    "未知地点": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unknown location"
+          }
+        }
+      }
+    },
+    "本周没有课程": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No classes this week"
+          }
+        }
+      }
+    },
+    "本地数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Local data"
+          }
+        }
+      }
+    },
+    "本学期": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This semester"
+          }
+        }
+      }
+    },
+    "本学期没有课程": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No classes this semester"
+          }
+        }
+      }
+    },
+    "本月": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This month"
+          }
+        }
+      }
+    },
+    "本月 %lld 笔": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld this month"
+          }
+        }
+      }
+    },
+    "本月 %lld 笔交易": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld transactions this month"
+          }
+        }
+      }
+    },
+    "本月交易": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This month's transactions"
+          }
+        }
+      }
+    },
+    "本月余额与消费记录 · 下拉刷新": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Balance and spending this month · Pull to refresh"
+          }
+        }
+      }
+    },
+    "本月花费": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spent this month"
+          }
+        }
+      }
+    },
+    "权限管理": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Permissions"
+          }
+        }
+      }
+    },
+    "查看课程详情": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "View course details"
+          }
+        }
+      }
+    },
+    "校园卡余额 · 元": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Campus card balance · CNY"
+          }
+        }
+      }
+    },
+    "校园卡数据已同步": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Campus card synced"
+          }
+        }
+      }
+    },
+    "校园网环境直接打开；无法直连时提示先手动连接奇安信 VPN。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opens directly on the campus network. If there's no direct connection, you'll be asked to connect to Qianxin VPN manually first."
+          }
+        }
+      }
+    },
+    "校园速查": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quick access"
+          }
+        }
+      }
+    },
+    "正在准备图标…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing icon…"
+          }
+        }
+      }
+    },
+    "正在处理图片…": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processing image…"
+          }
+        }
+      }
+    },
+    "正在打开课程表页面": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Opening timetable page…"
+          }
+        }
+      }
+    },
+    "正在读取": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading…"
+          }
+        }
+      }
+    },
+    "正在读取 %@ 考试 (%lld/%lld)": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading exams for %@ (%lld/%lld)"
+          }
+        }
+      }
+    },
+    "正在读取历史学期考试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading past exam records…"
+          }
+        }
+      }
+    },
+    "正在读取历史学期课表": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading past term timetables…"
+          }
+        }
+      }
+    },
+    "正在读取学习通事项": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading Chaoxing tasks…"
+          }
+        }
+      }
+    },
+    "正在读取本学期成绩": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading this semester's grades…"
+          }
+        }
+      }
+    },
+    "正在读取考试安排": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading exam schedule…"
+          }
+        }
+      }
+    },
+    "正在读取课程表": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Loading timetable…"
+          }
+        }
+      }
+    },
+    "正在验证学习通登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Checking Chaoxing sign-in…"
+          }
+        }
+      }
+    },
+    "此操作不可撤销，执行前会再次确认。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This can't be undone. You'll be asked to confirm first."
+          }
+        }
+      }
+    },
+    "每行三个入口；自定义网站可设置图片和 VPN 要求。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Three shortcuts per row. Custom sites can have their own icon and VPN requirement."
+          }
+        }
+      }
+    },
+    "没有读取到消费记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No transactions found"
+          }
+        }
+      }
+    },
+    "洗衣结束提醒": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Laundry finish reminder"
+          }
+        }
+      }
+    },
+    "添加便捷入口": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add shortcut"
+          }
+        }
+      }
+    },
+    "添加组件": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add widget"
+          }
+        }
+      }
+    },
+    "添加网站": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add site"
+          }
+        }
+      }
+    },
+    "添加首页组件": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add home widgets"
+          }
+        }
+      }
+    },
+    "清空": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear"
+          }
+        }
+      }
+    },
+    "清空本地数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear local data"
+          }
+        }
+      }
+    },
+    "清除本机保存的 U净登录状态。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear the UJing sign-in state stored on this device."
+          }
+        }
+      }
+    },
+    "清除本机的学习通网页会话，可随时重新登录。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear the Chaoxing web session on this device. You can sign in again anytime."
+          }
+        }
+      }
+    },
+    "演示数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo data"
+          }
+        }
+      }
+    },
+    "演示数据只用于检查界面，不是学校真实信息。接入真实账户后可清除。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Demo data is only for reviewing the UI and isn't real school data. Clear it after connecting real accounts."
+          }
+        }
+      }
+    },
+    "点击右上角“布局”，再添加需要的模块。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap Layout in the top right, then add the widgets you need."
+          }
+        }
+      }
+    },
+    "点击图标编辑，长按图标拖动排序，点击 × 删除。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap an icon to edit it, touch and hold to reorder, or tap × to delete it."
+          }
+        }
+      }
+    },
+    "点击屏幕下方的“添加模块”开始配置。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap Add Module at the bottom of the screen to start."
+          }
+        }
+      }
+    },
+    "点击预览添加；半屏与整行组件使用不同布局。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tap a preview to add it. Half-width and full-width widgets use different layouts."
+          }
+        }
+      }
+    },
+    "独立会话，不保存密码；下拉刷新。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Separate session, no saved password. Pull to refresh."
+          }
+        }
+      }
+    },
+    "独立网页会话已连接": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Web session connected"
+          }
+        }
+      }
+    },
+    "独立网页会话，不保存密码。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Separate web session, no saved password."
+          }
+        }
+      }
+    },
+    "登录 U净": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to UJing"
+          }
+        }
+      }
+    },
+    "登录后同步 U净记录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to sync UJing records"
+          }
+        }
+      }
+    },
+    "登录后同步余额和交易": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to sync balance and transactions"
+          }
+        }
+      }
+    },
+    "登录后查看": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to view"
+          }
+        }
+      }
+    },
+    "登录后查看 U净": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to view UJing"
+          }
+        }
+      }
+    },
+    "登录学习通": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to Chaoxing"
+          }
+        }
+      }
+    },
+    "登录已失效，可继续查看上次缓存": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Session expired; showing last cached data"
+          }
+        }
+      }
+    },
+    "短信验证码": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "SMS code"
+          }
+        }
+      }
+    },
+    "确定": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "OK"
+          }
+        }
+      }
+    },
+    "确认清空本地数据？": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear local data?"
+          }
+        }
+      }
+    },
+    "移除图标": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove icon"
+          }
+        }
+      }
+    },
+    "移除本机保存的完美校园账户。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove the Perfect Campus account stored on this device."
+          }
+        }
+      }
+    },
+    "第 %lld 周": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Week %lld"
+          }
+        }
+      }
+    },
+    "第 %lld 节": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Period %lld"
+          }
+        }
+      }
+    },
+    "第 %lld-%lld 节": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periods %lld–%lld"
+          }
+        }
+      }
+    },
+    "等 %lld 条": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld in total"
+          }
+        }
+      }
+    },
+    "等待 30 秒仍未检测到校园网直连。请确认奇安信 VPN 已连接校园节点后重试。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Still no direct campus network connection after 30 seconds. Make sure Qianxin VPN is connected to the campus node, then try again."
+          }
+        }
+      }
+    },
+    "签到已结束": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check-in ended"
+          }
+        }
+      }
+    },
+    "管理": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Manage"
+          }
+        }
+      }
+    },
+    "系统限制": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Platform limits"
+          }
+        }
+      }
+    },
+    "累计 GPA %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cumulative GPA %@"
+          }
+        }
+      }
+    },
+    "组件玻璃": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widget glass"
+          }
+        }
+      }
+    },
+    "组件透明度": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widget opacity"
+          }
+        }
+      }
+    },
+    "结束": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ends"
+          }
+        }
+      }
+    },
+    "编辑便捷入口": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit shortcuts"
+          }
+        }
+      }
+    },
+    "编辑入口": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Edit link"
+          }
+        }
+      }
+    },
+    "网站": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site"
+          }
+        }
+      }
+    },
+    "网站名称": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Site name"
+          }
+        }
+      }
+    },
+    "考核方式": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Assessment"
+          }
+        }
+      }
+    },
+    "考试 %lld": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exams %lld"
+          }
+        }
+      }
+    },
+    "考试已开始": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Exam started"
+          }
+        }
+      }
+    },
+    "考试页无法解析，保留原有考试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't parse exam papers; existing exams were kept"
+          }
+        }
+      }
+    },
+    "考试页面地址无效": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Invalid exam page URL"
+          }
+        }
+      }
+    },
+    "背景模糊": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background blur"
+          }
+        }
+      }
+    },
+    "背景预览，%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background preview, %@"
+          }
+        }
+      }
+    },
+    "自动登录失败，请点「打开网页」手动登录后重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatic sign-in failed. Tap Show Web Page, sign in manually, and try again."
+          }
+        }
+      }
+    },
+    "自定义图片模式下组件保持不透明，以确保任意照片上的文字可读；切回主题背景后可继续调节。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Widgets stay opaque with a custom photo so text remains readable on any image. Switch back to a theme background to adjust opacity."
+          }
+        }
+      }
+    },
+    "自定义图片背景": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom photo background"
+          }
+        }
+      }
+    },
+    "自定义网站": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Custom sites"
+          }
+        }
+      }
+    },
+    "节次": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Periods"
+          }
+        }
+      }
+    },
+    "裁切失败，请重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't crop the image. Please try again."
+          }
+        }
+      }
+    },
+    "裁切框比例固定；拖动图片调整位置，双指缩放": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The crop box has a fixed ratio. Drag the image to reposition it, or pinch to zoom."
+          }
+        }
+      }
+    },
+    "裁剪网站图标": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Crop site icon"
+          }
+        }
+      }
+    },
+    "设置教务账号": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Academic account"
+          }
+        }
+      }
+    },
+    "设置账号": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Set up account"
+          }
+        }
+      }
+    },
+    "该学期没有课程": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No classes in this semester"
+          }
+        }
+      }
+    },
+    "请先完成学习通登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to Chaoxing first"
+          }
+        }
+      }
+    },
+    "请完成登录或验证后关闭网页": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Complete sign-in or verification, then close the web page."
+          }
+        }
+      }
+    },
+    "读取学习通信息": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read Chaoxing info"
+          }
+        }
+      }
+    },
+    "读取教务信息": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Read academic info"
+          }
+        }
+      }
+    },
+    "课程代码": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Course code"
+          }
+        }
+      }
+    },
+    "课程提前 15 分钟，考试与学习通任务提前 2 小时，洗衣按预计结束时间。系统通知权限被关闭时，开关会自动回退为关闭。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Classes alert 15 minutes ahead, exams and Chaoxing tasks 2 hours ahead, and laundry at the estimated end time. If notification permission is turned off in system settings, the switches turn off automatically."
+          }
+        }
+      }
+    },
+    "课程数据缺失，请重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Course data is missing. Please try again."
+          }
+        }
+      }
+    },
+    "课程类型": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Course type"
+          }
+        }
+      }
+    },
+    "课程表已读取，正在打开考试页面": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timetable loaded. Opening exam page…"
+          }
+        }
+      }
+    },
+    "课程表数据无法识别": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't read timetable data"
+          }
+        }
+      }
+    },
+    "课表范围": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Timetable range"
+          }
+        }
+      }
+    },
+    "调整功能页顺序，或隐藏不常用的页面。首页、工具箱与账户始终保留。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reorder feature pages or hide the ones you rarely use. Home, Toolbox, and Account are always kept."
+          }
+        }
+      }
+    },
+    "调整背景范围": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adjust background crop"
+          }
+        }
+      }
+    },
+    "账号仅用于自动填写，密码加密保存在本机 Keychain。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your account is only used for autofill; the password is stored encrypted in this device's Keychain."
+          }
+        }
+      }
+    },
+    "账号仅用于自动填写，密码加密保存在本机。无法直连时再使用 VPN。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your account is only used for autofill; the password is stored encrypted on this device. Use VPN only if there's no direct connection."
+          }
+        }
+      }
+    },
+    "跟随系统时，主题预览与标签会随系统深浅外观变化。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "When following the system, the theme preview and labels change with the system's light or dark appearance."
+          }
+        }
+      }
+    },
+    "跳过 %@ 的考试页": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Skipping exam page for %@"
+          }
+        }
+      }
+    },
+    "载入演示数据": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Load demo data"
+          }
+        }
+      }
+    },
+    "运行中": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Running"
+          }
+        }
+      }
+    },
+    "近 30 天同步后会在这里显示。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Records from the last 30 days will appear here after syncing."
+          }
+        }
+      }
+    },
+    "近期": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Soon"
+          }
+        }
+      }
+    },
+    "近期没有课程安排": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No classes coming up"
+          }
+        }
+      }
+    },
+    "还没有成绩缓存": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No grades yet"
+          }
+        }
+      }
+    },
+    "连接完美校园": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect Perfect Campus"
+          }
+        }
+      }
+    },
+    "连接完美校园并下拉更新成功后，本月消费会保存在本机。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect Perfect Campus and pull to refresh to save this month's spending on this device."
+          }
+        }
+      }
+    },
+    "连接账号": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect account"
+          }
+        }
+      }
+    },
+    "退出 U净": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out of UJing"
+          }
+        }
+      }
+    },
+    "退出全部账号，并删除本机缓存、配置和网页会话。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out of all accounts and delete cached data, settings, and web sessions on this device."
+          }
+        }
+      }
+    },
+    "退出学习通": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out of Chaoxing"
+          }
+        }
+      }
+    },
+    "退出登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign out"
+          }
+        }
+      }
+    },
+    "选择图片": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose photo"
+          }
+        }
+      }
+    },
+    "选择并裁切图标": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose and crop icon"
+          }
+        }
+      }
+    },
+    "选择照片后可自由调整裁切范围；图片只保存在本机。当前%@。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "After choosing a photo you can adjust the crop freely; photos are stored only on this device. Currently: %@."
+          }
+        }
+      }
+    },
+    "通知权限": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications"
+          }
+        }
+      }
+    },
+    "通知权限已关闭，事项提醒已停止": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications are off. Task reminders stopped."
+          }
+        }
+      }
+    },
+    "通知权限已恢复": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notification access restored"
+          }
+        }
+      }
+    },
+    "通知权限已恢复，已重新安排提醒": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notification access restored. Reminders rescheduled."
+          }
+        }
+      }
+    },
+    "通知权限未开启，无法安排提醒": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications aren't enabled; reminders can't be scheduled."
+          }
+        }
+      }
+    },
+    "通知权限被拒绝时事项提醒会保持关闭；可在这里前往系统设置重新开启。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If notification access is denied, task reminders stay off. You can open system settings here to turn it back on."
+          }
+        }
+      }
+    },
+    "通知权限被拒绝，请在系统设置中开启": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notification access was denied. Enable it in system settings."
+          }
+        }
+      }
+    },
+    "部分提醒未能安排，请稍后重试": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some reminders couldn't be scheduled. Please try again later."
+          }
+        }
+      }
+    },
+    "重新检测": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Check again"
+          }
+        }
+      }
+    },
+    "重新登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in again"
+          }
+        }
+      }
+    },
+    "重置": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reset"
+          }
+        }
+      }
+    },
+    "金额未识别": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Amount unavailable"
+          }
+        }
+      }
+    },
+    "问题反馈": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Feedback"
+          }
+        }
+      }
+    },
+    "随后：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Next: %@"
+          }
+        }
+      }
+    },
+    "隐藏网页": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide web page"
+          }
+        }
+      }
+    },
+    "需 VPN": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "VPN required"
+          }
+        }
+      }
+    },
+    "需登录": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in required"
+          }
+        }
+      }
+    },
+    "需要手动连接 VPN": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect to VPN manually"
+          }
+        }
+      }
+    },
+    "需要校园网或 VPN": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Requires campus network or VPN"
+          }
+        }
+      }
+    },
+    "页面加载失败：%@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Couldn't load the page: %@"
+          }
+        }
+      }
+    },
+    "预计剩余 · %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Est. remaining · %@"
+          }
+        }
+      }
+    },
+    "预计结束 %@": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Estimated end %@"
+          }
+        }
+      }
+    },
+    "首页、设置页和组件统一跟随主题。点击预览即可切换；预览下方标注当前明暗模式。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Home, settings, and widgets all follow the theme. Tap a preview to switch; the current light or dark mode is shown below it."
+          }
+        }
+      }
+    },
+    "首页还没有模块": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No widgets on Home yet"
+          }
+        }
+      }
+    },
+    "默认只显示本周；同一时段的多门课并排展示，点开可翻阅全部。": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "By default only this week is shown. Overlapping classes are displayed side by side; tap one to view them all."
+          }
+        }
+      }
+    },
+    "，": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": ", "
+          }
+        }
+      }
+    },
+    "手动打开": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open manually"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

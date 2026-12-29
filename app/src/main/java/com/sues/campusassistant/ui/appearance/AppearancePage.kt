@@ -8,24 +8,24 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -35,8 +35,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
@@ -54,17 +52,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.sues.campusassistant.LanguageSettings
@@ -73,11 +71,14 @@ import com.sues.campusassistant.ui.home.HomeWidgetRenderer
 import com.sues.campusassistant.ui.home.model.HomeWidgetId
 import com.sues.campusassistant.ui.home.model.HomeWidgetRenderMode
 import com.sues.campusassistant.ui.home.theme.HomeWidgetTokens
-import com.sues.campusassistant.ui.theme.SuesDesignTokens
+import com.sues.campusassistant.ui.theme.CardTier
+import com.sues.campusassistant.ui.theme.SettingsCheck
+import com.sues.campusassistant.ui.theme.SettingsGroup
 import com.sues.campusassistant.ui.theme.SuesColors
-import com.sues.campusassistant.ui.theme.SurfaceKind
+import com.sues.campusassistant.ui.theme.SuesDesignTokens
+import com.sues.campusassistant.ui.theme.containerSpec
 import com.sues.campusassistant.ui.theme.currentThemeMode
-import com.sues.campusassistant.ui.theme.surfaceSpec
+import com.sues.campusassistant.ui.theme.effectiveSurfaceOpacity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -163,7 +164,7 @@ fun AppearancePage(
                 .fillMaxSize()
                 .statusBarsPadding(),
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 28.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item(key = "header") {
                 Column {
@@ -191,7 +192,7 @@ fun AppearancePage(
                             Text(
                                 stringResource(R.string.str_0093),
                                 color = if (busy) palette.tertiaryText else palette.accent,
-                                fontSize = SuesDesignTokens.Type.PageSubtitle,
+                                fontSize = 12.sp,
                             )
                         }
                     }
@@ -204,63 +205,68 @@ fun AppearancePage(
                     }
                     if (message.isNotBlank() || busy) {
                         Text(
-                            message.ifBlank { stringResource(R.string.str_0094) },
+                            text = message.ifBlank { stringResource(R.string.str_0094) },
                             modifier = Modifier.padding(start = 8.dp, top = 4.dp),
                             color = palette.secondaryText,
-                            fontSize = SuesDesignTokens.Type.PageSubtitle,
+                            fontSize = 12.sp,
                         )
                     }
                 }
             }
 
+            // 每页唯一的 PRIMARY 强调容器：真实首页组件的实时预览。
             item(key = "preview") {
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val widgetWidth = ((maxWidth - 30.dp) / 2).coerceAtLeast(0.dp)
-                    // 预览框只用来示意配色，高度按内容上限收一下，别占掉大半屏。
-                    val widgetHeight = HomeWidgetTokens.heightForContentWidth(
-                        widgetWidth,
-                        LocalDensity.current.fontScale,
-                    ).coerceIn(120.dp, 152.dp)
-                    AppearanceBackground(
-                        settings = draft,
-                        palette = palette,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(SuesDesignTokens.Radius.Card))
-                            .border(
-                                1.dp,
-                                palette.outline,
-                                RoundedCornerShape(SuesDesignTokens.Radius.Card),
-                            ),
+                val spec = containerSpec(CardTier.PRIMARY)
+                val density = LocalDensity.current
+                val previewDesc = stringResource(R.string.appearance_widget_preview)
+                AppearanceBackground(
+                    settings = draft,
+                    palette = palette,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(spec.shape)
+                        .background(spec.brush, spec.shape)
+                        .border(spec.outlineWidth, spec.outlineColor, spec.shape)
+                        .semantics { contentDescription = previewDesc },
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Column(Modifier.padding(10.dp)) {
-                            Text(
-                                stringResource(R.string.str_0095),
-                                color = palette.primaryText,
-                                fontSize = SuesDesignTokens.Type.PageSubtitle,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Spacer(Modifier.height(8.dp))
-                            Row(
+                        Text(
+                            stringResource(R.string.str_0095),
+                            color = palette.primaryText,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            val widgetHeight = HomeWidgetTokens
+                                .heightForContentWidth(140.dp, density.fontScale)
+                                .coerceIn(120.dp, 156.dp)
+                            Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(widgetHeight),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    .weight(1f)
+                                    .heightIn(min = widgetHeight),
                             ) {
-                                Box(Modifier.weight(1f).fillMaxHeight()) {
-                                    HomeWidgetRenderer(
-                                        widgetId = HomeWidgetId.NEXT_CLASS_COMPACT,
-                                        state = previewState,
-                                        mode = HomeWidgetRenderMode.PREVIEW,
-                                    )
-                                }
-                                Box(Modifier.weight(1f).fillMaxHeight()) {
-                                    HomeWidgetRenderer(
-                                        widgetId = HomeWidgetId.CAMPUS_CARD_COMPACT,
-                                        state = previewState,
-                                        mode = HomeWidgetRenderMode.PREVIEW,
-                                    )
-                                }
+                                HomeWidgetRenderer(
+                                    widgetId = HomeWidgetId.NEXT_CLASS_COMPACT,
+                                    state = previewState,
+                                    mode = HomeWidgetRenderMode.PREVIEW,
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = widgetHeight),
+                            ) {
+                                HomeWidgetRenderer(
+                                    widgetId = HomeWidgetId.CAMPUS_CARD_COMPACT,
+                                    state = previewState,
+                                    mode = HomeWidgetRenderMode.PREVIEW,
+                                )
                             }
                         }
                     }
@@ -268,47 +274,52 @@ fun AppearancePage(
             }
 
             item(key = "theme") {
-                SettingsCard(title = stringResource(R.string.str_0096), palette = palette) {
+                val modeLabel = stringResource(
+                    if (mode == ThemeMode.DARK) R.string.str_0101 else R.string.str_0100
+                )
+                val selectedLabel = stringResource(R.string.appearance_selected)
+                SettingsGroup(
+                    title = stringResource(R.string.str_0096),
+                    footer = stringResource(R.string.str_0097),
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
                             .selectableGroup()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            .padding(horizontal = 10.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
                         AppearancePalettes.presets.forEach { preset ->
-                            ThemePresetOption(
-                                label = preset.label,
+                            ThemePreviewOption(
+                                label = stringResource(preset.labelRes),
+                                modeLabel = modeLabel,
+                                selectedLabel = selectedLabel,
                                 palette = preset.palette(mode),
                                 selected = draft.themePreset == preset.id,
                                 enabled = !busy,
-                                modifier = Modifier.width(94.dp),
                                 onClick = {
                                     commit(
                                         draft.copy(
                                             themePreset = preset.id,
                                             customAccent = null,
                                             widgetCategoryThemes = emptyMap(),
-                                        ),
+                                        )
                                     )
                                 },
                             )
                         }
                     }
-                    Text(
-                        stringResource(R.string.str_0097),
-                        color = palette.tertiaryText,
-                        fontSize = SuesDesignTokens.Type.PageSubtitle,
-                    )
-                    Text(
-                        stringResource(R.string.str_0098),
-                        color = palette.secondaryText,
-                        fontSize = SuesDesignTokens.Type.PageSubtitle,
-                    )
+                }
+            }
+
+            item(key = "mode") {
+                SettingsGroup(title = stringResource(R.string.str_0098)) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .selectableGroup(),
+                            .selectableGroup()
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         AppearanceMode.entries.forEach { appearanceMode ->
@@ -318,403 +329,596 @@ fun AppearancePage(
                                 AppearanceMode.LIGHT -> stringResource(R.string.str_0100)
                                 AppearanceMode.DARK -> stringResource(R.string.str_0101)
                             }
-                            if (selected) {
-                                Button(
-                                    onClick = {
-                                        commit(draft.copy(appearanceMode = appearanceMode))
-                                    },
-                                    enabled = !busy,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(SuesDesignTokens.Touch.MinTarget)
-                                        .semantics(mergeDescendants = true) {
-                                            this.selected = selected
-                                            this.role = Role.RadioButton
-                                        },
-                                    contentPadding = PaddingValues(horizontal = 4.dp),
-                                    shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = palette.accent,
-                                        contentColor = palette.onAccent,
-                                    ),
-                                ) {
-                                    Text(
-                                        label,
-                                        fontSize = SuesDesignTokens.Type.PageSubtitle,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
-                            } else {
-                                OutlinedButton(
-                                    onClick = {
-                                        commit(draft.copy(appearanceMode = appearanceMode))
-                                    },
-                                    enabled = !busy,
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(SuesDesignTokens.Touch.MinTarget)
-                                        .semantics(mergeDescendants = true) {
-                                            this.selected = selected
-                                            this.role = Role.RadioButton
-                                        },
-                                    contentPadding = PaddingValues(horizontal = 4.dp),
-                                    shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
-                                    border = androidx.compose.foundation.BorderStroke(
-                                        1.dp,
-                                        SuesColors.CardOutline,
-                                    ),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = palette.surfaceVariant,
-                                        contentColor = palette.primaryText,
-                                    ),
-                                ) {
-                                    Text(
-                                        label,
-                                        fontSize = SuesDesignTokens.Type.PageSubtitle,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
-                            }
+                            ModeOption(
+                                label = label,
+                                selected = selected,
+                                enabled = !busy,
+                                palette = palette,
+                                modifier = Modifier.weight(1f),
+                                onClick = { commit(draft.copy(appearanceMode = appearanceMode)) },
+                            )
                         }
                     }
                 }
             }
 
             item(key = "language") {
-                SettingsCard(title = stringResource(R.string.str_0732), palette = palette) {
-                    val currentLanguage = LanguageSettings.current(context)
-                    Text(
-                        stringResource(R.string.str_0736),
-                        color = palette.tertiaryText,
-                        fontSize = SuesDesignTokens.Type.PageSubtitle,
-                    )
+                val currentLanguage = LanguageSettings.current(context)
+                SettingsGroup(
+                    title = stringResource(R.string.str_0732),
+                    footer = stringResource(R.string.str_0736),
+                ) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .selectableGroup(),
+                            .selectableGroup()
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         LanguageChoices.forEach { (tag, labelRes) ->
                             val selected = currentLanguage == tag
-                            val label = stringResource(labelRes)
-                            if (selected) {
-                                Button(
-                                    onClick = { LanguageSettings.apply(context, tag) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(SuesDesignTokens.Touch.MinTarget)
-                                        .semantics(mergeDescendants = true) {
-                                            this.selected = selected
-                                            this.role = Role.RadioButton
-                                        },
-                                    contentPadding = PaddingValues(horizontal = 4.dp),
-                                    shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = palette.accent,
-                                        contentColor = palette.onAccent,
-                                    ),
-                                ) {
-                                    Text(
-                                        label,
-                                        fontSize = SuesDesignTokens.Type.PageSubtitle,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
-                            } else {
-                                OutlinedButton(
-                                    onClick = { LanguageSettings.apply(context, tag) },
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .height(SuesDesignTokens.Touch.MinTarget)
-                                        .semantics(mergeDescendants = true) {
-                                            this.selected = selected
-                                            this.role = Role.RadioButton
-                                        },
-                                    contentPadding = PaddingValues(horizontal = 4.dp),
-                                    shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
-                                    border = androidx.compose.foundation.BorderStroke(
-                                        1.dp,
-                                        SuesColors.CardOutline,
-                                    ),
-                                    colors = ButtonDefaults.outlinedButtonColors(
-                                        containerColor = palette.surfaceVariant,
-                                        contentColor = palette.primaryText,
-                                    ),
-                                ) {
-                                    Text(
-                                        label,
-                                        fontSize = SuesDesignTokens.Type.PageSubtitle,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        textAlign = TextAlign.Center,
-                                    )
-                                }
-                            }
+                            ModeOption(
+                                label = stringResource(labelRes),
+                                selected = selected,
+                                enabled = !busy,
+                                palette = palette,
+                                modifier = Modifier.weight(1f),
+                                onClick = { LanguageSettings.apply(context, tag) },
+                            )
                         }
                     }
                 }
             }
 
             item(key = "background") {
-                SettingsCard(title = stringResource(R.string.str_0102), palette = palette) {
-                    Text(
-                        stringResource(R.string.str_0103),
-                        color = palette.secondaryText,
-                        fontSize = SuesDesignTokens.Type.PageSubtitle,
-                    )
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                val hasImage = draft.backgroundMode == BackgroundMode.IMAGE &&
+                    draft.imagePath == AppearanceFiles.BACKGROUND
+                val previewDesc = stringResource(R.string.appearance_background_preview)
+                val shape = RoundedCornerShape(14.dp)
+                SettingsGroup(
+                    title = stringResource(R.string.str_0102),
+                    footer = stringResource(R.string.str_0103),
+                ) {
+                    // 单层大图预览：直接展示实际遮罩/模糊效果，并叠一张示例卡体现组件透明度。
+                    AppearanceBackground(
+                        settings = draft,
+                        palette = palette,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 12.dp, top = 12.dp)
+                            .heightIn(min = 176.dp)
+                            .clip(shape)
+                            .border(1.dp, palette.outline.copy(alpha = 0.8f), shape)
+                            .semantics { contentDescription = previewDesc },
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomStart)
+                                .fillMaxWidth()
+                                .padding(12.dp),
+                        ) {
+                            val sampleShape = RoundedCornerShape(12.dp)
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(sampleShape)
+                                    .background(
+                                        palette.surfaceRaised.copy(
+                                            alpha = effectiveSurfaceOpacity(draft, mode),
+                                        ),
+                                        sampleShape,
+                                    )
+                                    .border(1.dp, palette.outline.copy(alpha = 0.6f), sampleShape)
+                                    .padding(10.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(34.dp)
+                                        .height(5.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(palette.accent),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .width(72.dp)
+                                        .height(8.dp)
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(palette.primaryText.copy(alpha = 0.85f)),
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .width(52.dp)
+                                        .height(5.dp)
+                                        .clip(RoundedCornerShape(3.dp))
+                                        .background(palette.secondaryText.copy(alpha = 0.8f)),
+                                )
+                            }
+                        }
+                    }
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(start = 12.dp, end = 12.dp, top = 10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         Button(
-                            onClick = {
-                                imagePicker.launch("image/*")
-                            },
+                            onClick = { imagePicker.launch("image/*") },
                             enabled = !busy && !preparingImage,
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = palette.accent,
+                                contentColor = palette.onAccent,
+                            ),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                         ) {
                             Text(
-                                if (draft.imagePath == AppearanceFiles.BACKGROUND) "更换图片" else "选择图片",
-                                fontSize = SuesDesignTokens.Type.PageSubtitle,
+                                stringResource(
+                                    if (hasImage) R.string.str_0755 else R.string.str_0756
+                                ),
+                                fontSize = 13.sp,
                             )
                         }
-                        if (draft.imagePath == AppearanceFiles.BACKGROUND) {
+                        if (hasImage) {
                             OutlinedButton(
                                 onClick = onRemoveImage,
                                 enabled = !busy && !preparingImage,
+                                modifier = Modifier.heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
+                                border = BorderStroke(1.dp, palette.outline),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = palette.surfaceVariant,
+                                    contentColor = palette.primaryText,
+                                ),
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                             ) {
-                                Text(stringResource(R.string.str_0104), fontSize = SuesDesignTokens.Type.PageSubtitle)
+                                Text(stringResource(R.string.str_0104), fontSize = 13.sp)
                             }
                         }
                     }
                     Text(
-                        if (preparingImage) {
-                            stringResource(R.string.str_0105)
-                        } else if (
-                            draft.backgroundMode == BackgroundMode.IMAGE &&
-                            draft.imagePath == AppearanceFiles.BACKGROUND
-                        ) {
-                            stringResource(R.string.str_0106)
-                        } else {
-                            stringResource(R.string.str_0107)
+                        text = when {
+                            preparingImage -> stringResource(R.string.str_0105)
+                            hasImage -> stringResource(R.string.str_0106)
+                            else -> stringResource(R.string.str_0107)
                         },
+                        modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp),
                         color = palette.tertiaryText,
-                        fontSize = SuesDesignTokens.Type.PageSubtitle,
+                        fontSize = 12.sp,
                     )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            stringResource(R.string.str_0108),
-                            modifier = Modifier.weight(1f),
-                            color = palette.secondaryText,
-                            fontSize = SuesDesignTokens.Type.PageSubtitle,
-                        )
-                        Text(
-                            "${draft.blurRadius.roundToInt()} dp",
-                            color = palette.primaryText,
-                            fontSize = SuesDesignTokens.Type.PageSubtitle,
-                        )
-                    }
-                    Slider(
-                        value = draft.blurRadius,
-                        onValueChange = { next ->
-                            draft = draft.copy(blurRadius = next)
-                        },
+                    SliderRow(
+                        label = stringResource(R.string.appearance_scrim_label),
+                        valueText = "${(draft.backgroundScrim * 100f).roundToInt()}%",
+                        value = draft.backgroundScrim,
+                        valueRange = 0f..1f,
+                        enabled = !busy,
+                        palette = palette,
+                        helper = stringResource(R.string.appearance_scrim_hint),
+                        onValueChange = { draft = draft.copy(backgroundScrim = it) },
                         onValueChangeFinished = { commit(draft) },
+                    )
+                    SliderRow(
+                        label = stringResource(R.string.str_0108),
+                        valueText = "${draft.blurRadius.roundToInt()} dp",
+                        value = draft.blurRadius,
                         valueRange = 0f..24f,
                         enabled = !busy,
-                        colors = SliderDefaults.colors(
-                            thumbColor = palette.accent,
-                            activeTrackColor = palette.accent,
-                            inactiveTrackColor = palette.outline,
+                        palette = palette,
+                        helper = stringResource(
+                            if (draft.backgroundMode == BackgroundMode.IMAGE) {
+                                R.string.str_0109
+                            } else {
+                                R.string.str_0110
+                            }
                         ),
-                    )
-                    Text(
-                        if (draft.backgroundMode == BackgroundMode.IMAGE) {
-                            stringResource(R.string.str_0109)
-                        } else {
-                            stringResource(R.string.str_0110)
-                        },
-                        color = palette.tertiaryText,
-                        fontSize = SuesDesignTokens.Type.PageSubtitle,
+                        onValueChange = { draft = draft.copy(blurRadius = it) },
+                        onValueChangeFinished = { commit(draft) },
                     )
                 }
             }
 
-            item(key = "component-glass") {
-                SettingsCard(title = stringResource(R.string.str_0111), palette = palette) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            stringResource(R.string.str_0112),
-                            modifier = Modifier.weight(1f),
-                            color = palette.secondaryText,
-                            fontSize = SuesDesignTokens.Type.PageSubtitle,
-                        )
-                        Text(
-                            "${(draft.widgetOpacity * 100).roundToInt()}%",
-                            color = palette.primaryText,
-                            fontSize = SuesDesignTokens.Type.PageSubtitle,
-                        )
-                    }
-                    Slider(
+            item(key = "opacity") {
+                SettingsGroup(title = stringResource(R.string.str_0111)) {
+                    SliderRow(
+                        label = stringResource(R.string.str_0112),
+                        valueText = "${(draft.widgetOpacity * 100f).roundToInt()}%",
                         value = draft.widgetOpacity,
-                        onValueChange = { next ->
-                            draft = draft.copy(widgetOpacity = next)
-                        },
-                        onValueChangeFinished = { commit(draft) },
                         valueRange = 0.5f..1f,
                         enabled = !busy,
-                        colors = SliderDefaults.colors(
-                            thumbColor = palette.accent,
-                            activeTrackColor = palette.accent,
-                            inactiveTrackColor = palette.outline,
-                        ),
-                    )
-                    Text(
-                        stringResource(R.string.str_0113),
-                        color = palette.tertiaryText,
-                        fontSize = SuesDesignTokens.Type.PageSubtitle,
+                        palette = palette,
+                        helper = stringResource(R.string.str_0113),
+                        onValueChange = { draft = draft.copy(widgetOpacity = it) },
+                        onValueChangeFinished = { commit(draft) },
                     )
                 }
             }
-
         }
     }
 }
 
-private fun AppearanceSettings.simplifiedForEditor(): AppearanceSettings = copy(
-    customAccent = null,
-    backgroundMode = if (backgroundMode == BackgroundMode.SOLID) {
-        BackgroundMode.THEME
-    } else {
-        backgroundMode
-    },
-    solidColor = null,
-    imageScale = 1f,
-    imageOffsetX = 0f,
-    imageOffsetY = 0f,
-    dimAmount = 0.48f,
-    widgetCategoryThemes = emptyMap(),
-)
-
 @Composable
-private fun SettingsCard(
-    title: String,
+private fun SliderRow(
+    label: String,
+    valueText: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    enabled: Boolean,
     palette: SemanticPalette,
-    content: @Composable ColumnScope.() -> Unit,
+    helper: String,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
 ) {
-    val spec = surfaceSpec(SurfaceKind.SECTION_CARD)
-    Box(
+    Column(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(
-                elevation = spec.elevation,
-                shape = spec.shape,
-                ambientColor = spec.ambientColor,
-                spotColor = spec.spotColor,
-            )
-            .clip(spec.shape)
-            .background(spec.brush, spec.shape)
-            .border(
-                1.dp,
-                spec.outlineColor.copy(alpha = spec.outlineAlpha),
-                spec.shape,
-            ),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
     ) {
-        Column(
-            modifier = Modifier.padding(SuesDesignTokens.Space.MD),
-            verticalArrangement = Arrangement.spacedBy(SuesDesignTokens.Space.XS),
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
-                title,
+                label,
+                modifier = Modifier.weight(1f),
                 color = palette.primaryText,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Medium,
             )
-            content()
+            Text(
+                valueText,
+                color = palette.secondaryText,
+                fontSize = 12.sp,
+            )
         }
+        Slider(
+            value = value,
+            onValueChange = onValueChange,
+            onValueChangeFinished = onValueChangeFinished,
+            enabled = enabled,
+            valueRange = valueRange,
+            modifier = Modifier.fillMaxWidth(),
+            colors = SliderDefaults.colors(
+                thumbColor = palette.accent,
+                activeTrackColor = palette.accent,
+                inactiveTrackColor = palette.outline,
+            ),
+        )
+        Text(
+            helper,
+            color = palette.tertiaryText,
+            fontSize = 12.sp,
+            lineHeight = 17.sp,
+        )
     }
 }
 
 @Composable
-private fun ThemePresetOption(
+private fun ModeOption(
     label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    palette: SemanticPalette,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(SuesDesignTokens.Radius.Control)
+    val semanticsModifier = Modifier.semantics {
+        this.selected = selected
+        role = Role.RadioButton
+    }
+    if (selected) {
+        Button(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier
+                .heightIn(min = SuesDesignTokens.Touch.MinTarget)
+                .then(semanticsModifier),
+            shape = shape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = palette.accent,
+                contentColor = palette.onAccent,
+            ),
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+        ) {
+            Text(
+                label,
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
+                maxLines = 2,
+                textAlign = TextAlign.Center,
+            )
+        }
+    } else {
+        OutlinedButton(
+            onClick = onClick,
+            enabled = enabled,
+            modifier = modifier
+                .heightIn(min = SuesDesignTokens.Touch.MinTarget)
+                .then(semanticsModifier),
+            shape = shape,
+            border = BorderStroke(1.dp, palette.outline),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = palette.surfaceVariant,
+                contentColor = palette.primaryText,
+            ),
+            contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+        ) {
+            Text(
+                label,
+                fontSize = 12.sp,
+                lineHeight = 15.sp,
+                maxLines = 2,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+/**
+ * 9:16 迷你手机预览：真实使用该主题的 palette 绘制迷你首页
+ * （背景渐变、唯一强调主卡、轻量次卡、底部导航条）。
+ */
+@Composable
+private fun ThemePreviewOption(
+    label: String,
+    modeLabel: String,
+    selectedLabel: String,
     palette: SemanticPalette,
     selected: Boolean,
     enabled: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
+    val outerShape = RoundedCornerShape(14.dp)
+    val screenShape = RoundedCornerShape(10.dp)
+    val description = buildString {
+        append(label)
+        append(", ")
+        append(modeLabel)
+        if (selected) {
+            append(", ")
+            append(selectedLabel)
+        }
+    }
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(SuesDesignTokens.Radius.Control))
-            .background(palette.surfaceRaised)
-            .border(
-                width = if (selected) 2.dp else 1.dp,
-                color = if (selected) palette.accent else palette.outline,
-                shape = RoundedCornerShape(SuesDesignTokens.Radius.Control),
-            )
+            .width(116.dp)
+            .clip(outerShape)
             .selectable(
                 selected = selected,
                 enabled = enabled,
                 role = Role.RadioButton,
                 onClick = onClick,
             )
-            .padding(6.dp),
+            .semantics { contentDescription = description }
+            .padding(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(42.dp)
-                .clip(RoundedCornerShape(SuesDesignTokens.Radius.SM))
-                .background(palette.backgroundBrush),
+                .aspectRatio(9f / 16f)
+                .clip(screenShape)
+                .background(palette.backgroundBrush, screenShape)
+                .border(
+                    width = if (selected) 2.dp else 1.dp,
+                    color = if (selected) palette.accent else palette.outline.copy(alpha = 0.55f),
+                    shape = screenShape,
+                ),
         ) {
-            Row(
+            ThemeMiniPhone(palette = palette)
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(4.dp)
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(palette.accent),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    SettingsCheck(tint = palette.onAccent, modifier = Modifier.size(12.dp))
+                }
+            }
+        }
+        Text(
+            text = label,
+            color = SuesColors.PrimaryText,
+            fontSize = 13.sp,
+            lineHeight = 17.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 2,
+            textAlign = TextAlign.Center,
+        )
+        Text(
+            text = modeLabel,
+            color = SuesColors.SecondaryText,
+            fontSize = 12.sp,
+            maxLines = 1,
+        )
+    }
+}
+
+@Composable
+private fun ThemeMiniPhone(palette: SemanticPalette, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .background(palette.backgroundBrush)
+            .padding(6.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        // 顶栏：标题条 + 头像圆点
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
                 modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(7.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    .width(26.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(palette.primaryText.copy(alpha = 0.72f)),
+            )
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(palette.accent),
+            )
+        }
+        // 唯一强调主卡（对应校园卡 PRIMARY）
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1.15f)
+                .clip(RoundedCornerShape(7.dp))
+                .background(
+                    Brush.verticalGradient(
+                        listOf(palette.primaryContainer, palette.surfaceRaised),
+                    ),
+                )
+                .border(1.dp, palette.accent.copy(alpha = 0.55f), RoundedCornerShape(7.dp))
+                .padding(5.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(16.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(1.5.dp))
+                    .background(palette.accent),
+            )
+            Box(
+                modifier = Modifier
+                    .width(34.dp)
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(palette.primaryText.copy(alpha = 0.90f)),
+            )
+            Box(
+                modifier = Modifier
+                    .width(22.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(1.5.dp))
+                    .background(palette.secondaryText.copy(alpha = 0.80f)),
+            )
+        }
+        // 两张轻量次卡（STANDARD）
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.85f),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(palette.surfaceContainerLow)
+                    .border(1.dp, palette.outline.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+                    .padding(4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
                 Box(
-                    Modifier
-                        .weight(1.3f)
-                        .height(12.dp)
-                        .clip(RoundedCornerShape(SuesDesignTokens.Radius.XS))
+                    modifier = Modifier
+                        .width(12.dp)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(1.5.dp))
+                        .background(palette.secondaryText.copy(alpha = 0.8f)),
+                )
+                Box(
+                    modifier = Modifier
+                        .width(22.dp)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(palette.primaryText.copy(alpha = 0.85f)),
+                )
+            }
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(palette.surfaceContainerLow)
+                    .border(1.dp, palette.outline.copy(alpha = 0.5f), RoundedCornerShape(6.dp))
+                    .padding(4.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(4.dp)
+                        .clip(CircleShape)
                         .background(palette.accent),
                 )
                 Box(
-                    Modifier
-                        .weight(1f)
-                        .height(12.dp)
-                        .clip(RoundedCornerShape(SuesDesignTokens.Radius.XS))
-                        .background(palette.surfaceRaised),
+                    modifier = Modifier
+                        .width(18.dp)
+                        .height(4.dp)
+                        .clip(RoundedCornerShape(2.dp))
+                        .background(palette.primaryText.copy(alpha = 0.8f)),
+                )
+                Box(
+                    modifier = Modifier
+                        .width(14.dp)
+                        .height(3.dp)
+                        .clip(RoundedCornerShape(1.5.dp))
+                        .background(palette.secondaryText.copy(alpha = 0.7f)),
                 )
             }
         }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        // 通栏轻量次卡（TONAL）
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(0.62f)
+                .clip(RoundedCornerShape(6.dp))
+                .background(palette.surfaceContainerLow)
+                .padding(4.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            Text(
-                label,
-                color = palette.primaryText,
-                fontSize = SuesDesignTokens.Type.PageSubtitle,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
+            Box(
+                modifier = Modifier
+                    .width(14.dp)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(1.5.dp))
+                    .background(palette.secondaryText.copy(alpha = 0.8f)),
             )
-            if (selected) {
-                Box(Modifier.size(4.dp).background(palette.accent, CircleShape))
+            Box(
+                modifier = Modifier
+                    .width(30.dp)
+                    .height(4.dp)
+                    .clip(RoundedCornerShape(2.dp))
+                    .background(palette.primaryText.copy(alpha = 0.85f)),
+            )
+        }
+        // 底部导航条
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(14.dp)
+                .clip(RoundedCornerShape(5.dp))
+                .background(palette.navItem)
+                .border(1.dp, palette.outline.copy(alpha = 0.35f), RoundedCornerShape(5.dp))
+                .padding(horizontal = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            repeat(4) { index ->
+                Box(
+                    modifier = Modifier
+                        .size(4.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (index == 0) palette.accent
+                            else palette.navInactive.copy(alpha = 0.7f)
+                        ),
+                )
             }
         }
     }
@@ -724,4 +928,15 @@ private val LanguageChoices = listOf(
     LanguageSettings.SYSTEM to R.string.str_0733,
     LanguageSettings.CHINESE to R.string.str_0734,
     LanguageSettings.ENGLISH to R.string.str_0735,
+)
+
+private fun AppearanceSettings.simplifiedForEditor(): AppearanceSettings = copy(
+    customAccent = null,
+    backgroundMode = if (backgroundMode == BackgroundMode.SOLID) BackgroundMode.THEME else backgroundMode,
+    solidColor = null,
+    imageScale = 1f,
+    imageOffsetX = 0f,
+    imageOffsetY = 0f,
+    dimAmount = 0.48f,
+    widgetCategoryThemes = emptyMap(),
 )

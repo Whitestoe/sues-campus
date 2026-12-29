@@ -60,6 +60,8 @@ import com.sues.campusassistant.data.AcademicSyncStatus
 import com.sues.campusassistant.data.LocalStorageExecutor
 import com.sues.campusassistant.data.ParsedCourses
 import com.sues.campusassistant.model.AcademicSnapshot
+import com.sues.campusassistant.ui.theme.SuesMaterialShapes
+import com.sues.campusassistant.ui.theme.SuesMaterialTypography
 import org.json.JSONArray
 import org.json.JSONObject
 import org.json.JSONTokener
@@ -159,7 +161,9 @@ class AcademicWebActivity : ComponentActivity() {
                 surface = Color(0xFF102235),
                 onSurface = Color(0xFFEAF6FF),
                 onBackground = Color(0xFFEAF6FF),
-            )
+            ),
+            typography = SuesMaterialTypography,
+            shapes = SuesMaterialShapes,
         ) {
             Box(Modifier.fillMaxSize()) {
                 AndroidView(
@@ -198,7 +202,7 @@ class AcademicWebActivity : ComponentActivity() {
                                 Text(title, fontSize = 14.sp, maxLines = 1)
                                 Text(
                                     status,
-                                    fontSize = 9.sp,
+                                    fontSize = 12.sp,
                                     color = Color(0xFF9CB6CC),
                                     maxLines = 1,
                                 )

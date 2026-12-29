@@ -17,6 +17,8 @@ final class QuickLinkStore: ObservableObject {
 
     private let defaultsKey = "ios-quick-links-v1"
     private let directoryName = "QuickLinkIcons"
+    /// 列表重算时直接命中内存缓存；未命中由 `loadIcon(for:)` 在后台读盘解码。
+    private let iconCache = NSCache<NSString, UIImage>()
 
     private init() {
         items = Self.load(key: defaultsKey)
@@ -37,6 +39,7 @@ final class QuickLinkStore: ObservableObject {
 
     func remove(_ item: QuickLink) {
         if let fileName = item.iconFileName {
+            iconCache.removeObject(forKey: fileName as NSString)
             try? FileManager.default.removeItem(at: iconURL(fileName))
         }
         items.removeAll { $0.id == item.id }
@@ -59,11 +62,13 @@ final class QuickLinkStore: ObservableObject {
 
         if let image {
             if let old = updated.iconFileName {
+                iconCache.removeObject(forKey: old as NSString)
                 try? FileManager.default.removeItem(at: iconURL(old))
             }
             updated.iconFileName = saveIcon(image, id: updated.id)
         } else if removeIcon {
             if let old = updated.iconFileName {
+                iconCache.removeObject(forKey: old as NSString)
                 try? FileManager.default.removeItem(at: iconURL(old))
             }
             updated.iconFileName = nil
@@ -82,11 +87,35 @@ final class QuickLinkStore: ObservableObject {
 
     func icon(for item: QuickLink) -> UIImage? {
         guard let fileName = item.iconFileName else { return nil }
-        return UIImage(contentsOfFile: iconURL(fileName).path)
+        if let cached = iconCache.object(forKey: fileName as NSString) {
+            return cached
+        }
+        guard let image = UIImage(contentsOfFile: iconURL(fileName).path) else { return nil }
+        iconCache.setObject(image, forKey: fileName as NSString)
+        return image
+    }
+
+    /// 异步读取并解码图标。缓存命中时同步返回；未命中时避免在 SwiftUI body 里同步读盘。
+    func loadIcon(for item: QuickLink) async -> UIImage? {
+        guard let fileName = item.iconFileName else { return nil }
+        let key = fileName as NSString
+        if let cached = iconCache.object(forKey: key) {
+            return cached
+        }
+        let path = iconURL(fileName).path
+        let image = await Task.detached(priority: .userInitiated) { () -> UIImage? in
+            guard let image = UIImage(contentsOfFile: path) else { return nil }
+            return image.preparingForDisplay() ?? image
+        }.value
+        if let image {
+            iconCache.setObject(image, forKey: key)
+        }
+        return image
     }
 
     func clear() {
         items = []
+        iconCache.removeAllObjects()
         UserDefaults.standard.removeObject(forKey: defaultsKey)
         try? FileManager.default.removeItem(at: iconDirectory)
     }
@@ -123,7 +152,9 @@ final class QuickLinkStore: ObservableObject {
                 height: scaledSize.height
             ))
         }
-        let fileName = "\(id.uuidString).jpg"
+        // 每次写入使用新文件名：替换图标后 `iconFileName` 变化，
+        // 列表里的 `.task(id:)` 会重新加载，不会继续显示缓存里的旧图。
+        let fileName = "\(id.uuidString)-\(UUID().uuidString).jpg"
         guard let data = cropped.jpegData(compressionQuality: 0.88) else { return nil }
         do {
             try data.write(to: iconURL(fileName), options: .atomic)

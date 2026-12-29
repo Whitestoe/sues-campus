@@ -143,6 +143,7 @@ struct RootView: View {
                             height: DesignTokens.Touch.minTarget
                         )
                 }
+                .accessibilityLabel(store.sidebarOpen ? L10n.text("关闭侧边栏") : L10n.text("打开侧边栏"))
             }
 
             VStack(alignment: .leading, spacing: 2) {

@@ -178,6 +178,7 @@ class ExpressSmsStore(context: Context) {
         val cipher = Cipher.getInstance("AES/GCM/NoPadding")
         cipher.init(Cipher.ENCRYPT_MODE, key())
         cipher.updateAAD(AAD)
+        require(cipher.iv.size == 12)
         val encrypted = cipher.doFinal(
             encodeExpressSmsJson(parcels).toByteArray(Charsets.UTF_8)
         )

@@ -1,5 +1,6 @@
 package com.sues.campusassistant.ui.home.components
 
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.sues.campusassistant.R
 
@@ -60,7 +61,7 @@ fun UjingWideWidget(
                             .joinToString(" · ")
                             .ifBlank { stringResource(R.string.str_0617, running.kind.label) }
                     } else {
-                        stringResource(R.string.str_0618, history.size)
+                        pluralStringResource(R.plurals.str_0618, history.size, history.size)
                     },
                     color = HomeWidgetTokens.Accent,
                     maxLines = 2,
@@ -71,7 +72,7 @@ fun UjingWideWidget(
                     val total = HomeWidgetSelectors.monthlyLaundryKindTotal(history, kind, nowMillis)
                     val count = HomeWidgetSelectors.monthlyLaundryCount(history, kind, nowMillis)
                     WidgetLine(
-                        stringResource(R.string.str_0624, kind.label, count, HomeWidgetSelectors.money(total)),
+                        pluralStringResource(R.plurals.str_0624, count, kind.label, count, HomeWidgetSelectors.money(total)),
                         color = HomeWidgetTokens.SecondaryText,
                     )
                 }

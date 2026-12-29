@@ -12,8 +12,8 @@ struct ImageCropRequest: Identifiable {
         ImageCropRequest(
             image: image,
             aspectRatio: aspectRatio,
-            title: "调整背景范围",
-            instruction: "裁切框比例固定；拖动图片调整位置，双指缩放"
+            title: L10n.text("调整背景范围"),
+            instruction: L10n.text("裁切框比例固定；拖动图片调整位置，双指缩放")
         )
     }
 
@@ -21,8 +21,8 @@ struct ImageCropRequest: Identifiable {
         ImageCropRequest(
             image: image,
             aspectRatio: 1,
-            title: "裁剪网站图标",
-            instruction: "拖动并缩放图片，保留方形图标区域"
+            title: L10n.text("裁剪网站图标"),
+            instruction: L10n.text("拖动并缩放图片，保留方形图标区域")
         )
     }
 }
@@ -115,7 +115,7 @@ struct ImageCropView: View {
                     Button("完成") {
                         guard actualCropSize.width > 0,
                               let cropped = croppedImage(cropSize: actualCropSize) else {
-                            errorMessage = "裁切失败，请重试"
+                            errorMessage = L10n.text("裁切失败，请重试")
                             return
                         }
                         onCropped(cropped)

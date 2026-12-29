@@ -12,8 +12,8 @@ android {
         applicationId = "com.sues.campusassistant"
         minSdk = 26
         targetSdk = 36
-        versionCode = 10_204_999
-        versionName = "1.2.4"
+        versionCode = 10_300_999
+        versionName = "1.3.0"
     }
 
     buildFeatures {
@@ -73,6 +73,13 @@ android {
 
     packaging {
         resources.excludes += "/META-INF/{AL2.0,LGPL2.1}"
+    }
+
+    // 应用内可即时切换中英文，AAB 需携带全部语言资源，不能依赖 Play Core 按需下载。
+    bundle {
+        language {
+            enableSplit = false
+        }
     }
 }
 

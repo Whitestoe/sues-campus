@@ -81,7 +81,7 @@ internal fun FeedbackDialog(onDismiss: () -> Unit) {
                         ) {
                             Text(
                                 value,
-                                fontSize = 10.sp,
+                                fontSize = 12.sp,
                                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                             )
                         }
@@ -98,7 +98,7 @@ internal fun FeedbackDialog(onDismiss: () -> Unit) {
                 Text(
                     stringResource(R.string.str_0004),
                     color = SuesColors.Notice,
-                    fontSize = 9.sp,
+                    fontSize = 12.sp,
                 )
             }
         },
@@ -114,8 +114,8 @@ internal fun FeedbackDialog(onDismiss: () -> Unit) {
                         appendLine(details.trim())
                         appendLine()
                         appendLine(context.getString(R.string.str_0007))
-                        appendLine("- 平台：Android ${Build.VERSION.RELEASE}")
-                        appendLine("- 版本：$versionName")
+                        appendLine(context.getString(R.string.str_0757, Build.VERSION.RELEASE))
+                        appendLine(context.getString(R.string.str_0758, versionName))
                     }
                     val issueUrl = Uri.Builder()
                         .scheme("https")
@@ -166,7 +166,7 @@ internal fun AcademicCredentialDialog(
                 Text(
                     stringResource(R.string.str_0013),
                     color = SuesColors.SecondaryText,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                 )
                 OutlinedTextField(
                     value = username,
@@ -219,7 +219,7 @@ internal fun RoomConfigDialog(
                 Text(
                     stringResource(R.string.str_0019),
                     color = SuesColors.SecondaryText,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                 )
                 labels.forEachIndexed { index, label ->
                     OutlinedTextField(
@@ -284,10 +284,10 @@ internal fun LoginDialog(viewModel: CampusViewModel, onDismiss: () -> Unit) {
                 Text(
                     stringResource(R.string.str_0025),
                     color = SuesColors.Notice,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                 )
                 if (viewModel.message.isNotBlank()) {
-                    Text(viewModel.message, color = SuesColors.Notice, fontSize = 11.sp)
+                    Text(viewModel.message, color = SuesColors.Notice, fontSize = 12.sp)
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
@@ -330,7 +330,7 @@ internal fun LaundryLoginDialog(viewModel: CampusViewModel, onDismiss: () -> Uni
                 Text(
                     stringResource(R.string.str_0032),
                     color = SuesColors.Notice,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                 )
                 OutlinedTextField(
                     value = phone,
@@ -351,9 +351,9 @@ internal fun LaundryLoginDialog(viewModel: CampusViewModel, onDismiss: () -> Uni
                 if (viewModel.laundryMessage.isNotBlank()) {
                     Text(
                         viewModel.laundryMessage,
-                        color = if (viewModel.laundryMessage.contains("已发送")) SuesColors.Success
+                        color = if (viewModel.laundryMessageIsSuccess) SuesColors.Success
                         else SuesColors.Notice,
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                     )
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

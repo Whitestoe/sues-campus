@@ -11,6 +11,7 @@ import com.sues.campusassistant.ui.appearance.AppearanceSettings
 import com.sues.campusassistant.ui.appearance.SemanticPalette
 import com.sues.campusassistant.ui.appearance.ThemeMode
 import com.sues.campusassistant.ui.theme.SuesDesignTokens
+import com.sues.campusassistant.ui.theme.CardTier
 import com.sues.campusassistant.ui.theme.effectiveSurfaceOpacity
 
 @Immutable
@@ -36,6 +37,9 @@ data class WidgetTheme(
 val LocalWidgetTheme = compositionLocalOf {
     widgetTheme(AppearancePalettes.AmoledBlack, AppearanceSettings())
 }
+
+/** 当前首页组件使用的卡片层级：校园卡为每页仅有的 PRIMARY，其余为 STANDARD。 */
+val LocalWidgetTier = compositionLocalOf { CardTier.STANDARD }
 
 fun widgetTheme(
     palette: SemanticPalette,

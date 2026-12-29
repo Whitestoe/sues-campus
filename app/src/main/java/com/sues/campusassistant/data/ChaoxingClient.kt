@@ -5,11 +5,19 @@ import android.webkit.CookieManager
 import com.sues.campusassistant.model.LearningItem
 import com.sues.campusassistant.model.LearningItemKind
 import com.sues.campusassistant.model.LearningSnapshot
+import java.io.IOException
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.suspendCancellableCoroutine
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.FormBody
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.json.JSONArray
 import org.json.JSONObject
 import java.time.Instant
@@ -17,6 +25,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.concurrent.TimeUnit
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
 
 class ChaoxingSessionExpiredException(message: String) : Exception(message)
 class ChaoxingVerificationRequiredException(val verifyUrl: String) :
@@ -31,10 +41,16 @@ data class ChaoxingCourse(
     val pageUrl: String = "",
 )
 
-class ChaoxingClient {
-    private val http: OkHttpClient get() = sharedHttp
+class ChaoxingClient(
+    private val http: OkHttpClient,
+    private val cookieProvider: (String) -> String,
+) {
+    constructor() : this(
+        http = sharedHttp,
+        cookieProvider = { url -> CookieManager.getInstance().getCookie(url).orEmpty() },
+    )
 
-    fun fetch(
+    suspend fun fetch(
         courses: List<ChaoxingCourse>? = null,
         homeworkUrls: Map<String, String> = emptyMap(),
         onProgress: (String) -> Unit = {},
@@ -47,6 +63,7 @@ class ChaoxingClient {
             .take(20)
         val items = mutableListOf<LearningItem>()
         activeCourses.forEachIndexed { index, course ->
+            currentCoroutineContext().ensureActive()
             val prefix = "[${index + 1}/${activeCourses.size}] ${course.name}"
             onProgress("$prefix · 作业")
             items += perCourse(course.name) { fetchHomework(course, homeworkUrls[course.identityKey()]) }
@@ -68,10 +85,10 @@ class ChaoxingClient {
         )
     }
 
-    fun fetchCurrentCourses(): List<ChaoxingCourse> =
+    suspend fun fetchCurrentCourses(): List<ChaoxingCourse> =
         fetchCourses().filterNot(ChaoxingCourse::retired)
 
-    fun fetchDisplayName(): String {
+    suspend fun fetchDisplayName(): String {
         val root = JSONObject(
             get("https://sso.chaoxing.com/apis/login/userLogin4Uname.do")
         )
@@ -81,7 +98,7 @@ class ChaoxingClient {
         return root.optJSONObject("msg")?.optString("name").orEmpty()
     }
 
-    private fun fetchCourses(): List<ChaoxingCourse> {
+    private suspend fun fetchCourses(): List<ChaoxingCourse> {
         val currentBody = postForm(
             "https://mooc2-ans.chaoxing.com/mooc2-ans/visit/courselistdata",
             mapOf(
@@ -110,7 +127,7 @@ class ChaoxingClient {
         return ChaoxingParser.parseCourses(root)
     }
 
-    private fun fetchHomework(course: ChaoxingCourse, resolvedUrl: String?): List<LearningItem> {
+    private suspend fun fetchHomework(course: ChaoxingCourse, resolvedUrl: String?): List<LearningItem> {
         val candidates = buildList {
             resolvedUrl?.takeIf(String::isNotBlank)?.let(::add)
             add(workListUrl("https://mooc1.chaoxing.com/mooc2/work/list", course, true))
@@ -119,6 +136,8 @@ class ChaoxingClient {
         for (url in candidates) {
             val html = try {
                 get(url, referer = course.pageUrl.ifBlank { courseReferer(course) })
+            } catch (error: CancellationException) {
+                throw error
             } catch (error: ChaoxingSessionExpiredException) {
                 throw error
             } catch (error: ChaoxingVerificationRequiredException) {
@@ -138,7 +157,7 @@ class ChaoxingClient {
         return emptyList()
     }
 
-    private fun fetchExams(course: ChaoxingCourse): List<LearningItem> {
+    private suspend fun fetchExams(course: ChaoxingCourse): List<LearningItem> {
         val url = courseUrl("https://mooc1.chaoxing.com/exam-ans/mooc2/exam/exam-list", course)
         val html = get(url, referer = courseReferer(course))
         return ChaoxingParser.parseExams(
@@ -148,7 +167,7 @@ class ChaoxingClient {
         )
     }
 
-    private fun fetchSignIns(course: ChaoxingCourse): List<LearningItem> {
+    private suspend fun fetchSignIns(course: ChaoxingCourse): List<LearningItem> {
         val url = "https://mobilelearn.chaoxing.com/v2/apis/active/student/activelist"
             .toHttpUrl()
             .newBuilder()
@@ -198,11 +217,12 @@ class ChaoxingClient {
             .build()
             .toString()
 
-    private fun get(
+    private suspend fun get(
         url: String,
         referer: String = "https://i.chaoxing.com/",
     ): String {
-        val cookie = CookieManager.getInstance().getCookie(url).orEmpty()
+        currentCoroutineContext().ensureActive()
+        val cookie = cookieProvider(url)
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", PC_USER_AGENT)
@@ -212,36 +232,33 @@ class ChaoxingClient {
             .apply { if (cookie.isNotBlank()) header("Cookie", cookie) }
             .get()
             .build()
-        http.newCall(request).execute().use { response ->
-            if (response.code == 401 || response.code == 403) {
-                throw ChaoxingSessionExpiredException("学习通登录已失效，请重新登录")
-            }
-            if (
-                response.code == 202 ||
-                response.request.url.encodedPath.contains("antispider", ignoreCase = true)
-            ) {
-                throw ChaoxingVerificationRequiredException(
-                    response.request.url.toString()
-                )
-            }
-            if (!response.isSuccessful) error("学习通服务暂不可用（HTTP ${response.code}）")
-            val body = response.body?.string().orEmpty()
-            if (
-                body.contains("passport2.chaoxing.com") &&
-                (body.contains("fanyalogin") || body.contains("name=\"uname\""))
-            ) {
-                throw ChaoxingSessionExpiredException("学习通登录已失效，请重新登录")
-            }
-            return body
+        val response = execute(request)
+        if (response.code == 401 || response.code == 403) {
+            throw ChaoxingSessionExpiredException("学习通登录已失效，请重新登录")
         }
+        if (
+            response.code == 202 ||
+            response.url.contains("antispider", ignoreCase = true)
+        ) {
+            throw ChaoxingVerificationRequiredException(response.url)
+        }
+        if (!response.isSuccessful) error("学习通服务暂不可用（HTTP ${response.code}）")
+        if (
+            response.body.contains("passport2.chaoxing.com") &&
+            (response.body.contains("fanyalogin") || response.body.contains("name=\"uname\""))
+        ) {
+            throw ChaoxingSessionExpiredException("学习通登录已失效，请重新登录")
+        }
+        return response.body
     }
 
-    private fun postForm(
+    private suspend fun postForm(
         url: String,
         fields: Map<String, String>,
         referer: String,
     ): String {
-        val cookie = CookieManager.getInstance().getCookie(url).orEmpty()
+        currentCoroutineContext().ensureActive()
+        val cookie = cookieProvider(url)
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", PC_USER_AGENT)
@@ -255,18 +272,57 @@ class ChaoxingClient {
                 }.build()
             )
             .build()
-        http.newCall(request).execute().use { response ->
-            if (response.code == 401 || response.code == 403) {
-                throw ChaoxingSessionExpiredException("学习通登录已失效，请重新登录")
-            }
-            if (!response.isSuccessful) error("学习通课程列表暂不可用（HTTP ${response.code}）")
-            return response.body?.string().orEmpty()
+        val response = execute(request)
+        if (response.code == 401 || response.code == 403) {
+            throw ChaoxingSessionExpiredException("学习通登录已失效，请重新登录")
         }
+        if (!response.isSuccessful) error("学习通课程列表暂不可用（HTTP ${response.code}）")
+        return response.body
     }
 
-    private inline fun perCourse(courseName: String, block: () -> List<LearningItem>): List<LearningItem> =
+    /**
+     * 用 enqueue + suspendCancellableCoroutine 取代阻塞的 execute：
+     * 协程/Worker 被取消时立即 cancel OkHttp Call，正在读取的响应也会中断。
+     */
+    private suspend fun execute(request: Request): ChaoxingHttpResult =
+        suspendCancellableCoroutine { continuation ->
+            val call = http.newCall(request)
+            continuation.invokeOnCancellation { call.cancel() }
+            call.enqueue(object : Callback {
+                override fun onFailure(call: Call, e: IOException) {
+                    if (continuation.isActive) continuation.resumeWithException(e)
+                }
+
+                override fun onResponse(call: Call, response: Response) {
+                    if (!continuation.isActive) {
+                        response.close()
+                        return
+                    }
+                    try {
+                        response.use { res ->
+                            val result = ChaoxingHttpResult(
+                                code = res.code,
+                                url = res.request.url.toString(),
+                                body = res.body?.string().orEmpty(),
+                                isSuccessful = res.isSuccessful,
+                            )
+                            if (continuation.isActive) continuation.resume(result)
+                        }
+                    } catch (error: Throwable) {
+                        if (continuation.isActive) continuation.resumeWithException(error)
+                    }
+                }
+            })
+        }
+
+    private suspend fun perCourse(
+        courseName: String,
+        block: suspend () -> List<LearningItem>,
+    ): List<LearningItem> =
         try {
             block()
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: ChaoxingSessionExpiredException) {
             throw error
         } catch (error: ChaoxingVerificationRequiredException) {
@@ -292,6 +348,13 @@ class ChaoxingClient {
                 "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36"
     }
 }
+
+private data class ChaoxingHttpResult(
+    val code: Int,
+    val url: String,
+    val body: String,
+    val isSuccessful: Boolean,
+)
 
 fun ChaoxingCourse.identityKey(): String =
     "${courseId}_${classId}_${cpi}"

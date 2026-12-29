@@ -9,6 +9,7 @@ import android.content.Intent
 import android.os.Build
 import com.sues.campusassistant.data.AcademicSchedule
 import com.sues.campusassistant.model.AcademicSnapshot
+import com.sues.campusassistant.model.ExamStatus
 import java.time.LocalDateTime
 
 object AcademicReminderScheduler {
@@ -93,7 +94,7 @@ object AcademicReminderScheduler {
         snapshot ?: return
         val now = LocalDateTime.now()
         snapshot.exams.asSequence()
-            .filter { it.status != "已结束" }
+            .filter { !ExamStatus.isFinished(it.status) }
             .mapNotNull(AcademicSchedule::examOccurrence)
             .filter { it.startsAt >= now }
             .sortedBy { it.startsAt }
@@ -149,23 +150,18 @@ object AcademicReminderScheduler {
     internal fun cancelRange(context: Context, first: Int, last: Int) {
         val alarm = context.getSystemService(AlarmManager::class.java)
         for (id in first until last) {
-            listOf(
-                Intent(context, AcademicReminderReceiver::class.java)
-                    .setAction(ACTION_REMINDER),
-                Intent(context, AcademicReminderReceiver::class.java),
-            ).forEach { intent ->
-                PendingIntent.getBroadcast(
-                    context,
-                    id,
-                    intent,
-                    PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
-                )?.let(alarm::cancel)
-            }
+            val intent = Intent(context, AcademicReminderReceiver::class.java)
+                .setAction(ACTION_REMINDER)
+            PendingIntent.getBroadcast(
+                context,
+                id,
+                intent,
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE,
+            )?.let(alarm::cancel)
         }
     }
 
     internal fun ensureChannel(context: Context) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
         val manager = context.getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(
             NotificationChannel(
