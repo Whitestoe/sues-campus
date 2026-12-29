@@ -40,7 +40,7 @@ enum AppTextStyle: String, CaseIterable {
         case .sectionTitle: return .headline
         case .body: return .body
         case .footnote: return .footnote
-        case .caption: return .caption
+        case .caption: return .caption1
         }
     }
 
