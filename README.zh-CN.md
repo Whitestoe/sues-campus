@@ -114,6 +114,13 @@ iOS 构建需要 macOS/Xcode 或仓库中的 GitHub Actions，详见
 - [Calvin-LL/Reorderable](https://github.com/Calvin-LL/Reorderable)，
   Apache-2.0：Android 拖动排序；
 
+界面布局与交互也参考了 [Now in Android](https://github.com/android/nowinandroid)、
+[Compose Samples](https://github.com/android/compose-samples)、
+[IceCubesApp](https://github.com/Dimillian/IceCubesApp)、
+[DockDoor](https://github.com/ejbills/DockDoor) 和
+[CodeEdit](https://github.com/CodeEditApp/CodeEdit) 的设计模式。未复制这些项目的
+源代码，详情见[第三方来源][third-party]。
+
 精确上游提交、依赖版本和版权声明见[第三方来源][third-party]。
 
 [docs]: docs/README.md

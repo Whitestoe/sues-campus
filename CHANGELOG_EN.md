@@ -2,6 +2,12 @@
 
 [简体中文](CHANGELOG.md) | **English**
 
+## [Unreleased]
+
+### Documentation
+
+- Documented UI design and interaction references in the README and third-party notices, clarifying that no source code was reused
+
 ## [1.3.1] - 2026-12-29
 
 <!-- android-release-notes:start -->

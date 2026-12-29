@@ -2,6 +2,12 @@
 
 **简体中文** | [English](CHANGELOG_EN.md)
 
+## [Unreleased]
+
+### 文档
+
+- 在 README 与第三方声明中补充界面设计与交互参考项目，并明确未复用其源代码
+
 ## [1.3.1] - 2026-12-29
 
 <!-- android-release-notes:start -->

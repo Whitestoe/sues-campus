@@ -41,6 +41,30 @@ The iOS application is a platform-specific Swift implementation of the same
 product behavior as the Android application. It does not embed the Flutter UI
 or runtime from MySUES and does not link the Android-only Reorderable library.
 
+## UI design and interaction references
+
+The 2026 Android and iOS interface refresh consulted the projects below for
+layout, navigation, typography, accessibility, and interaction patterns. No
+source code, assets, or other files from these projects were copied or adapted;
+they are not runtime or build dependencies. Material Design 3 guidance and the
+Apple Human Interface Guidelines were consulted as design specifications.
+
+- [android/nowinandroid](https://github.com/android/nowinandroid) (`Apache-2.0`):
+  design-token structure, typography roles, adaptive navigation, and empty
+  states.
+- [android/compose-samples](https://github.com/android/compose-samples)
+  (`Apache-2.0`): responsive layout, list-item hierarchy, and accessibility
+  semantics.
+- [Dimillian/IceCubesApp](https://github.com/Dimillian/IceCubesApp)
+  (`AGPL-3.0`): Dynamic Type text-style roles, shared card styling, grouped
+  settings, and placeholder-view structure. Patterns only; no code was reused.
+- [ejbills/DockDoor](https://github.com/ejbills/DockDoor) (license not
+  verified at review time): grouped settings sections, footnotes beside
+  controls, and accessible icon buttons. Patterns only; no code was reused.
+- [CodeEditApp/CodeEdit](https://github.com/CodeEditApp/CodeEdit) (`MIT`):
+  content-unavailable empty-state structure and icon-based settings
+  categories. Patterns only; no code was reused.
+
 ## MIT copyright notices
 
 - `Copyright (c) 2024 Unified Sign-In Platform Contributors`

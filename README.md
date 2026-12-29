@@ -122,6 +122,14 @@ Licensed under GNU GPL v3.0 using SPDX `GPL-3.0-only`. See [LICENSE][license],
 - [Calvin-LL/Reorderable](https://github.com/Calvin-LL/Reorderable),
   Apache-2.0: Android drag-and-drop.
 
+UI layout and interaction patterns were also informed by
+[Now in Android](https://github.com/android/nowinandroid),
+[Compose Samples](https://github.com/android/compose-samples),
+[IceCubesApp](https://github.com/Dimillian/IceCubesApp),
+[DockDoor](https://github.com/ejbills/DockDoor), and
+[CodeEdit](https://github.com/CodeEditApp/CodeEdit). No source code was copied
+from these projects; see [THIRD_PARTY_NOTICES.md][third-party] for details.
+
 Exact revisions, dependency versions, and copyright notices are recorded in
 [THIRD_PARTY_NOTICES.md][third-party].
 
