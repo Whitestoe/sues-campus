@@ -5531,6 +5531,16 @@
         }
       }
     },
+    "同步学习通": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sync Chaoxing"
+          }
+        }
+      }
+    },
     "手动打开": {
       "localizations": {
         "en": {

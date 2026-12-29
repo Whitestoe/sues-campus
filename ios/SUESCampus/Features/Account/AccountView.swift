@@ -66,7 +66,7 @@ struct AccountView: View {
                     extra: nil
                 ) {
                     if store.learningLoggedIn {
-                        Button("切换账号") { showingLearningSync = true }
+                        Button("同步学习通") { showingLearningSync = true }
                             .modifier(AccountSecondaryButtonStyle())
                     } else {
                         Button("登录学习通") { showingLearningSync = true }

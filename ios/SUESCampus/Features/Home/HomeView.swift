@@ -494,16 +494,6 @@ struct WidgetContentView: View {
         return L10n.format("%@ · %@ - %@", day, course.startTime, course.endTime)
     }
 
-    /// Android `HomeWidgetSelectors`：下一节课右列第一行「学期 · 第 N 周」。
-    private var termWeekLine: String {
-        let week = store.snapshot.currentWeek
-        let semester = store.snapshot.semester
-        guard !semester.isEmpty else {
-            return week > 0 ? L10n.format("第 %lld 周", week) : ""
-        }
-        return week > 0 ? L10n.format("%@ · 第 %lld 周", semester, week) : semester
-    }
-
     /// Android 下一节课卡片：`明天 · 13:20 - 14:40 · 6~7节`。
     private func courseWhenLine(_ course: CourseEntry, start: Date) -> String {
         let anchor = courseAnchor(course, start: start)
@@ -583,10 +573,6 @@ struct WidgetContentView: View {
                         },
                         secondary: {
                             VStack(alignment: .leading, spacing: 5) {
-                                if !termWeekLine.isEmpty {
-                                    Text(termWeekLine)
-                                        .foregroundStyle(AppTheme.textTertiary)
-                                }
                                 WidgetChip(text: courseWhenLine(course, start: start))
                                 if !course.room.isEmpty {
                                     Text(L10n.format("教室 %@", course.room))
@@ -608,7 +594,7 @@ struct WidgetContentView: View {
                 title: widget.title,
                 badge: store.snapshot.card.needsLogin ? L10n.text("需登录") : L10n.text("本月"),
                 badgeColor: store.snapshot.card.needsLogin ? AppTheme.warning : AppTheme.accent,
-                variant: .primary
+                variant: .standard
             ) {
                 let card = store.snapshot.card
                 MetricText(
@@ -628,7 +614,7 @@ struct WidgetContentView: View {
                 title: widget.title,
                 badge: store.snapshot.card.needsLogin ? L10n.text("需登录") : L10n.text("本月"),
                 badgeColor: store.snapshot.card.needsLogin ? AppTheme.warning : AppTheme.accent,
-                variant: .primary
+                variant: .standard
             ) {
                 let card = store.snapshot.card
                 WidgetWideLayout(
