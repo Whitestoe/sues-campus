@@ -1,0 +1,614 @@
+Command line invocation:
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/xcodebuild -project SUESCampus.xcodeproj -scheme SUESCampus -configuration Debug -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= build
+
+Build settings from command line:
+    CODE_SIGN_IDENTITY = 
+    CODE_SIGNING_ALLOWED = NO
+    CODE_SIGNING_REQUIRED = NO
+    SDKROOT = iphonesimulator18.5
+
+note: Using codesigning identity override: 
+ComputePackagePrebuildTargetDependencyGraph
+
+Prepare packages
+
+CreateBuildRequest
+
+SendProjectDescription
+
+CreateBuildOperation
+
+ComputeTargetDependencyGraph
+note: Building targets in dependency order
+note: Target dependency graph (1 target)
+    Target 'SUESCampus' in project 'SUESCampus' (no dependencies)
+
+GatherProvisioningInputs
+
+CreateBuildDescription
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/xcstringstool compile --dry-run --output-directory /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Resources/InfoPlist.xcstrings
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/actool --print-asset-tag-combinations --output-format xml1 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Resources/Assets.xcassets
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -v -E -dM -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -x c -c /dev/null
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/xcstringstool compile --dry-run --output-directory /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Resources/Localizable.xcstrings
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/actool --version --output-format xml1
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc --version
+
+ExecuteExternalTool /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/ld -version_details
+
+Build description signature: 86d10cf5200b584e6eb17618c12232cc
+Build description path: /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/XCBuildData/86d10cf5200b584e6eb17618c12232cc.xcbuilddata
+CreateBuildDirectory /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products
+    cd /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus.xcodeproj
+    builtin-create-build-directory /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products
+
+CreateBuildDirectory /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex
+    cd /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus.xcodeproj
+    builtin-create-build-directory /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex
+
+ClangStatCache /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk /Users/runner/work/sues-campus/sues-campus/ios/build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache
+    cd /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus.xcodeproj
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang-stat-cache /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -o /Users/runner/work/sues-campus/sues-campus/ios/build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus-a6e35f8b6a5c7e9a5cb09ffcff2b9d65-VFS-iphonesimulator/all-product-headers.yaml
+    cd /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus.xcodeproj
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus-a6e35f8b6a5c7e9a5cb09ffcff2b9d65-VFS-iphonesimulator/all-product-headers.yaml
+
+CreateBuildDirectory /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator
+    cd /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus.xcodeproj
+    builtin-create-build-directory /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator
+
+CreateBuildDirectory /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+    cd /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus.xcodeproj
+    builtin-create-build-directory /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/EagerLinkingTBDs/Debug-iphonesimulator
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/empty-SUESCampus.plist (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/empty-SUESCampus.plist
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus.hmap (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus.hmap
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus.DependencyStaticMetadataFileList (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus.DependencyStaticMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus.DependencyMetadataFileList (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus.DependencyMetadataFileList
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-project-headers.hmap (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-project-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-own-target-headers.hmap (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-own-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-generated-files.hmap (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-generated-files.hmap
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-all-target-headers.hmap (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-all-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-all-non-framework-target-headers.hmap (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-all-non-framework-target-headers.hmap
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-DebugDylibPath-normal-x86_64.txt (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-DebugDylibPath-normal-x86_64.txt
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-DebugDylibPath-normal-arm64.txt (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-DebugDylibPath-normal-arm64.txt
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-DebugDylibInstallName-normal-x86_64.txt (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-DebugDylibInstallName-normal-x86_64.txt
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-DebugDylibInstallName-normal-arm64.txt (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-DebugDylibInstallName-normal-arm64.txt
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus_const_extract_protocols.json (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus.SwiftFileList (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus.SwiftConstValuesFileList (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus.LinkFileList (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus-OutputFileMap.json (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus-OutputFileMap.json
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus_const_extract_protocols.json (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus_const_extract_protocols.json
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus.SwiftFileList (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus.SwiftFileList
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus.SwiftConstValuesFileList (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus.SwiftConstValuesFileList
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus.LinkFileList (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus.LinkFileList
+
+WriteAuxiliaryFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus-OutputFileMap.json (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    write-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus-OutputFileMap.json
+
+MkDir /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.app (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    /bin/mkdir -p /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.app
+
+MkDir /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_output/unthinned (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    /bin/mkdir -p /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_output/unthinned
+
+Ld /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/Binary/__preview.dylib normal x86_64 (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target x86_64-apple-ios17.0-simulator -dynamiclib -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -O0 -L/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator -F/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator -install_name @rpath/SUESCampus.debug.dylib -dead_strip -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus_dependency_info.dat -o /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/Binary/__preview.dylib
+
+Ld /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/Binary/__preview.dylib normal arm64 (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/clang -Xlinker -reproducible -target arm64-apple-ios17.0-simulator -dynamiclib -isysroot /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -O0 -L/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator -F/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator -install_name @rpath/SUESCampus.debug.dylib -dead_strip -rdynamic -Xlinker -no_deduplicate -Xlinker -objc_abi_version -Xlinker 2 -Xlinker -dependency_info -Xlinker /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus_dependency_info.dat -o /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/Binary/__preview.dylib
+
+MkDir /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_output/thinned (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    /bin/mkdir -p /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_output/thinned
+
+GenerateAssetSymbols /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Resources/Assets.xcassets (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/actool /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Resources/Assets.xcassets --compile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.app --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_dependencies --output-partial-info-plist /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_generated_info.plist --app-icon AppIcon --compress-pngs --enable-on-demand-resources YES --development-region zh-Hans --target-device iphone --target-device ipad --minimum-deployment-target 17.0 --platform iphonesimulator --bundle-identifier com.sues.campusassistant.ios --generate-swift-asset-symbol-extensions NO --generate-swift-asset-symbols /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources/GeneratedAssetSymbols.swift --generate-objc-asset-symbols /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources/GeneratedAssetSymbols.h --generate-asset-symbol-index /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/* com.apple.actool.compilation-results */
+/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources/GeneratedAssetSymbols-Index.plist
+/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources/GeneratedAssetSymbols.h
+/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources/GeneratedAssetSymbols.swift
+
+
+CreateUniversalBinary /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.app/__preview.dylib normal arm64\ x86_64 (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/lipo -create /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/Binary/__preview.dylib /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/Binary/__preview.dylib -output /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.app/__preview.dylib
+
+CompileXCStrings /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/ /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Resources/Localizable.xcstrings (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/xcstringstool compile --output-directory /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Resources/Localizable.xcstrings
+
+CompileXCStrings /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/ /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Resources/InfoPlist.xcstrings (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/xcstringstool compile --output-directory /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Resources/InfoPlist.xcstrings
+
+CompileAssetCatalogVariant thinned /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.app /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Resources/Assets.xcassets (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    /Applications/Xcode_16.4.app/Contents/Developer/usr/bin/actool /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Resources/Assets.xcassets --compile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_output/thinned --output-format human-readable-text --notices --warnings --export-dependency-info /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_dependencies_thinned --output-partial-info-plist /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_generated_info.plist_thinned --app-icon AppIcon --compress-pngs --enable-on-demand-resources YES --development-region zh-Hans --target-device iphone --target-device ipad --minimum-deployment-target 17.0 --platform iphonesimulator
+/* com.apple.actool.compilation-results */
+/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_generated_info.plist_thinned
+/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_output/thinned/AppIcon60x60@2x.png
+/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_output/thinned/AppIcon76x76@2x~ipad.png
+/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_output/thinned/Assets.car
+
+
+CopyStringsFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.app/zh-Hans.lproj/InfoPlist.strings /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/zh-Hans.lproj/InfoPlist.strings (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    builtin-copyStrings --validate --outputencoding binary --outfilename InfoPlist.strings --outdir /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.app/zh-Hans.lproj -- /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/zh-Hans.lproj/InfoPlist.strings
+/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/zh-Hans.lproj/InfoPlist.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'SUESCampus' from project 'SUESCampus')
+
+CopyStringsFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.app/en.lproj/Localizable.strings /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/en.lproj/Localizable.strings (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    builtin-copyStrings --validate --outputencoding binary --outfilename Localizable.strings --outdir /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.app/en.lproj -- /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/en.lproj/Localizable.strings
+/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/en.lproj/Localizable.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'SUESCampus' from project 'SUESCampus')
+
+CopyStringsFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.app/en.lproj/InfoPlist.strings /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/en.lproj/InfoPlist.strings (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    builtin-copyStrings --validate --outputencoding binary --outfilename InfoPlist.strings --outdir /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.app/en.lproj -- /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/en.lproj/InfoPlist.strings
+/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/en.lproj/InfoPlist.strings:1:1: note: detected encoding of input file as Unicode (UTF-8) (in target 'SUESCampus' from project 'SUESCampus')
+
+SwiftDriver SUESCampus normal arm64 com.apple.xcode.tools.swift.compiler (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    builtin-SwiftDriver -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name SUESCampus -Onone -enforce-exclusivity\=checked @/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/sues-campus/sues-campus/ios/build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/sues-campus/sues-campus/ios/build/Index.noindex/DataStore -swift-version 5 -I /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator -F /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/sues-campus/sues-campus/ios/build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache -output-file-map /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/sues-campus/sues-campus/ios/build/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-generated-files.hmap -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-own-target-headers.hmap -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-project-headers.hmap -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus-Swift.h -working-directory /Users/runner/work/sues-campus/sues-campus/ios -experimental-emit-module-separately -disable-cmo
+
+SwiftDriver SUESCampus normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    builtin-SwiftDriver -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name SUESCampus -Onone -enforce-exclusivity\=checked @/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -target x86_64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/sues-campus/sues-campus/ios/build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/sues-campus/sues-campus/ios/build/Index.noindex/DataStore -swift-version 5 -I /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator -F /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/sues-campus/sues-campus/ios/build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache -output-file-map /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/sues-campus/sues-campus/ios/build/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-generated-files.hmap -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-own-target-headers.hmap -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-project-headers.hmap -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources/x86_64 -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus-Swift.h -working-directory /Users/runner/work/sues-campus/sues-campus/ios -experimental-emit-module-separately -disable-cmo
+
+SwiftEmitModule normal arm64 Emitting\ module\ for\ SUESCampus (in target 'SUESCampus' from project 'SUESCampus')
+EmitSwiftModule normal arm64 (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftEmitModule normal x86_64 Emitting\ module\ for\ SUESCampus (in target 'SUESCampus' from project 'SUESCampus')
+EmitSwiftModule normal x86_64 (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 Compiling\ AcademicHistory.swift,\ AcademicNetworkProbe.swift,\ AcademicParser.swift,\ AcademicSyncView.swift,\ AccountView.swift,\ AppStore.swift,\ AppearanceSettingsView.swift,\ AppearanceStore.swift,\ AuthSessionExpiry.swift,\ CampusCardView.swift,\ CampusNetworkProbe.swift,\ ChaoxingClient.swift,\ ColorDerivation.swift,\ CourseTimetableLayout.swift,\ DesignTokens.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AcademicHistory.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/AcademicNetworkProbe.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AcademicParser.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/AcademicSyncView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Account/AccountView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AppStore.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Account/AppearanceSettingsView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AppearanceStore.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AuthSessionExpiry.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/CampusCard/CampusCardView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/CampusNetworkProbe.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/ChaoxingClient.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/ColorDerivation.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/CourseTimetableLayout.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/DesignTokens.swift (in target 'SUESCampus' from project 'SUESCampus')
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AcademicHistory.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/AcademicNetworkProbe.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AcademicParser.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/AcademicSyncView.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Account/AccountView.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AppStore.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Account/AppearanceSettingsView.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+/Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Account/AppearanceSettingsView.swift:159:32: warning: main actor-isolated property 'backgroundImage' can not be referenced from a Sendable closure; this is an error in the Swift 6 language mode
+                    appearance.backgroundImage == nil ? L10n.text("选择图片") : L10n.text("更换图片"),
+/Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AppearanceStore.swift:181:33: note: property declared here
+    @Published private(set) var backgroundImage: UIImage?
+                                ^
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AppearanceStore.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AuthSessionExpiry.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/CampusCard/CampusCardView.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/CampusNetworkProbe.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/ChaoxingClient.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+/Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/ChaoxingClient.swift:85:58: warning: call to main actor-isolated instance method 'getAllCookies' in a synchronous nonisolated context; this is an error in the Swift 6 language mode
+            WKWebsiteDataStore.default().httpCookieStore.getAllCookies {
+                                                         ^
+WebKit.WKHTTPCookieStore.getAllCookies:2:22: note: calls to instance method 'getAllCookies' from outside of its actor context are implicitly asynchronous
+@MainActor open func getAllCookies(_ completionHandler: @escaping @MainActor @Sendable ([HTTPCookie]) -> Void)}
+                     ^
+/Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/ChaoxingClient.swift:85:42: warning: main actor-isolated property 'httpCookieStore' can not be referenced from a nonisolated context; this is an error in the Swift 6 language mode
+            WKWebsiteDataStore.default().httpCookieStore.getAllCookies {
+                                         ^
+/Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk/System/Library/Frameworks/WebKit.framework/Headers/WKWebsiteDataStore.h:85:52: note: property declared here
+@property (nonatomic, readonly) WKHTTPCookieStore *httpCookieStore API_AVAILABLE(macos(10.13), ios(11.0));
+                                                   ^
+/Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/ChaoxingClient.swift:85:32: warning: call to main actor-isolated class method 'default()' in a synchronous nonisolated context; this is an error in the Swift 6 language mode
+            WKWebsiteDataStore.default().httpCookieStore.getAllCookies {
+                               ^
+WebKit.WKWebsiteDataStore.default:2:28: note: calls to class method 'default()' from outside of its actor context are implicitly asynchronous
+@MainActor open class func `default`() -> WKWebsiteDataStore}
+                           ^
+/Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/ChaoxingClient.swift:100:19: warning: call to main actor-isolated instance method 'getAllCookies' in a synchronous nonisolated context; this is an error in the Swift 6 language mode
+            store.getAllCookies { continuation.resume(returning: $0) }
+                  ^
+WebKit.WKHTTPCookieStore.getAllCookies:2:22: note: calls to instance method 'getAllCookies' from outside of its actor context are implicitly asynchronous
+@MainActor open func getAllCookies(_ completionHandler: @escaping @MainActor @Sendable ([HTTPCookie]) -> Void)}
+                     ^
+/Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/ChaoxingClient.swift:104:23: warning: call to main actor-isolated instance method 'delete(_:completionHandler:)' in a synchronous nonisolated context; this is an error in the Swift 6 language mode
+                store.delete(cookie) { continuation.resume() }
+                      ^
+WebKit.WKHTTPCookieStore.delete:2:22: note: calls to instance method 'delete(_:completionHandler:)' from outside of its actor context are implicitly asynchronous
+@MainActor open func delete(_ cookie: HTTPCookie, completionHandler: (@MainActor @Sendable () -> Void)? = nil)}
+                     ^
+/Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/ChaoxingClient.swift:98:21: warning: expression is 'async' but is not marked with 'await'; this is an error in the Swift 6 language mode
+        let store = WKWebsiteDataStore.default().httpCookieStore
+                    ^~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+                    await 
+/Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/ChaoxingClient.swift:98:21: note: property access is 'async'
+        let store = WKWebsiteDataStore.default().httpCookieStore
+                    ^
+/Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/ChaoxingClient.swift:98:21: note: calls to class method 'default()' from outside of its actor context are implicitly asynchronous
+        let store = WKWebsiteDataStore.default().httpCookieStore
+                    ^
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/ColorDerivation.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/CourseTimetableLayout.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/DesignTokens.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+LinkAssetCatalog /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Resources/Assets.xcassets (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    builtin-linkAssetCatalog --thinned /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_output/thinned --thinned-dependencies /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_dependencies_thinned --thinned-info-plist-content /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_generated_info.plist_thinned --unthinned /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_output/unthinned --unthinned-dependencies /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_dependencies_unthinned --unthinned-info-plist-content /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_generated_info.plist_unthinned --output /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.app --plist-output /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_generated_info.plist
+note: Emplaced /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.app/AppIcon76x76@2x~ipad.png (in target 'SUESCampus' from project 'SUESCampus')
+note: Emplaced /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.app/AppIcon60x60@2x.png (in target 'SUESCampus' from project 'SUESCampus')
+note: Emplaced /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.app/Assets.car (in target 'SUESCampus' from project 'SUESCampus')
+
+SwiftDriverJobDiscovery normal arm64 Emitting module for SUESCampus (in target 'SUESCampus' from project 'SUESCampus')
+
+SwiftDriver\ Compilation\ Requirements SUESCampus normal arm64 com.apple.xcode.tools.swift.compiler (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name SUESCampus -Onone -enforce-exclusivity\=checked @/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -target arm64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/sues-campus/sues-campus/ios/build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/sues-campus/sues-campus/ios/build/Index.noindex/DataStore -swift-version 5 -I /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator -F /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/sues-campus/sues-campus/ios/build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache -output-file-map /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/sues-campus/sues-campus/ios/build/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-generated-files.hmap -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-own-target-headers.hmap -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-project-headers.hmap -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources-normal/arm64 -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources/arm64 -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus-Swift.h -working-directory /Users/runner/work/sues-campus/sues-campus/ios -experimental-emit-module-separately -disable-cmo
+
+ProcessInfoPlistFile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.app/Info.plist /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/empty-SUESCampus.plist (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    builtin-infoPlistUtility /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/empty-SUESCampus.plist -producttype com.apple.product-type.application -genpkginfo /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.app/PkgInfo -expandbuildsettings -format binary -platform iphonesimulator -additionalcontentfile /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/assetcatalog_generated_info.plist -o /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.app/Info.plist
+
+SwiftDriverJobDiscovery normal x86_64 Emitting module for SUESCampus (in target 'SUESCampus' from project 'SUESCampus')
+
+Copy /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.swiftmodule/arm64-apple-ios-simulator.swiftmodule /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus.swiftmodule (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus.swiftmodule /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.swiftmodule/arm64-apple-ios-simulator.swiftmodule
+
+SwiftDriver\ Compilation\ Requirements SUESCampus normal x86_64 com.apple.xcode.tools.swift.compiler (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    builtin-Swift-Compilation-Requirements -- /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swiftc -module-name SUESCampus -Onone -enforce-exclusivity\=checked @/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus.SwiftFileList -DDEBUG -enable-bare-slash-regex -enable-experimental-feature DebugDescriptionMacro -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -target x86_64-apple-ios17.0-simulator -g -module-cache-path /Users/runner/work/sues-campus/sues-campus/ios/build/ModuleCache.noindex -Xfrontend -serialize-debugging-options -enable-testing -index-store-path /Users/runner/work/sues-campus/sues-campus/ios/build/Index.noindex/DataStore -swift-version 5 -I /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator -F /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator -c -j3 -enable-batch-mode -incremental -Xcc -ivfsstatcache -Xcc /Users/runner/work/sues-campus/sues-campus/ios/build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache -output-file-map /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus-OutputFileMap.json -use-frontend-parseable-output -save-temps -no-color-diagnostics -serialize-diagnostics -emit-dependencies -emit-module -emit-module-path /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus.swiftmodule -validate-clang-modules-once -clang-build-session-file /Users/runner/work/sues-campus/sues-campus/ios/build/ModuleCache.noindex/Session.modulevalidation -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/swift-overrides.hmap -emit-const-values -Xfrontend -const-gather-protocols-file -Xfrontend /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus_const_extract_protocols.json -Xcc -iquote -Xcc /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-generated-files.hmap -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-own-target-headers.hmap -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-project-headers.hmap -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources/x86_64 -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources -Xcc -DDEBUG\=1 -emit-objc-header -emit-objc-header-path /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus-Swift.h -working-directory /Users/runner/work/sues-campus/sues-campus/ios -experimental-emit-module-separately -disable-cmo
+
+Copy /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.swiftmodule/arm64-apple-ios-simulator.swiftdoc /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus.swiftdoc (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus.swiftdoc /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.swiftmodule/arm64-apple-ios-simulator.swiftdoc
+
+Copy /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.swiftmodule/arm64-apple-ios-simulator.abi.json /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus.abi.json (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus.abi.json /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.swiftmodule/arm64-apple-ios-simulator.abi.json
+
+SwiftMergeGeneratedHeaders /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources/SUESCampus-Swift.h /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus-Swift.h /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus-Swift.h (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    builtin-swiftHeaderTool -arch arm64 /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus-Swift.h -arch x86_64 /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus-Swift.h -o /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources/SUESCampus-Swift.h
+
+Copy /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.swiftmodule/x86_64-apple-ios-simulator.swiftmodule /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus.swiftmodule (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus.swiftmodule /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.swiftmodule/x86_64-apple-ios-simulator.swiftmodule
+
+Copy /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.swiftmodule/x86_64-apple-ios-simulator.swiftdoc /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus.swiftdoc (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus.swiftdoc /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.swiftmodule/x86_64-apple-ios-simulator.swiftdoc
+
+Copy /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.swiftmodule/x86_64-apple-ios-simulator.abi.json /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus.abi.json (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus.abi.json /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.swiftmodule/x86_64-apple-ios-simulator.abi.json
+
+Copy /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.swiftmodule/Project/x86_64-apple-ios-simulator.swiftsourceinfo /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus.swiftsourceinfo (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus.swiftsourceinfo /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.swiftmodule/Project/x86_64-apple-ios-simulator.swiftsourceinfo
+
+Copy /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus.swiftsourceinfo (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    builtin-copy -exclude .DS_Store -exclude CVS -exclude .svn -exclude .git -exclude .hg -resolve-src-symlinks -rename /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/arm64/SUESCampus.swiftsourceinfo /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/SUESCampus.swiftmodule/Project/arm64-apple-ios-simulator.swiftsourceinfo
+
+SwiftCompile normal arm64 Compiling\ AcademicHistory.swift,\ AcademicNetworkProbe.swift,\ AcademicParser.swift,\ AcademicSyncView.swift,\ AccountView.swift,\ AppStore.swift,\ AppearanceSettingsView.swift,\ AppearanceStore.swift,\ AuthSessionExpiry.swift,\ CampusCardView.swift,\ CampusNetworkProbe.swift,\ ChaoxingClient.swift,\ ColorDerivation.swift,\ CourseTimetableLayout.swift,\ DesignTokens.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AcademicHistory.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/AcademicNetworkProbe.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AcademicParser.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/AcademicSyncView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Account/AccountView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AppStore.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Account/AppearanceSettingsView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AppearanceStore.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AuthSessionExpiry.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/CampusCard/CampusCardView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/CampusNetworkProbe.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/ChaoxingClient.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/ColorDerivation.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/CourseTimetableLayout.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/DesignTokens.swift (in target 'SUESCampus' from project 'SUESCampus')
+SwiftCompile normal arm64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AcademicHistory.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/AcademicNetworkProbe.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AcademicParser.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/AcademicSyncView.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Account/AccountView.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AppStore.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Account/AppearanceSettingsView.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AppearanceStore.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AuthSessionExpiry.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/CampusCard/CampusCardView.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/CampusNetworkProbe.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/ChaoxingClient.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/ColorDerivation.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/CourseTimetableLayout.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal arm64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/DesignTokens.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 Compiling\ QuickLinksView.swift,\ RootView.swift,\ RotationMotion.swift,\ SUESCampusApp.swift,\ ScheduleView.swift,\ ScreenshotMode.swift,\ SecureStore.swift,\ SettingsComponents.swift,\ SharedViews.swift,\ SurfaceCard.swift,\ Theme.swift,\ ToolboxView.swift,\ UjingClient.swift,\ UjingView.swift,\ GeneratedAssetSymbols.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/QuickLinks/QuickLinksView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/App/RootView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/RotationMotion.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/App/SUESCampusApp.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/ScheduleView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/App/ScreenshotMode.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/SecureStore.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/SettingsComponents.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/SharedViews.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/SurfaceCard.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/Theme.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Account/ToolboxView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/UjingClient.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Laundry/UjingView.swift /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'SUESCampus' from project 'SUESCampus')
+Failed frontend command:
+/Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/bin/swift-frontend -frontend -c /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AcademicHistory.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/AcademicNetworkProbe.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AcademicParser.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/AcademicSyncView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Account/AccountView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AppStore.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Account/AppearanceSettingsView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AppearanceStore.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/AuthSessionExpiry.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/CampusCard/CampusCardView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/CampusNetworkProbe.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/ChaoxingClient.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/ColorDerivation.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/CourseTimetableLayout.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/DesignTokens.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/ExamsView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/GeneratedDesignTokens.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/GradesView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Home/HomeView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/ImageCropView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/ImageProcessing.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/L10n.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Learning/LearningSyncView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Learning/LearningView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/Models.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/NavigationPreferencesStore.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/NotificationScheduler.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/PerfectCampusClient.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/QuickLinks/QuickLaunchTarget.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/QuickLinkStore.swift -primary-file /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/QuickLinks/QuickLinksView.swift -primary-file /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/App/RootView.swift -primary-file /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/RotationMotion.swift -primary-file /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/App/SUESCampusApp.swift -primary-file /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/ScheduleView.swift -primary-file /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/App/ScreenshotMode.swift -primary-file /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/SecureStore.swift -primary-file /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/SettingsComponents.swift -primary-file /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/SharedViews.swift -primary-file /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/SurfaceCard.swift -primary-file /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/Theme.swift -primary-file /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Account/ToolboxView.swift -primary-file /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/UjingClient.swift -primary-file /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Laundry/UjingView.swift -primary-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources/GeneratedAssetSymbols.swift -supplementary-output-file-map /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/supplementaryOutputs-5 -target x86_64-apple-ios17.0-simulator -enable-objc-interop -sdk /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneSimulator.platform/Developer/SDKs/iPhoneSimulator18.5.sdk -I /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator -F /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator -no-color-diagnostics -enable-testing -g -debug-info-format\=dwarf -dwarf-version\=4 -module-cache-path /Users/runner/work/sues-campus/sues-campus/ios/build/ModuleCache.noindex -swift-version 5 -enforce-exclusivity\=checked -Onone -D DEBUG -serialize-debugging-options -const-gather-protocols-file /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampus_const_extract_protocols.json -enable-experimental-feature DebugDescriptionMacro -enable-bare-slash-regex -empty-abi-descriptor -validate-clang-modules-once -clang-build-session-file /Users/runner/work/sues-campus/sues-campus/ios/build/ModuleCache.noindex/Session.modulevalidation -Xcc -working-directory -Xcc /Users/runner/work/sues-campus/sues-campus/ios -resource-dir /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift -enable-anonymous-context-mangled-names -file-compilation-dir /Users/runner/work/sues-campus/sues-campus/ios -Xcc -ivfsstatcache -Xcc /Users/runner/work/sues-campus/sues-campus/ios/build/SDKStatCaches.noindex/iphonesimulator18.5-22F76-96ae0914227b19deccb34b33ba7b5dea.sdkstatcache -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/swift-overrides.hmap -Xcc -iquote -Xcc /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-generated-files.hmap -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-own-target-headers.hmap -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-all-target-headers.hmap -Xcc -iquote -Xcc /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/SUESCampus-project-headers.hmap -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Products/Debug-iphonesimulator/include -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources-normal/x86_64 -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources/x86_64 -Xcc -I/Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources -Xcc -DDEBUG\=1 -module-name SUESCampus -frontend-parseable-output -disable-clang-spi -target-sdk-version 18.5 -target-sdk-name iphonesimulator18.5 -external-plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/lib/swift/host/plugins\#/Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/bin/swift-plugin-server -external-plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/local/lib/swift/host/plugins\#/Applications/Xcode_16.4.app/Contents/Developer/Platforms/iPhoneOS.platform/Developer/usr/bin/swift-plugin-server -in-process-plugin-server-path /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/libSwiftInProcPluginServer.dylib -plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/host/plugins -plugin-path /Applications/Xcode_16.4.app/Contents/Developer/Toolchains/XcodeDefault.xctoolchain/usr/local/lib/swift/host/plugins -o /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/QuickLinksView.o -o /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/RootView.o -o /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/RotationMotion.o -o /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampusApp.o -o /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/ScheduleView.o -o /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/ScreenshotMode.o -o /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SecureStore.o -o /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SettingsComponents.o -o /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SharedViews.o -o /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SurfaceCard.o -o /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/Theme.o -o /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/ToolboxView.o -o /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/UjingClient.o -o /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/UjingView.o -o /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/GeneratedAssetSymbols.o -index-unit-output-path /SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/QuickLinksView.o -index-unit-output-path /SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/RootView.o -index-unit-output-path /SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/RotationMotion.o -index-unit-output-path /SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SUESCampusApp.o -index-unit-output-path /SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/ScheduleView.o -index-unit-output-path /SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/ScreenshotMode.o -index-unit-output-path /SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SecureStore.o -index-unit-output-path /SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SettingsComponents.o -index-unit-output-path /SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SharedViews.o -index-unit-output-path /SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/SurfaceCard.o -index-unit-output-path /SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/Theme.o -index-unit-output-path /SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/ToolboxView.o -index-unit-output-path /SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/UjingClient.o -index-unit-output-path /SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/UjingView.o -index-unit-output-path /SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/Objects-normal/x86_64/GeneratedAssetSymbols.o -index-store-path /Users/runner/work/sues-campus/sues-campus/ios/build/Index.noindex/DataStore -index-system-modules
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/QuickLinks/QuickLinksView.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/App/RootView.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/RotationMotion.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/App/SUESCampusApp.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/ScheduleView.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/App/ScreenshotMode.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/SecureStore.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/SettingsComponents.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/SharedViews.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/SurfaceCard.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/Theme.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+/Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/Theme.swift:43:32: error: type 'UIFont.TextStyle' has no member 'caption'
+        case .caption: return .caption
+                              ~^~~~~~~
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Account/ToolboxView.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/UjingClient.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Laundry/UjingView.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 Compiling\ ExamsView.swift,\ GeneratedDesignTokens.swift,\ GradesView.swift,\ HomeView.swift,\ ImageCropView.swift,\ ImageProcessing.swift,\ L10n.swift,\ LearningSyncView.swift,\ LearningView.swift,\ Models.swift,\ NavigationPreferencesStore.swift,\ NotificationScheduler.swift,\ PerfectCampusClient.swift,\ QuickLaunchTarget.swift,\ QuickLinkStore.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/ExamsView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/GeneratedDesignTokens.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/GradesView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Home/HomeView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/ImageCropView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/ImageProcessing.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/L10n.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Learning/LearningSyncView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Learning/LearningView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/Models.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/NavigationPreferencesStore.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/NotificationScheduler.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/PerfectCampusClient.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/QuickLinks/QuickLaunchTarget.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/QuickLinkStore.swift (in target 'SUESCampus' from project 'SUESCampus')
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/ExamsView.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/GeneratedDesignTokens.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/GradesView.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Home/HomeView.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/ImageCropView.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/ImageProcessing.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/L10n.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Learning/LearningSyncView.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Learning/LearningView.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/Models.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/NavigationPreferencesStore.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/NotificationScheduler.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/PerfectCampusClient.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/QuickLinks/QuickLaunchTarget.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/QuickLinkStore.swift (in target 'SUESCampus' from project 'SUESCampus')
+    cd /Users/runner/work/sues-campus/sues-campus/ios
+    
+
+SwiftDriverJobDiscovery normal x86_64 Compiling AcademicHistory.swift, AcademicNetworkProbe.swift, AcademicParser.swift, AcademicSyncView.swift, AccountView.swift, AppStore.swift, AppearanceSettingsView.swift, AppearanceStore.swift, AuthSessionExpiry.swift, CampusCardView.swift, CampusNetworkProbe.swift, ChaoxingClient.swift, ColorDerivation.swift, CourseTimetableLayout.swift, DesignTokens.swift (in target 'SUESCampus' from project 'SUESCampus')
+
+SwiftCompile normal arm64 Compiling\ QuickLinksView.swift,\ RootView.swift,\ RotationMotion.swift,\ SUESCampusApp.swift,\ ScheduleView.swift,\ ScreenshotMode.swift,\ SecureStore.swift,\ SettingsComponents.swift,\ SharedViews.swift,\ SurfaceCard.swift,\ Theme.swift,\ ToolboxView.swift,\ UjingClient.swift,\ UjingView.swift,\ GeneratedAssetSymbols.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/QuickLinks/QuickLinksView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/App/RootView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/RotationMotion.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/App/SUESCampusApp.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/ScheduleView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/App/ScreenshotMode.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/SecureStore.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/SettingsComponents.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/SharedViews.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/SurfaceCard.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/Theme.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Account/ToolboxView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/UjingClient.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Laundry/UjingView.swift /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'SUESCampus' from project 'SUESCampus')
+Command SwiftCompile failed with a nonzero exit code
+
+** BUILD FAILED **
+
+
+The following build commands failed:
+	SwiftCompile normal x86_64 Compiling\ QuickLinksView.swift,\ RootView.swift,\ RotationMotion.swift,\ SUESCampusApp.swift,\ ScheduleView.swift,\ ScreenshotMode.swift,\ SecureStore.swift,\ SettingsComponents.swift,\ SharedViews.swift,\ SurfaceCard.swift,\ Theme.swift,\ ToolboxView.swift,\ UjingClient.swift,\ UjingView.swift,\ GeneratedAssetSymbols.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/QuickLinks/QuickLinksView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/App/RootView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/RotationMotion.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/App/SUESCampusApp.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/ScheduleView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/App/ScreenshotMode.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/SecureStore.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/SettingsComponents.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/SharedViews.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/SurfaceCard.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/Theme.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Account/ToolboxView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/UjingClient.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Laundry/UjingView.swift /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'SUESCampus' from project 'SUESCampus')
+	SwiftCompile normal x86_64 /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/Theme.swift (in target 'SUESCampus' from project 'SUESCampus')
+	SwiftCompile normal arm64 Compiling\ QuickLinksView.swift,\ RootView.swift,\ RotationMotion.swift,\ SUESCampusApp.swift,\ ScheduleView.swift,\ ScreenshotMode.swift,\ SecureStore.swift,\ SettingsComponents.swift,\ SharedViews.swift,\ SurfaceCard.swift,\ Theme.swift,\ ToolboxView.swift,\ UjingClient.swift,\ UjingView.swift,\ GeneratedAssetSymbols.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/QuickLinks/QuickLinksView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/App/RootView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/RotationMotion.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/App/SUESCampusApp.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Academic/ScheduleView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/App/ScreenshotMode.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/SecureStore.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/SettingsComponents.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/SharedViews.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/SurfaceCard.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Shared/Theme.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Account/ToolboxView.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Core/UjingClient.swift /Users/runner/work/sues-campus/sues-campus/ios/SUESCampus/Features/Laundry/UjingView.swift /Users/runner/work/sues-campus/sues-campus/ios/build/Build/Intermediates.noindex/SUESCampus.build/Debug-iphonesimulator/SUESCampus.build/DerivedSources/GeneratedAssetSymbols.swift (in target 'SUESCampus' from project 'SUESCampus')
+	Building project SUESCampus with scheme SUESCampus and configuration Debug
+(4 failures)
