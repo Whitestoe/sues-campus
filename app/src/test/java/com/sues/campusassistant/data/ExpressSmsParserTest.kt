@@ -45,6 +45,48 @@ class ExpressSmsParserTest {
     }
 
     @Test
+    fun parsesOtherSchoolCourierTemplatesFromRealInbox() {
+        val cases = listOf(
+            Triple(
+                "【全递达】您好.您的京东快递已到工程大学北门快递中心.请凭E9228领取.工作时间7点-19点电话00000000000",
+                "E9228",
+                "京东物流",
+            ),
+            Triple(
+                "【递管家】您的快递:*5221已到工程学院北门快递中心，请凭E6004前往人工货架领取，咨询快递员",
+                "E6004",
+                "未知快递",
+            ),
+            Triple(
+                "【递管家】您的圆通速递:*1019已到工技大三期学生11号楼快递中心，请凭50-1-07010前往人工货架领取，咨询00000000000",
+                "50-1-07010",
+                "圆通速递",
+            ),
+            Triple(
+                "【妈妈驿站】取货码17-14-0758，您有圆通快递包裹，已到工程大北门快递中心",
+                "17-14-0758",
+                "圆通速递",
+            ),
+        )
+
+        cases.forEachIndexed { index, (body, code, courier) ->
+            val parcel = requireNotNull(
+                ExpressSmsParser.parse(body, receivedAt = 1_800_000_000_000L + index)
+            ) { "failed to parse: $body" }
+            assertEquals(code, parcel.shelfCode)
+            assertEquals(courier, parcel.courier)
+            assertTrue(parcel.location.isNotBlank())
+            assertTrue("unexpected location: ${parcel.location}", parcel.location.length < 40)
+        }
+
+        val fullDelivery = requireNotNull(
+            ExpressSmsParser.parse(cases[0].first, receivedAt = 1_800_000_000_000L)
+        )
+        assertEquals("工程大学北门快递中心", fullDelivery.location)
+        assertEquals("全递达", fullDelivery.source)
+    }
+
+    @Test
     fun rejectsSchoolMessagesWithoutPickupCode() {
         val noCodeMessages = listOf(
             "【京东物流】您的快递尾号0002，已存放至指定地点，请在京东快递小程序查看图片，联系电话已脱敏，请您及时取件。",

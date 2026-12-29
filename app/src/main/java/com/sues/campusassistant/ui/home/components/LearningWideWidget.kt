@@ -55,13 +55,11 @@ fun LearningWideWidget(
                     WidgetPrimaryValue(
                         value = value,
                         caption = when (next.kind) {
-                            LearningItemKind.HOMEWORK ->
-                                if (unit.isBlank()) stringResource(R.string.str_0227) else stringResource(R.string.str_0620, value, unit)
-                            LearningItemKind.SIGN_IN ->
-                                if (unit.isBlank()) stringResource(R.string.str_0228) else stringResource(R.string.str_0621, value, unit)
-                            LearningItemKind.EXAM ->
-                                if (unit.isBlank()) stringResource(R.string.str_0229) else stringResource(R.string.str_0622, value, unit)
+                            LearningItemKind.HOMEWORK -> stringResource(R.string.str_0227)
+                            LearningItemKind.SIGN_IN -> stringResource(R.string.str_0228)
+                            LearningItemKind.EXAM -> stringResource(R.string.str_0229)
                         },
+                        unit = unit,
                         wide = true,
                     )
                     WidgetLine(
@@ -75,13 +73,6 @@ fun LearningWideWidget(
                     next.eventAt?.let { eventAt ->
                         WidgetLine(
                             "$deadlinePrefix ${formatMonthDayTime(eventAt)}",
-                            color = HomeWidgetTokens.Warning,
-                            maxLines = 1,
-                        )
-                    }
-                    next.eventAt?.let {
-                        WidgetLine(
-                            remainingTimeLabel(it, nowMillis, pastLabel, res),
                             color = HomeWidgetTokens.Warning,
                             maxLines = 1,
                         )

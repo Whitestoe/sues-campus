@@ -48,6 +48,11 @@ fun DeliveryCompactWidget(
                             "${latest.location} · ${latest.shelfCode}",
                             color = HomeWidgetTokens.Accent,
                         )
+                    } else if (sections.history.isNotEmpty()) {
+                        WidgetLine(
+                            stringResource(R.string.str_0801, sections.history.size),
+                            color = HomeWidgetTokens.TertiaryText,
+                        )
                     } else {
                         WidgetLine(stringResource(R.string.str_0196), color = HomeWidgetTokens.TertiaryText)
                     }

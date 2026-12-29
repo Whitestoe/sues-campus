@@ -270,7 +270,7 @@
     <string name="str_0279">Signed in</string>
     <string name="str_0280">Separate web session; the password is not saved.</string>
     <string name="str_0281">Sign in to Chaoxing</string>
-    <string name="str_0282">Switch account</string>
+    <string name="str_0282">Sync Chaoxing</string>
     <string name="str_0283">Sign out of Chaoxing</string>
     <string name="str_0284">Sign-in expired. Please connect again.</string>
     <string name="str_0285">Connected to local account</string>
@@ -923,6 +923,11 @@
     <string name="str_0795">Update download failed</string>
     <string name="str_0796">Ujing order</string>
     <string name="str_0797">The estimated end time has passed. Please take out your laundry.</string>
+    <string name="str_0798">Show older pickups (%1$d)</string>
+    <string name="str_0799">Hide older pickups (%1$d)</string>
+    <string name="str_0800">Older than 15 days · view only</string>
+    <string name="str_0801">%1$d older pickup records</string>
+    <string name="str_0802">Starts in</string>
     <string name="appearance_selected">Selected</string>
     <string name="appearance_widget_preview">Appearance preview</string>
     <string name="appearance_background_preview">Background preview</string>

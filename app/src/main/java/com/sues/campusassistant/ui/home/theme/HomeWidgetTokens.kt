@@ -17,6 +17,8 @@ object HomeWidgetTokens {
     val HeaderHeight = 20.dp
     val ActionHeight = 48.dp
     val RemoveTouchSize = 48.dp
+    /** 卡片内边距 12dp 内需要让出的删除控件右上角安全宽度：4dp 外边距 + 48dp 热区 - 12dp 内边距。 */
+    val EditControlSafeInset = 40.dp
     val WidePrimaryFraction = 0.60f
 
     val TitleSize = 13.sp
@@ -40,9 +42,16 @@ object HomeWidgetTokens {
             width < 190.dp -> 212.dp
             else -> 196.dp
         }
-        // 卡片里的字号全部是 sp，1.5~2.0 号字体时每号至少多出 110dp 才放得下
-        // 主数值 + 标题 + 两行次要信息，取 120dp 留一点余量。
-        val extraForFontScale = ((fontScale - 1f).coerceAtLeast(0f) * 120f).dp
+        // 所有卡片共用同一高度，必须按内容最多的卡片留量，而不是只看单行文本：
+        // 1. 标题、主值、次要信息全部是 sp，放大后原本单行的文字会折成两行；
+        // 2. fontScale > 1.3 时徽标移到标题下方，标题区多占一行；
+        // 3. 窄卡片每行能放的字符更少，需要更大的高度斜率。
+        val extraPerScale = when {
+            width < 150.dp -> 240f
+            width < 190.dp -> 260f
+            else -> 200f
+        }
+        val extraForFontScale = ((fontScale - 1f).coerceAtLeast(0f) * extraPerScale).dp
         return base + extraForFontScale
     }
 

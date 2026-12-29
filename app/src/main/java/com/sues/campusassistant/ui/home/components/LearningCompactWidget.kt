@@ -87,13 +87,11 @@ fun LearningCompactWidget(
                         WidgetPrimaryValue(
                             value = value,
                             caption = when (visible.kind) {
-                                LearningItemKind.HOMEWORK ->
-                                    if (unit.isBlank()) stringResource(R.string.str_0227) else stringResource(R.string.str_0620, value, unit)
-                                LearningItemKind.SIGN_IN ->
-                                    if (unit.isBlank()) stringResource(R.string.str_0228) else stringResource(R.string.str_0621, value, unit)
-                                LearningItemKind.EXAM ->
-                                    if (unit.isBlank()) stringResource(R.string.str_0229) else stringResource(R.string.str_0622, value, unit)
+                                LearningItemKind.HOMEWORK -> stringResource(R.string.str_0227)
+                                LearningItemKind.SIGN_IN -> stringResource(R.string.str_0228)
+                                LearningItemKind.EXAM -> stringResource(R.string.str_0229)
                             },
+                            unit = unit,
                             valueColor = HomeWidgetTokens.Warning,
                         )
                         Text(

@@ -19,6 +19,7 @@ class ExpressParcelSectionsTest {
 
         assertEquals(listOf("new-pending"), sections.pending.map(ExpressParcel::id))
         assertEquals(listOf("new-completed"), sections.completed.map(ExpressParcel::id))
+        assertEquals(listOf("old-pending"), sections.history.map(ExpressParcel::id))
     }
 
     private fun parcel(id: String, receivedAt: Long, picked: Boolean) = ExpressParcel(

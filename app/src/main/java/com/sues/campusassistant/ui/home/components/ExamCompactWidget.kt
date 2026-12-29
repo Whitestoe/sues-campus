@@ -43,8 +43,8 @@ fun ExamCompactWidget(
                 primary = {
                     WidgetPrimaryValue(
                         value = value,
-                        caption = if (unit.isBlank()) value
-                        else stringResource(R.string.widget_starts_in, unit),
+                        caption = stringResource(R.string.str_0229),
+                        unit = unit,
                     )
                 },
                 secondary = {

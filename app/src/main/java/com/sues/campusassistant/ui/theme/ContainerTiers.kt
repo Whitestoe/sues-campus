@@ -19,7 +19,7 @@ import com.sues.campusassistant.ui.appearance.ThemeMode
 
 /**
  * 统一的容器层级。视觉权重从高到低：
- * - [PRIMARY]：每页至多一个，强调描边 + 轻微阴影 + 20dp 圆角（如首页校园卡、外观预览）。
+ * - [PRIMARY]：每页至多一个，强调描边 + 轻微阴影 + 20dp 圆角（如外观预览）。
  * - [STANDARD]：默认内容容器，平面底色 + 1dp 结构描边，无阴影，16dp 圆角。
  * - [TONAL]：分组列表/次级容器，低对比色块，无描边无阴影。
  * - [OUTLINED]：最轻的平坦描边容器，14dp 圆角，无阴影。

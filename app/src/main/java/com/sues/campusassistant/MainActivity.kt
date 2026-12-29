@@ -2585,8 +2585,10 @@ private fun ExpressPage(
     val sections = expressParcelSections(viewModel.expressParcels, System.currentTimeMillis())
     val pending = sections.pending
     val completed = sections.completed
+    val history = sections.history
     val recent = pending + completed
     var showCompleted by rememberSaveable { mutableStateOf(false) }
+    var showHistory by rememberSaveable { mutableStateOf(false) }
     SuesPullRefreshBox(
         isSyncing = viewModel.expressBusy,
         onRefresh = {
@@ -2665,6 +2667,33 @@ private fun ExpressPage(
                     }
                 }
             }
+            if (history.isNotEmpty()) {
+                item {
+                    OutlinedButton(
+                        onClick = { showHistory = !showHistory },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Text(
+                            if (showHistory) {
+                                stringResource(R.string.str_0799, history.size)
+                            } else {
+                                stringResource(R.string.str_0798, history.size)
+                            }
+                        )
+                    }
+                }
+            }
+            if (showHistory) {
+                history.forEach { parcel ->
+                    item(key = parcel.id) {
+                        ExpressParcelCard(
+                            parcel,
+                            onMarkPicked = null,
+                            historyOnly = true,
+                        )
+                    }
+                }
+            }
             item { Spacer(Modifier.height(16.dp)) }
         }
     }
@@ -2673,6 +2702,7 @@ private fun ExpressPage(
 @Composable
 private fun ExpressParcelCard(
     parcel: ExpressParcel,
+    historyOnly: Boolean = false,
     onMarkPicked: (() -> Unit)?,
 ) {
     CardBlock {
@@ -2692,7 +2722,13 @@ private fun ExpressParcelCard(
                     )
                 }
             }
-            if (parcel.picked) {
+            if (historyOnly) {
+                Text(
+                    stringResource(R.string.str_0800),
+                    color = SuesColors.TertiaryText,
+                    fontSize = 12.sp,
+                )
+            } else if (parcel.picked) {
                 Text(stringResource(R.string.str_0385), color = SuesColors.TertiaryText, fontSize = 12.sp)
             }
         }

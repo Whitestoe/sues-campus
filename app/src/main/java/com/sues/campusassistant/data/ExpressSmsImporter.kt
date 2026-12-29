@@ -10,26 +10,15 @@ object ExpressSmsImporter {
         store: ExpressSmsStore,
     ): List<ExpressParcel> {
         val parcels = buildList {
+            val markers = ExpressSmsParser.schoolMarkers
             context.contentResolver.query(
                 Telephony.Sms.Inbox.CONTENT_URI,
                 arrayOf(
                     Telephony.Sms.BODY,
                     Telephony.Sms.DATE,
                 ),
-                listOf(
-                    "工程大",
-                    "工技大",
-                    "工程技术大学",
-                    "龙腾路333号",
-                    "登灵超市",
-                ).joinToString(" OR ") { "${Telephony.Sms.BODY} LIKE ?" },
-                arrayOf(
-                    "%工程大%",
-                    "%工技大%",
-                    "%工程技术大学%",
-                    "%龙腾路333号%",
-                    "%登灵超市%",
-                ),
+                markers.joinToString(" OR ") { "${Telephony.Sms.BODY} LIKE ?" },
+                markers.map { "%$it%" }.toTypedArray(),
                 "${Telephony.Sms.DATE} DESC",
             )?.use { cursor ->
                 val bodyIndex = cursor.getColumnIndexOrThrow(Telephony.Sms.BODY)

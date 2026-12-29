@@ -4,31 +4,42 @@ import com.sues.campusassistant.model.ExpressParcel
 import java.security.MessageDigest
 
 object ExpressSmsParser {
-    private val shelfCodePatterns = listOf(
-        Regex(
-            """(?:请凭|凭)\s*(?:取件码\s*[:：]?)?\s*([A-Za-z0-9]+(?:-[A-Za-z0-9]+){1,3})\s*(?:到|取件)""",
-            RegexOption.IGNORE_CASE,
-        ),
-        Regex(
-            """取件码\s*[:：]?\s*([A-Za-z0-9]+(?:-[A-Za-z0-9]+){1,3})""",
-            RegexOption.IGNORE_CASE,
-        ),
-    )
-    private val schoolMarkers = listOf(
+    /**
+     * 校内快递点名称。导入查询和正文校验共用同一份列表，避免新增校区/驿站后
+     * SQL 已经读出、解析层却仍把短信当成校外通知丢掉。
+     * 注：京东“北门快递站”等模板不含“工程大/工技大”，因此必须保留快递点别名。
+     */
+    internal val schoolMarkers = listOf(
         "工程大",
+        "工程学院",
         "工技大",
         "工程技术大学",
         "龙腾路333号",
         "登灵超市",
+        "北门快递",
+        "北门京东快递",
+        "三期十一号楼",
+        "学生11号楼",
+    )
+    private const val CODE_TOKEN = """[A-Za-z0-9]+(?:-[A-Za-z0-9]+){0,3}"""
+    private val shelfCodePatterns = listOf(
+        Regex(
+            """(?:请凭|凭)\s*(?:取件码\s*[:：]?|取货码\s*[:：]?)?\s*($CODE_TOKEN)\s*(?:到|前往|领取|取件|自取)""",
+            RegexOption.IGNORE_CASE,
+        ),
+        Regex(
+            """取(?:件|货)码\s*[:：]?\s*($CODE_TOKEN)""",
+            RegexOption.IGNORE_CASE,
+        ),
     )
     private val pickupMarkers = listOf("取件", "已到", "待取")
     private val sourcePattern = Regex("""【([^】]+)】""")
     private val deadlinePattern = Regex("""请于\s*(\d{1,2}:\d{2})\s*前""")
     private val arrivalLocationPattern = Regex(
-        """已到(?:代收点)?\s*(.+?)(?=，|,|。|请于|请凭)"""
+        """已到(?:代收点)?\s*(.+?)(?=，|,|。|\.|请于|请凭|\z)"""
     )
     private val destinationLocationPattern = Regex(
-        """凭[A-Za-z0-9-]+\s*到\s*(.+?)(?=取件|，|,|。|地址)""",
+        """(?:请)?凭\s*(?:取件码\s*[:：]?|取货码\s*[:：]?)?\s*$CODE_TOKEN\s*到\s*(.+?)(?=取件|，|,|。|\.|地址|\z)""",
         RegexOption.IGNORE_CASE,
     )
 

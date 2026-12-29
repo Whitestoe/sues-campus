@@ -40,6 +40,7 @@ fun HomeWidgetRenderer(
     state: HomeWidgetRenderState,
     mode: HomeWidgetRenderMode,
     actions: HomeWidgetActions = HomeWidgetActions(),
+    reserveEditControlSpace: Boolean = false,
 ) {
     val interactive = mode == HomeWidgetRenderMode.CONTENT
     val onOpen: (() -> Unit)? = remember(interactive, actions, widgetId) {
@@ -60,16 +61,12 @@ fun HomeWidgetRenderer(
     val resolvedWidgetTheme = remember(palette, appearanceSettings) {
         widgetTheme(palette = palette, settings = appearanceSettings)
     }
-    val tier = if (
-        widgetId == HomeWidgetId.CAMPUS_CARD_COMPACT || widgetId == HomeWidgetId.CAMPUS_CARD_WIDE
-    ) {
-        CardTier.PRIMARY
-    } else {
-        CardTier.STANDARD
-    }
+    // 首页所有组件使用同一层级，避免左上角校园卡出现与其他卡片不同的描边、圆角和阴影。
+    val tier = CardTier.STANDARD
     CompositionLocalProvider(
         LocalWidgetTheme provides resolvedWidgetTheme,
         LocalWidgetTier provides tier,
+        LocalWidgetReserveEditControlSpace provides reserveEditControlSpace,
     ) {
     when (widgetId) {
         HomeWidgetId.NEXT_CLASS_COMPACT -> NextClassCompactWidget(

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +39,13 @@ data class WidgetBadge(
     val text: String,
     val color: Color = Color.Unspecified,
 )
+
+/**
+ * 首页布局编辑时，卡片右上角会叠放 48dp 删除控件（视觉圆 26dp）。
+ * 由首页通过 [HomeWidgetRenderer] 打开后，组件隐藏右上角徽标并在标题行右侧让出安全区，
+ * 避免删除圆压住徽标或文字；拖拽与删除手势本身仍由首页负责。
+ */
+val LocalWidgetReserveEditControlSpace = staticCompositionLocalOf { false }
 
 @Composable
 private fun HeaderAccentBar() {
@@ -64,12 +72,20 @@ fun AtomicWidgetSurface(
 ) {
     val tier = LocalWidgetTier.current
     val spec = containerSpec(tier)
+    val reserveEditControlSpace = LocalWidgetReserveEditControlSpace.current
+    // 编辑态只保留标题与正文：徽标位置与删除控件冲突，且不属于编辑所需信息。
+    val visibleBadge = badge.takeUnless { reserveEditControlSpace }
     // 标题行高度跟随真实系统字号（不再封顶到 2 倍），用最小高度而不是固定高度，字体继续放大也不会截断。
     val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     val headerMinHeight = HomeWidgetTokens.HeaderHeight * fontScale
     // 字号较大时标题与徽标纵向排列，避免徽标把标题挤成省略号。
     val stackBadgeBelowTitle = fontScale > 1.3f
     val openCardLabel = stringResource(R.string.widget_open_card)
+    val headerSafeAreaModifier = if (reserveEditControlSpace) {
+        Modifier.padding(end = HomeWidgetTokens.EditControlSafeInset)
+    } else {
+        Modifier
+    }
     Box(
         modifier = modifier
             .fillMaxSize()
@@ -131,7 +147,9 @@ fun AtomicWidgetSurface(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .then(headerSafeAreaModifier),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         HeaderAccentBar()
@@ -146,11 +164,11 @@ fun AtomicWidgetSurface(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
-                    if (badge != null) {
+                    if (visibleBadge != null) {
                         Text(
-                            badge.text,
+                            visibleBadge.text,
                             modifier = Modifier.padding(start = HomeWidgetTokens.HeaderAccentWidth + 6.dp),
-                            color = badge.color.takeIf { it != Color.Unspecified } ?: HomeWidgetTokens.Accent,
+                            color = visibleBadge.color.takeIf { it != Color.Unspecified } ?: HomeWidgetTokens.Accent,
                             fontSize = HomeWidgetTokens.BadgeSize,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,
@@ -161,7 +179,8 @@ fun AtomicWidgetSurface(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = headerMinHeight),
+                        .heightIn(min = headerMinHeight)
+                        .then(headerSafeAreaModifier),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     HeaderAccentBar()
@@ -175,10 +194,10 @@ fun AtomicWidgetSurface(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    if (badge != null) {
+                    if (visibleBadge != null) {
                         Text(
-                            badge.text,
-                            color = badge.color.takeIf { it != Color.Unspecified } ?: HomeWidgetTokens.Accent,
+                            visibleBadge.text,
+                            color = visibleBadge.color.takeIf { it != Color.Unspecified } ?: HomeWidgetTokens.Accent,
                             fontSize = HomeWidgetTokens.BadgeSize,
                             maxLines = 2,
                             overflow = TextOverflow.Ellipsis,

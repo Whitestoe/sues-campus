@@ -227,7 +227,7 @@ class HomeWidgetSystemTest {
 
         assertEquals(
             2,
-            HomeDragTargetResolver.resolve(point, grid, slots, visible.size, 8f),
+            HomeDragTargetResolver.resolve(point, grid, slots, visible.size),
         )
         val preview = HomeLayoutEditor.movePlaceholder(
             HomeLayoutEditor.withPlaceholder(visible, source.widgetId.name),
@@ -258,7 +258,7 @@ class HomeWidgetSystemTest {
         val point = Offset(100f, 100f)
         val grid = Rect(0f, 0f, 200f, 200f)
         val results = List(10) {
-            HomeDragTargetResolver.resolve(point, grid, slots, visible.size, 8f)
+            HomeDragTargetResolver.resolve(point, grid, slots, visible.size)
         }
         assertEquals(setOf(0), results.toSet())
     }

@@ -55,7 +55,14 @@ fun DeliveryWideWidget(
                 },
                 secondary = {
                     if (sections.pending.isEmpty()) {
-                        WidgetLine(stringResource(R.string.str_0196), color = HomeWidgetTokens.TertiaryText)
+                        WidgetLine(
+                            if (sections.history.isNotEmpty()) {
+                                stringResource(R.string.str_0801, sections.history.size)
+                            } else {
+                                stringResource(R.string.str_0196)
+                            },
+                            color = HomeWidgetTokens.TertiaryText,
+                        )
                     } else {
                         sections.pending.take(2).forEach { parcel ->
                             WidgetLine(

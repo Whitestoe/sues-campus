@@ -5,6 +5,7 @@ import com.sues.campusassistant.R
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -42,6 +43,7 @@ internal fun WidgetPrimaryValue(
     modifier: Modifier = Modifier,
     wide: Boolean = false,
     valueColor: Color = HomeWidgetTokens.PrimaryText,
+    unit: String = "",
 ) {
     Column(modifier = modifier) {
         // 信息顺序：标签 → 主值 → 元信息。标签先行，避免大字号下主值被固定高度裁切。
@@ -54,17 +56,31 @@ internal fun WidgetPrimaryValue(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Text(
-            value,
-            color = valueColor,
-            fontSize = if (wide) HomeWidgetTokens.PrimaryWideValueSize
-            else HomeWidgetTokens.PrimaryValueSize,
-            style = TextStyle(
-                fontFeatureSettings = "tnum",
-            ),
-            maxLines = SuesDesignTokens.Type.MaxLinesPrimaryValue,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row {
+            Text(
+                value,
+                modifier = Modifier.alignByBaseline(),
+                color = valueColor,
+                fontSize = if (wide) HomeWidgetTokens.PrimaryWideValueSize
+                else HomeWidgetTokens.PrimaryValueSize,
+                style = TextStyle(
+                    fontFeatureSettings = "tnum",
+                ),
+                maxLines = SuesDesignTokens.Type.MaxLinesPrimaryValue,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (unit.isNotBlank()) {
+                Spacer(Modifier.width(3.dp))
+                Text(
+                    unit,
+                    modifier = Modifier.alignByBaseline(),
+                    color = HomeWidgetTokens.SecondaryText,
+                    fontSize = HomeWidgetTokens.PrimaryUnitSize,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
     }
 }
 
@@ -161,28 +177,29 @@ internal fun WidgetWideLayout(
     primary: @Composable ColumnScope.() -> Unit,
     secondary: @Composable ColumnScope.() -> Unit,
 ) {
-    Row(modifier = Modifier.fillMaxSize()) {
-        Column(
-            modifier = Modifier
-                .weight(HomeWidgetTokens.WidePrimaryFraction)
-                .fillMaxHeight(),
-            // 顶部起排：左右两列基线一致，卡片变化时信息始终从同一条线开始。
-            verticalArrangement = Arrangement.spacedBy(
-                HomeWidgetTokens.GridGap / 3,
-                Alignment.Top,
-            ),
-            content = primary,
-        )
-        Column(
-            modifier = Modifier
-                .weight(1f - HomeWidgetTokens.WidePrimaryFraction)
-                .fillMaxHeight(),
-            verticalArrangement = Arrangement.spacedBy(
-                HomeWidgetTokens.GridGap / 2,
-                Alignment.Top,
-            ),
-            content = secondary,
-        )
+    // 整组内容在卡片内垂直居中；两列保持顶部对齐，不能各自居中导致左右首行错位。
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.weight(HomeWidgetTokens.WidePrimaryFraction),
+                verticalArrangement = Arrangement.spacedBy(
+                    HomeWidgetTokens.GridGap / 3,
+                    Alignment.Top,
+                ),
+                content = primary,
+            )
+            Column(
+                modifier = Modifier.weight(1f - HomeWidgetTokens.WidePrimaryFraction),
+                verticalArrangement = Arrangement.spacedBy(
+                    HomeWidgetTokens.GridGap / 2,
+                    Alignment.Top,
+                ),
+                content = secondary,
+            )
+        }
     }
 }
 
@@ -198,7 +215,7 @@ internal fun WidgetCompactLayout(
         modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(
             HomeWidgetTokens.GridGap / 3,
-            Alignment.Top,
+            Alignment.CenterVertically,
         ),
         horizontalAlignment = Alignment.Start,
     ) {

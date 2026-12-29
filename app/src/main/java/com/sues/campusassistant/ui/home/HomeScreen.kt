@@ -11,7 +11,9 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
 import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -45,7 +47,9 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -60,7 +64,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
@@ -200,6 +208,8 @@ fun HomeScreen(
     var dragLayerBounds by remember { mutableStateOf(Rect.Zero) }
     /** 手指最近一次的根坐标位置，供拖拽自动滚动使用。 */
     var lastDragPoint by remember { mutableStateOf(Offset.Zero) }
+    /** 由当前窗口宽度/字号推导的网格度量，用于在拖拽开始时生成完整槽位坐标。 */
+    var gridMetrics by remember { mutableStateOf(HomeGridMetrics()) }
     val renderedEntries = if (dragging == null) {
         HomeLayoutEditor.entriesOf(visibleItems)
     } else {
@@ -224,7 +234,9 @@ fun HomeScreen(
                 preview = dragPreview,
                 dropActive = dropActive,
             )
-            if (committed != null) {
+            if (committed != null &&
+                committed.map(HomeWidgetPlacement::widgetId) != visibleItems.map(HomeWidgetPlacement::widgetId)
+            ) {
                 ordered = committed
                 viewModel.updateHomeModules(committed)
                 haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -239,7 +251,6 @@ fun HomeScreen(
             gridBounds = gridBounds,
             slots = dragSlots,
             itemCount = visibleItems.size,
-            hitSlop = hitSlop,
         )
         dropActive = targetIndex != null
         if (targetIndex == null) return
@@ -251,42 +262,55 @@ fun HomeScreen(
         }
     }
 
-    fun beginDrag(layerPosition: Offset) {
+    fun beginDrag(layerPosition: Offset): Boolean {
         val point = dragLayerBounds.topLeft + layerPosition
-        val hitKey = itemBounds.entries.firstOrNull { (_, bounds) ->
+        // 只遍历当前渲染中的条目，避免已滚出屏幕的旧坐标残留导致拖错卡片。
+        val source = renderedEntries.firstOrNull { entry ->
+            if (entry.isPlaceholder) return@firstOrNull false
+            val bounds = itemBounds[entry.key] ?: return@firstOrNull false
             Rect(
                 left = bounds.left - hitSlop,
                 top = bounds.top - hitSlop,
                 right = bounds.right + hitSlop,
                 bottom = bounds.bottom + hitSlop,
             ).contains(point)
-        }?.key ?: return
-        val source = renderedEntries.firstOrNull { it.key == hitKey && !it.isPlaceholder } ?: return
-        dragPreview = HomeLayoutEditor.withPlaceholder(visibleItems, source.key)
-        dragSlots = visibleItems.mapIndexedNotNull { index, placement ->
-            itemBounds[placement.key]
-                ?.takeIf { bounds ->
-                    bounds.width > 0f &&
-                        bounds.height > 0f &&
-                        bounds.right > gridBounds.left &&
-                        bounds.left < gridBounds.right &&
-                        bounds.bottom > gridBounds.top &&
-                        bounds.top < gridBounds.bottom
-                }
-                ?.let { bounds ->
-                    HomeDragSlot(
-                        originalIndex = index,
-                        bounds = bounds,
-                    )
-                }
+        } ?: return false
+        val sourceBounds = itemBounds[source.key] ?: return false
+        val metrics = gridMetrics
+        if (metrics.itemHeightPx <= 0f || gridBounds.width <= 0f) return false
+
+        val relativeSlots = HomeGridGeometry.slots(
+            spans = visibleItems.map { it.span },
+            gridWidth = gridBounds.width,
+            columns = metrics.columns,
+            itemHeight = metrics.itemHeightPx,
+            gap = metrics.gapPx,
+        )
+        if (relativeSlots.isEmpty()) return false
+        // 以当前可见条目为锚点校准内容原点：即使列表已经滚动若干行，
+        // 推导出的全部槽位也与屏幕上的卡片一一对齐，自动滚动时整体平移即可。
+        val reference = gridState.layoutInfo.visibleItemsInfo.firstOrNull { info ->
+            info.index in relativeSlots.indices
         }
+        val contentTop = if (reference != null) {
+            gridBounds.top + reference.offset.y - relativeSlots[reference.index].bounds.top
+        } else {
+            gridBounds.top
+        }
+        dragSlots = HomeGridGeometry.translate(
+            relativeSlots,
+            dx = gridBounds.left,
+            dy = contentTop,
+        )
+        dragPreview = HomeLayoutEditor.withPlaceholder(visibleItems, source.key)
         dragging = source
-        dragSourceBounds = itemBounds[source.key] ?: Rect.Zero
+        dragSourceBounds = sourceBounds
         dragOrigin = point
         lastDragPoint = point
         dragOffset = Offset.Zero
         dropActive = true
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        return true
     }
 
     fun removeEntry(entry: HomeGridEntry) {
@@ -323,20 +347,17 @@ fun HomeScreen(
         val edge = with(density) { FeedbackMotion.AutoScrollEdgeDp.dp.toPx() }
         val maxStep = with(density) { 12.dp.toPx() }
         while (dragging != null) {
-            val y = lastDragPoint.y
-            val topTrigger = gridBounds.top + edge
-            val bottomTrigger = gridBounds.bottom - edge
-            val delta = when {
-                y < topTrigger -> -maxStep * ((topTrigger - y) / edge).coerceIn(0.15f, 1f)
-                y > bottomTrigger -> maxStep * ((y - bottomTrigger) / edge).coerceIn(0.15f, 1f)
-                else -> 0f
-            }
+            val delta = HomeDragAutoScroll.delta(
+                pointerY = lastDragPoint.y,
+                viewportTop = gridBounds.top,
+                viewportBottom = gridBounds.bottom,
+                edgeSize = edge,
+                maxStep = maxStep,
+            )
             if (delta != 0f) {
                 val consumed = gridState.scrollBy(delta)
                 if (consumed != 0f) {
-                    dragSlots = dragSlots.map { slot ->
-                        slot.copy(bounds = slot.bounds.translate(0f, -consumed))
-                    }
+                    dragSlots = HomeGridGeometry.translate(dragSlots, 0f, -consumed)
                     updateDropPoint(lastDragPoint)
                 }
             }
@@ -358,6 +379,14 @@ fun HomeScreen(
             compactCellWidth,
             density.fontScale,
         )
+        SideEffect {
+            val next = HomeGridMetrics(
+                columns = homeColumns,
+                itemHeightPx = with(density) { cardHeight.toPx() },
+                gapPx = with(density) { HomeWidgetTokens.GridGap.toPx() },
+            )
+            if (gridMetrics != next) gridMetrics = next
+        }
         Box(Modifier.fillMaxSize()) {
             Column(
                 modifier = Modifier
@@ -412,18 +441,17 @@ fun HomeScreen(
                             // 长按后才进入拖拽，从而同时支持滚动与拖拽重排。
                             if (layoutMode) {
                                 Modifier.pointerInput(layoutMode, visibleItems) {
-                                    detectDragGesturesAfterLongPress(
-                                        onDragStart = { offset -> beginDrag(offset) },
-                                        onDrag = { change, amount ->
+                                    detectLayoutDragAfterLongPress(
+                                        onStart = { offset -> beginDrag(offset) },
+                                        onDrag = { amount ->
                                             if (dragging != null) {
-                                                change.consume()
                                                 dragOffset += amount
                                                 lastDragPoint = dragOrigin + dragOffset
                                                 updateDropPoint(lastDragPoint)
                                             }
                                         },
-                                        onDragEnd = { finishDrag() },
-                                        onDragCancel = { resetDrag() },
+                                        onEnd = { finishDrag() },
+                                        onCancel = { resetDrag() },
                                     )
                                 }
                             } else {
@@ -442,13 +470,7 @@ fun HomeScreen(
                             .fillMaxSize()
                             .onGloballyPositioned { gridBounds = it.boundsInRoot() },
                         contentPadding = PaddingValues(
-                            // 布局模式的底部操作条会随大字号换行变高，这里同步留出更多底部空间，
-                            // 避免最后一行卡片被操作条盖住。
-                            bottom = if (layoutMode) {
-                                96.dp + 64.dp * (density.fontScale - 1f).coerceAtLeast(0f)
-                            } else {
-                                16.dp
-                            },
+                            bottom = 16.dp,
                         ),
                         horizontalArrangement = Arrangement.spacedBy(HomeWidgetTokens.GridGap),
                         verticalArrangement = Arrangement.spacedBy(HomeWidgetTokens.GridGap),
@@ -535,6 +557,10 @@ fun HomeScreen(
                                     )
                                 }
                             } else {
+                                // 卡片滚出视口被销毁时清掉旧坐标，避免拖拽命中残留的过期边界。
+                                DisposableEffect(entry.key) {
+                                    onDispose { itemBounds.remove(entry.key) }
+                                }
                                 val removeLabel = stringResource(R.string.home_remove_module)
                                 val moveUpLabel = stringResource(R.string.home_move_up)
                                 val moveDownLabel = stringResource(R.string.home_move_down)
@@ -616,6 +642,7 @@ fun HomeScreen(
                                                 state = renderState,
                                                 mode = contentMode,
                                                 actions = actions,
+                                                reserveEditControlSpace = layoutMode,
                                             )
                                         }
                                     }
@@ -671,6 +698,59 @@ fun HomeScreen(
                         modifier = Modifier.padding(bottom = 4.dp),
                     )
                 }
+                // 布局操作条作为 Column 的普通子项排在网格下方：网格高度自动让出它的实际高度，
+                // 大字号换行时也不会遮住最后一行卡片或让底部留白估算失准。
+                if (layoutMode) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 18.dp),
+                        shape = RoundedCornerShape(28.dp),
+                        color = SuesColors.BackgroundTop,
+                        border = BorderStroke(1.dp, SuesColors.Outline),
+                        shadowElevation = 10.dp,
+                        tonalElevation = 0.dp,
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(8.dp),
+                            horizontalArrangement = Arrangement.spacedBy(HomeWidgetTokens.GridGap),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            OutlinedButton(
+                                onClick = { pickerVisible = true },
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(50),
+                                border = BorderStroke(
+                                    1.dp,
+                                    SuesColors.Primary.copy(alpha = 0.72f),
+                                ),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = SuesColors.SurfaceVariant,
+                                    contentColor = SuesColors.PrimaryText,
+                                ),
+                            ) {
+                                Text(stringResource(R.string.str_0155), fontWeight = FontWeight.Medium)
+                            }
+                            Button(
+                                onClick = onFinishLayout,
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(50),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = SuesColors.Primary,
+                                    contentColor = SuesColors.OnPrimary,
+                                ),
+                            ) {
+                                Text(stringResource(R.string.str_0156), fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    }
+                }
             }
         }
         dragging?.let { entry ->
@@ -686,7 +766,7 @@ fun HomeScreen(
                         )
                     }
                     .width(width)
-                    .heightIn(min = cardHeight)
+                    .height(cardHeight)
                     .zIndex(20f)
                     .graphicsLayer {
                         scaleX = 1.02f
@@ -704,58 +784,6 @@ fun HomeScreen(
                         mode = HomeWidgetRenderMode.PREVIEW,
                         actions = actions,
                     )
-                }
-            }
-        }
-        if (layoutMode) {
-            Surface(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 18.dp),
-                shape = RoundedCornerShape(28.dp),
-                color = SuesColors.BackgroundTop,
-                border = BorderStroke(1.dp, SuesColors.Outline),
-                shadowElevation = 10.dp,
-                tonalElevation = 0.dp,
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(HomeWidgetTokens.GridGap),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    OutlinedButton(
-                        onClick = { pickerVisible = true },
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(50),
-                        border = BorderStroke(
-                            1.dp,
-                            SuesColors.Primary.copy(alpha = 0.72f),
-                        ),
-                        colors = ButtonDefaults.outlinedButtonColors(
-                            containerColor = SuesColors.SurfaceVariant,
-                            contentColor = SuesColors.PrimaryText,
-                        ),
-                    ) {
-                        Text(stringResource(R.string.str_0155), fontWeight = FontWeight.Medium)
-                    }
-                    Button(
-                        onClick = onFinishLayout,
-                        modifier = Modifier
-                            .weight(1f)
-                            .heightIn(min = 48.dp),
-                        shape = RoundedCornerShape(50),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = SuesColors.Primary,
-                            contentColor = SuesColors.OnPrimary,
-                        ),
-                    ) {
-                        Text(stringResource(R.string.str_0156), fontWeight = FontWeight.SemiBold)
-                    }
                 }
             }
         }
@@ -799,5 +827,46 @@ fun HomeScreen(
                 ) { Text(stringResource(R.string.str_0160)) }
             },
         )
+    }
+}
+
+private data class HomeGridMetrics(
+    val columns: Int = 2,
+    val itemHeightPx: Float = 0f,
+    val gapPx: Float = 0f,
+)
+
+/**
+ * 布局模式的长按拖拽手势。
+ *
+ * - 长按成立前不消费事件：LazyVerticalGrid 仍可正常上下滚动，手指一滑就变成滚动而不是误拖卡片；
+ * - 长按成立后在 [PointerEventPass.Initial] 阶段消费移动：比子级网格的滚动手势更早拿到事件，
+ *   避免拖动过程中被网格抢走 move 导致 onDragCancel、预览不跟手；
+ * - 松手（含已消费的 up）提交，指针丢失或手势取消时恢复原状。
+ */
+private suspend fun PointerInputScope.detectLayoutDragAfterLongPress(
+    onStart: (Offset) -> Boolean,
+    onDrag: (Offset) -> Unit,
+    onEnd: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val longPress = awaitLongPressOrCancellation(down.id) ?: return@awaitEachGesture
+        if (!onStart(longPress.position)) return@awaitEachGesture
+        var completed = false
+        while (true) {
+            val event = awaitPointerEvent(PointerEventPass.Initial)
+            val change = event.changes.firstOrNull { it.id == longPress.id } ?: break
+            if (change.changedToUpIgnoreConsumed()) {
+                change.consume()
+                completed = true
+                break
+            }
+            val delta = change.positionChange()
+            change.consume()
+            if (delta != Offset.Zero) onDrag(delta)
+        }
+        if (completed) onEnd() else onCancel()
     }
 }
