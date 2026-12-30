@@ -4,7 +4,7 @@
 
 ## [Unreleased]
 
-## [1.3.2-test.3] - 2026-12-31
+## [1.3.2] - 2026-12-31
 
 <!-- android-release-notes:start -->
 ### Improved
