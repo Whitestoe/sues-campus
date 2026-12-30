@@ -4,6 +4,26 @@
 
 ## [Unreleased]
 
+## [1.3.2-test.3] - 2026-12-31
+
+<!-- android-release-notes:start -->
+### Improved
+
+- Parcel recognition now supports previously unseen carriers, pickup points, and locations: messages with clear context and campus clues are marked for confirmation and then reused, while unknown off-campus locations without campus clues are ignored
+- Parcel results can be confirmed in the app, and imported pickup history is displayed more accurately
+
+### Fixed
+
+- Fixed grade refresh remaining stuck on "updating" after a timeout, manual browser handoff, or returning Home
+- Fixed duplicate reminders for the same Ujing laundry order when an automatic refresh still reported remaining time
+- Fixed insufficient text contrast when the background dim was set too low: the minimum is now 85%, with the slider and saved settings adjusted automatically
+- Fixed Chaoxing sign-out leaving session state behind
+
+### Interface
+
+- Unified headers and actions on Appearance and Parcels: back and reset controls moved to the top bar on Appearance, and parcel history uses the grouped list style
+<!-- android-release-notes:end -->
+
 ### Documentation
 
 - Documented UI design and interaction references in the README and third-party notices, clarifying that no source code was reused

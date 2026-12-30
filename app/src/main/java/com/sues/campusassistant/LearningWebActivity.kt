@@ -21,6 +21,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import com.sues.campusassistant.data.ChaoxingSessionPolicy
 import androidx.activity.ComponentActivity
 import com.sues.campusassistant.data.ChaoxingClient
 import com.sues.campusassistant.data.ChaoxingCourse
@@ -151,11 +152,9 @@ class LearningWebActivity : ComponentActivity() {
     }
 
     private fun hasSessionCookie(): Boolean {
-        val cookie = listOf(
-            "https://i.chaoxing.com",
-            "https://passport2.chaoxing.com",
-            "https://sso.chaoxing.com",
-        ).joinToString(";") { CookieManager.getInstance().getCookie(it).orEmpty() }
+        val cookie = ChaoxingSessionPolicy.origins.joinToString(";") {
+            CookieManager.getInstance().getCookie(it).orEmpty()
+        }
         return cookie.contains("_uid=") || cookie.contains("UID=")
     }
 

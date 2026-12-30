@@ -18,6 +18,12 @@ enum class AppearanceMode {
 
 private fun Float.finiteOr(default: Float): Float = if (isFinite()) this else default
 
+/**
+ * 图片背景下整屏遮罩的最低 alpha。任意浅色/深色预设叠在最坏纯色照片上时，
+ * 只有达到这一下限，裸文本、半透明卡片与嵌套容器里的全部前景色才能守住 WCAG AA。
+ */
+const val MIN_BACKGROUND_SCRIM = 0.85f
+
 data class AppearanceSettings(
     val schemaVersion: Int = 1,
     val themePreset: String = AppearancePalettes.AMOLED_BLACK,
@@ -34,10 +40,10 @@ data class AppearanceSettings(
     val widgetOpacity: Float = 0.92f,
     val widgetCategoryThemes: Map<String, String> = emptyMap(),
     /**
-     * 背景遮罩在可读安全下限之上额外增加的强度（0f..1f）。
-     * 与固定的 dimAmount 安全下限分离，既保留旧设置兼容，也允许用户调节遮罩深浅。
+     * 图片背景整屏遮罩的实际 alpha（[MIN_BACKGROUND_SCRIM]..1f），1 完全不透明。
+     * 旧版本保存的 0% 会在读取/归一化时自动抬到可读下限，避免提示文字淹没在照片里。
      */
-    val backgroundScrim: Float = 0f,
+    val backgroundScrim: Float = MIN_BACKGROUND_SCRIM,
 ) {
     fun normalized(): AppearanceSettings {
         val preset = AppearancePalettes.find(themePreset).id
@@ -62,7 +68,8 @@ data class AppearanceSettings(
             blurRadius = blurRadius.finiteOr(0f).coerceIn(0f, 24f),
             widgetOpacity = widgetOpacity.finiteOr(0.92f).coerceIn(0.5f, 1f),
             widgetCategoryThemes = emptyMap(),
-            backgroundScrim = backgroundScrim.finiteOr(0f).coerceIn(0f, 1f),
+            backgroundScrim = backgroundScrim.finiteOr(MIN_BACKGROUND_SCRIM)
+                .coerceIn(MIN_BACKGROUND_SCRIM, 1f),
         )
     }
 
@@ -115,7 +122,8 @@ data class AppearanceSettings(
                 blurRadius = root.optDouble("blurRadius", 0.0).toFloat(),
                 widgetOpacity = root.optDouble("widgetOpacity", 0.92).toFloat(),
                 widgetCategoryThemes = categories,
-                backgroundScrim = root.optDouble("backgroundScrim", 0.0).toFloat(),
+                backgroundScrim = root.optDouble("backgroundScrim", MIN_BACKGROUND_SCRIM.toDouble())
+                    .toFloat(),
             ).normalized()
         }
 

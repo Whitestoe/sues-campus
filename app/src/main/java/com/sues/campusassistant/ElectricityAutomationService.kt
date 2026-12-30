@@ -650,9 +650,11 @@ class ElectricityAutomationService : AccessibilityService() {
             this,
             if (mode == null) "VPN 已连接" else "VPN 已连接，正在继续刷新教务",
         )
+        // 连接完成后本次 VPN 流程对同步状态条的持有已经结束；只在 mode==null 时 stop
+        // 会漏掉“连接 VPN 后刷新成绩”，让成绩页一直停在“更新中”。
+        AcademicSyncStatus.stop(this)
         if (mode == null) {
             ElectricityAutomationStore.writePendingVpnMode(this, "")
-            AcademicSyncStatus.stop(this)
         }
         handler.removeCallbacks(vpnRunnable)
         performGlobalAction(GLOBAL_ACTION_BACK)

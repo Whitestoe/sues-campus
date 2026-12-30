@@ -56,15 +56,57 @@ data class ElectricityReading(
     val fetchedAt: Long,
 )
 
+enum class ExpressCodeType {
+    SHELF_CODE,
+    PICKUP_CODE,
+    PRIVACY_NUMBER,
+    UNKNOWN,
+    ;
+
+    val labelRes: Int
+        get() = when (this) {
+            SHELF_CODE -> R.string.str_0386
+            PICKUP_CODE, UNKNOWN -> R.string.str_0803
+            PRIVACY_NUMBER -> R.string.str_0804
+    }
+}
+
+enum class ExpressIntent {
+    PICKUP_READY,
+    ARRIVED_INCOMPLETE,
+}
+
+enum class ExpressEntityStatus {
+    KNOWN,
+    NEW,
+    UNKNOWN,
+}
+
 data class ExpressParcel(
     val id: String,
     val courier: String,
-    val shelfCode: String,
+    /** 用户取件时出示的凭证，可能是货架码、取件码或隐私号。 */
+    val pickupCode: String,
     val location: String,
     val deadline: String,
     val receivedAt: Long,
     val source: String,
     val picked: Boolean = false,
+    val codeType: ExpressCodeType = ExpressCodeType.UNKNOWN,
+    /** 短信中明确的收件人手机号后四位；旧数据与未提供该信息的模板为空。 */
+    val recipientSuffix: String = "",
+    /** 短信模板类型（由正文结构归一化后生成），用于识别未知模板并请求用户确认。 */
+    val templateType: String = "",
+    /** 低置信度或尚未验证过的短信模板，需要用户确认后才视为可信结果。 */
+    val needsConfirmation: Boolean = false,
+    /** 已拿到取件凭证，或只确认到达但还需要用户补充/查询取件码。 */
+    val intent: ExpressIntent = ExpressIntent.PICKUP_READY,
+    /** 快递公司是否命中已有词典；新公司保留原文待确认。 */
+    val courierStatus: ExpressEntityStatus = ExpressEntityStatus.KNOWN,
+    /** 驿站/地点是否命中已有词典；新地点保留原文待确认。 */
+    val locationStatus: ExpressEntityStatus = ExpressEntityStatus.KNOWN,
+    /** 独立的货架号；只有货架码时与 pickupCode 相同，只有取件号时为空。 */
+    val shelfCode: String = "",
 )
 
 data class CourseScheduleEntry(

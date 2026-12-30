@@ -56,6 +56,15 @@ Run the relevant checks before submitting:
 .\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
+Release-signed test APK (must use the same signing certificate as the installed release):
+
+```powershell
+.\tools\build.ps1 -ReleaseSigned
+```
+
+The four `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`
+and `ANDROID_KEY_PASSWORD` environment variables must be set; never commit them.
+
 For iOS, ensure the GitHub Actions workflow or a local Xcode build succeeds.
 
 ### Licensing

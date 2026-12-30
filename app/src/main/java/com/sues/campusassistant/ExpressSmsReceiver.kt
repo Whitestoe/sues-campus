@@ -28,14 +28,17 @@ class ExpressSmsReceiver : BroadcastReceiver() {
                 if (messages.isEmpty()) return@Thread
                 val body = messages.mapNotNull { it.displayMessageBody ?: it.messageBody }
                     .joinToString("")
-                val parcel = ExpressSmsParser.parse(
+                val store = ExpressSmsStore(appContext)
+                val parcels = ExpressSmsParser.parseAll(
                     body = body,
                     receivedAt = messages.firstNotNullOfOrNull { it.timestampMillis }
                         ?.takeIf { it > 0 }
                         ?: System.currentTimeMillis(),
-                ) ?: return@Thread
+                    known = store.readKnownEntities(),
+                )
+                if (parcels.isEmpty()) return@Thread
                 try {
-                    ExpressSmsStore(appContext).merge(listOf(parcel))
+                    store.merge(parcels)
                 } catch (error: Exception) {
                     // 读旧记录失败时 merge 不会覆盖原文件；短信仍在系统收件箱，可稍后重新导入。
                     Log.w(TAG, "取件短信写入失败，已保留原记录", error)

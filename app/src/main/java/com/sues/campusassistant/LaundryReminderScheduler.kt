@@ -12,9 +12,11 @@ import java.time.format.DateTimeParseException
 
 object LaundryReminderScheduler {
     private const val REQUEST_CODE = 9500
-    private const val ACTION = "com.sues.campusassistant.LAUNDRY_REMINDER"
+    internal const val ACTION = "com.sues.campusassistant.LAUNDRY_REMINDER"
+    internal const val EXTRA_REMINDER_KEY = "reminder_key"
     private const val PREFS = "laundry-reminders"
     private const val KEY_ENABLED = "completion_enabled"
+    private const val KEY_REMINDED_PREFIX = "reminded:"
 
     fun isEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -32,6 +34,8 @@ object LaundryReminderScheduler {
         cancel(context)
         if (!isEnabled(context)) return
         if (!order.running) return
+        val reminderKey = reminderKey(order)
+        if (reminderKey.isNotBlank() && hasReminded(context, reminderKey)) return
         val finishAt = finishAtMillis(order) ?: return
         if (finishAt <= System.currentTimeMillis()) return
         AcademicReminderScheduler.ensureChannel(context)
@@ -41,6 +45,7 @@ object LaundryReminderScheduler {
             Intent(context, AcademicReminderReceiver::class.java)
                 .setAction(ACTION)
                 .putExtra("id", REQUEST_CODE)
+                .putExtra(EXTRA_REMINDER_KEY, reminderKey)
                 .putExtra("title", order.completionTitle)
                 .putExtra(
                     "body",
@@ -73,10 +78,32 @@ object LaundryReminderScheduler {
 
     fun clear(context: Context) {
         cancel(context)
+        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val editor = preferences.edit().remove(KEY_ENABLED)
+        preferences.all.keys
+            .filter { it.startsWith(KEY_REMINDED_PREFIX) }
+            .forEach(editor::remove)
+        editor.apply()
+    }
+
+    /** 订单刷新会改变 remainSeconds/fetchedAt，但订单号和开洗时间在同一个周期内保持不变。 */
+    internal fun reminderKey(order: LaundryOrder): String {
+        val orderId = order.orderId.trim()
+        if (orderId.isEmpty()) return ""
+        return "$orderId|${order.washStartTime.orEmpty()}"
+    }
+
+    internal fun hasReminded(context: Context, reminderKey: String): Boolean =
+        reminderKey.isNotBlank() &&
+            context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+                .getBoolean(KEY_REMINDED_PREFIX + reminderKey, false)
+
+    internal fun markReminded(context: Context, reminderKey: String) {
+        if (reminderKey.isBlank()) return
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
-            .remove(KEY_ENABLED)
-            .apply()
+            .putBoolean(KEY_REMINDED_PREFIX + reminderKey, true)
+            .commit()
     }
 
     internal fun finishAtMillis(order: LaundryOrder): Long? {
@@ -100,5 +127,22 @@ object LaundryReminderScheduler {
                     .toEpochMilli()
             }.getOrNull()
         }
+    }
+}
+
+/**
+ * 到点后的自动刷新只允许每个订单周期触发一次。订单结束、换单或同一订单重新开洗时 key 会变化，
+ * 用户手动刷新不受这里限制。
+ */
+internal class LaundryFinishRefreshGate {
+    private var consumedOrderKey = ""
+
+    fun consume(order: LaundryOrder?): Boolean {
+        if (order == null || !order.running) return false
+        val key = LaundryReminderScheduler.reminderKey(order)
+            .ifBlank { order.washStartTime.orEmpty().trim() }
+        if (key.isBlank() || key == consumedOrderKey) return false
+        consumedOrderKey = key
+        return true
     }
 }

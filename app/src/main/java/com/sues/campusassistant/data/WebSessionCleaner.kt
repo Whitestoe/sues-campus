@@ -9,13 +9,27 @@ import kotlinx.coroutines.withContext
 
 object WebSessionCleaner {
     private const val EXPIRES = "Thu, 01 Jan 1970 00:00:00 GMT"
-    private val learningUrls = listOf(
-        "https://i.chaoxing.com",
-        "https://passport2.chaoxing.com",
-        "https://sso.chaoxing.com",
-    )
     fun clearLearning() {
-        expireCookies(learningUrls, listOf("_uid", "UID"))
+        val manager = CookieManager.getInstance()
+        val urls = ChaoxingSessionPolicy.origins
+        val names = urls
+            .flatMap { url -> cookieNames(manager.getCookie(url)) }
+            .plus(ChaoxingSessionPolicy.coreCookieNames)
+            .filter(String::isNotBlank)
+            .toSet()
+        val domains = urls.mapNotNull { Uri.parse(it).host }.toSet()
+        names.forEach { name ->
+            urls.forEach { url -> manager.setCookie(url, expiredCookie(name)) }
+            domains.forEach { domain ->
+                manager.setCookie("https://$domain", expiredCookie(name))
+                manager.setCookie("https://$domain", expiredCookie(name, domain))
+                manager.setCookie("https://$domain", expiredCookie(name, ".$domain"))
+            }
+        }
+        manager.flush()
+        // localStorage/IndexedDB 里可能缓存着 uid、令牌或上次课程列表；只删 cookie 会留下半登录态。
+        val storage = WebStorage.getInstance()
+        urls.forEach { storage.deleteOrigin(it) }
     }
 
     suspend fun clearAll(context: Context) {
@@ -31,26 +45,6 @@ object WebSessionCleaner {
         withContext(Dispatchers.IO) {
             context.cacheDir.deleteRecursively()
         }
-    }
-
-    private fun expireCookies(urls: List<String>, requiredNames: List<String> = emptyList()) {
-        val manager = CookieManager.getInstance()
-        val names = urls
-            .flatMap { url -> cookieNames(manager.getCookie(url)) }
-            .plus(requiredNames)
-            .filter(String::isNotBlank)
-            .toSet()
-        val domains = urls.mapNotNull { Uri.parse(it).host }.toSet()
-        names.forEach { name ->
-            urls.forEach { url ->
-                manager.setCookie(url, expiredCookie(name))
-            }
-            domains.forEach { domain ->
-                manager.setCookie("https://$domain", expiredCookie(name, domain))
-                manager.setCookie("https://$domain", expiredCookie(name, ".$domain"))
-            }
-        }
-        manager.flush()
     }
 
     private fun cookieNames(header: String?): List<String> =

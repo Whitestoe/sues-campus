@@ -49,6 +49,12 @@ class AcademicReminderReceiver : BroadcastReceiver() {
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .build()
         NotificationManagerCompat.from(context).notify(id, notification)
+        if (intent.action == LaundryReminderScheduler.ACTION) {
+            LaundryReminderScheduler.markReminded(
+                context,
+                intent.getStringExtra(LaundryReminderScheduler.EXTRA_REMINDER_KEY).orEmpty(),
+            )
+        }
     }
 }
 

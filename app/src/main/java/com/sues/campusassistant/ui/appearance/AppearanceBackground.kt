@@ -25,40 +25,35 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import com.sues.campusassistant.ui.theme.SuesDesignTokens
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * 图片背景上覆盖的整屏遮罩。返回不透明底色的半透明副本：
- * - 浅色主题：用 [SemanticPalette.surfaceRaised] 提亮，把最坏的黑照片垫到最暗文字容器之上；
- * - 深色主题：用 [SemanticPalette.scrim] 压暗，把最坏的白照片压到最亮文字容器之下。
- * 遮罩只是「背景垫层」：半透明卡片仍按用户设置的 widgetOpacity 叠在它上面，
- * 因为垫层已保证任意照片下的明度都在调色板的承载范围内，0.5 的卡片也仍然可读。
- * 保留 dimAmount 语义：用户设置更强压暗时取较大值；低于安全下限时由下限兜底。
+ * 图片背景上覆盖的整屏遮罩。返回带透明度的遮罩色：
+ * - 浅色主题用 [SemanticPalette.surfaceRaised] 提亮，深色主题用 [SemanticPalette.scrim] 压暗；
+ * - alpha 限制在 [MIN_BACKGROUND_SCRIM]..100%，防止半透明容器中的提示文字被照片淹没；
+ * 用户选择更重的遮罩时，遮罩会进一步压低照片亮度。直接调用本函数也会套用同一可读下限。
  */
 fun imageBackdropScrim(palette: SemanticPalette, dimAmount: Float): Color {
-    val requested = if (dimAmount.isFinite()) dimAmount.coerceIn(0f, 1f) else 0f
-    return if (palette.mode == ThemeMode.LIGHT) {
-        palette.surfaceRaised.copy(alpha = maxOf(requested, SuesDesignTokens.Opacity.ImageScrimLight))
+    val alpha = if (dimAmount.isFinite()) {
+        dimAmount.coerceIn(MIN_BACKGROUND_SCRIM, 1f)
     } else {
-        palette.scrim.copy(alpha = maxOf(requested, SuesDesignTokens.Opacity.ImageScrimDark))
+        MIN_BACKGROUND_SCRIM
     }
+    val base = if (palette.mode == ThemeMode.LIGHT) palette.surfaceRaised else palette.scrim
+    return base.copy(alpha = alpha)
 }
 
 /**
- * 外观页「遮罩」滑块的映射：在可读安全下限之上叠加用户额外强度，
- * 使 0% 仍不低于安全遮罩、100% 收到完全不透明，同时不改变旧 dimAmount 语义。
+ * 外观页「遮罩」滑块的映射：从可读下限到 100% 线性变化。
+ * 旧设置、非数值或越界值都落在 [MIN_BACKGROUND_SCRIM]..1f，保证显示值就是实际压暗程度。
  */
-fun effectiveImageScrim(palette: SemanticPalette, backgroundScrim: Float): Float {
-    val floor = if (palette.mode == ThemeMode.LIGHT) {
-        SuesDesignTokens.Opacity.ImageScrimLight
+fun effectiveImageScrim(backgroundScrim: Float): Float =
+    if (backgroundScrim.isFinite()) {
+        backgroundScrim.coerceIn(MIN_BACKGROUND_SCRIM, 1f)
     } else {
-        SuesDesignTokens.Opacity.ImageScrimDark
+        MIN_BACKGROUND_SCRIM
     }
-    val strength = if (backgroundScrim.isFinite()) backgroundScrim.coerceIn(0f, 1f) else 0f
-    return floor + strength * (1f - floor)
-}
 
 @Composable
 fun AppearanceBackground(
@@ -135,7 +130,7 @@ fun AppearanceBackground(
                         .background(
                             imageBackdropScrim(
                                 palette,
-                                effectiveImageScrim(palette, settings.backgroundScrim),
+                                effectiveImageScrim(settings.backgroundScrim),
                             ),
                         ),
                 )

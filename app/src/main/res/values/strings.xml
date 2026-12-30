@@ -325,7 +325,7 @@
     <string name="str_0332">寝室路径尚未配置</string>
     <string name="str_0333">设置寝室</string>
     <string name="str_0334">校园快递 · 测试</string>
-    <string name="str_0335">只识别含学校货架号的短信，正文不保存。</string>
+    <string name="str_0335">只识别含校内取件信息的短信，正文不保存。</string>
     <string name="str_0336">短信权限未开启，功能不会运行</string>
     <string name="str_0337">已开启，导航排序中显示校园快递</string>
     <string name="str_0338">学习通新事项监听 · 测试</string>
@@ -372,11 +372,11 @@
     <string name="str_0379">暂无进行中或近期签到</string>
     <string name="str_0380">校园快递已关闭</string>
     <string name="str_0381">前往工具箱开启</string>
-    <string name="str_0382">最近 15 天没有有效取件短信</string>
-    <string name="str_0383">仅显示最近 15 天且含学校货架号的取件短信</string>
-    <string name="str_0384">测试功能可能受短信模板变化影响；短信正文不会保存。</string>
+    <string name="str_0382">最近 15 天没有识别到取件短信</string>
+    <string name="str_0383">显示最近 15 天识别的取件短信；新公司或新地点确认后会记住</string>
+    <string name="str_0384">测试功能可能受短信模板变化影响；仅在本机加密保存快递取件元数据和已确认的公司、地点，不保存原始短信正文。</string>
     <string name="str_0385">已取</string>
-    <string name="str_0386">货架号</string>
+    <string name="str_0386">货架码</string>
     <string name="str_0387">标记已取</string>
     <string name="str_0388">校园速查</string>
     <string name="str_0389">校园卡余额 · 元</string>
@@ -436,7 +436,7 @@
     <string name="str_0443">校园快递测试功能已开启</string>
     <string name="str_0444">校园快递测试功能已关闭</string>
     <string name="str_0445">短信权限已失效，请重新开启校园快递测试功能</string>
-    <string name="str_0446">没有找到含学校货架号的取件短信</string>
+    <string name="str_0446">没有找到可识别的取件短信</string>
     <string name="str_0447">短信权限已失效，请重新授权</string>
     <string name="str_0448">读取取件短信失败</string>
     <string name="str_0449">U净验证码已发送</string>
@@ -905,9 +905,18 @@
     <string name="str_0800">超过 15 天，仅供查看</string>
     <string name="str_0801">另有 %1$d 条历史取件记录</string>
     <string name="str_0802">距开课</string>
+    <string name="str_0803">取件码</string>
+    <string name="str_0804">隐私号</string>
+    <string name="str_0821">待确认</string>
+    <string name="str_0822">确认无误</string>
+    <string name="str_0823">待补充取件码</string>
+    <string name="str_0824">新快递公司：%1$s（确认后记住）</string>
+    <string name="str_0825">新驿站/地点：%1$s（确认后记住）</string>
+    <string name="str_0826">待补充</string>
+    <string name="str_0827">未识别快递公司</string>
     <string name="appearance_selected">已选中</string>
     <string name="appearance_widget_preview">外观预览</string>
     <string name="appearance_background_preview">背景预览</string>
     <string name="appearance_scrim_label">背景遮罩</string>
-    <string name="appearance_scrim_hint">遮罩越强，照片越暗、文字越清晰；即使调到最低，仍保留保证可读的安全遮罩。</string>
+    <string name="appearance_scrim_hint" formatted="false">为保证文字清晰，最低 85%；100% 完全遮盖照片。</string>
 </resources>

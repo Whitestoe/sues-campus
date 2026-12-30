@@ -40,7 +40,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,12 +72,10 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.rememberLazyGridState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -92,7 +89,6 @@ import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -135,7 +131,6 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -223,6 +218,8 @@ import com.sues.campusassistant.model.CampusCard
 import com.sues.campusassistant.model.CourseCatalogEntry
 import com.sues.campusassistant.model.CourseScheduleEntry
 import com.sues.campusassistant.model.ExamItem
+import com.sues.campusassistant.model.ExpressEntityStatus
+import com.sues.campusassistant.model.ExpressIntent
 import com.sues.campusassistant.model.ExpressParcel
 import com.sues.campusassistant.model.LearningItem
 import com.sues.campusassistant.model.LearningItemKind
@@ -639,6 +636,8 @@ private fun CampusApp(
         }
     }
 
+    val laundryFinishRefreshGate = remember { LaundryFinishRefreshGate() }
+
     LaunchedEffect(
         viewModel.laundryOrder?.orderId,
         viewModel.laundryOrder?.fetchedAt,
@@ -653,7 +652,8 @@ private fun CampusApp(
         if (
             viewModel.laundryLoggedIn &&
             viewModel.laundryOrder?.orderId == order.orderId &&
-            viewModel.laundryOrder?.running == true
+            viewModel.laundryOrder?.running == true &&
+            laundryFinishRefreshGate.consume(viewModel.laundryOrder)
         ) {
             viewModel.refreshLaundry(silent = true)
         }
@@ -751,10 +751,26 @@ private fun CampusApp(
         modifier = Modifier.weight(1f),
         containerColor = Color.Transparent,
         topBar = {
-            val showNavigationIcon = !persistentNavigation && !(page == Page.HOME && layoutMode)
+            val showNavigationIcon = page == Page.APPEARANCE ||
+                (!persistentNavigation && !(page == Page.HOME && layoutMode))
             AdaptiveTopBar(
                 navigationIcon = {
-                    if (showNavigationIcon) {
+                    if (page == Page.APPEARANCE) {
+                        val backLabel = stringResource(R.string.str_0091)
+                        IconButton(
+                            onClick = { pageName = Page.TOOLBOX.name },
+                            modifier = Modifier.semantics {
+                                contentDescription = backLabel
+                            },
+                        ) {
+                            Text(
+                                "‹",
+                                modifier = Modifier.clearAndSetSemantics { },
+                                fontSize = 30.sp,
+                                color = SuesColors.PrimaryText,
+                            )
+                        }
+                    } else if (showNavigationIcon) {
                         val navigationLabel = stringResource(
                             if (navigationVisible) R.string.str_0767 else R.string.str_0766
                         )
@@ -791,6 +807,14 @@ private fun CampusApp(
                     if (page == Page.HOME && !layoutMode) {
                         TextButton(onClick = { layoutMode = true }) {
                             Text(stringResource(R.string.str_0250), fontSize = 12.sp)
+                        }
+                    }
+                    if (page == Page.APPEARANCE) {
+                        TextButton(
+                            onClick = viewModel::resetAppearance,
+                            enabled = !viewModel.appearanceBusy,
+                        ) {
+                            Text(stringResource(R.string.str_0093), fontSize = 12.sp)
                         }
                     }
                     if (
@@ -957,8 +981,6 @@ private fun CampusApp(
                         onUpdate = viewModel::updateAppearance,
                         onPickImage = viewModel::importAppearanceImage,
                         onRemoveImage = viewModel::removeAppearanceBackground,
-                        onReset = viewModel::resetAppearance,
-                        onBack = { pageName = Page.TOOLBOX.name },
                     )
                     Page.ACCOUNT -> AccountPage(
                         viewModel = viewModel,
@@ -2638,24 +2660,27 @@ private fun ExpressPage(
             }
             pending.forEach { parcel ->
                 item(key = parcel.id) {
-                    ExpressParcelCard(parcel) {
-                        viewModel.markExpressPicked(parcel.id)
-                        showCompleted = false
-                    }
+                    ExpressParcelCard(
+                        parcel = parcel,
+                        onMarkPicked = {
+                            viewModel.markExpressPicked(parcel.id)
+                            showCompleted = false
+                        },
+                        onConfirm = { viewModel.confirmExpressParcel(parcel.id) },
+                    )
                 }
             }
             if (completed.isNotEmpty()) {
                 item {
-                    OutlinedButton(
-                        onClick = { showCompleted = !showCompleted },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            if (showCompleted) {
+                    SettingsGroup {
+                        SettingsActionRow(
+                            title = if (showCompleted) {
                                 stringResource(R.string.str_0681, completed.size)
                             } else {
                                 stringResource(R.string.str_0682, completed.size)
-                            }
+                            },
+                            icon = { SettingsGlyphIcon(SettingsGlyph.DOC) },
+                            onClick = { showCompleted = !showCompleted },
                         )
                     }
                 }
@@ -2663,22 +2688,25 @@ private fun ExpressPage(
             if (showCompleted) {
                 completed.forEach { parcel ->
                     item(key = parcel.id) {
-                        ExpressParcelCard(parcel, onMarkPicked = null)
+                        ExpressParcelCard(
+                            parcel,
+                            onMarkPicked = null,
+                            onConfirm = { viewModel.confirmExpressParcel(parcel.id) },
+                        )
                     }
                 }
             }
             if (history.isNotEmpty()) {
                 item {
-                    OutlinedButton(
-                        onClick = { showHistory = !showHistory },
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Text(
-                            if (showHistory) {
+                    SettingsGroup {
+                        SettingsActionRow(
+                            title = if (showHistory) {
                                 stringResource(R.string.str_0799, history.size)
                             } else {
                                 stringResource(R.string.str_0798, history.size)
-                            }
+                            },
+                            icon = { SettingsGlyphIcon(SettingsGlyph.UPDATE) },
+                            onClick = { showHistory = !showHistory },
                         )
                     }
                 }
@@ -2690,6 +2718,7 @@ private fun ExpressPage(
                             parcel,
                             onMarkPicked = null,
                             historyOnly = true,
+                            onConfirm = { viewModel.confirmExpressParcel(parcel.id) },
                         )
                     }
                 }
@@ -2704,6 +2733,7 @@ private fun ExpressParcelCard(
     parcel: ExpressParcel,
     historyOnly: Boolean = false,
     onMarkPicked: (() -> Unit)?,
+    onConfirm: (() -> Unit)? = null,
 ) {
     CardBlock {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2732,12 +2762,69 @@ private fun ExpressParcelCard(
                 Text(stringResource(R.string.str_0385), color = SuesColors.TertiaryText, fontSize = 12.sp)
             }
         }
-        Text(stringResource(R.string.str_0386), color = SuesColors.SecondaryText, fontSize = 12.sp)
-        Text(
-            parcel.shelfCode,
-            fontSize = 24.sp,
-            color = if (parcel.picked) SuesColors.TertiaryText else SuesColors.PrimaryText,
-        )
+        if (parcel.needsConfirmation) {
+            Text(
+                stringResource(R.string.str_0821),
+                color = SuesColors.Notice,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+        }
+        if (parcel.courierStatus == ExpressEntityStatus.NEW) {
+            Text(
+                stringResource(R.string.str_0824, parcel.courier),
+                color = SuesColors.SecondaryText,
+                fontSize = 12.sp,
+            )
+        } else if (parcel.courierStatus == ExpressEntityStatus.UNKNOWN) {
+            Text(
+                stringResource(R.string.str_0827),
+                color = SuesColors.SecondaryText,
+                fontSize = 12.sp,
+            )
+        }
+        if (parcel.locationStatus == ExpressEntityStatus.NEW) {
+            Text(
+                stringResource(R.string.str_0825, parcel.location),
+                color = SuesColors.SecondaryText,
+                fontSize = 12.sp,
+            )
+        }
+        if (parcel.intent == ExpressIntent.ARRIVED_INCOMPLETE) {
+            Text(
+                stringResource(R.string.str_0823),
+                color = SuesColors.SecondaryText,
+                fontSize = 12.sp,
+            )
+            Text(
+                stringResource(R.string.str_0826),
+                fontSize = 24.sp,
+                color = SuesColors.Notice,
+            )
+        } else {
+            Text(
+                stringResource(parcel.codeType.labelRes),
+                color = SuesColors.SecondaryText,
+                fontSize = 12.sp,
+            )
+            Text(
+                parcel.pickupCode,
+                fontSize = 24.sp,
+                color = if (parcel.picked) SuesColors.TertiaryText else SuesColors.PrimaryText,
+            )
+        }
+        if (parcel.shelfCode.isNotBlank() && parcel.shelfCode != parcel.pickupCode) {
+            Text(
+                stringResource(R.string.str_0386),
+                color = SuesColors.SecondaryText,
+                fontSize = 12.sp,
+            )
+            Text(
+                parcel.shelfCode,
+                fontSize = 20.sp,
+                color = if (parcel.picked) SuesColors.TertiaryText else SuesColors.PrimaryText,
+            )
+        }
         Text(parcel.location, color = SuesColors.SecondaryText, fontSize = 12.sp)
         if (parcel.deadline.isNotBlank()) {
             Text(
@@ -2751,8 +2838,13 @@ private fun ExpressParcelCard(
             color = SuesColors.TertiaryText,
             fontSize = 12.sp,
         )
-        if (!parcel.picked && onMarkPicked != null) {
-            Button(onClick = onMarkPicked) { Text(stringResource(R.string.str_0387)) }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            if (parcel.needsConfirmation && onConfirm != null) {
+                OutlinedButton(onClick = onConfirm) { Text(stringResource(R.string.str_0822)) }
+            }
+            if (!parcel.picked && onMarkPicked != null) {
+                Button(onClick = onMarkPicked) { Text(stringResource(R.string.str_0387)) }
+            }
         }
     }
 }

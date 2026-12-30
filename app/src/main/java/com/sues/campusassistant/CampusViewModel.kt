@@ -52,6 +52,7 @@ import com.sues.campusassistant.data.UjingState
 import com.sues.campusassistant.data.UjingStore
 import com.sues.campusassistant.data.WebSessionCleaner
 import com.sues.campusassistant.data.WebShortcutStore
+import com.sues.campusassistant.data.clearLegacyExpressFeedback
 import com.sues.campusassistant.data.valueOrNull
 import com.sues.campusassistant.model.AcademicSnapshot
 import com.sues.campusassistant.model.CampusCard
@@ -665,6 +666,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
     }
 
     private fun readLocalSnapshot(context: Application): LocalSnapshot {
+        clearLegacyExpressFeedback(context)
         val ujing = ujingStore.read()
         val credentials = runCatching { academicCredentials.read() }.getOrNull()
         val sessionRead = store.readResult()
@@ -1071,6 +1073,23 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         viewModelScope.launch {
             val parcels = write.await()
             if (parcels != null && startedEpoch == localDataEpoch) {
+                stateEpoch += 1
+                expressParcels = parcels
+            }
+        }
+    }
+
+    /** 用户确认当前识别结果无误，避免低置信度/新模板记录一直处于待确认状态。 */
+    fun confirmExpressParcel(id: String) {
+        stateEpoch += 1
+        val startedEpoch = localDataEpoch
+        val write = LocalStorageExecutor.async {
+            if (startedEpoch != localDataEpoch) return@async null
+            runCatching { expressStore.confirmParcel(id) }.getOrNull()
+        }
+        viewModelScope.launch {
+            val parcels = write.await()
+            if (parcels != null && parcels.isNotEmpty() && startedEpoch == localDataEpoch) {
                 stateEpoch += 1
                 expressParcels = parcels
             }

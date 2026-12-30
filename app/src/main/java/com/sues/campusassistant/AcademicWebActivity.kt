@@ -146,7 +146,10 @@ class AcademicWebActivity : ComponentActivity() {
         var status by remember { mutableStateOf(getString(R.string.str_0696)) }
         var showBrowser by remember { mutableStateOf(false) }
         requestBrowser = { reason ->
+            // 自动同步已交还给用户手动接管，本轮不再算“同步中”，否则首页顶部
+            // 的“成绩同步中…”会一直停留到 Activity 销毁（用户留在浏览器里时尤其明显）。
             syncTimeoutHandler.removeCallbacks(syncTimeoutTask)
+            AcademicSyncStatus.stop(this)
             status = reason
             window.clearFlags(WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
             showBrowser = true
@@ -498,6 +501,7 @@ class AcademicWebActivity : ComponentActivity() {
     private fun openCoursePage(view: WebView, onStatus: (String) -> Unit) {
         if (coursePageStarted || completed || isFinishing || isDestroyed) return
         coursePageStarted = true
+        ensureSyncStatusRunning()
         onStatus(getString(R.string.str_0709))
         view.postDelayed(
             { if (!completed && !isFinishing && !isDestroyed) view.loadUrl(COURSE_URL) },
@@ -508,6 +512,7 @@ class AcademicWebActivity : ComponentActivity() {
     private fun openExamPage(view: WebView, onStatus: (String) -> Unit) {
         if (examPageStarted || completed || isFinishing || isDestroyed) return
         examPageStarted = true
+        ensureSyncStatusRunning()
         onStatus(getString(R.string.str_0710))
         val url = if (requestedTermId.isBlank()) {
             EXAM_URL
@@ -523,6 +528,7 @@ class AcademicWebActivity : ComponentActivity() {
     private fun extractCourses(view: WebView, onStatus: (String) -> Unit) {
         if (courseExtractionStarted) return
         courseExtractionStarted = true
+        ensureSyncStatusRunning()
         onStatus(getString(R.string.str_0711))
         view.evaluateJavascript(SEMESTER_IDS_SCRIPT) { result ->
             semesterIds = runCatching {
@@ -638,6 +644,7 @@ class AcademicWebActivity : ComponentActivity() {
     private fun extractExams(view: WebView, onStatus: (String) -> Unit) {
         if (examExtractionStarted) return
         examExtractionStarted = true
+        ensureSyncStatusRunning()
         onStatus(getString(R.string.str_0717))
         view.evaluateJavascript(EXAM_SCRIPT) { }
         awaitJavascriptValue(
@@ -727,6 +734,7 @@ class AcademicWebActivity : ComponentActivity() {
         onStatus: (String) -> Unit,
         successMessage: String,
     ) {
+        ensureSyncStatusRunning()
         onStatus(getString(R.string.str_0723))
         val script = AcademicWebLogic.profileScoresScript(
             studentIdJson = JSONObject.quote(studentInternalId),
@@ -792,6 +800,11 @@ class AcademicWebActivity : ComponentActivity() {
         onStatus: (String) -> Unit,
         message: String,
     ) {
+        // 成功提示出现后立即结束全局同步态，不等 250ms 后的 finish/onDestroy，
+        // 避免返回首页的瞬间仍看到“成绩同步中…”。
+        completed = true
+        syncTimeoutHandler.removeCallbacks(syncTimeoutTask)
+        AcademicSyncStatus.stop(this)
         onStatus(message)
         Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
         view.postDelayed({ finish() }, 250)
@@ -832,6 +845,16 @@ class AcademicWebActivity : ComponentActivity() {
         Toast.makeText(this, message, Toast.LENGTH_LONG).show()
         // 失败后不能让整页停留在不可点击状态：交还 WebView，让用户手动接管。
         requestBrowser(message)
+    }
+
+    /**
+     * 手动接管会暂停全局同步提示；若用户登录后自动化流程继续执行，
+     * 重新挂上当前 Activity 的同步状态，成功/失败时再统一收尾。
+     */
+    private fun ensureSyncStatusRunning() {
+        if (!completed && !AcademicSyncStatus.running) {
+            AcademicSyncStatus.start(this, L10n.str(syncMode.labelRes))
+        }
     }
 
     private fun installViewportFix(view: WebView) {

@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.rememberScrollState
@@ -40,7 +39,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -93,8 +91,6 @@ fun AppearancePage(
     onUpdate: (AppearanceSettings) -> Unit,
     onPickImage: (Uri) -> Unit,
     onRemoveImage: () -> Unit,
-    onReset: () -> Unit,
-    onBack: () -> Unit,
 ) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
@@ -161,55 +157,28 @@ fun AppearancePage(
     ) {
         LazyColumn(
             modifier = modifier
-                .fillMaxSize()
-                .statusBarsPadding(),
+                .fillMaxSize(),
             contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 28.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            item(key = "header") {
-                Column {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TextButton(onClick = onBack) {
-                            Text(stringResource(R.string.str_0091), color = palette.accent, fontSize = 14.sp)
+            if (busy || message.isNotBlank()) {
+                item(key = "status") {
+                    Column {
+                        if (busy) {
+                            LinearProgressIndicator(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = palette.accent,
+                                trackColor = palette.outline,
+                            )
                         }
-                        Text(
-                            stringResource(R.string.str_0092),
-                            modifier = Modifier.weight(1f),
-                            color = palette.primaryText,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        TextButton(
-                            onClick = {
-                                draft = AppearanceSettings()
-                                onReset()
-                            },
-                            enabled = !busy,
-                        ) {
+                        if (message.isNotBlank() || busy) {
                             Text(
-                                stringResource(R.string.str_0093),
-                                color = if (busy) palette.tertiaryText else palette.accent,
+                                text = message.ifBlank { stringResource(R.string.str_0094) },
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                color = palette.secondaryText,
                                 fontSize = 12.sp,
                             )
                         }
-                    }
-                    if (busy) {
-                        LinearProgressIndicator(
-                            modifier = Modifier.fillMaxWidth(),
-                            color = palette.accent,
-                            trackColor = palette.outline,
-                        )
-                    }
-                    if (message.isNotBlank() || busy) {
-                        Text(
-                            text = message.ifBlank { stringResource(R.string.str_0094) },
-                            modifier = Modifier.padding(start = 8.dp, top = 4.dp),
-                            color = palette.secondaryText,
-                            fontSize = 12.sp,
-                        )
                     }
                 }
             }
@@ -490,13 +459,15 @@ fun AppearancePage(
                     )
                     SliderRow(
                         label = stringResource(R.string.appearance_scrim_label),
-                        valueText = "${(draft.backgroundScrim * 100f).roundToInt()}%",
-                        value = draft.backgroundScrim,
-                        valueRange = 0f..1f,
+                        valueText = "${(effectiveImageScrim(draft.backgroundScrim) * 100f).roundToInt()}%",
+                        value = effectiveImageScrim(draft.backgroundScrim),
+                        valueRange = MIN_BACKGROUND_SCRIM..1f,
                         enabled = !busy,
                         palette = palette,
                         helper = stringResource(R.string.appearance_scrim_hint),
-                        onValueChange = { draft = draft.copy(backgroundScrim = it) },
+                        onValueChange = {
+                            draft = draft.copy(backgroundScrim = effectiveImageScrim(it))
+                        },
                         onValueChangeFinished = { commit(draft) },
                     )
                     SliderRow(

@@ -1,7 +1,6 @@
 package com.sues.campusassistant.ui.appearance
 
 import androidx.compose.ui.graphics.Color
-import com.sues.campusassistant.ui.theme.SuesDesignTokens
 import com.sues.campusassistant.ui.theme.effectiveSurfaceOpacity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -15,8 +14,8 @@ import kotlin.math.min
  * - 所有 12 套调色板（6 预设 × LIGHT/DARK）的正文/说明/辅助字/强调/状态色，
  *   必须对 [SemanticPalette.contentBackgrounds] 的每个实际容器达到 WCAG AA 小字 4.5:1；
  * - 重点覆盖 M3 AlertDialog 的 surfaceContainerHigh / surfaceVariant、surfaceContainerHighest；
- * - IMAGE 背景：widgetOpacity=0.5 的最坏用户设置 + 纯黑/纯白/中间灰/纯色照片 + 半透明卡片，
- *   合成后仍达到 4.5:1。
+ * - IMAGE 背景：遮罩有可读下限（旧设置 0% 也会自动抬升），widgetOpacity=0.5
+ *   的最坏设置 + 纯黑/纯白/中间灰/纯色照片 + 半透明卡片合成后仍达到 4.5:1。
  * 相对亮度在这里独立实现（标准 sRGB 公式），不复用调色板内部实现，也不使用
  * android.graphics.ColorUtils（本地 JVM 调用它只会得到 not mocked 异常）。
  */
@@ -152,7 +151,7 @@ class ThemeContainerContrastTest {
     }
 
     @Test
-    fun imageModeKeepsUserWidgetOpacityButRaisesTheImageScrim() {
+    fun imageScrimUsesReadableFloorAndClampsSliderValues() {
         for ((name, palette) in palettes()) {
             val presetId = name.substringBefore('/')
             val settings = AppearanceSettings(
@@ -169,25 +168,60 @@ class ThemeContainerContrastTest {
                 effectiveSurfaceOpacity(settings, palette.mode),
                 0f,
             )
-            val floor = if (palette.mode == ThemeMode.LIGHT) {
-                SuesDesignTokens.Opacity.ImageScrimLight
-            } else {
-                SuesDesignTokens.Opacity.ImageScrimDark
-            }
-            val scrim = imageBackdropScrim(palette, settings.dimAmount)
+            val scrim = imageBackdropScrim(palette, effectiveImageScrim(settings.backgroundScrim))
             // Compose Color 的通道有量化精度，不能用 Float 精确比较 0.82f 与 0.81960785。
             val channelTolerance = 1f / 255f
-            assertTrue("$name 图片遮罩 alpha=${scrim.alpha} 应不小于安全下限 $floor", scrim.alpha + channelTolerance >= floor && scrim.alpha <= 1f)
+            assertEquals(
+                "$name 默认遮罩应使用可读下限",
+                MIN_BACKGROUND_SCRIM,
+                settings.backgroundScrim,
+                0f,
+            )
+            assertEquals(
+                "$name 默认遮罩 alpha 应落在可读下限",
+                MIN_BACKGROUND_SCRIM,
+                scrim.alpha,
+                channelTolerance,
+            )
             val scrimBase = if (palette.mode == ThemeMode.LIGHT) palette.surfaceRaised else palette.scrim
             assertEquals("$name 遮罩色相应取 surfaceRaised/scrim 的 R", scrimBase.red, scrim.red, 0f)
             assertEquals("$name 遮罩色相应取 surfaceRaised/scrim 的 G", scrimBase.green, scrim.green, 0f)
             assertEquals("$name 遮罩色相应取 surfaceRaised/scrim 的 B", scrimBase.blue, scrim.blue, 0f)
 
-            // 更强的 dimAmount 语义保留；0、NaN 等过低/非法值由安全下限兜底。
-            assertEquals(floor, imageBackdropScrim(palette, 0f).alpha, channelTolerance)
-            assertEquals(floor, imageBackdropScrim(palette, Float.NaN).alpha, channelTolerance)
+            // 低于下限的旧值/非数值抬到可读下限，1 及以上完全不透明。
+            assertEquals(MIN_BACKGROUND_SCRIM, effectiveImageScrim(0f), 0f)
+            assertEquals(MIN_BACKGROUND_SCRIM, effectiveImageScrim(Float.NaN), 0f)
+            assertEquals(MIN_BACKGROUND_SCRIM, effectiveImageScrim(0.35f), 0.0001f)
+            assertEquals(0.92f, effectiveImageScrim(0.92f), 0.0001f)
+            assertEquals(1f, effectiveImageScrim(2f), 0f)
+            assertEquals(
+                MIN_BACKGROUND_SCRIM,
+                imageBackdropScrim(palette, 0f).alpha,
+                channelTolerance,
+            )
+            assertEquals(
+                MIN_BACKGROUND_SCRIM,
+                imageBackdropScrim(palette, Float.NaN).alpha,
+                channelTolerance,
+            )
             assertEquals(0.95f, imageBackdropScrim(palette, 0.95f).alpha, channelTolerance)
             assertEquals(1f, imageBackdropScrim(palette, 2f).alpha, 0f)
+            assertEquals(
+                MIN_BACKGROUND_SCRIM,
+                AppearanceSettings(
+                    backgroundMode = BackgroundMode.IMAGE,
+                    imagePath = AppearanceFiles.BACKGROUND,
+                    backgroundScrim = 0f,
+                ).normalized().backgroundScrim,
+                0f,
+            )
+            assertEquals(
+                MIN_BACKGROUND_SCRIM,
+                AppearanceSettings.fromJson(
+                    AppearanceSettings(backgroundScrim = 0f).toJson()
+                ).backgroundScrim,
+                0f,
+            )
 
             // 非 IMAGE 模式仍严格沿用用户设置，不套用图片安全下限。
             val themeSettings = AppearanceSettings(
@@ -200,7 +234,7 @@ class ThemeContainerContrastTest {
     }
 
     @Test
-    fun imageBackdropAtHalfOpacityCardsStillMeetsAaForWorstCasePhotos() {
+    fun minimumBackdropScrimKeepsHalfOpacityCardsReadableForWorstCasePhotos() {
         val photos = listOf(
             "black" to Color(0f, 0f, 0f, 1f),
             "white" to Color(1f, 1f, 1f, 1f),
@@ -217,10 +251,12 @@ class ThemeContainerContrastTest {
                 backgroundMode = BackgroundMode.IMAGE,
                 imagePath = AppearanceFiles.BACKGROUND,
                 widgetOpacity = 0.5f,
+                backgroundScrim = 0f,
             ).normalized()
             val contentOpacity = effectiveSurfaceOpacity(settings, palette.mode)
             assertEquals("$name 图片模式卡片最低不透明度", 0.5f, contentOpacity, 0f)
-            val scrim = imageBackdropScrim(palette, settings.dimAmount)
+            assertEquals("$name 旧 0% 设置应自动抬到可读下限", MIN_BACKGROUND_SCRIM, settings.backgroundScrim, 0f)
+            val scrim = imageBackdropScrim(palette, effectiveImageScrim(settings.backgroundScrim))
 
             for ((photoName, photo) in photos) {
                 val backdrop = composite(under = photo, over = scrim)

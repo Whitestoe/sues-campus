@@ -85,6 +85,14 @@ Android requires JDK 17+ and Android SDK Platform 36:
 .\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
+To produce a release-signed test APK that can replace an installed release build, set
+`ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
+`ANDROID_KEY_PASSWORD`, then run:
+
+```powershell
+.\tools\build.ps1 -ReleaseSigned
+```
+
 iOS builds require macOS/Xcode or the repository’s GitHub Actions workflow.
 See the [iOS release policy][ios-releases].
 

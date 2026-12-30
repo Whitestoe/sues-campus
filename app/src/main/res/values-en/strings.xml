@@ -323,7 +323,7 @@
     <string name="str_0332">Dorm path not configured</string>
     <string name="str_0333">Set dorm</string>
     <string name="str_0334">Campus parcels · Test</string>
-    <string name="str_0335">Only SMS containing a school shelf number is recognized; message content is not saved.</string>
+    <string name="str_0335">Only SMS containing school pickup details is recognized; message content is not saved.</string>
     <string name="str_0336">SMS permission is off; the feature will not run</string>
     <string name="str_0337">On; Campus Parcels appears in the navigation order</string>
     <string name="str_0338">Chaoxing new item listener · Test</string>
@@ -370,11 +370,11 @@
     <string name="str_0379">No check-ins in progress or coming up</string>
     <string name="str_0380">Campus parcels is off</string>
     <string name="str_0381">Turn it on in Toolbox</string>
-    <string name="str_0382">No valid pickup SMS in the last 15 days</string>
-    <string name="str_0383">Only pickup SMS from the last 15 days with a school shelf number are shown</string>
-    <string name="str_0384">Test features may break if SMS templates change; message content is not saved.</string>
+    <string name="str_0382">No pickup SMS recognized in the last 15 days</string>
+    <string name="str_0383">Pickup SMS recognized in the last 15 days are shown; new carriers and places are remembered after review</string>
+    <string name="str_0384">Test features may break if SMS templates change; only parcel metadata and reviewed carriers and places are stored encrypted on this device, not the original SMS text.</string>
     <string name="str_0385">Collected</string>
-    <string name="str_0386">Shelf no.</string>
+    <string name="str_0386">Shelf code</string>
     <string name="str_0387">Mark collected</string>
     <string name="str_0388">Campus quick look</string>
     <string name="str_0389">Campus card balance · RMB</string>
@@ -509,7 +509,7 @@
     <string name="str_0443">Campus parcel test on</string>
     <string name="str_0444">Campus parcel test off</string>
     <string name="str_0445">SMS permission lost, re-enable campus parcel test</string>
-    <string name="str_0446">No pickup SMS with school shelf code found</string>
+    <string name="str_0446">No recognizable pickup SMS found</string>
     <string name="str_0447">SMS permission lost, grant it again</string>
     <string name="str_0448">Failed to read pickup SMS</string>
     <string name="str_0449">UJing code sent</string>
@@ -928,9 +928,18 @@
     <string name="str_0800">Older than 15 days · view only</string>
     <string name="str_0801">%1$d older pickup records</string>
     <string name="str_0802">Starts in</string>
+    <string name="str_0803">Pickup code</string>
+    <string name="str_0804">Privacy number</string>
+    <string name="str_0821">Needs review</string>
+    <string name="str_0822">Looks right</string>
+    <string name="str_0823">Pickup code missing</string>
+    <string name="str_0824">New carrier: %1$s (remembered after review)</string>
+    <string name="str_0825">New pickup point: %1$s (remembered after review)</string>
+    <string name="str_0826">To be added</string>
+    <string name="str_0827">Carrier not recognized</string>
     <string name="appearance_selected">Selected</string>
     <string name="appearance_widget_preview">Appearance preview</string>
     <string name="appearance_background_preview">Background preview</string>
     <string name="appearance_scrim_label">Background dimming</string>
-    <string name="appearance_scrim_hint">Stronger dimming darkens the photo and improves text contrast; even at the minimum, the readability floor remains.</string>
+    <string name="appearance_scrim_hint" formatted="false">At least 85% keeps text readable; 100% hides the photo completely.</string>
 </resources>

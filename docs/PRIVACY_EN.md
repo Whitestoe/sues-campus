@@ -35,9 +35,12 @@ Data remains in the app sandbox or the platform's secure storage:
   WebView or iOS WebKit for the sessions established by the user.
 
 Android additionally stores the dormitory query path, parcel-pickup metadata,
-and downloaded GitHub update packages. Parcel parsing does not retain the
-original SMS body. Update packages are verified by SHA-256 and cleaned up when
-no longer needed.
+and downloaded GitHub update packages. Parcel parsing stores only pickup
+metadata such as the pickup code, courier, location, and deadline on this
+device. It does not retain the original SMS body or upload it to a
+developer-controlled server, and the metadata is removed when local data is
+cleared. Update packages are verified by SHA-256 and cleaned up when no longer
+needed.
 
 The iOS application does not implement parcel parsing, dormitory electricity
 automation, Android update installation, or cross-app accessibility automation.

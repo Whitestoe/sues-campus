@@ -78,6 +78,13 @@ Android 需要 JDK 17+ 和 Android SDK Platform 36：
 .\gradlew.bat :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
 ```
 
+需要生成可覆盖正式版安装的测试包时，先设置 `ANDROID_KEYSTORE_PATH`、
+`ANDROID_KEYSTORE_PASSWORD`、`ANDROID_KEY_ALIAS` 和 `ANDROID_KEY_PASSWORD`，再执行：
+
+```powershell
+.\tools\build.ps1 -ReleaseSigned
+```
+
 iOS 构建需要 macOS/Xcode 或仓库中的 GitHub Actions，详见
 [iOS 发布规范][ios-releases]。
 

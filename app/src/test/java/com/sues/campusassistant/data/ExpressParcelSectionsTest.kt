@@ -1,5 +1,6 @@
 package com.sues.campusassistant.data
 
+import com.sues.campusassistant.model.ExpressCodeType
 import com.sues.campusassistant.model.ExpressParcel
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -25,7 +26,8 @@ class ExpressParcelSectionsTest {
     private fun parcel(id: String, receivedAt: Long, picked: Boolean) = ExpressParcel(
         id = id,
         courier = "顺丰速运",
-        shelfCode = "11-1-1001",
+        pickupCode = "11-1-1001",
+        codeType = ExpressCodeType.SHELF_CODE,
         location = "工程大三期顺丰站点",
         deadline = "",
         receivedAt = receivedAt,
