@@ -1092,9 +1092,8 @@ final class CoreReliabilityTests: XCTestCase {
         )
 
         let result = try await client.fetch(session: auth)
-        let history = try XCTUnwrap(result.history)
-        let washers = history.filter { $0.kind != .water }
-        let water = history.filter { $0.kind == .water }
+        let washers = try XCTUnwrap(result.washerHistory)
+        let water = try XCTUnwrap(result.waterHistory)
 
         XCTAssertEqual(result.runningState, .none)
         XCTAssertEqual(washers.count, 60, "分页合并后按 30 天窗口去重并截断到 60 条")
