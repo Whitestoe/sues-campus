@@ -1,5 +1,6 @@
 import Foundation
 import XCTest
+import UserNotifications
 @testable import SUESCampus
 
 /// 纯逻辑回归：校历周次、学习通可信范围合并、U净三态合并、通知排期合并与偏好重置。
@@ -206,7 +207,7 @@ final class CoreReliabilityTests: XCTestCase {
         snapshot.laundry = [oldRecord]
 
         let partial = snapshot.mergeUjing(
-            UjingResult(runningState: .unknown, history: []),
+            UjingResult(runningState: .unknown, washerHistory: []),
             now: Date(timeIntervalSince1970: 1_900_000_200)
         )
 
@@ -220,7 +221,7 @@ final class CoreReliabilityTests: XCTestCase {
         var snapshot = AppSnapshot.empty
         snapshot.runningLaundry = makeOrder(id: "old")
 
-        let partial = snapshot.mergeUjing(UjingResult(runningState: .none, history: nil))
+        let partial = snapshot.mergeUjing(UjingResult(runningState: .none))
 
         XCTAssertNil(snapshot.runningLaundry, "仅明确无运行订单才清除")
         XCTAssertTrue(partial, "历史缺失属于部分结果")
@@ -232,7 +233,7 @@ final class CoreReliabilityTests: XCTestCase {
         let fresh = makeRecord(at: Date(timeIntervalSince1970: 1_900_000_100))
 
         let partial = snapshot.mergeUjing(
-            UjingResult(runningState: .none, history: [fresh]),
+            UjingResult(runningState: .none, washerHistory: [fresh], waterHistory: []),
             now: Date(timeIntervalSince1970: 1_900_000_200)
         )
 
@@ -248,13 +249,41 @@ final class CoreReliabilityTests: XCTestCase {
         let newOrder = makeOrder(id: "new")
 
         let partial = snapshot.mergeUjing(
-            UjingResult(runningState: .running(newOrder), history: nil),
+            UjingResult(runningState: .running(newOrder)),
             now: Date(timeIntervalSince1970: 1_900_000_200)
         )
 
         XCTAssertTrue(partial)
         XCTAssertEqual(snapshot.runningLaundry?.orderId, "new")
         XCTAssertEqual(snapshot.laundry.map(\.id), [oldRecord.id])
+    }
+
+    func testUjingHistoryDomainsUpdateIndependently() {
+        var snapshot = AppSnapshot.empty
+        let oldWasher = makeRecord(at: Date(timeIntervalSince1970: 1_899_999_000))
+        let oldWater = LaundryRecord(
+            kind: .water,
+            title: "饮水机",
+            location: "东区",
+            createdAt: Date(timeIntervalSince1970: 1_899_999_100),
+            amount: 1.5
+        )
+        snapshot.laundry = [oldWasher, oldWater]
+        let freshWater = LaundryRecord(
+            kind: .water,
+            title: "新饮水机",
+            location: "西区",
+            createdAt: Date(timeIntervalSince1970: 1_900_000_100),
+            amount: 2
+        )
+
+        let partial = snapshot.mergeUjing(
+            UjingResult(runningState: .none, washerHistory: nil, waterHistory: [freshWater]),
+            now: Date(timeIntervalSince1970: 1_900_000_200)
+        )
+
+        XCTAssertTrue(partial, "洗衣域失败时仍是部分更新")
+        XCTAssertEqual(snapshot.laundry.map(\.id), [freshWater.id, oldWasher.id])
     }
 
     // MARK: - 响应结构解析
@@ -351,7 +380,7 @@ final class CoreReliabilityTests: XCTestCase {
         XCTAssertTrue(try client.historyRows(in: emptyItems).isEmpty)
 
         let emptyData: [String: Any] = ["data": [String: Any]()]
-        XCTAssertTrue(try client.historyRows(in: emptyData).isEmpty)
+        XCTAssertThrowsError(try client.historyRows(in: emptyData))
 
         let rows: [String: Any] = [
             "data": [
@@ -405,7 +434,35 @@ final class CoreReliabilityTests: XCTestCase {
         let result = try await client.fetch(session: auth)
 
         XCTAssertEqual(result.runningState, .none)
-        XCTAssertNil(result.history, "历史中任意一行损坏时，整批历史都不可用于替换旧缓存")
+        XCTAssertNil(result.washerHistory, "历史中任意一行损坏时，整批洗衣历史都不可用于替换旧缓存")
+        XCTAssertEqual(result.waterHistory?.count, 0, "饮水历史成功时仍可独立更新")
+    }
+
+    func testUjingMissingRunningArrayIsUnknownRatherThanConfirmedEmpty() async throws {
+        let session = makeStubSession { request in
+            let payload: [String: Any]
+            switch request.url?.path {
+            case "/api/v1/orders/running":
+                payload = ["code": 0, "data": [String: Any]()]
+            case "/api/v1/orders/history", "/api/v1/water/waterOrderList":
+                payload = ["code": 0, "data": [[String: Any]]()]
+            default:
+                throw URLError(.badURL)
+            }
+            return (200, try JSONSerialization.data(withJSONObject: payload))
+        }
+        defer { session.invalidateAndCancel() }
+        let auth = UjingSession(
+            token: "token",
+            phone: "13800000000",
+            savedAt: Date(timeIntervalSince1970: 1_900_000_000)
+        )
+
+        let result = try await UjingClient(session: session).fetch(session: auth)
+
+        XCTAssertEqual(result.runningState, .unknown)
+        XCTAssertEqual(result.washerHistory?.count, 0)
+        XCTAssertEqual(result.waterHistory?.count, 0)
     }
 
     func testUjingHTTPUnauthorizedWithoutJSONBodyIsRecognized() async {
@@ -542,7 +599,7 @@ final class CoreReliabilityTests: XCTestCase {
     }
 
     @MainActor
-    func testDemoCampusLogoutMarksPersistedCardNeedsLoginWithoutLosingData() throws {
+    func testDemoCampusLogoutClearsPersistedCardWithoutLosingOtherData() throws {
         let defaults = UserDefaults.standard
         let key = "ios-app-snapshot-v1"
         let previous = defaults.data(forKey: key)
@@ -583,9 +640,9 @@ final class CoreReliabilityTests: XCTestCase {
             from: XCTUnwrap(defaults.data(forKey: key))
         )
         XCTAssertTrue(saved.card.needsLogin)
-        XCTAssertEqual(saved.card.balance, 88)
-        XCTAssertEqual(saved.card.cardNumber, "20261228")
-        XCTAssertEqual(saved.card.transactions.map(\.place), ["旧食堂"])
+        XCTAssertEqual(saved.card.balance, 0)
+        XCTAssertNil(saved.card.cardNumber)
+        XCTAssertTrue(saved.card.transactions.isEmpty)
         XCTAssertEqual(saved.learning.map(\.title), ["真实考试"])
     }
 
@@ -678,7 +735,10 @@ final class CoreReliabilityTests: XCTestCase {
             from: XCTUnwrap(defaults.data(forKey: key))
         )
         XCTAssertTrue(saved.card.needsLogin)
-        XCTAssertEqual(saved.card.balance, 20)
+        XCTAssertEqual(saved.card.balance, 0)
+        XCTAssertTrue(saved.card.transactions.isEmpty)
+        XCTAssertEqual(store.snapshot.card.balance, 0)
+        XCTAssertTrue(store.snapshot.card.transactions.isEmpty)
     }
 
     @MainActor
@@ -924,6 +984,263 @@ final class CoreReliabilityTests: XCTestCase {
             )
         )
         XCTAssertTrue(store.status.isError)
+    }
+
+    // MARK: - 与 Android 的解析/同步口径对齐
+
+    func testAcademicParserScoresMatchesAndroidEvaluatedAndSemesterPriority() throws {
+        let root: [String: Any] = [
+            "2026-2027-1": [
+                "id2semesters": [
+                    "2026-2027-1": ["nameZh": "2026-2027学年第一学期"]
+                ],
+                "semesterId2studentGrades": [
+                    "2026-2027-1": [
+                        ["courseName": "课程A", "credits": 2, "gp": 3.0, "gaGrade": ""],
+                        ["courseName": "课程B", "credits": 3, "gp": 4.0, "gaGrade": "<span>评教</span>"],
+                        ["courseName": "课程C", "credits": 1, "gp": 4.0, "gaGrade": "90", "semesterName": "行内学期"]
+                    ]
+                ]
+            ]
+        ]
+        func parse(_ object: [String: Any]) throws -> [String: ScoreEntry] {
+            let data = try JSONSerialization.data(withJSONObject: object)
+            let scores = try AcademicParser.parseScores(base64: data.base64EncodedString())
+            return Dictionary(uniqueKeysWithValues: scores.map { ($0.course, $0) })
+        }
+
+        let direct = try parse(root)
+        XCTAssertEqual(direct["课程A"]?.semester, "2026-2027学年第一学期")
+        XCTAssertEqual(direct["课程A"]?.evaluated, true, "空成绩与 Android 一致视为未完成评教")
+        XCTAssertEqual(direct["课程B"]?.grade, "评教")
+        XCTAssertEqual(direct["课程B"]?.evaluated, false, "评教占位成绩不视为已展示")
+        XCTAssertEqual(direct["课程C"]?.semester, "行内学期", "行内 semesterName 优先于映射名称")
+
+        let wrapped = try parse(["student": NSNull(), "scores": root])
+        XCTAssertEqual(wrapped["课程A"]?.semester, "2026-2027学年第一学期")
+        XCTAssertEqual(wrapped["课程A"]?.evaluated, true)
+        XCTAssertEqual(wrapped["课程B"]?.evaluated, false)
+        XCTAssertEqual(wrapped["课程C"]?.semester, "行内学期")
+    }
+
+    func testUjingFetchPaginatesDeduplicatesCapsAt60AndReadsDetailAmounts() async throws {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        let now = Date()
+        func dateText(_ offset: TimeInterval) -> String {
+            formatter.string(from: now.addingTimeInterval(offset))
+        }
+        func washerRow(_ index: Int, offset: TimeInterval) -> [String: Any] {
+            [
+                "orderId": "order-\(index)",
+                "createAt": dateText(offset),
+                "deviceTypeName": "滚筒洗衣机",
+                "deviceNo": "\(index)",
+                "storeName": "测试洗衣房"
+            ]
+        }
+        let page1 = (0 ..< 30).map { washerRow($0, offset: -3600 - Double($0) * 60) }
+        // 第 2 页包含一条重复订单 + 29 条新订单；第 3 页短页停止，合计去重前 61 条。
+        var page2 = [washerRow(0, offset: -3000)]
+        page2 += (30 ..< 59).map { washerRow($0, offset: -5400 - Double($0) * 60) }
+        let page3 = (59 ..< 61).map { washerRow($0, offset: -7200 - Double($0) * 60) }
+        let historyPages: [Int: [[String: Any]]] = [1: page1, 2: page2, 3: page3]
+
+        let session = makeStubSession { request in
+            guard let url = request.url else { throw URLError(.badURL) }
+            let payload: [String: Any]
+            switch url.path {
+            case "/api/v1/orders/running":
+                payload = ["code": 0, "data": [[String: Any]]()]
+            case "/api/v1/orders/history":
+                let page = Int(URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                    .queryItems?.first(where: { $0.name == "page" })?.value ?? "") ?? 0
+                payload = ["code": 0, "data": historyPages[page] ?? [[String: Any]]()]
+            case "/api/v1/water/waterOrderList":
+                payload = [
+                    "code": 0,
+                    "data": [[
+                        "id": "water-1",
+                        "createAt": dateText(-120),
+                        "no": "A1",
+                        "storeName": "水房",
+                        "payment": "1.5"
+                    ]]
+                ]
+            default:
+                if url.path.hasPrefix("/api/v1/orders/"), url.path.hasSuffix("/detail") {
+                    if url.path.contains("order-2/") {
+                        return (500, Data())
+                    }
+                    let parts = url.pathComponents
+                    let orderId = parts.count >= 4 ? parts[parts.count - 2] : ""
+                    payload = ["code": 0, "data": ["orderId": orderId, "payPrice": "4.5"]]
+                } else {
+                    throw URLError(.badURL)
+                }
+            }
+            return (200, try JSONSerialization.data(withJSONObject: payload))
+        }
+        defer { session.invalidateAndCancel() }
+        let client = UjingClient(session: session)
+        let auth = UjingSession(
+            token: "token",
+            phone: "13800000000",
+            savedAt: Date(timeIntervalSince1970: 1_900_000_000)
+        )
+
+        let result = try await client.fetch(session: auth)
+        let history = try XCTUnwrap(result.history)
+        let washers = history.filter { $0.kind != .water }
+        let water = history.filter { $0.kind == .water }
+
+        XCTAssertEqual(result.runningState, .none)
+        XCTAssertEqual(washers.count, 60, "分页合并后按 30 天窗口去重并截断到 60 条")
+        XCTAssertFalse(washers.contains { $0.title.hasPrefix("60号") }, "第 61 条最旧记录被截断")
+        XCTAssertEqual(washers.filter { $0.amount == 4.5 }.count, 59)
+        XCTAssertEqual(washers.filter { $0.amount == nil }.count, 1, "单条详情失败保留记录但金额为空")
+        XCTAssertEqual(water.count, 1)
+        XCTAssertEqual(water.first?.amount, 1.5)
+    }
+
+    func testUjingDetailUnauthorizedPropagates() async throws {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = .current
+        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss"
+        let recent = formatter.string(from: Date().addingTimeInterval(-3600))
+        let session = makeStubSession { request in
+            let payload: [String: Any]
+            switch request.url?.path ?? "" {
+            case "/api/v1/orders/running":
+                payload = ["code": 0, "data": [[String: Any]]()]
+            case "/api/v1/orders/history":
+                payload = [
+                    "code": 0,
+                    "data": [[
+                        "orderId": "order-auth",
+                        "createAt": recent,
+                        "deviceTypeName": "滚筒洗衣机",
+                        "deviceNo": "08",
+                        "storeName": "测试洗衣房"
+                    ]]
+                ]
+            case "/api/v1/water/waterOrderList":
+                payload = ["code": 0, "data": [[String: Any]]()]
+            default:
+                return (401, Data())
+            }
+            return (200, try JSONSerialization.data(withJSONObject: payload))
+        }
+        defer { session.invalidateAndCancel() }
+        let client = UjingClient(session: session)
+        let auth = UjingSession(
+            token: "expired",
+            phone: "13800000000",
+            savedAt: Date(timeIntervalSince1970: 1_900_000_000)
+        )
+
+        do {
+            _ = try await client.fetch(session: auth)
+            XCTFail("详情接口鉴权失效必须向上抛出")
+        } catch {
+            XCTAssertEqual(error as? UjingClientError, .unauthorized)
+        }
+    }
+
+    func testNotificationSchedulerCandidatesKeepCategoryLimitsThenFitIosCapacity() {
+        let calendar = Calendar.current
+        let now = calendar.date(from: DateComponents(year: 2026, month: 9, day: 7, hour: 12))!
+        var snapshot = AppSnapshot.empty
+        snapshot.semesterStart = now
+        snapshot.serverCurrentWeek = 1
+        snapshot.courses = (1 ... 7).flatMap { weekday in
+            (0 ..< 10).map { index in
+                CourseEntry(
+                    name: "课程\(weekday)-\(index)",
+                    teacher: "",
+                    room: "A101",
+                    weekday: weekday,
+                    startPeriod: 1,
+                    endPeriod: 2,
+                    weeks: "1-16",
+                    startTime: "13:00",
+                    endTime: "14:00"
+                )
+            }
+        }
+        snapshot.exams = (0 ..< 50).map { index in
+            ExamEntry(
+                course: "考试\(index)",
+                type: "期末",
+                startAt: now.addingTimeInterval(3 * 3600 + Double(index) * 60),
+                location: "B101"
+            )
+        }
+        var learning: [LearningTask] = []
+        learning += (0 ..< 50).map { index in
+            LearningTask(
+                kind: .exam,
+                title: "学习通考试\(index)",
+                course: "课程",
+                status: "未开始",
+                dueAt: now.addingTimeInterval(3 * 3600 + Double(index) * 60),
+                active: true
+            )
+        }
+        learning += (0 ..< 100).map { index in
+            LearningTask(
+                kind: .homework,
+                title: "作业\(index)",
+                course: "课程",
+                status: "未交",
+                dueAt: now.addingTimeInterval(3 * 3600 + Double(index) * 60),
+                active: true
+            )
+        }
+        snapshot.learning = learning
+        snapshot.runningLaundry = makeLaundryOrder(orderId: "run")
+
+        let candidates = NotificationScheduler.buildRequests(
+            snapshot: snapshot,
+            now: now,
+            courseEnabled: true,
+            examEnabled: true,
+            learningEnabled: true,
+            laundryEnabled: true
+        )
+        let ids = candidates.map(\.identifier)
+        XCTAssertEqual(ids.filter { $0.hasPrefix("course-") }.count, 80)
+        XCTAssertEqual(ids.filter { $0.hasPrefix("exam-") }.count, 40)
+        XCTAssertEqual(ids.filter { $0.hasPrefix("learning-exam-") }.count, 40)
+        XCTAssertEqual(ids.filter { $0.hasPrefix("homework-") }.count, 80)
+        XCTAssertEqual(ids.filter { $0.hasPrefix("laundry-") }.count, 1)
+        XCTAssertEqual(candidates.count, 241)
+
+        let selected = NotificationScheduler.selectRequestsForDelivery(candidates)
+        XCTAssertEqual(selected.count, NotificationScheduler.maxPendingRequests)
+        XCTAssertEqual(Set(selected.map(\.identifier)).count, selected.count)
+        XCTAssertTrue(selected.map(\.identifier).contains("laundry-run"))
+        let fireDates = selected.compactMap { request -> Date? in
+            guard let trigger = request.trigger as? UNCalendarNotificationTrigger else {
+                return nil
+            }
+            return Calendar.current.date(from: trigger.dateComponents)
+        }
+        XCTAssertEqual(fireDates.count, selected.count)
+        XCTAssertEqual(fireDates, fireDates.sorted())
+
+        let examOnly = NotificationScheduler.buildRequests(
+            snapshot: snapshot,
+            now: now,
+            courseEnabled: false,
+            examEnabled: true,
+            learningEnabled: false,
+            laundryEnabled: false
+        )
+        XCTAssertEqual(examOnly.count, 80, "关闭其他类别不挤占考试类别的 40+40 配额")
     }
 
     private func makeStubSession(

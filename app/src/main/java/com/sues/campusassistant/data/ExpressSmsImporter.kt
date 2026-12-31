@@ -20,7 +20,6 @@ object ExpressSmsImporter {
         "快递柜",
         "代收",
         "货架",
-        "隐私号",
     )
 
     fun importAll(

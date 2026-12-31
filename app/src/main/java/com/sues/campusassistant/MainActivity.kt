@@ -13,6 +13,7 @@ import android.os.Bundle
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.PowerManager
 import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
@@ -1701,6 +1702,7 @@ private fun ToolboxPage(
         if (!opened) onOpenAppDetails()
         Unit
     }
+    var deniedPermissionMessage by remember { mutableStateOf<Int?>(null) }
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
@@ -1708,7 +1710,7 @@ private fun ToolboxPage(
         pendingReminderType = ""
         viewModel.refreshPermissions()
         if (!granted) {
-            Toast.makeText(context, context.getString(R.string.str_0302), Toast.LENGTH_SHORT).show()
+            deniedPermissionMessage = R.string.notification_permission_denied
             return@rememberLauncherForActivityResult
         }
         if (!viewModel.appNotificationsAllowed) {
@@ -1745,13 +1747,12 @@ private fun ToolboxPage(
     ) { result ->
         val granted = result[Manifest.permission.READ_SMS] == true &&
             result[Manifest.permission.RECEIVE_SMS] == true
+        viewModel.refreshPermissions()
         if (granted) {
             viewModel.updateNavigationVisibility(Page.DELIVERY.name, true)
             viewModel.updateExpressFeature(true)
         } else {
-            Toast.makeText(context, context.getString(R.string.str_0305),
-                Toast.LENGTH_LONG,
-            ).show()
+            deniedPermissionMessage = R.string.sms_permission_denied
         }
     }
     val permissionManagerSmsLauncher = rememberLauncherForActivityResult(
@@ -1790,6 +1791,7 @@ private fun ToolboxPage(
     val learningMonitorPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { result ->
+        viewModel.refreshPermissions()
         val granted = result[Manifest.permission.READ_SMS] == true &&
             result[Manifest.permission.RECEIVE_SMS] == true
         if (granted) {
@@ -1809,6 +1811,24 @@ private fun ToolboxPage(
     }
     val needsNotificationPermission = !viewModel.appNotificationsAllowed
     val exactAlarmAllowed = viewModel.exactAlarmAllowed
+    val batteryOptimizationIgnored = rememberBatteryOptimizationIgnored(context)
+    deniedPermissionMessage?.let { messageRes ->
+        AlertDialog(
+            onDismissRequest = { deniedPermissionMessage = null },
+            title = { Text(stringResource(R.string.permission_required_title)) },
+            text = { Text(stringResource(messageRes)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        deniedPermissionMessage = null
+                        openAppDetails(context)
+                    },
+                ) {
+                    Text(stringResource(R.string.open_app_permission_settings))
+                }
+            },
+        )
+    }
     val fixedNavigationPages = setOf(Page.HOME, Page.TOOLBOX, Page.ACCOUNT, Page.APPEARANCE)
     val optionalNavigationPages = Page.entries.filterNot(fixedNavigationPages::contains)
     val initialNavigationPages = viewModel.navigationOrder
@@ -2364,6 +2384,24 @@ private fun ToolboxPage(
                             ).show()
                         }
                     },
+                )
+                SettingsDivider()
+                SettingsActionRow(
+                    title = stringResource(R.string.battery_optimization_title),
+                    supporting = stringResource(
+                        if (batteryOptimizationIgnored) {
+                            R.string.battery_optimization_allowed
+                        } else {
+                            R.string.battery_optimization_restricted
+                        }
+                    ),
+                    supportingColor = if (batteryOptimizationIgnored) {
+                        SuesColors.Success
+                    } else {
+                        SuesColors.Notice
+                    },
+                    icon = { SettingsGlyphIcon(SettingsGlyph.LOCK) },
+                    onClick = { openBatteryOptimizationSettings(context) },
                 )
                 SettingsDivider()
                 SettingsRow(
@@ -3286,4 +3324,32 @@ private fun openExactAlarmSettings(context: Context) {
         .onFailure {
             Toast.makeText(context, context.getString(R.string.str_0397), Toast.LENGTH_SHORT).show()
         }
+}
+
+@Composable
+private fun rememberBatteryOptimizationIgnored(context: Context): Boolean {
+    val isIgnoring = {
+        (context.getSystemService(Context.POWER_SERVICE) as PowerManager)
+            .isIgnoringBatteryOptimizations(context.packageName)
+    }
+    var ignored by remember { mutableStateOf(isIgnoring()) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) ignored = isIgnoring()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    return ignored
+}
+
+private fun openBatteryOptimizationSettings(context: Context) {
+    val opened = runCatching {
+        context.startActivity(
+            Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        )
+    }.isSuccess
+    if (!opened) openAppDetails(context)
 }

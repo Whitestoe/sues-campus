@@ -11,7 +11,8 @@ import org.junit.Test
  * - 已内置或用户确认的校内地点直接信任；
  * - 未知地点只有短信含校内线索时才进入待确认；
  * - 完全没有任何校内线索的校外地点不进入快递列表；
- * - 只有通用“取件码/取件”而没有快递证据的生活服务短信也不能进入列表。
+ * - 只有通用“取件码/取件”而没有快递证据的短信不能进入列表；
+ *   误拒由快递证据门槛负责，不维护洗衣、外卖等其他业务的黑名单。
  */
 class ExpressSmsScopeAndNoiseTest {
     @Test
@@ -71,7 +72,7 @@ class ExpressSmsScopeAndNoiseTest {
     }
 
     @Test
-    fun keepsParcelMessagesThatMentionNonParcelWords() {
+    fun parcelEvidenceWinsOverUnrelatedServiceWords() {
         val parcel = requireNotNull(
             ExpressSmsParser.parse(
                 body = "【顺丰速运】您购买的洗衣液快递已到工程大校园洗衣店代收点，请凭取件码H345取件。",
@@ -81,6 +82,16 @@ class ExpressSmsScopeAndNoiseTest {
         assertEquals("H345", parcel.pickupCode)
         assertEquals("工程大校园洗衣店代收点", parcel.location)
         assertEquals(ExpressEntityStatus.NEW, parcel.locationStatus)
+    }
+
+    @Test
+    fun rejectsLifeServicePickupMessageWithoutExpressEvidence() {
+        assertNull(
+            ExpressSmsParser.parse(
+                body = "【U净洗衣】您的衣物已到工程大校园洗衣房，请凭取件码L123取件。",
+                receivedAt = 1_800_200_210_000L,
+            ),
+        )
     }
 
     @Test

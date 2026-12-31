@@ -16,6 +16,12 @@ data class LearningStoreState(
     val snapshot: LearningSnapshot? get() = readResult.valueOrNull()
 }
 
+/** [commitMerged] 的结果：写入成功时 [snapshot] 为实际落盘的合并后快照。 */
+data class LearningCommitOutcome(
+    val decision: LearningCommitDecision,
+    val snapshot: LearningSnapshot? = null,
+)
+
 class LearningStore(context: Context) {
     private val preferences = context.getSharedPreferences("learning", Context.MODE_PRIVATE)
 
@@ -59,6 +65,34 @@ class LearningStore(context: Context) {
         if (decision != LearningCommitDecision.COMMITTED) return@synchronized decision
         persistLocked(snapshot, current.afterWrite())
         LearningCommitDecision.COMMITTED
+    }
+
+    /**
+     * 与 [commit] 相同的 CAS 规则，但候选快照由 [merge] 在同一把锁内基于最新落盘快照生成，
+     * 避免“先读旧快照→合并→再写”期间被其他写入覆盖。合并函数抛出异常时不会落盘。
+     */
+    fun commitMerged(
+        started: LearningStoreStamp,
+        requireSameRevision: Boolean,
+        canCommit: () -> Boolean = { true },
+        merge: (LearningSnapshot?) -> LearningSnapshot,
+    ): LearningCommitOutcome = synchronized(lock) {
+        val current = readStampLocked()
+        val stored = readSnapshotLocked().valueOrNull()
+        val candidate = merge(stored)
+        val decision = LearningCommitPolicy.decide(
+            started = started,
+            current = current,
+            allowed = canCommit(),
+            requireSameRevision = requireSameRevision,
+            candidateFetchedAt = candidate.fetchedAt,
+            storedFetchedAt = stored?.fetchedAt,
+        )
+        if (decision != LearningCommitDecision.COMMITTED) {
+            return@synchronized LearningCommitOutcome(decision)
+        }
+        persistLocked(candidate, current.afterWrite())
+        LearningCommitOutcome(LearningCommitDecision.COMMITTED, candidate)
     }
 
     fun clear() {

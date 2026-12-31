@@ -51,8 +51,26 @@ class AppearanceSettingsTest {
 
     @Test
     fun `未知版本恢复默认而不崩溃`() {
-        val raw = AppearanceSettings().toJson().replace("\"schemaVersion\":1", "\"schemaVersion\":99")
+        val raw = AppearanceSettings().toJson().replace("\"schemaVersion\":2", "\"schemaVersion\":99")
         assertEquals(AppearanceSettings(), AppearanceSettings.fromJson(raw))
+    }
+
+    @Test
+    fun `旧版默认遮罩迁移到更通透的默认值并保留新版自定义值`() {
+        val legacyDefault = AppearanceSettings(backgroundScrim = 0.85f).toJson()
+            .replace("\"schemaVersion\":2", "\"schemaVersion\":1")
+        assertEquals(DEFAULT_BACKGROUND_SCRIM, AppearanceSettings.fromJson(legacyDefault).backgroundScrim, 0f)
+
+        val legacyCustom = AppearanceSettings(backgroundScrim = 1f).toJson()
+            .replace("\"schemaVersion\":2", "\"schemaVersion\":1")
+        assertEquals(1f, AppearanceSettings.fromJson(legacyCustom).backgroundScrim, 0f)
+
+        val current = AppearanceSettings(backgroundScrim = READABLE_BACKGROUND_SCRIM).toJson()
+        assertEquals(
+            READABLE_BACKGROUND_SCRIM,
+            AppearanceSettings.fromJson(current).backgroundScrim,
+            0f,
+        )
     }
 
     @Test

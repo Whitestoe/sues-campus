@@ -45,6 +45,7 @@ import com.sues.campusassistant.data.LocalStorageExecutor
 import com.sues.campusassistant.data.NavigationOrderStore
 import com.sues.campusassistant.data.PendingLogin
 import com.sues.campusassistant.data.PerfectCampusClient
+import com.sues.campusassistant.data.RunningOrderState
 import com.sues.campusassistant.data.SessionStore
 import com.sues.campusassistant.data.UjingClient
 import com.sues.campusassistant.data.UjingException
@@ -61,6 +62,8 @@ import com.sues.campusassistant.model.ExpressParcel
 import com.sues.campusassistant.model.LaundryOrder
 import com.sues.campusassistant.model.LearningSnapshot
 import com.sues.campusassistant.model.PerfectCampusSession
+import com.sues.campusassistant.model.UjingUsageRecord
+import com.sues.campusassistant.model.UjingUsageKind
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -861,15 +864,21 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         val snapshot = academicSnapshot
         val startedLocalEpoch = localDataEpoch
         stateEpoch += 1
-        courseRemindersEnabled = enabled
-        showMessage(if (enabled && academicSnapshot == null) {
-            L10n.str(R.string.str_0429)
-        } else {
-            if (enabled) L10n.str(R.string.str_0430) else L10n.str(R.string.str_0431)
-        })
         persist {
             if (startedLocalEpoch != localDataEpoch) return@persist
-            runCatching { AcademicReminderScheduler.setCourseEnabled(context, snapshot, enabled) }
+            val commit = commitReminderSetting(courseRemindersEnabled, enabled) {
+                AcademicReminderScheduler.setCourseEnabled(context, snapshot, enabled)
+            }
+            if (!commit.succeeded) {
+                showMessage(L10n.str(R.string.reminder_save_failed))
+                return@persist
+            }
+            courseRemindersEnabled = commit.enabled
+            showMessage(if (enabled && snapshot == null) {
+                L10n.str(R.string.str_0429)
+            } else {
+                if (enabled) L10n.str(R.string.str_0430) else L10n.str(R.string.str_0431)
+            })
         }
     }
 
@@ -879,18 +888,37 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         val learning = learningSnapshot
         val startedLocalEpoch = localDataEpoch
         stateEpoch += 1
-        examRemindersEnabled = enabled
-        showMessage(if (enabled && academicSnapshot == null && learningSnapshot == null) {
-            L10n.str(R.string.str_0432)
-        } else {
-            if (enabled) L10n.str(R.string.str_0433) else L10n.str(R.string.str_0434)
-        })
         persist {
             if (startedLocalEpoch != localDataEpoch) return@persist
-            runCatching {
-                AcademicReminderScheduler.setExamEnabled(context, academic, enabled)
-                LearningReminderScheduler.refresh(context, learning)
+            val commit = commitReminderSetting(examRemindersEnabled, enabled) {
+                val previousAcademic = AcademicReminderScheduler.isExamEnabled(context)
+                if (!AcademicReminderScheduler.setExamEnabled(context, academic, enabled)) {
+                    return@commitReminderSetting false
+                }
+                runCatching { LearningReminderScheduler.refresh(context, learning) }.isSuccess
+                    .also { refreshed ->
+                        if (!refreshed) {
+                            runCatching {
+                                AcademicReminderScheduler.setExamEnabled(
+                                    context,
+                                    academic,
+                                    previousAcademic,
+                                )
+                            }
+                            runCatching { LearningReminderScheduler.refresh(context, learning) }
+                        }
+                    }
             }
+            if (!commit.succeeded) {
+                showMessage(L10n.str(R.string.reminder_save_failed))
+                return@persist
+            }
+            examRemindersEnabled = commit.enabled
+            showMessage(if (enabled && academic == null && learning == null) {
+                L10n.str(R.string.str_0432)
+            } else {
+                if (enabled) L10n.str(R.string.str_0433) else L10n.str(R.string.str_0434)
+            })
         }
     }
 
@@ -899,15 +927,21 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         val snapshot = learningSnapshot
         val startedLocalEpoch = localDataEpoch
         stateEpoch += 1
-        learningHomeworkRemindersEnabled = enabled
-        showMessage(when {
-            enabled && learningSnapshot == null -> L10n.str(R.string.str_0663)
-            enabled -> L10n.str(R.string.str_0435)
-            else -> L10n.str(R.string.str_0436)
-        })
         persist {
             if (startedLocalEpoch != localDataEpoch) return@persist
-            runCatching { LearningReminderScheduler.setHomeworkEnabled(context, snapshot, enabled) }
+            val commit = commitReminderSetting(learningHomeworkRemindersEnabled, enabled) {
+                LearningReminderScheduler.setHomeworkEnabled(context, snapshot, enabled)
+            }
+            if (!commit.succeeded) {
+                showMessage(L10n.str(R.string.reminder_save_failed))
+                return@persist
+            }
+            learningHomeworkRemindersEnabled = commit.enabled
+            showMessage(when {
+                enabled && snapshot == null -> L10n.str(R.string.str_0663)
+                enabled -> L10n.str(R.string.str_0435)
+                else -> L10n.str(R.string.str_0436)
+            })
         }
     }
 
@@ -989,13 +1023,19 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         val context = getApplication<Application>()
         val startedLocalEpoch = localDataEpoch
         stateEpoch += 1
-        laundryReminderEnabled = enabled
-        showMessage(if (enabled) L10n.str(R.string.str_0440) else L10n.str(R.string.str_0441))
         persist {
             if (startedLocalEpoch != localDataEpoch) return@persist
-            runCatching {
-                LaundryReminderScheduler.setEnabled(context, enabled, ujingStore.read()?.order)
+            val commit = commitReminderSetting(laundryReminderEnabled, enabled) {
+                runCatching {
+                    LaundryReminderScheduler.setEnabled(context, enabled, ujingStore.read()?.order)
+                }.getOrDefault(false)
             }
+            if (!commit.succeeded) {
+                showMessage(L10n.str(R.string.reminder_save_failed))
+                return@persist
+            }
+            laundryReminderEnabled = commit.enabled
+            showMessage(if (enabled) L10n.str(R.string.str_0440) else L10n.str(R.string.str_0441))
         }
     }
 
@@ -1162,14 +1202,19 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
                 laundryHistory = emptyList()
                 laundryCodeSent = false
                 showLaundryMessage("")
-                val error = refreshLaundryInternal(
+                val outcome = refreshLaundryInternal(
                     silent = false,
                     startedLocalEpoch = startedLocalEpoch,
                     startedLaundryEpoch = startedLaundryEpoch,
                     current = state,
                 )
-                if (error != null && isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) {
-                    showLaundryMessage(friendly(error))
+                if (isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) {
+                    val error = outcome.error
+                    if (error != null) {
+                        showLaundryMessage(friendly(error))
+                    } else if (outcome.partial) {
+                        showLaundryMessage(L10n.str(R.string.str_ujing_partial))
+                    }
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -1197,9 +1242,14 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         if (!silent) showLaundryMessage("")
         laundryJob = viewModelScope.launch {
             try {
-                val error = refreshLaundryInternal(silent, startedLocalEpoch, startedLaundryEpoch, current)
-                if (error != null && isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) {
-                    showLaundryMessage(friendly(error))
+                val outcome = refreshLaundryInternal(silent, startedLocalEpoch, startedLaundryEpoch, current)
+                if (isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) {
+                    val error = outcome.error
+                    if (error != null) {
+                        showLaundryMessage(friendly(error))
+                    } else if (outcome.partial && !silent) {
+                        showLaundryMessage(L10n.str(R.string.str_ujing_partial))
+                    }
                 }
             } catch (error: CancellationException) {
                 throw error
@@ -1686,47 +1736,82 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
+    private data class LaundryRefreshOutcome(
+        val error: Throwable? = null,
+        val partial: Boolean = false,
+    )
+
     private suspend fun refreshLaundryInternal(
         silent: Boolean,
         startedLocalEpoch: Int,
         startedLaundryEpoch: Int,
         current: UjingState,
-    ): Throwable? {
-        if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return null
+    ): LaundryRefreshOutcome {
+        if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return LaundryRefreshOutcome()
         try {
-            val (order, history) = withContext(Dispatchers.IO) {
-                val running = ujingClient.fetchRunningOrder(current.session)
-                val washerAndDryer = ujingClient.fetchHistory(current.session)
-                val water = try {
-                    ujingClient.fetchWaterHistory(current.session)
+            val (orderResult, washerAndDryer, water) = withContext(Dispatchers.IO) {
+                val orderResult = try {
+                    ujingClient.fetchRunningOrderState(current.session)
+                } catch (error: CancellationException) {
+                    throw error
                 } catch (error: UjingException) {
                     if (error.authorizationFailure) throw error
-                    emptyList()
+                    RunningOrderState.Unknown
+                } catch (_: IOException) {
+                    RunningOrderState.Unknown
                 }
-                running to (washerAndDryer + water)
-                    .distinctBy { it.id }
-                    .sortedByDescending { it.createdAt }
+                suspend fun fetchDomain(block: suspend () -> List<UjingUsageRecord>): List<UjingUsageRecord>? =
+                    try {
+                        block()
+                    } catch (error: CancellationException) {
+                        throw error
+                    } catch (error: UjingException) {
+                        if (error.authorizationFailure) throw error
+                        null
+                    } catch (_: IOException) {
+                        null
+                    }
+                val washerAndDryer = fetchDomain { ujingClient.fetchHistory(current.session) }
+                val water = fetchDomain { ujingClient.fetchWaterHistory(current.session) }
+                Triple(orderResult, washerAndDryer, water)
             }
-            if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return null
+            if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return LaundryRefreshOutcome()
+            val order = when (orderResult) {
+                is RunningOrderState.Known -> orderResult.order
+                RunningOrderState.Unknown -> current.order
+            }
+            val oldWasher = current.history.filter { it.kind != UjingUsageKind.WATER }
+            val oldWater = current.history.filter { it.kind == UjingUsageKind.WATER }
+            val history = ((washerAndDryer ?: oldWasher) + (water ?: oldWater))
+                .distinctBy { it.id }
+                .sortedByDescending { it.createdAt }
+            val partial = orderResult is RunningOrderState.Unknown ||
+                washerAndDryer == null ||
+                water == null
             val state = current.copy(order = order, history = history)
             val app = getApplication<Application>()
             val applied = withContext(storeDispatcher) {
                 if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return@withContext null
                 runCatching {
                     ujingStore.write(state)
-                    if (LaundryReminderScheduler.isEnabled(app) && order?.running == true) {
-                        LaundryReminderScheduler.schedule(app, order)
-                    } else {
-                        LaundryReminderScheduler.cancel(app)
+                    when (orderResult) {
+                        RunningOrderState.Unknown -> Unit
+                        is RunningOrderState.Known -> {
+                            if (LaundryReminderScheduler.isEnabled(app) && order?.running == true) {
+                                LaundryReminderScheduler.schedule(app, order)
+                            } else {
+                                LaundryReminderScheduler.cancel(app)
+                            }
+                        }
                     }
                 }
             }
-            applied?.exceptionOrNull()?.let { return it }
-            if (applied == null || !isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return null
+            applied?.exceptionOrNull()?.let { return LaundryRefreshOutcome(error = it) }
+            if (applied == null || !isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return LaundryRefreshOutcome()
             ujingState = state
             laundryOrder = order
             laundryHistory = history
-            if (!silent) {
+            if (!silent && !partial) {
                 showLaundryMessage(
                     if (order == null) {
                         L10n.str(R.string.str_0460)
@@ -1738,25 +1823,25 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
                     success = true,
                 )
             }
-            return null
+            return LaundryRefreshOutcome(partial = partial)
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
-            if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return null
+            if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return LaundryRefreshOutcome()
             if (error is UjingException && error.authorizationFailure) {
                 withContext(storeDispatcher) {
                     if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return@withContext
                     ujingStore.clear()
                     LaundryReminderScheduler.cancel(getApplication())
                 }
-                if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return null
+                if (!isLaundryCurrent(startedLocalEpoch, startedLaundryEpoch)) return LaundryRefreshOutcome()
                 ujingState = null
                 laundryLoggedIn = false
                 laundryPhoneMasked = ""
                 laundryOrder = null
                 laundryHistory = emptyList()
             }
-            return error
+            return LaundryRefreshOutcome(error = error)
         }
     }
 

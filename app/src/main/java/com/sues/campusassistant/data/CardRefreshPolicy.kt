@@ -15,7 +15,7 @@ data class CardRefreshUpdate(
 /**
  * 纯 Kotlin 的校园卡刷新合并策略。
  * 明细失败不能把空交易列表当成“确实没有交易”：
- * - 有旧卡：完整保留旧卡余额与旧交易，不落盘，仅提示部分失败；
+ * - 有旧卡：接受刚读到的新余额，保留旧交易明细并落盘，同时提示部分失败；
  * - 无旧卡：接受刚读到的余额，交易为空，并提示部分失败；
  * - 明细成功：无论列表是否为空，都按新结果整体替换（真正成功的空列表才清空历史）。
  */
@@ -31,8 +31,8 @@ object CardRefreshPolicy {
             partialFailure = false,
         )
         existing != null -> CardRefreshUpdate(
-            card = null,
-            persist = false,
+            card = fetchedCard.copy(transactions = existing.transactions),
+            persist = true,
             partialFailure = true,
         )
         else -> CardRefreshUpdate(

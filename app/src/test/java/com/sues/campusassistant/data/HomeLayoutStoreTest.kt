@@ -3,6 +3,7 @@ package com.sues.campusassistant.data
 import com.sues.campusassistant.ui.home.model.HomeWidgetId
 import com.sues.campusassistant.ui.home.model.HomeWidgetPlacement
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -115,5 +116,64 @@ class HomeLayoutStoreTest {
             HomeLayoutStore.DEFAULT.size,
             HomeLayoutStore.DEFAULT.distinctBy(HomeWidgetPlacement::widgetId).size,
         )
+        assertEquals(
+            listOf(
+                HomeWidgetId.NEXT_CLASS_WIDE,
+                HomeWidgetId.CAMPUS_CARD_COMPACT,
+                HomeWidgetId.UJING_COMPACT,
+                HomeWidgetId.LEARNING_COMPACT,
+                HomeWidgetId.EXAM_COMPACT,
+            ),
+            HomeLayoutStore.DEFAULT.map(HomeWidgetPlacement::widgetId),
+        )
+    }
+
+    @Test
+    fun `v3 显式空布局解码为空列表`() {
+        assertEquals(
+            emptyList<HomeWidgetPlacement>(),
+            HomeLayoutStore.decodeV3("""{"version":3,"items":[]}"""),
+        )
+    }
+
+    @Test
+    fun `v3 损坏或缺少 items 解码为 null`() {
+        assertNull(HomeLayoutStore.decodeV3("{"))
+        assertNull(HomeLayoutStore.decodeV3("""{"version":3}"""))
+        assertNull(HomeLayoutStore.decodeV3("""{"version":3,"items":"bad"}"""))
+        assertNull(HomeLayoutStore.decodeV3("[]"))
+    }
+
+    @Test
+    fun `v3 解码保留顺序并清理未知组件`() {
+        val raw = """
+            {"version":3,"items":[
+              {"widget":"GRADES_WIDE"},
+              {"widget":"UNKNOWN"},
+              {"widget":"GRADES_WIDE"},
+              {"widget":"NEXT_CLASS_COMPACT"}
+            ]}
+        """.trimIndent()
+        assertEquals(
+            listOf(
+                HomeWidgetPlacement(HomeWidgetId.GRADES_WIDE),
+                HomeWidgetPlacement(HomeWidgetId.NEXT_CLASS_COMPACT),
+            ),
+            HomeLayoutStore.decodeV3(raw),
+        )
+    }
+
+    @Test
+    fun `v2 显式空数组保留为空且损坏为 null`() {
+        assertEquals(emptyList<HomeWidgetPlacement>(), HomeLayoutStore.decodeV2("[]"))
+        assertNull(HomeLayoutStore.decodeV2("{"))
+        assertNull(HomeLayoutStore.decodeV2("""{"module":"NEXT_CLASS"}"""))
+    }
+
+    @Test
+    fun `旧版数组显式空保留为空且损坏为 null`() {
+        assertEquals(emptyList<HomeWidgetPlacement>(), HomeLayoutStore.decodeLegacy("[]"))
+        assertNull(HomeLayoutStore.decodeLegacy("not-json"))
+        assertNull(HomeLayoutStore.decodeLegacy("""{"module":"LEARNING"}"""))
     }
 }

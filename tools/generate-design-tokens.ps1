@@ -95,9 +95,7 @@ function Get-Swift {
     $lines.Add('    }')
 
     $lines.Add('    enum Touch {')
-    foreach ($key in Get-OrderedKeys $tokens.touch) {
-        $lines.Add("        static let $key`: CGFloat = $(Fmt (Get-Value $tokens.touch $key))")
-    }
+    $lines.Add("        static let minTarget: CGFloat = $(Fmt $tokens.touch.iosMinTarget)")
     $lines.Add('    }')
 
     $layout = $tokens.layout
@@ -191,9 +189,7 @@ function Get-Kotlin {
     $lines.Add('    }')
 
     $lines.Add('    object Touch {')
-    foreach ($key in Get-OrderedKeys $tokens.touch) {
-        $lines.Add("        val $(To-KotlinName $key) = $(Fmt (Get-Value $tokens.touch $key)).dp")
-    }
+    $lines.Add("        val MinTarget = $(Fmt $tokens.touch.androidMinTarget).dp")
     $lines.Add('    }')
 
     $layout = $tokens.layout

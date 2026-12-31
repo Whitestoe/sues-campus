@@ -62,19 +62,10 @@ internal fun clearLegacyExpressFeedback(context: Context) {
 }
 
 private val LEGACY_PRIVACY_NUMBER = Regex("""^1\d{10}$""")
+private const val LEGACY_PRIVACY_CODE_TYPE = "PRIVACY_NUMBER"
 private const val EXPRESS_SMS_STORED_VERSION = 3
 
-/**
- * 旧版本只保存了 shelfCode/pickupCode 字符串，没有类型。
- * 11 位手机号形态的旧记录可还原为隐私号；其余无法判断的旧值使用中性的“取件码”标签。
- */
-internal fun inferLegacyExpressCodeType(code: String): ExpressCodeType =
-    if (LEGACY_PRIVACY_NUMBER.matches(code.trim())) {
-        ExpressCodeType.PRIVACY_NUMBER
-    } else {
-        ExpressCodeType.UNKNOWN
-    }
-
+/** 无法识别的旧类型统一使用中性标签，不推断成手机号等取件凭证。 */
 private fun parseStoredCodeType(raw: String): ExpressCodeType? =
     ExpressCodeType.values().firstOrNull { it.name == raw }
 
@@ -105,8 +96,14 @@ private fun parseExpressParcelsArray(array: JSONArray): List<ExpressParcel> {
             } else {
                 row.optString("pickupCode").ifBlank { legacyShelfCode }
             }
-            val codeType = parseStoredCodeType(rawType)
-                ?: inferLegacyExpressCodeType(pickupCode)
+            // 隐私号只是通话中转号码，不是取件凭证；不再展示旧版本误收的记录。
+            if (
+                rawType == LEGACY_PRIVACY_CODE_TYPE ||
+                (rawType.isBlank() && LEGACY_PRIVACY_NUMBER.matches(pickupCode.trim()))
+            ) {
+                continue
+            }
+            val codeType = parseStoredCodeType(rawType) ?: ExpressCodeType.UNKNOWN
             val shelfCode = when {
                 // 旧版本没有 codeType，shelfCode 字段只是历史兼容的取件值，无法确认是货架码。
                 rawType.isBlank() -> ""

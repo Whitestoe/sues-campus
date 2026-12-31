@@ -89,8 +89,8 @@ struct RootView: View {
         .onAppear {
             ensureVisibleCurrentPage()
         }
-        // iOS 只保留 64 条待发提醒：每次回前台按当前数据重排，
-        // 让「最近 56 条」滚动窗口始终覆盖即将到来的课程/考试/作业。
+        // 每次回前台按当前数据重排：候选按 Android 类别上限生成，
+        // 提交前再按 iOS 待发容量选择最近一批，并保留运行中的 U净提醒。
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
             let snapshot = store.notificationSnapshot

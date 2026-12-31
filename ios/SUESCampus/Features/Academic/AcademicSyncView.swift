@@ -3,6 +3,10 @@ import SwiftUI
 import WebKit
 
 struct AcademicSyncView: View {
+    let autoStart: Bool
+    init(autoStart: Bool = false) {
+        self.autoStart = autoStart
+    }
     @EnvironmentObject private var store: AppStore
     @Environment(\.dismiss) private var dismiss
     @StateObject private var controller = AcademicWebController()
@@ -82,6 +86,9 @@ struct AcademicSyncView: View {
                 username: store.savedAcademicUsername,
                 password: store.savedAcademicPassword
             )
+            if autoStart {
+                controller.autoStartWhenReady()
+            }
         }
         .onDisappear {
             controller.cancelSync()
@@ -112,8 +119,8 @@ private struct AcademicWebView: UIViewRepresentable {
         let webView = WKWebView(frame: .zero, configuration: configuration)
         webView.navigationDelegate = controller
         webView.allowsBackForwardNavigationGestures = true
-        controller.attach(webView)
-        if let url = AcademicWebController.academicURL("/student/login") {
+        let autoStarted = controller.attach(webView)
+        if !autoStarted, let url = AcademicWebController.academicURL("/student/login") {
             webView.load(URLRequest(url: url))
         }
         return webView
@@ -153,6 +160,7 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
     private weak var activeNavigation: WKNavigation?
     /// 会话失效后的自动重登次数：整轮最多 1 次，避免反复重放密码触发锁定。
     private var reloginAttempts = 0
+    private var autoStartRequested = false
 
     private enum Phase {
         case login
@@ -166,8 +174,24 @@ private final class AcademicWebController: NSObject, ObservableObject, WKNavigat
         case pollingHistoryExams
     }
 
-    func attach(_ webView: WKWebView) {
+    @discardableResult
+    func attach(_ webView: WKWebView) -> Bool {
         self.webView = webView
+        if autoStartRequested {
+            autoStartRequested = false
+            startSync(userInitiated: true)
+            return true
+        }
+        return false
+    }
+
+    /// 从成绩/考试页下拉刷新进入时，等 WebView 挂载且凭证配置完成后再自动开始整轮读取。
+    func autoStartWhenReady() {
+        guard webView != nil else {
+            autoStartRequested = true
+            return
+        }
+        startSync(userInitiated: true)
     }
 
     static func academicURL(_ path: String) -> URL? {

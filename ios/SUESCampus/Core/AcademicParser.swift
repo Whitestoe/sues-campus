@@ -286,24 +286,30 @@ enum AcademicParser {
             throw AcademicParserError.invalidData
         }
         var rows: [[String: Any]] = []
-        collectGradeRows(root, into: &rows)
         var scores: [ScoreEntry] = []
-        for row in rows {
-            let course = string(row["courseName"]).trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !course.isEmpty else { continue }
-            let grade = cleanHTML(string(row["gaGrade"]))
-            scores.append(ScoreEntry(
-                course: course,
-                credit: number(row["credits"]),
-                gradePoint: number(row["gp"]),
-                grade: grade,
-                semester: firstNonEmpty(
+        // 与 Android `AcademicParser.parseScores` 对齐：先按学期上下文解析
+        // Android `{semesterId: response}` 根结构，以及 iOS 抓取脚本的
+        // `{student, scores: {semesterId: response}}` 包装结构。
+        // 响应内 `id2semesters[semesterId].nameZh` 作为学期名回退，
+        // 找不到时用请求的 semesterId；行内 `semesterName` 优先。
+        let scopedMap: [String: Any]?
+        if let wrapped = root["scores"] as? [String: Any] {
+            scopedMap = wrapped
+        } else if root["scores"] == nil {
+            scopedMap = root
+        } else {
+            scopedMap = nil
+        }
+        let usedScoped = parseScopedScores(scopedMap, into: &scores)
+        if !usedScoped {
+            collectGradeRows(root, into: &rows)
+            for row in rows {
+                appendScore(row, fallbackSemester: firstNonEmpty(
                     string(row["semesterName"]),
                     string(row["semester"]),
                     L10n.text("当前学期")
-                ),
-                evaluated: !grade.isEmpty && !grade.contains("评教")
-            ))
+                ), into: &scores)
+            }
         }
         var seen = Set<String>()
         return scores
@@ -315,6 +321,61 @@ enum AcademicParser {
                     ? $0.course < $1.course
                     : $0.semester > $1.semester
             }
+    }
+
+    /// 解析 Android/iOS 共同的按学期成绩响应；返回是否识别到该结构。
+    private static func parseScopedScores(_ map: [String: Any]?, into scores: inout [ScoreEntry]) -> Bool {
+        guard let map else { return false }
+        var recognized = false
+        let keys = map.keys.sorted()
+        for semesterId in keys {
+            guard let response = map[semesterId] as? [String: Any],
+                  let gradesMap = response["semesterId2studentGrades"] as? [String: Any] else {
+                continue
+            }
+            recognized = true
+            let semesterMap = response["id2semesters"] as? [String: Any]
+            let mappedName = string((semesterMap?[semesterId] as? [String: Any])?["nameZh"])
+            let semesterName = mappedName.isEmpty ? semesterId : mappedName
+            let gradeList: [Any]
+            if let direct = gradesMap[semesterId] as? [Any] {
+                gradeList = direct
+            } else if let firstKey = gradesMap.keys.sorted().first(where: {
+                gradesMap[$0] is [Any]
+            }), let first = gradesMap[firstKey] as? [Any] {
+                gradeList = first
+            } else {
+                continue
+            }
+            for item in gradeList {
+                guard let row = item as? [String: Any] else { continue }
+                appendScore(
+                    row,
+                    fallbackSemester: firstNonEmpty(string(row["semesterName"]), semesterName),
+                    into: &scores
+                )
+            }
+        }
+        return recognized
+    }
+
+    private static func appendScore(
+        _ row: [String: Any],
+        fallbackSemester: String,
+        into scores: inout [ScoreEntry]
+    ) {
+        let course = string(row["courseName"]).trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !course.isEmpty else { return }
+        let grade = cleanHTML(string(row["gaGrade"]))
+        scores.append(ScoreEntry(
+            course: course,
+            credit: number(row["credits"]),
+            gradePoint: number(row["gp"]),
+            grade: grade,
+            semester: fallbackSemester,
+            // 与 Android 一致：只有“评教”占位成绩不算已出分；空成绩视为可参与统计。
+            evaluated: !grade.contains("评教")
+        ))
     }
 
     static func parseExams(html: String) throws -> [ExamEntry] {

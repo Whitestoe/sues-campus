@@ -6,7 +6,6 @@ import com.sues.campusassistant.model.CardTransaction
 import com.sues.campusassistant.model.TransactionCategory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.math.BigDecimal
@@ -37,7 +36,7 @@ class PlatformFixCardRefreshPolicyTest {
     )
 
     @Test
-    fun detailFailureKeepsExistingBalanceAndTransactions() {
+    fun detailFailureKeepsFreshBalanceAndExistingTransactions() {
         val existing = card("100.00", listOf(oldTransaction), fetchedAt = 1_000L)
         val fetched = card("88.00", emptyList(), fetchedAt = 2_000L)
 
@@ -48,10 +47,10 @@ class PlatformFixCardRefreshPolicyTest {
         )
 
         assertTrue(update.partialFailure)
-        assertNull(update.card)
-        assertFalse(update.persist)
-        assertEquals(BigDecimal("100.00"), existing.balance)
-        assertEquals(listOf(oldTransaction), existing.transactions)
+        assertTrue(update.persist)
+        assertEquals(BigDecimal("88.00"), update.card?.balance)
+        assertEquals(listOf(oldTransaction), update.card?.transactions)
+        assertEquals(2_000L, update.card?.fetchedAt)
     }
 
     @Test

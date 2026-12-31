@@ -33,6 +33,12 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
+/** 运行中订单的三态结果：Unknown 表示无法确认，不等于“确认没有订单”。 */
+sealed class RunningOrderState {
+    data class Known(val order: LaundryOrder?) : RunningOrderState()
+    data object Unknown : RunningOrderState()
+}
+
 class UjingClient {
     private val http: OkHttpClient get() = sharedHttp
     private val jsonMedia = "application/json; charset=utf-8".toMediaType()
@@ -76,7 +82,10 @@ class UjingClient {
         return UjingSession(token = token, phone = phone, savedAt = System.currentTimeMillis())
     }
 
-    suspend fun fetchRunningOrder(session: UjingSession): LaundryOrder? {
+    suspend fun fetchRunningOrder(session: UjingSession): LaundryOrder? =
+        (fetchRunningOrderState(session) as? RunningOrderState.Known)?.order
+
+    suspend fun fetchRunningOrderState(session: UjingSession): RunningOrderState {
         val request = Request.Builder()
             .url(url("/api/v1/orders/running"))
             .headersMap(businessHeaders(session.token))
@@ -84,8 +93,9 @@ class UjingClient {
             .build()
         val root = execute(request)
         requireSuccess(root, "读取洗衣订单失败", authenticated = true)
+        if (!UjingResponseParser.hasRunningList(root)) return RunningOrderState.Unknown
         val orderId = UjingResponseParser.runningOrderId(root)
-            ?: return null
+            ?: return RunningOrderState.Known(null)
         val detail = Request.Builder()
             .url(
                 url(
@@ -98,7 +108,7 @@ class UjingClient {
             .build()
         val detailRoot = execute(detail)
         requireSuccess(detailRoot, "读取洗衣订单详情失败", authenticated = true)
-        var order = UjingResponseParser.orderDetail(detailRoot) ?: return null
+        var order = UjingResponseParser.orderDetail(detailRoot) ?: return RunningOrderState.Unknown
         if (order.kind == UjingUsageKind.OTHER) {
             val deviceId = UjingResponseParser.orderDeviceId(detailRoot)
             if (!deviceId.isNullOrBlank()) {
@@ -117,7 +127,7 @@ class UjingClient {
                 }
             }
         }
-        return order
+        return RunningOrderState.Known(order)
     }
 
     private suspend fun fetchDeviceType(
@@ -158,6 +168,9 @@ class UjingClient {
                 .build()
             val root = execute(request)
             requireSuccess(root, "读取 U净洗衣/烘干历史失败", authenticated = true)
+            if (!UjingResponseParser.hasHistoryRows(root)) {
+                throw UjingException("U净返回了无法识别的数据")
+            }
             val batch = UjingResponseParser.history(root)
             records += batch.filter { it.createdAt >= cutoff }
             if (batch.size < HISTORY_PAGE_SIZE || batch.any { it.createdAt < cutoff }) break
@@ -214,6 +227,9 @@ class UjingClient {
                 .build()
             val root = execute(request)
             requireSuccess(root, "读取 U净饮水记录失败", authenticated = true)
+            if (!UjingResponseParser.hasHistoryRows(root)) {
+                throw UjingException("U净返回了无法识别的数据")
+            }
             val batch = UjingResponseParser.waterHistory(root)
             records += batch.filter { it.createdAt >= cutoff }
             if (batch.size < HISTORY_PAGE_SIZE || batch.any { it.createdAt < cutoff }) break
@@ -395,11 +411,16 @@ internal fun isUjingAuthorizationFailure(
 }
 
 internal object UjingResponseParser {
+    private fun JSONObject.runningRows(): JSONArray? =
+        data()?.optJSONArray("items")
+            ?: dataAsArray()
+            ?: optJSONArray("data")
+            ?: optJSONArray("items")
+
+    fun hasRunningList(root: JSONObject): Boolean = root.runningRows() != null
+
     fun runningOrderId(root: JSONObject): String? {
-        val rows = root.data()?.optJSONArray("items")
-            ?: root.dataAsArray()
-            ?: root.optJSONArray("data")
-            ?: root.optJSONArray("items")
+        val rows = root.runningRows()
         if (rows == null) return null
         for (index in 0 until rows.length()) {
             val orderId = rows.optJSONObject(index)?.value("orderId")
@@ -448,11 +469,15 @@ internal object UjingResponseParser {
                 ?: device?.optString("deviceTypeName")?.takeIf(String::isNotBlank))
     }
 
+    private fun JSONObject.historyRows(): JSONArray? =
+        optJSONArray("data")
+            ?: optJSONObject("data")?.optJSONArray("items")
+            ?: optJSONArray("items")
+
+    fun hasHistoryRows(root: JSONObject): Boolean = root.historyRows() != null
+
     fun history(root: JSONObject): List<UjingUsageRecord> {
-        val rows = root.optJSONArray("data")
-            ?: root.optJSONObject("data")?.optJSONArray("items")
-            ?: root.optJSONArray("items")
-            ?: return emptyList()
+        val rows = root.historyRows() ?: return emptyList()
         return buildList {
             for (index in 0 until rows.length()) {
                 val row = rows.optJSONObject(index) ?: continue
@@ -480,10 +505,7 @@ internal object UjingResponseParser {
     }
 
     fun waterHistory(root: JSONObject): List<UjingUsageRecord> {
-        val rows = root.optJSONArray("data")
-            ?: root.optJSONObject("data")?.optJSONArray("items")
-            ?: root.optJSONArray("items")
-            ?: return emptyList()
+        val rows = root.historyRows() ?: return emptyList()
         return buildList {
             for (index in 0 until rows.length()) {
                 val row = rows.optJSONObject(index) ?: continue

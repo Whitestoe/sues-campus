@@ -15,6 +15,7 @@ struct GradesView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var selectedTerm = ""
+    @State private var showSync = false
 
     var body: some View {
         ScrollView {
@@ -25,7 +26,7 @@ struct GradesView: View {
                         EmptyHint(
                             icon: "chart.bar",
                             title: L10n.text("还没有成绩缓存"),
-                            detail: L10n.text("下拉页面可单独刷新本学期及历史成绩，不会覆盖课表或考试。")
+                            detail: L10n.text("下拉页面可重新读取教务信息（包含课表、成绩与考试）。")
                         )
                     }
                 } else {
@@ -38,6 +39,12 @@ struct GradesView: View {
             .padding(.bottom, 24)
         }
         .appScreen()
+        .refreshable {
+            showSync = true
+        }
+        .sheet(isPresented: $showSync) {
+            AcademicSyncView(autoStart: true)
+        }
         .onAppear {
             if selectedTerm.isEmpty { selectedTerm = defaultTerm }
         }

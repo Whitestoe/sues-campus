@@ -24,8 +24,8 @@ final class NavigationPreferencesTests: XCTestCase {
         let store = makeStore()
 
         XCTAssertEqual(store.order, [
-            .home, .campusCard, .schedule, .exams, .grades,
-            .learning, .ujing, .quickLinks, .toolbox, .account
+            .home, .campusCard, .schedule, .grades, .exams,
+            .learning, .quickLinks, .ujing, .toolbox, .account
         ])
         XCTAssertEqual(store.hiddenPages, [])
         XCTAssertEqual(store.visiblePages, store.order)
@@ -41,7 +41,7 @@ final class NavigationPreferencesTests: XCTestCase {
 
         store.moveDown(.quickLinks)
         XCTAssertEqual(store.order, [
-            .home, .schedule, .campusCard, .exams, .grades,
+            .home, .schedule, .campusCard, .grades, .exams,
             .learning, .ujing, .quickLinks, .toolbox, .account
         ])
         XCTAssertEqual(makeStore().order, store.order)
@@ -52,7 +52,7 @@ final class NavigationPreferencesTests: XCTestCase {
 
         XCTAssertFalse(store.canMoveUp(.home))
         XCTAssertFalse(store.canMoveUp(.campusCard))
-        XCTAssertFalse(store.canMoveDown(.quickLinks))
+        XCTAssertFalse(store.canMoveDown(.ujing))
         XCTAssertFalse(store.canMoveUp(.toolbox))
         XCTAssertFalse(store.canMoveDown(.toolbox))
         XCTAssertFalse(store.canMoveUp(.account))
@@ -140,8 +140,8 @@ final class NavigationPreferencesTests: XCTestCase {
         let store = makeStore()
 
         XCTAssertEqual(store.order, [
-            .home, .quickLinks, .grades, .campusCard, .schedule, .exams,
-            .learning, .ujing, .toolbox, .account
+            .home, .quickLinks, .grades, .campusCard, .schedule,
+            .exams, .learning, .ujing, .toolbox, .account
         ])
         XCTAssertEqual(
             Set(store.order.map(\.rawValue)),
@@ -169,7 +169,7 @@ final class NavigationPreferencesTests: XCTestCase {
         let store = makeStore()
 
         XCTAssertEqual(store.order, [
-            .home, .ujing, .campusCard, .schedule, .exams, .grades,
+            .home, .ujing, .campusCard, .schedule, .grades, .exams,
             .learning, .quickLinks, .toolbox, .account
         ])
         XCTAssertEqual(store.visiblePages, store.order)

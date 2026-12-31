@@ -21,20 +21,28 @@ enum UjingRunningState: Equatable {
 
 struct UjingResult {
     var runningState: UjingRunningState
-    /// nil 表示历史查询失败或只有单边成功，调用方应保留旧历史。
-    var history: [LaundryRecord]?
+    /// 洗衣/烘干与饮水历史分别更新；nil 表示该域查询失败，调用方只保留该域的旧记录。
+    var washerHistory: [LaundryRecord]?
+    var waterHistory: [LaundryRecord]?
 
     /// 兼容旧调用：仅在明确查到运行中订单时返回订单。
     var running: LaundryOrder? { runningState.order }
+    var hasHistory: Bool { washerHistory != nil || waterHistory != nil }
 
-    init(runningState: UjingRunningState, history: [LaundryRecord]?) {
+    init(
+        runningState: UjingRunningState,
+        washerHistory: [LaundryRecord]? = nil,
+        waterHistory: [LaundryRecord]? = nil
+    ) {
         self.runningState = runningState
-        self.history = history
+        self.washerHistory = washerHistory
+        self.waterHistory = waterHistory
     }
 
     init(running: LaundryOrder?, history: [LaundryRecord]) {
         self.runningState = running.map { .running($0) } ?? .none
-        self.history = history
+        self.washerHistory = history
+        self.waterHistory = []
     }
 }
 
@@ -66,16 +74,18 @@ extension AppSnapshot {
         case .unknown:
             break
         }
-        if let history = result.history {
+        if result.hasHistory {
             let cutoff = now.addingTimeInterval(-30 * 86_400)
-            laundry = Array(
-                history
-                    .filter { $0.createdAt >= cutoff }
-                    .sorted { $0.createdAt > $1.createdAt }
-                    .prefix(60)
-            )
+            let oldWasher = laundry.filter { $0.kind != .water }
+            let oldWater = laundry.filter { $0.kind == .water }
+            let washer = result.washerHistory ?? oldWasher
+            let water = result.waterHistory ?? oldWater
+            laundry = Array((washer + water)
+                .filter { $0.createdAt >= cutoff }
+                .sorted { $0.createdAt > $1.createdAt }
+                .prefix(60))
         }
-        return result.runningState == .unknown || result.history == nil
+        return result.runningState == .unknown || result.washerHistory == nil || result.waterHistory == nil
     }
 }
 
@@ -162,18 +172,16 @@ struct UjingClient {
         }
         if Task.isCancelled { throw CancellationError() }
 
-        // 两类历史必须同时成功才替换缓存，避免只拿到一半记录就覆盖掉另一类。
-        let history: [LaundryRecord]?
-        if let orders, let water {
-            history = orders + water
-        } else {
-            history = nil
-        }
+        // 两类历史各自独立合并；失败的一域保留旧缓存，成功的一域仍可更新。
         // 运行中订单与历史都没有可信结果时按失败处理，避免上层误报“已更新”。
-        if runningState == .unknown, history == nil {
+        if runningState == .unknown, orders == nil, water == nil {
             throw ordersError ?? waterError ?? UjingClientError.invalidResponse
         }
-        return UjingResult(runningState: runningState, history: history)
+        return UjingResult(
+            runningState: runningState,
+            washerHistory: orders,
+            waterHistory: water
+        )
     }
 
     private static func isUnauthorized(_ error: Error) -> Bool {
@@ -218,65 +226,157 @@ struct UjingClient {
     }
 
     private func fetchHistory(session auth: UjingSession) async throws -> [LaundryRecord] {
-        let request = try makeRequest(
-            path: "/api/v1/orders/history",
-            query: [
-                URLQueryItem(name: "page", value: "1"),
-                URLQueryItem(name: "size", value: "30")
-            ],
-            headers: businessHeaders(token: auth.token)
-        )
-        let root = try await execute(request, fallback: L10n.text("读取 U净洗衣记录失败"))
-        let rows = try historyRows(in: root)
-        let records = try rows.map { row -> LaundryRecord in
-            guard let id = nonEmpty(row["orderId"]),
-                  let createdAt = parseDate(string(in: row, key: "createAt")) else {
-                throw UjingClientError.invalidResponse
-            }
-            let deviceType = string(in: row, key: "deviceTypeName")
-            let no = string(in: row, key: "deviceNo")
-            return LaundryRecord(
-                id: stableUUID("W\(id)"),
-                kind: washerKind(deviceType),
-                title: nonEmpty("\(no)号 · \(deviceType)") ?? "洗衣设备",
-                location: string(in: row, key: "storeName"),
-                createdAt: createdAt,
-                amount: firstAmount(row, keys: ["payPrice", "payment", "totalPayment"])
+        // 与 Android `UjingClient.fetchHistory` 同语义：最多 10 页 × 30 条，
+        // 只保留 30 天内记录；按到达 30 天截止线或短页停止翻页。
+        let cutoff = Date().addingTimeInterval(-30 * 86_400)
+        var records: [(record: LaundryRecord, orderId: String)] = []
+        for page in 1 ... 10 {
+            let request = try makeRequest(
+                path: "/api/v1/orders/history",
+                query: [
+                    URLQueryItem(name: "page", value: "\(page)"),
+                    URLQueryItem(name: "size", value: "30")
+                ],
+                headers: businessHeaders(token: auth.token)
             )
+            let root = try await execute(request, fallback: L10n.text("读取 U净洗衣记录失败"))
+            let rows = try historyRows(in: root)
+            let batch = try rows.map { row -> (record: LaundryRecord, orderId: String) in
+                guard let id = nonEmpty(row["orderId"]),
+                      let createdAt = parseDate(string(in: row, key: "createAt")) else {
+                    throw UjingClientError.invalidResponse
+                }
+                let deviceType = string(in: row, key: "deviceTypeName")
+                let no = string(in: row, key: "deviceNo")
+                return (
+                    LaundryRecord(
+                        id: stableUUID("W\(id)"),
+                        kind: washerKind(deviceType),
+                        title: nonEmpty("\(no)号 · \(deviceType)") ?? "洗衣设备",
+                        location: string(in: row, key: "storeName"),
+                        createdAt: createdAt,
+                        amount: nil
+                    ),
+                    id
+                )
+            }
+            records += batch.filter { $0.record.createdAt >= cutoff }
+            if batch.count < 30 || batch.contains(where: { $0.record.createdAt < cutoff }) { break }
         }
-        return records
+        var seen = Set<UUID>()
+        let targets: [(record: LaundryRecord, orderId: String)] = Array(
+            records
+                .filter { seen.insert($0.record.id).inserted }
+                .sorted { $0.record.createdAt > $1.record.createdAt }
+                .prefix(60)
+        )
+        // Android 仅对最近 60 条洗衣/烘干订单逐单读取详情金额（最多 4 路并发）；
+        // 非鉴权失败保留该条金额为空，鉴权失效则必须向上抛出以清理会话。
+        var amounts = [Double?](repeating: nil, count: targets.count)
+        for start in stride(from: 0, to: targets.count, by: 4) {
+            let end = min(start + 4, targets.count)
+            let chunk = Array(start ..< end)
+            let values = try await withThrowingTaskGroup(of: (Int, Double?).self) { group in
+                for index in chunk {
+                    let orderId = targets[index].orderId
+                    group.addTask {
+                        do {
+                            let amount = try await self.fetchWasherAmount(
+                                session: auth,
+                                orderId: orderId
+                            )
+                            return (index, amount)
+                        } catch let error as UjingClientError {
+                            if error == .unauthorized { throw error }
+                            return (index, nil)
+                        } catch is CancellationError {
+                            throw CancellationError()
+                        } catch {
+                            return (index, nil)
+                        }
+                    }
+                }
+                var results: [(Int, Double?)] = []
+                for try await value in group { results.append(value) }
+                return results
+            }
+            for (index, amount) in values { amounts[index] = amount }
+        }
+        return zip(targets, amounts).map { target, amount in
+            var updated = target.record
+            updated.amount = amount
+            return updated
+        }
     }
 
     private func fetchWaterHistory(session auth: UjingSession) async throws -> [LaundryRecord] {
-        let body = try JSONSerialization.data(withJSONObject: ["skip": 0, "limit": 30])
-        let request = try makeRequest(
-            path: "/api/v1/water/waterOrderList",
-            method: "POST",
-            headers: businessHeaders(token: auth.token),
-            body: body
-        )
-        let root = try await execute(request, fallback: L10n.text("读取 U净饮水记录失败"))
-        let rows = try historyRows(in: root)
-        let records = try rows.map { row -> LaundryRecord in
-            guard let id = nonEmpty(row["id"]) ?? nonEmpty(row["orderId"]),
-                  let createdAt = parseDate(string(in: row, key: "createAt")) else {
-                throw UjingClientError.invalidResponse
-            }
-            let no = string(in: row, key: "no")
-            return LaundryRecord(
-                id: stableUUID("D\(id)"),
-                kind: .water,
-                title: no.isEmpty ? "饮水设备" : "\(no)号饮水机",
-                location: string(in: row, key: "storeName"),
-                createdAt: createdAt,
-                amount: firstAmount(row, keys: ["payment", "amount", "payPrice"])
+        // 饮水记录按 skip/limit 分页，同样最多 10 页 × 30 条、30 天内去重。
+        let cutoff = Date().addingTimeInterval(-30 * 86_400)
+        var records: [LaundryRecord] = []
+        for page in 0 ..< 10 {
+            let body = try JSONSerialization.data(withJSONObject: [
+                "skip": page * 30,
+                "limit": 30
+            ])
+            let request = try makeRequest(
+                path: "/api/v1/water/waterOrderList",
+                method: "POST",
+                headers: businessHeaders(token: auth.token),
+                body: body
             )
+            let root = try await execute(request, fallback: L10n.text("读取 U净饮水记录失败"))
+            let rows = try historyRows(in: root)
+            let batch = try rows.map { row -> LaundryRecord in
+                guard let id = nonEmpty(row["id"]) ?? nonEmpty(row["orderId"]),
+                      let createdAt = parseDate(string(in: row, key: "createAt")) else {
+                    throw UjingClientError.invalidResponse
+                }
+                let no = string(in: row, key: "no")
+                return LaundryRecord(
+                    id: stableUUID("D\(id)"),
+                    kind: .water,
+                    title: no.isEmpty ? "饮水设备" : "\(no)号饮水机",
+                    location: string(in: row, key: "storeName"),
+                    createdAt: createdAt,
+                    amount: firstAmount(row, keys: ["payment", "amount", "payPrice"])
+                )
+            }
+            records += batch.filter { $0.createdAt >= cutoff }
+            if batch.count < 30 || batch.contains(where: { $0.createdAt < cutoff }) { break }
         }
+        var seen = Set<UUID>()
         return records
+            .filter { seen.insert($0.id).inserted }
+            .sorted { $0.createdAt > $1.createdAt }
     }
 
-    /// 支持 data 数组、data.items、顶层 items；空数组/null/空容器表示明确为空，
-    /// 缺字段或其他结构一律抛错，避免解析失败把历史缓存清空。
+    private func fetchWasherAmount(session auth: UjingSession, orderId: String) async throws -> Double? {
+        guard !orderId.isEmpty else { return nil }
+        let request = try makeRequest(
+            path: "/api/v1/orders/\(orderId)/detail",
+            query: [URLQueryItem(name: "additional", value: "price")],
+            headers: businessHeaders(token: auth.token)
+        )
+        let root = try await execute(request, fallback: L10n.text("读取 U净订单金额失败"))
+        let data = dictionary(root["data"]) ?? root
+        return orderAmount(in: data)
+    }
+
+    /// 与 Android `UjingResponseParser.orderAmount` 一致：按顺序跳过 0/负数金额。
+    private func orderAmount(in data: [String: Any]) -> Double? {
+        for key in ["payPrice", "payment", "totalPayment"] {
+            if let value = data[key] as? NSNumber {
+                let amount = value.doubleValue
+                if amount > 0 { return amount }
+            } else if let value = data[key] as? String, let amount = Double(value), amount > 0 {
+                return amount
+            }
+        }
+        return nil
+    }
+
+    /// 支持 data 数组、data.items、顶层 items；只有实际数组才算明确结果，
+    /// 空数组表示确认没有记录，null/空容器或其他结构一律视为无法识别。
     func historyRows(in root: [String: Any]) throws -> [[String: Any]] {
         if let raw = root["data"] {
             if let list = array(raw) { return list }
@@ -290,10 +390,6 @@ struct UjingClient {
         if let items = root["items"] {
             guard let list = array(items) else { throw UjingClientError.invalidResponse }
             return list
-        }
-        if let raw = root["data"] {
-            if raw is NSNull { return [] }
-            if let data = dictionary(raw), data.isEmpty { return [] }
         }
         throw UjingClientError.invalidResponse
     }
@@ -378,10 +474,8 @@ struct UjingClient {
             rows = items
         } else if let items = array(root["items"]) {
             rows = items
-        } else if root["data"] is NSNull || (dictionary(root["data"])?.isEmpty ?? false) {
-            // 查询成功且 data 明确为空（null / {}）：按没有运行订单处理。
-            rows = []
         } else {
+            // null、{} 或缺少数组都表示结构无法确认，不能当成“明确没有订单”。
             throw UjingClientError.invalidResponse
         }
         if rows.isEmpty { return "" }

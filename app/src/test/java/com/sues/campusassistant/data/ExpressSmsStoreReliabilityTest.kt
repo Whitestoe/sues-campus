@@ -69,22 +69,15 @@ class ExpressSmsStoreReliabilityTest {
                 pickupCode = "B-2",
                 codeType = ExpressCodeType.PICKUP_CODE,
             ),
-            parcel(
-                "p3",
-                receivedAt = 300L,
-                pickupCode = "13800000000",
-                codeType = ExpressCodeType.PRIVACY_NUMBER,
-            ),
         )
 
         assertEquals(parcels, parseExpressSmsJson(encodeExpressSmsJson(parcels)))
         assertEquals("架-p1", parcels[0].shelfCode)
         assertEquals("", parcels[1].shelfCode)
-        assertEquals("", parcels[2].shelfCode)
     }
 
     @Test
-    fun `legacy json remains readable and privacy numbers are inferred`() {
+    fun `legacy json remains readable and privacy number records are dropped`() {
         val parcels = parseExpressSmsJson(
             """
             [
@@ -95,20 +88,31 @@ class ExpressSmsStoreReliabilityTest {
             """.trimIndent(),
         )
 
-        assertEquals(3, parcels.size)
+        assertEquals(listOf("legacy-shelf", "legacy-pickup"), parcels.map { it.id })
         val shelf = parcels.first { it.id == "legacy-shelf" }
         assertEquals("11-1-1001", shelf.pickupCode)
         assertEquals(ExpressCodeType.UNKNOWN, shelf.codeType)
         assertEquals("", shelf.shelfCode)
 
-        val privacy = parcels.first { it.id == "legacy-privacy" }
-        assertEquals("13800000000", privacy.pickupCode)
-        assertEquals(ExpressCodeType.PRIVACY_NUMBER, privacy.codeType)
-        assertEquals("", privacy.shelfCode)
-
         val pickup = parcels.first { it.id == "legacy-pickup" }
         assertEquals("17-14-0758", pickup.pickupCode)
         assertEquals(ExpressCodeType.UNKNOWN, pickup.codeType)
+    }
+
+    @Test
+    fun `stored privacy number code types are dropped instead of becoming pickup codes`() {
+        val parcels = parseExpressSmsJson(
+            """
+            [
+              {"id":"old-privacy","courier":"中通","codeType":"PRIVACY_NUMBER","pickupCode":"13800000000","location":"驿站","deadline":"","receivedAt":1,"source":"SMS"},
+              {"id":"old-unknown-phone","courier":"中通","shelfCode":"13900000000","location":"驿站","deadline":"","receivedAt":2,"source":"SMS"},
+              {"id":"real-code","courier":"中通","codeType":"PICKUP_CODE","pickupCode":"11-1-1101","location":"驿站","deadline":"","receivedAt":3,"source":"SMS"}
+            ]
+            """.trimIndent(),
+        )
+
+        assertEquals(listOf("real-code"), parcels.map { it.id })
+        assertEquals("11-1-1101", parcels.single().pickupCode)
     }
 
     @Test

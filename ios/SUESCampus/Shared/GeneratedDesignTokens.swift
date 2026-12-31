@@ -36,14 +36,14 @@ enum GeneratedDesignTokens {
         static let card: CGFloat = 24
         static let sheet: CGFloat = 28
         static let pill: CGFloat = 999
-        static let accentBar: CGFloat = 2
+        static let accentBar: CGFloat = 4
         static let chip: CGFloat = 8
         static let control: CGFloat = 12
         static let sidebarItem: CGFloat = 12
         static let entryTile: CGFloat = 16
         static let iconContainer: CGFloat = 16
-        static let sectionCard: CGFloat = 24
-        static let widgetCard: CGFloat = 24
+        static let sectionCard: CGFloat = 18
+        static let widgetCard: CGFloat = 18
     }
     enum Typography {
         static let pageTitle: CGFloat = 19

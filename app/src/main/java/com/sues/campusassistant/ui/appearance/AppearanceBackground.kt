@@ -31,8 +31,8 @@ import kotlinx.coroutines.withContext
 /**
  * 图片背景上覆盖的整屏遮罩。返回带透明度的遮罩色：
  * - 浅色主题用 [SemanticPalette.surfaceRaised] 提亮，深色主题用 [SemanticPalette.scrim] 压暗；
- * - alpha 限制在 [MIN_BACKGROUND_SCRIM]..100%，防止半透明容器中的提示文字被照片淹没；
- * 用户选择更重的遮罩时，遮罩会进一步压低照片亮度。直接调用本函数也会套用同一可读下限。
+ * - alpha 限制在 [MIN_BACKGROUND_SCRIM]..100%，让照片可以保持足够可见；
+ * 遮罩越重照片越淡，用户可手动调高以改善小字和半透明卡片在复杂照片上的可读性。
  */
 fun imageBackdropScrim(palette: SemanticPalette, dimAmount: Float): Color {
     val alpha = if (dimAmount.isFinite()) {
@@ -45,7 +45,7 @@ fun imageBackdropScrim(palette: SemanticPalette, dimAmount: Float): Color {
 }
 
 /**
- * 外观页「遮罩」滑块的映射：从可读下限到 100% 线性变化。
+ * 外观页「遮罩」滑块的映射：从允许的最低值到 100% 线性变化。
  * 旧设置、非数值或越界值都落在 [MIN_BACKGROUND_SCRIM]..1f，保证显示值就是实际压暗程度。
  */
 fun effectiveImageScrim(backgroundScrim: Float): Float =

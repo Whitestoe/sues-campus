@@ -98,6 +98,8 @@ enum AppearanceFiles {
 }
 
 struct AppearanceSettings: Codable {
+    static let minimumBackgroundScrim = 0.24
+
     var schemaVersion = 1
     var themePreset: ThemePreset = .graphite
     var appearanceMode: AppearanceMode = .SYSTEM
@@ -105,6 +107,7 @@ struct AppearanceSettings: Codable {
     var imagePath: String?
     var blurRadius = 0.0
     var widgetOpacity = 0.92
+    var backgroundScrim = DesignTokens.Opacity.scrimImage
 
     init() {}
 
@@ -114,7 +117,7 @@ struct AppearanceSettings: Codable {
 
     private enum CodingKeys: String, CodingKey {
         case schemaVersion, themePreset, appearanceMode, backgroundMode, imagePath, blurRadius
-        case widgetOpacity
+        case widgetOpacity, backgroundScrim
     }
 
     init(from decoder: Decoder) throws {
@@ -139,6 +142,8 @@ struct AppearanceSettings: Codable {
             ?? defaults.blurRadius
         widgetOpacity = try container.decodeIfPresent(Double.self, forKey: .widgetOpacity)
             ?? defaults.widgetOpacity
+        backgroundScrim = try container.decodeIfPresent(Double.self, forKey: .backgroundScrim)
+            ?? defaults.backgroundScrim
         self = normalized()
     }
 
@@ -151,6 +156,7 @@ struct AppearanceSettings: Codable {
         try container.encodeIfPresent(imagePath, forKey: .imagePath)
         try container.encode(blurRadius, forKey: .blurRadius)
         try container.encode(widgetOpacity, forKey: .widgetOpacity)
+        try container.encode(backgroundScrim, forKey: .backgroundScrim)
     }
 
     func normalized() -> AppearanceSettings {
@@ -169,6 +175,9 @@ struct AppearanceSettings: Codable {
         value.widgetOpacity = widgetOpacity.isFinite
             ? min(max(widgetOpacity, DesignTokens.Opacity.widgetMin), 1)
             : 0.92
+        value.backgroundScrim = backgroundScrim.isFinite
+            ? min(max(backgroundScrim, Self.minimumBackgroundScrim), 1)
+            : DesignTokens.Opacity.scrimImage
         return value
     }
 }

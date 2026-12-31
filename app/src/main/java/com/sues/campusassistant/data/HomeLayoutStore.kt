@@ -18,21 +18,15 @@ class HomeLayoutStore(private val context: Context) {
         val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val raw = preferences.getString(KEY_LAYOUT, null)
         if (raw != null) {
-            val items = runCatching { parse(raw) }.getOrDefault(emptyList())
-            // 布局数据损坏时回退到默认布局，而不是让首页整屏空白。
-            return normalize(items).ifEmpty { DEFAULT }
+            // 损坏回退默认；但用户显式保存的空布局必须保留，不能误判为损坏。
+            return decodeV3(raw) ?: DEFAULT
         }
         val v2 = preferences.getString(KEY_LAYOUT_V2, null)
         if (v2 != null) {
-            val items = runCatching { migrateV2(v2) }.getOrDefault(emptyList())
-            return normalize(items)
+            return decodeV2(v2) ?: DEFAULT
         }
         val legacy = preferences.getString(KEY_LEGACY_LAYOUT, null) ?: return DEFAULT
-        val names = runCatching {
-            val array = JSONArray(legacy)
-            List(array.length()) { array.optString(it) }
-        }.getOrDefault(emptyList())
-        return migrateLegacyNames(names).ifEmpty { DEFAULT }
+        return decodeLegacy(legacy) ?: DEFAULT
     }
 
     fun write(items: List<HomeWidgetPlacement>) {
@@ -84,6 +78,33 @@ class HomeLayoutStore(private val context: Context) {
                 .also { it.add(targetIndex.coerceIn(0, it.size), placement) }
         }
 
+        /** v3 损坏/缺 items 返回 null；显式空数组返回空列表。 */
+        fun decodeV3(raw: String): List<HomeWidgetPlacement>? = runCatching {
+            val root = JSONObject(raw)
+            if (!root.has("items") || root.isNull("items")) return@runCatching null
+            val array = root.optJSONArray("items") ?: return@runCatching null
+            buildList {
+                for (index in 0 until array.length()) {
+                    val item = array.optJSONObject(index) ?: continue
+                    val id = HomeWidgetId.entries.firstOrNull {
+                        it.name == item.optString("widget")
+                    } ?: continue
+                    add(HomeWidgetPlacement(id))
+                }
+            }.let(::normalize)
+        }.getOrNull()
+
+        /** v2 解析失败返回 null；显式空数组返回空列表。 */
+        fun decodeV2(raw: String): List<HomeWidgetPlacement>? =
+            runCatching { migrateV2(raw) }.getOrNull()
+
+        /** 旧版纯模块名数组解析失败返回 null；显式空数组返回空列表。 */
+        fun decodeLegacy(raw: String): List<HomeWidgetPlacement>? = runCatching {
+            val array = JSONArray(raw)
+            val names = List(array.length()) { array.optString(it) }
+            normalize(migrateLegacyNames(names))
+        }.getOrNull()
+
         /** v2 的 HALF/FULL 尺寸属性迁移为独立的紧凑/宽版组件。 */
         fun migrateV2(raw: String): List<HomeWidgetPlacement> {
             val array = JSONArray(raw)
@@ -129,20 +150,6 @@ class HomeLayoutStore(private val context: Context) {
                 else -> null
             }
             return id?.let(::HomeWidgetPlacement)
-        }
-
-        private fun parse(raw: String): List<HomeWidgetPlacement> {
-            val root = JSONObject(raw)
-            val array = root.optJSONArray("items") ?: return emptyList()
-            return buildList {
-                for (index in 0 until array.length()) {
-                    val item = array.optJSONObject(index) ?: continue
-                    val id = HomeWidgetId.entries.firstOrNull {
-                        it.name == item.optString("widget")
-                    } ?: continue
-                    add(HomeWidgetPlacement(id))
-                }
-            }
         }
 
         private fun encode(items: List<HomeWidgetPlacement>): String =

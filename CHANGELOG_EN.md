@@ -4,6 +4,32 @@
 
 ## [Unreleased]
 
+### iOS
+
+- Synced the Android 1.3.3 appearance refinements: background dimming now defaults to 48% and is adjustable from 24% to 100%, while redundant Appearance explanations and preview caption overlays were removed
+
+## [1.3.3] - 2026-12-31
+
+<!-- android-release-notes:start -->
+### Added
+
+- Permission management now shows battery optimization status and opens the system setting, refreshing immediately when returning to the app
+
+### Improved
+
+- Lowered the default background dimming to 48% with a 24%–100% slider, removed the Home cache-update summary, and trimmed redundant Appearance helper text
+- Reminder switches now update only after settings are saved; failed saves or scheduling keep the previous setting and prompt for a retry
+- Chaoxing sync now keeps existing to-dos when some courses or lists cannot be recognized, instead of replacing cached data with an unknown empty result
+- Unified semantic color, radius, spacing, typography, and motion tokens across Android and iOS, correcting theme color and surface hierarchy differences
+- Improved accuracy and error handling for academic parsing, campus-card refresh, Ujing sync and reminders, and parcel SMS recognition
+
+### Fixed
+
+- Fixed the missing action after notification or SMS permission denial: the prompt can now open app settings directly, and SMS permission status refreshes immediately
+- Fixed stale Chaoxing results being written when signing out or clearing data races with background sync
+- Improved Home and navigation order migration and fallback for damaged preferences so custom orders survive upgrades more reliably
+<!-- android-release-notes:end -->
+
 ## [1.3.2] - 2026-12-31
 
 <!-- android-release-notes:start -->

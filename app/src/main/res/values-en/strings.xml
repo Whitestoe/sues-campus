@@ -91,23 +91,16 @@
     <string name="str_0094">Processing image…</string>
     <string name="str_0095">Theme preview</string>
     <string name="str_0096">Theme</string>
-    <string name="str_0097">Swipe left or right to see more. The home screen follows the theme.</string>
     <string name="str_0098">Light/dark mode</string>
     <string name="str_0099">Follow system</string>
     <string name="str_0100">Light</string>
     <string name="str_0101">Dark</string>
     <string name="str_0102">Image background</string>
-    <string name="str_0103">Choose a photo and crop it freely. The image is saved only on this device.</string>
     <string name="str_0104">Remove image</string>
     <string name="str_0105">Preparing image…</string>
-    <string name="str_0106">Using a custom image</string>
-    <string name="str_0107">Using the theme background</string>
     <string name="str_0108">Background blur</string>
-    <string name="str_0109">0 is sharp; higher values soften the background. Only works on Android 12 and later.</string>
-    <string name="str_0110">Add an image background to adjust the blur.</string>
     <string name="str_0111">Widget glass</string>
     <string name="str_0112">Opacity</string>
-    <string name="str_0113">Lower values make widgets more transparent; the minimum is 50%.</string>
     <string name="str_0114">VPN connection timed out; the site was not opened</string>
     <string name="str_0115">Quick access</string>
     <string name="str_0116">Tap an icon to edit it, press and hold to drag and reorder, and tap × in the top-right corner to delete.</string>
@@ -525,6 +518,7 @@
     <string name="str_0459">Local data cleared</string>
     <string name="str_0460">No active UJing order</string>
     <string name="str_0461">UJing order running</string>
+    <string name="str_ujing_partial">UJing partly updated; previous cache kept for unavailable data</string>
     <string name="str_0462">Perfect Campus login expired, showing last cache</string>
     <string name="str_0463">Campus card update failed, showing last cache</string>
     <string name="str_0464">Perfect Campus login expired, log in again</string>
@@ -577,6 +571,7 @@
     <string name="str_0525">Verifying Chaoxing login status</string>
     <string name="str_0526">Chaoxing login expired, log in again</string>
     <string name="str_0527">Chaoxing info updated</string>
+    <string name="str_learning_partial">Chaoxing updated; some data could not be refreshed, previous cache kept</string>
     <string name="str_0528">Chaoxing login expired, log in again</string>
     <string name="str_0529">Chaoxing requires security verification; update continues after it</string>
     <string name="str_0530">Chaoxing sync failed</string>
@@ -847,7 +842,6 @@
     <string name="str_0733">System default</string>
     <string name="str_0734">简体中文</string>
     <string name="str_0735">English</string>
-    <string name="str_0736">The interface refreshes immediately. “System default” follows the system language.</string>
     <string name="str_0737">Adjust background area</string>
     <string name="str_0738">Academic</string>
     <string name="str_0739">The crop frame is fixed; drag the image to reposition and pinch to zoom.</string>
@@ -929,7 +923,6 @@
     <string name="str_0801">%1$d older pickup records</string>
     <string name="str_0802">Starts in</string>
     <string name="str_0803">Pickup code</string>
-    <string name="str_0804">Privacy number</string>
     <string name="str_0821">Needs review</string>
     <string name="str_0822">Looks right</string>
     <string name="str_0823">Pickup code missing</string>
@@ -941,5 +934,12 @@
     <string name="appearance_widget_preview">Appearance preview</string>
     <string name="appearance_background_preview">Background preview</string>
     <string name="appearance_scrim_label">Background dimming</string>
-    <string name="appearance_scrim_hint" formatted="false">At least 85% keeps text readable; 100% hides the photo completely.</string>
+    <string name="reminder_save_failed">Could not save or schedule reminder settings. Your previous settings were kept. Please try again.</string>
+    <string name="notification_permission_denied">Notification permission was not granted, so reminders were not enabled. Allow notifications in settings and try again.</string>
+    <string name="sms_permission_denied">SMS permission was not granted, so parcel parsing was not enabled. Allow SMS access in app settings and try again.</string>
+    <string name="open_app_permission_settings">Open app settings</string>
+    <string name="permission_required_title">Permission required</string>
+    <string name="battery_optimization_title">Battery optimization</string>
+    <string name="battery_optimization_allowed">Background use allowed</string>
+    <string name="battery_optimization_restricted">Background reminders may be restricted — tap to change</string>
 </resources>

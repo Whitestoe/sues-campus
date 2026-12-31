@@ -12,6 +12,7 @@ struct ExamsView: View {
     @EnvironmentObject private var store: AppStore
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @State private var showFinished = false
+    @State private var showSync = false
 
     var body: some View {
         ScrollView {
@@ -60,7 +61,10 @@ struct ExamsView: View {
                         examCard(exam)
                     }
                 } else {
-                    emptyCard(title: L10n.text("暂无待考安排"), detail: L10n.text("下拉页面可单独刷新考试安排。"))
+                    emptyCard(
+                        title: L10n.text("暂无待考安排"),
+                        detail: L10n.text("下拉页面可重新读取教务信息（包含课表、成绩与考试）。")
+                    )
                 }
             }
             .padding(.horizontal, 14)
@@ -68,6 +72,12 @@ struct ExamsView: View {
             .padding(.bottom, 24)
         }
         .appScreen()
+        .refreshable {
+            showSync = true
+        }
+        .sheet(isPresented: $showSync) {
+            AcademicSyncView(autoStart: true)
+        }
     }
 
     /// Android `ExamFilterRow`：11sp 胶囊、选中主色底、未选 SurfaceVariant 底。

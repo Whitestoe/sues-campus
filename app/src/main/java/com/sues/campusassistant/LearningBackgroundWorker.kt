@@ -45,31 +45,28 @@ class LearningBackgroundWorker(
             val previous = started.snapshot
             val routeSession = sessionStore.read()
             if (isStopped) return Result.success()
-            val snapshot = ChaoxingClient().fetch(
+            val fetchResult = ChaoxingClient().fetch(
                 courses = routeSession?.courses,
                 homeworkUrls = routeSession?.homeworkUrls.orEmpty(),
             )
             if (isStopped) return Result.success()
-            // 后台直连接口可能因缺少 WebView 课程上下文返回空结果，不能覆盖已有缓存。
-            if (snapshot.items.isEmpty() && previous?.items?.isNotEmpty() == true) {
-                return Result.success()
-            }
             // 读取旧快照后网络请求可能耗时很久：写入前在锁内再检查任务停止、监听开关、
             // 路由会话是否仍是同一份，并通过 revision 防止旧快照覆盖前台刚写入的新快照。
-            val decision = store.commit(
-                snapshot = snapshot,
+            val outcome = store.commitMerged(
                 started = started.stamp,
                 requireSameRevision = true,
-            ) {
+                canCommit = {
                 !isStopped &&
                     LearningMonitorStore.isEnabled(context) &&
                     sessionStore.read()?.savedAt == routeSession?.savedAt
-            }
-            if (decision != LearningCommitDecision.COMMITTED) {
+                },
+            ) { existing -> fetchResult.mergedSnapshot(existing) }
+            if (outcome.decision != LearningCommitDecision.COMMITTED) {
                 return Result.success()
             }
-            LearningReminderScheduler.refresh(context, snapshot)
-            previous?.let { notifyNewItems(context, it, snapshot) }
+            val merged = outcome.snapshot ?: return Result.success()
+            LearningReminderScheduler.refresh(context, merged)
+            previous?.let { notifyNewItems(context, it, merged) }
             Result.success()
         } catch (error: CancellationException) {
             throw error

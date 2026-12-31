@@ -1,6 +1,7 @@
 package com.sues.campusassistant.ui.appearance
 
 import org.json.JSONObject
+import kotlin.math.abs
 
 enum class BackgroundMode { THEME, SOLID, IMAGE }
 
@@ -19,13 +20,20 @@ enum class AppearanceMode {
 private fun Float.finiteOr(default: Float): Float = if (isFinite()) this else default
 
 /**
- * 图片背景下整屏遮罩的最低 alpha。任意浅色/深色预设叠在最坏纯色照片上时，
- * 只有达到这一下限，裸文本、半透明卡片与嵌套容器里的全部前景色才能守住 WCAG AA。
+ * 图片背景下整屏遮罩的最低 alpha。允许较低值是为了让照片保持可见；
+ * 接近该下限时，照片上的小字和半透明卡片不再保证满足 WCAG AA。
  */
-const val MIN_BACKGROUND_SCRIM = 0.85f
+const val MIN_BACKGROUND_SCRIM = 0.24f
+const val DEFAULT_BACKGROUND_SCRIM = 0.48f
+
+/** 高遮罩值：用于验证小字、半透明卡片和嵌套容器在复杂照片上仍有足够对比度。 */
+const val READABLE_BACKGROUND_SCRIM = 0.85f
+
+const val APPEARANCE_SCHEMA_VERSION = 2
+private const val LEGACY_DEFAULT_BACKGROUND_SCRIM = 0.85f
 
 data class AppearanceSettings(
-    val schemaVersion: Int = 1,
+    val schemaVersion: Int = APPEARANCE_SCHEMA_VERSION,
     val themePreset: String = AppearancePalettes.AMOLED_BLACK,
     val appearanceMode: AppearanceMode = AppearanceMode.SYSTEM,
     val customAccent: Long? = null,
@@ -41,9 +49,9 @@ data class AppearanceSettings(
     val widgetCategoryThemes: Map<String, String> = emptyMap(),
     /**
      * 图片背景整屏遮罩的实际 alpha（[MIN_BACKGROUND_SCRIM]..1f），1 完全不透明。
-     * 旧版本保存的 0% 会在读取/归一化时自动抬到可读下限，避免提示文字淹没在照片里。
+     * 默认值让图片保持可见；用户可调高以提升照片上小字和半透明卡片的可读性。
      */
-    val backgroundScrim: Float = MIN_BACKGROUND_SCRIM,
+    val backgroundScrim: Float = DEFAULT_BACKGROUND_SCRIM,
 ) {
     fun normalized(): AppearanceSettings {
         val preset = AppearancePalettes.find(themePreset).id
@@ -54,7 +62,7 @@ data class AppearanceSettings(
             BackgroundMode.THEME
         }
         return copy(
-            schemaVersion = 1,
+            schemaVersion = APPEARANCE_SCHEMA_VERSION,
             themePreset = preset,
             appearanceMode = appearanceMode,
             customAccent = null,
@@ -68,7 +76,7 @@ data class AppearanceSettings(
             blurRadius = blurRadius.finiteOr(0f).coerceIn(0f, 24f),
             widgetOpacity = widgetOpacity.finiteOr(0.92f).coerceIn(0.5f, 1f),
             widgetCategoryThemes = emptyMap(),
-            backgroundScrim = backgroundScrim.finiteOr(MIN_BACKGROUND_SCRIM)
+            backgroundScrim = backgroundScrim.finiteOr(DEFAULT_BACKGROUND_SCRIM)
                 .coerceIn(MIN_BACKGROUND_SCRIM, 1f),
         )
     }
@@ -96,11 +104,27 @@ data class AppearanceSettings(
     companion object {
         fun fromJson(raw: String): AppearanceSettings {
             val root = JSONObject(raw)
-            if (root.optInt("schemaVersion", 1) != 1) return AppearanceSettings()
+            val version = root.optInt("schemaVersion", 1)
+            if (version !in 1..APPEARANCE_SCHEMA_VERSION) return AppearanceSettings()
             val categories = buildMap {
                 root.optJSONObject("widgetCategoryThemes")?.let { values ->
                     values.keys().forEach { key -> put(key, values.optString(key)) }
                 }
+            }
+            val storedScrim = if (root.has("backgroundScrim") && !root.isNull("backgroundScrim")) {
+                root.optDouble("backgroundScrim", DEFAULT_BACKGROUND_SCRIM.toDouble()).toFloat()
+            } else {
+                DEFAULT_BACKGROUND_SCRIM
+            }
+            // v1 没有可调遮罩，保存的 0.85 实际就是不可低于旧默认值；升级时一次性放宽到新默认。
+            val migratedScrim = if (
+                version < APPEARANCE_SCHEMA_VERSION &&
+                storedScrim.isFinite() &&
+                abs(storedScrim - LEGACY_DEFAULT_BACKGROUND_SCRIM) <= 0.0001f
+            ) {
+                DEFAULT_BACKGROUND_SCRIM
+            } else {
+                storedScrim
             }
             return AppearanceSettings(
                 themePreset = root.optString("themePreset", AppearancePalettes.AMOLED_BLACK),
@@ -122,8 +146,7 @@ data class AppearanceSettings(
                 blurRadius = root.optDouble("blurRadius", 0.0).toFloat(),
                 widgetOpacity = root.optDouble("widgetOpacity", 0.92).toFloat(),
                 widgetCategoryThemes = categories,
-                backgroundScrim = root.optDouble("backgroundScrim", MIN_BACKGROUND_SCRIM.toDouble())
-                    .toFloat(),
+                backgroundScrim = migratedScrim,
             ).normalized()
         }
 

@@ -59,7 +59,6 @@ data class ElectricityReading(
 enum class ExpressCodeType {
     SHELF_CODE,
     PICKUP_CODE,
-    PRIVACY_NUMBER,
     UNKNOWN,
     ;
 
@@ -67,7 +66,6 @@ enum class ExpressCodeType {
         get() = when (this) {
             SHELF_CODE -> R.string.str_0386
             PICKUP_CODE, UNKNOWN -> R.string.str_0803
-            PRIVACY_NUMBER -> R.string.str_0804
     }
 }
 
@@ -85,7 +83,7 @@ enum class ExpressEntityStatus {
 data class ExpressParcel(
     val id: String,
     val courier: String,
-    /** 用户取件时出示的凭证，可能是货架码、取件码或隐私号。 */
+    /** 用户取件时出示的凭证：货架码或取件码。 */
     val pickupCode: String,
     val location: String,
     val deadline: String,

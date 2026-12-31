@@ -26,9 +26,20 @@ object LearningReminderScheduler {
         context: Context,
         snapshot: LearningSnapshot?,
         enabled: Boolean,
-    ) {
-        preferences(context).edit().putBoolean(HOMEWORK_ENABLED, enabled).apply()
-        refresh(context, snapshot)
+    ): Boolean {
+        val preferences = preferences(context)
+        val previous = preferences.getBoolean(HOMEWORK_ENABLED, false)
+        if (!preferences.edit().putBoolean(HOMEWORK_ENABLED, enabled).commit()) return false
+        return try {
+            refresh(context, snapshot)
+            true
+        } catch (_: Exception) {
+            runCatching {
+                preferences.edit().putBoolean(HOMEWORK_ENABLED, previous).commit()
+            }
+            runCatching { refresh(context, snapshot) }
+            false
+        }
     }
 
     fun refresh(context: Context, snapshot: LearningSnapshot?) {

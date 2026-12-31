@@ -167,8 +167,13 @@ enum ColorDerivation {
     /// Android `ensureContrast` (L455-465). Each step scales all channels by 1.05
     /// (lighten) or 0.95 (darken) until `minimum` is met, then falls back to
     /// pure white/black when reachable.
-    static func ensureContrast(foreground: RGBColor, background: RGBColor, minimum: Double) -> RGBColor {
-        let lighten = luminance(background) < 0.18
+    static func ensureContrast(
+        foreground: RGBColor,
+        background: RGBColor,
+        minimum: Double,
+        lighten explicitLighten: Bool? = nil
+    ) -> RGBColor {
+        let lighten = explicitLighten ?? (luminance(background) < 0.18)
         var factor = 1.0
         for _ in 0..<60 {
             factor *= lighten ? 1.05 : 0.95
@@ -182,14 +187,24 @@ enum ColorDerivation {
 
     /// Android `adaptTone` (L353-366): normalise an accent to L=0.74 on dark
     /// surfaces or L=0.42 on light surfaces, then guarantee 4.5:1.
-    static func adaptTone(foreground: RGBColor, background: RGBColor) -> RGBColor {
+    static func adaptTone(
+        foreground: RGBColor,
+        background: RGBColor,
+        light explicitLight: Bool? = nil
+    ) -> RGBColor {
         let hsl = rgbToHsl(foreground)
-        let lightness = luminance(background) < 0.18 ? 0.74 : 0.42
+        let light = explicitLight ?? (luminance(background) >= 0.18)
+        let lightness = light ? 0.42 : 0.74
         let normalized = hslToRgb(hue: hsl.hue, saturation: hsl.saturation, lightness: lightness)
         if contrastRatio(normalized, background) >= 4.5 {
             return normalized
         }
-        return ensureContrast(foreground: normalized, background: background, minimum: 4.5)
+        return ensureContrast(
+            foreground: normalized,
+            background: background,
+            minimum: 4.5,
+            lighten: !light
+        )
     }
 
     /// Android `themedText` (L373-386): pull body text toward the accent hue,
@@ -200,8 +215,10 @@ enum ColorDerivation {
         surface: RGBColor,
         accent: RGBColor,
         minimum: Double,
-        tint: Double
+        tint: Double,
+        light explicitLight: Bool? = nil
     ) -> RGBColor {
+        let light = explicitLight ?? (luminance(surface) >= 0.18)
         let baseHsl = rgbToHsl(base)
         let accentHsl = rgbToHsl(accent)
         let hue = mixHue(from: baseHsl.hue, to: accentHsl.hue, fraction: tint)
@@ -212,7 +229,12 @@ enum ColorDerivation {
             lightness: baseHsl.lightness,
             alpha: base.alpha
         )
-        return ensureContrast(foreground: tinted, background: surface, minimum: minimum)
+        return ensureContrast(
+            foreground: tinted,
+            background: surface,
+            minimum: minimum,
+            lighten: !light
+        )
     }
 
     /// Android `themedStatus` (L398-422): re-tint a status hue toward the accent
@@ -222,13 +244,15 @@ enum ColorDerivation {
         surface: RGBColor,
         accent: RGBColor,
         minimum: Double,
-        tint: Double
+        tint: Double,
+        light explicitLight: Bool? = nil
     ) -> RGBColor {
+        let light = explicitLight ?? (luminance(surface) >= 0.18)
         let baseHsl = rgbToHsl(base)
         let accentHsl = rgbToHsl(accent)
         let hue = mixHue(from: baseHsl.hue, to: accentHsl.hue, fraction: tint)
         let themeChroma = min(max(accentHsl.saturation, 0), 1)
-        let dark = luminance(surface) < 0.18
+        let dark = !light
         let saturation = dark
             ? 0.60 + 0.25 * themeChroma
             : 0.52 + 0.22 * themeChroma
@@ -243,7 +267,12 @@ enum ColorDerivation {
         if contrastRatio(candidate, surface) >= minimum {
             return candidate
         }
-        return ensureContrast(foreground: candidate, background: surface, minimum: minimum)
+        return ensureContrast(
+            foreground: candidate,
+            background: surface,
+            minimum: minimum,
+            lighten: dark
+        )
     }
 
     /// Android `onAccent` (L431-435): start from readable black/white, pull it
@@ -251,7 +280,12 @@ enum ColorDerivation {
     static func onAccent(background: RGBColor) -> RGBColor {
         let base = readableForeground(background)
         let tinted = mix(base, background, amount: 0.12)
-        return ensureContrast(foreground: tinted, background: background, minimum: 4.5)
+        return ensureContrast(
+            foreground: tinted,
+            background: background,
+            minimum: 4.5,
+            lighten: base == white
+        )
     }
 
     private static func clamp01(_ value: Double) -> Double {

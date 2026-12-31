@@ -32,18 +32,44 @@ object AcademicReminderScheduler {
         context: Context,
         snapshot: AcademicSnapshot?,
         enabled: Boolean,
-    ) {
-        preferences(context).edit().putBoolean(COURSE_ENABLED, enabled).apply()
-        if (enabled) scheduleCourses(context, snapshot) else cancelRange(context, COURSE_BASE, COURSE_MAX)
+    ): Boolean = setEnabled(
+        preferences = preferences(context),
+        key = COURSE_ENABLED,
+        enabled = enabled,
+    ) { requested ->
+        if (requested) scheduleCourses(context, snapshot)
+        else cancelRange(context, COURSE_BASE, COURSE_MAX)
     }
 
     fun setExamEnabled(
         context: Context,
         snapshot: AcademicSnapshot?,
         enabled: Boolean,
-    ) {
-        preferences(context).edit().putBoolean(EXAM_ENABLED, enabled).apply()
-        if (enabled) scheduleExams(context, snapshot) else cancelRange(context, EXAM_BASE, EXAM_MAX)
+    ): Boolean = setEnabled(
+        preferences = preferences(context),
+        key = EXAM_ENABLED,
+        enabled = enabled,
+    ) { requested ->
+        if (requested) scheduleExams(context, snapshot)
+        else cancelRange(context, EXAM_BASE, EXAM_MAX)
+    }
+
+    private inline fun setEnabled(
+        preferences: android.content.SharedPreferences,
+        key: String,
+        enabled: Boolean,
+        apply: (Boolean) -> Unit,
+    ): Boolean {
+        val previous = preferences.getBoolean(key, false)
+        if (!preferences.edit().putBoolean(key, enabled).commit()) return false
+        return try {
+            apply(enabled)
+            true
+        } catch (_: Exception) {
+            runCatching { preferences.edit().putBoolean(key, previous).commit() }
+            runCatching { apply(previous) }
+            false
+        }
     }
 
     fun refresh(context: Context, snapshot: AcademicSnapshot?) {

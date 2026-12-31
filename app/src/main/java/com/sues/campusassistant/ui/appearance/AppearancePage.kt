@@ -249,7 +249,6 @@ fun AppearancePage(
                 val selectedLabel = stringResource(R.string.appearance_selected)
                 SettingsGroup(
                     title = stringResource(R.string.str_0096),
-                    footer = stringResource(R.string.str_0097),
                 ) {
                     Row(
                         modifier = Modifier
@@ -315,7 +314,6 @@ fun AppearancePage(
                 val currentLanguage = LanguageSettings.current(context)
                 SettingsGroup(
                     title = stringResource(R.string.str_0732),
-                    footer = stringResource(R.string.str_0736),
                 ) {
                     Row(
                         modifier = Modifier
@@ -346,7 +344,6 @@ fun AppearancePage(
                 val shape = RoundedCornerShape(14.dp)
                 SettingsGroup(
                     title = stringResource(R.string.str_0102),
-                    footer = stringResource(R.string.str_0103),
                 ) {
                     // 单层大图预览：直接展示实际遮罩/模糊效果，并叠一张示例卡体现组件透明度。
                     AppearanceBackground(
@@ -447,16 +444,14 @@ fun AppearancePage(
                             }
                         }
                     }
-                    Text(
-                        text = when {
-                            preparingImage -> stringResource(R.string.str_0105)
-                            hasImage -> stringResource(R.string.str_0106)
-                            else -> stringResource(R.string.str_0107)
-                        },
-                        modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp),
-                        color = palette.tertiaryText,
-                        fontSize = 12.sp,
-                    )
+                    if (preparingImage) {
+                        Text(
+                            text = stringResource(R.string.str_0105),
+                            modifier = Modifier.padding(start = 12.dp, end = 12.dp, top = 6.dp),
+                            color = palette.tertiaryText,
+                            fontSize = 12.sp,
+                        )
+                    }
                     SliderRow(
                         label = stringResource(R.string.appearance_scrim_label),
                         valueText = "${(effectiveImageScrim(draft.backgroundScrim) * 100f).roundToInt()}%",
@@ -464,7 +459,6 @@ fun AppearancePage(
                         valueRange = MIN_BACKGROUND_SCRIM..1f,
                         enabled = !busy,
                         palette = palette,
-                        helper = stringResource(R.string.appearance_scrim_hint),
                         onValueChange = {
                             draft = draft.copy(backgroundScrim = effectiveImageScrim(it))
                         },
@@ -477,13 +471,6 @@ fun AppearancePage(
                         valueRange = 0f..24f,
                         enabled = !busy,
                         palette = palette,
-                        helper = stringResource(
-                            if (draft.backgroundMode == BackgroundMode.IMAGE) {
-                                R.string.str_0109
-                            } else {
-                                R.string.str_0110
-                            }
-                        ),
                         onValueChange = { draft = draft.copy(blurRadius = it) },
                         onValueChangeFinished = { commit(draft) },
                     )
@@ -499,7 +486,6 @@ fun AppearancePage(
                         valueRange = 0.5f..1f,
                         enabled = !busy,
                         palette = palette,
-                        helper = stringResource(R.string.str_0113),
                         onValueChange = { draft = draft.copy(widgetOpacity = it) },
                         onValueChangeFinished = { commit(draft) },
                     )
@@ -517,7 +503,6 @@ private fun SliderRow(
     valueRange: ClosedFloatingPointRange<Float>,
     enabled: Boolean,
     palette: SemanticPalette,
-    helper: String,
     onValueChange: (Float) -> Unit,
     onValueChangeFinished: () -> Unit,
 ) {
@@ -555,12 +540,6 @@ private fun SliderRow(
                 activeTrackColor = palette.accent,
                 inactiveTrackColor = palette.outline,
             ),
-        )
-        Text(
-            helper,
-            color = palette.tertiaryText,
-            fontSize = 12.sp,
-            lineHeight = 17.sp,
         )
     }
 }

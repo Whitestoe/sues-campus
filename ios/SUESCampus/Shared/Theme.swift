@@ -125,7 +125,11 @@ struct AppPalette {
     var background: RGBColor
     var surface: RGBColor
     var surfaceTop: RGBColor
+    var surfaceContainerLowest: RGBColor
     var surfaceContainerLow: RGBColor
+    var surfaceContainer: RGBColor
+    var surfaceContainerHigh: RGBColor
+    var surfaceContainerHighest: RGBColor
     var accent: RGBColor
     var accentSecondary: RGBColor
     var success: RGBColor
@@ -195,40 +199,104 @@ struct AppPalette {
 
     /// Android `AppearancePalettes.palette()` 的最终结果。
     /// 对已派生的 palette 调用直接返回自身，避免二次 tint。
-    func derived() -> AppPalette {
+    ///
+    /// 与 Android 相同，先把 12 个固定背景中“最难”的一个作为初值，再按候选
+    /// 结果里包含派生容器的全部背景做最多 12 次不动点迭代；所有文字/状态色
+    /// 均按调用方提供的主题明暗方向校正，而不是按背景亮度猜测。
+    func derived(mode explicitMode: ThemeMode? = nil) -> AppPalette {
         if isDerived { return self }
-        var result = self
-        let themedAccent = ColorDerivation.adaptTone(foreground: accent, background: surface)
-        result.accent = themedAccent
-        result.accentSecondary = ColorDerivation.adaptTone(foreground: accentSecondary, background: surface)
-        result.textPrimary = ColorDerivation.themedText(
-            base: textPrimary, surface: surface, accent: accent, minimum: 4.5, tint: 0.10
-        )
-        result.textSecondary = ColorDerivation.themedText(
-            base: textSecondary, surface: surface, accent: accent, minimum: 4.5, tint: 0.16
-        )
-        result.textTertiary = ColorDerivation.themedText(
-            base: textTertiary, surface: surface, accent: accent, minimum: 4.0, tint: 0.12
-        )
-        result.success = ColorDerivation.themedStatus(
-            base: success, surface: surface, accent: themedAccent, minimum: 4.5, tint: 0.14
-        )
-        result.warning = ColorDerivation.themedStatus(
-            base: warning, surface: surface, accent: themedAccent, minimum: 4.5, tint: 0.06
-        )
-        result.danger = ColorDerivation.themedStatus(
-            base: danger, surface: surface, accent: themedAccent, minimum: 4.5, tint: 0.06
-        )
-        result.notice = ColorDerivation.themedStatus(
-            base: notice, surface: surface, accent: themedAccent, minimum: 4.5, tint: 0.10
-        )
-        result.isDerived = true
-        return result
+        let mode = explicitMode ?? (isLight ? .light : .dark)
+        let light = mode == .light
+
+        func build(backdrop: RGBColor) -> AppPalette {
+            let themedAccent = ColorDerivation.adaptTone(
+                foreground: accent, background: backdrop, light: light
+            )
+            var result = self
+            result.accent = themedAccent
+            result.accentSecondary = ColorDerivation.adaptTone(
+                foreground: accentSecondary, background: backdrop, light: light
+            )
+            result.textPrimary = ColorDerivation.themedText(
+                base: textPrimary, surface: backdrop, accent: accent,
+                minimum: 4.5, tint: 0.10, light: light
+            )
+            result.textSecondary = ColorDerivation.themedText(
+                base: textSecondary, surface: backdrop, accent: accent,
+                minimum: 4.5, tint: 0.16, light: light
+            )
+            // tertiaryText 同样承载字段说明/状态小字，验收线为 4.5:1。
+            result.textTertiary = ColorDerivation.themedText(
+                base: textTertiary, surface: backdrop, accent: accent,
+                minimum: 4.5, tint: 0.12, light: light
+            )
+            result.success = ColorDerivation.themedStatus(
+                base: success, surface: backdrop, accent: themedAccent,
+                minimum: 4.5, tint: 0.14, light: light
+            )
+            result.warning = ColorDerivation.themedStatus(
+                base: warning, surface: backdrop, accent: themedAccent,
+                minimum: 4.5, tint: 0.06, light: light
+            )
+            result.danger = ColorDerivation.themedStatus(
+                base: danger, surface: backdrop, accent: themedAccent,
+                minimum: 4.5, tint: 0.06, light: light
+            )
+            result.notice = ColorDerivation.themedStatus(
+                base: notice, surface: backdrop, accent: themedAccent,
+                minimum: 4.5, tint: 0.10, light: light
+            )
+            result.isDerived = true
+            return result
+        }
+
+        func hardest(_ colors: [RGBColor]) -> RGBColor {
+            if light {
+                return colors.min(by: {
+                    ColorDerivation.luminance($0) < ColorDerivation.luminance($1)
+                })!
+            }
+            return colors.max(by: {
+                ColorDerivation.luminance($0) < ColorDerivation.luminance($1)
+            })!
+        }
+
+        let fixedBackdrops = [
+            backgroundTop, background, surface, surfaceTop,
+            surfaceContainerLowest, surfaceContainerLow, surfaceContainer,
+            surfaceContainerHigh, surfaceContainerHighest, widgetSurface,
+        ]
+        var backdrop = hardest(fixedBackdrops)
+        for _ in 0..<12 {
+            let candidate = build(backdrop: backdrop)
+            let next = hardest(candidate.contentBackgrounds(mode: mode))
+            if next == backdrop { return candidate }
+            backdrop = next
+        }
+        return build(backdrop: backdrop)
+    }
+
+    /// Android `SemanticPalette.contentBackgrounds` 的同一组背景角色（含派生容器）。
+    func contentBackgrounds(mode: ThemeMode) -> [RGBColor] {
+        let light = mode == .light
+        let primaryDim = ColorDerivation.mix(surface, accent, amount: 0.08)
+        let primaryContainer = ColorDerivation.mix(surface, accent, amount: light ? 0.14 : 0.22)
+        let secondaryContainer = light
+            ? surfaceContainerHigh
+            : ColorDerivation.mix(surface, accentSecondary, amount: 0.20)
+        return [
+            backgroundTop, background, surface, surfaceTop,
+            surfaceContainerLowest, surfaceContainerLow, surfaceContainer,
+            surfaceContainerHigh, surfaceContainerHighest, widgetSurface,
+            primaryDim, primaryContainer, secondaryContainer,
+        ]
     }
 
     static let deepBlue = AppPalette(
         backgroundTop: rgb("101218"), background: rgb("0C0D12"), surface: rgb("161822"), surfaceTop: rgb("212331"),
-        surfaceContainerLow: rgb("1B1D28"), accent: rgb("7E9BFC"), accentSecondary: rgb("D0D8F0"), success: rgb("83D8B0"),
+        surfaceContainerLowest: rgb("12141C"), surfaceContainerLow: rgb("1B1D28"),
+        surfaceContainer: rgb("1F212E"), surfaceContainerHigh: rgb("272A3A"),
+        surfaceContainerHighest: rgb("2F3346"), accent: rgb("7E9BFC"), accentSecondary: rgb("D0D8F0"), success: rgb("83D8B0"),
         warning: rgb("F6C879"), danger: rgb("F68B84"), textPrimary: rgb("F1F2F3"), textSecondary: rgb("C6C8D2"),
         textTertiary: rgb("9FA3B7"), outline: rgb("454B68"), divider: rgb("2D3143"), widgetSurface: rgb("161822"),
         widgetOverlay: rgb("7E9BFC"), cardBorder: rgb("454B68"), widgetBorder: rgb("454B68"),
@@ -237,7 +305,9 @@ struct AppPalette {
 
     static let graphite = AppPalette(
         backgroundTop: rgb("131415"), background: rgb("0F0F10"), surface: rgb("1B1C1D"), surfaceTop: rgb("27282B"),
-        surfaceContainerLow: rgb("1F2123"), accent: rgb("B9BDC3"), accentSecondary: rgb("E3E5E8"), success: rgb("83D8B0"),
+        surfaceContainerLowest: rgb("161718"), surfaceContainerLow: rgb("1F2123"),
+        surfaceContainer: rgb("242628"), surfaceContainerHigh: rgb("2E3033"),
+        surfaceContainerHighest: rgb("383A3E"), accent: rgb("B9BDC3"), accentSecondary: rgb("E3E5E8"), success: rgb("83D8B0"),
         warning: rgb("F6C879"), danger: rgb("F68B84"), textPrimary: rgb("F1F2F3"), textSecondary: rgb("C6CAD2"),
         textTertiary: rgb("9FA7B7"), outline: rgb("52555B"), divider: rgb("35373B"), widgetSurface: rgb("1B1C1D"),
         widgetOverlay: rgb("B9BDC3"), cardBorder: rgb("52555B"), widgetBorder: rgb("52555B"),
@@ -246,7 +316,9 @@ struct AppPalette {
 
     static let warmSand = AppPalette(
         backgroundTop: rgb("161513"), background: rgb("10100E"), surface: rgb("1E1D1A"), surfaceTop: rgb("2C2A26"),
-        surfaceContainerLow: rgb("23221F"), accent: rgb("F4D185"), accentSecondary: rgb("EFE6D2"), success: rgb("83D8B0"),
+        surfaceContainerLowest: rgb("191715"), surfaceContainerLow: rgb("23221F"),
+        surfaceContainer: rgb("292724"), surfaceContainerHigh: rgb("34322D"),
+        surfaceContainerHighest: rgb("3F3C37"), accent: rgb("F4D185"), accentSecondary: rgb("EFE6D2"), success: rgb("83D8B0"),
         warning: rgb("F6C879"), danger: rgb("F68B84"), textPrimary: rgb("F3F3F1"), textSecondary: rgb("D2CEC6"),
         textTertiary: rgb("B7AF9F"), outline: rgb("5D5951"), divider: rgb("3C3934"), widgetSurface: rgb("1E1D1A"),
         widgetOverlay: rgb("F4D185"), cardBorder: rgb("5D5951"), widgetBorder: rgb("5D5951"),
@@ -255,7 +327,9 @@ struct AppPalette {
 
     static let oceanBlue = AppPalette(
         backgroundTop: rgb("101619"), background: rgb("0C1013"), surface: rgb("161E22"), surfaceTop: rgb("202C32"),
-        surfaceContainerLow: rgb("1A2428"), accent: rgb("82D2F7"), accentSecondary: rgb("D2E6EF"), success: rgb("83D8B0"),
+        surfaceContainerLowest: rgb("12191C"), surfaceContainerLow: rgb("1A2428"),
+        surfaceContainer: rgb("1E292F"), surfaceContainerHigh: rgb("26343B"),
+        surfaceContainerHighest: rgb("2E3F48"), accent: rgb("82D2F7"), accentSecondary: rgb("D2E6EF"), success: rgb("83D8B0"),
         warning: rgb("F6C879"), danger: rgb("F68B84"), textPrimary: rgb("F1F3F3"), textSecondary: rgb("C6CED2"),
         textTertiary: rgb("9FAFB7"), outline: rgb("445D6A"), divider: rgb("2C3C44"), widgetSurface: rgb("161E22"),
         widgetOverlay: rgb("82D2F7"), cardBorder: rgb("445D6A"), widgetBorder: rgb("445D6A"),
@@ -264,7 +338,9 @@ struct AppPalette {
 
     static let iris = AppPalette(
         backgroundTop: rgb("141118"), background: rgb("0F0D12"), surface: rgb("1C1721"), surfaceTop: rgb("292130"),
-        surfaceContainerLow: rgb("211B27"), accent: rgb("AC7EFC"), accentSecondary: rgb("DCD0F0"), success: rgb("83D8B0"),
+        surfaceContainerLowest: rgb("17131B"), surfaceContainerLow: rgb("211B27"),
+        surfaceContainer: rgb("261F2D"), surfaceContainerHigh: rgb("302839"),
+        surfaceContainerHighest: rgb("3B3045"), accent: rgb("AC7EFC"), accentSecondary: rgb("DCD0F0"), success: rgb("83D8B0"),
         warning: rgb("F6C879"), danger: rgb("F68B84"), textPrimary: rgb("F2F1F3"), textSecondary: rgb("CCC6D2"),
         textTertiary: rgb("AB9FB7"), outline: rgb("574766"), divider: rgb("382E42"), widgetSurface: rgb("1C1721"),
         widgetOverlay: rgb("AC7EFC"), cardBorder: rgb("574766"), widgetBorder: rgb("574766"),
@@ -273,7 +349,9 @@ struct AppPalette {
 
     static let clay = AppPalette(
         backgroundTop: rgb("181311"), background: rgb("120E0D"), surface: rgb("211A18"), surfaceTop: rgb("2F2622"),
-        surfaceContainerLow: rgb("261E1C"), accent: rgb("F3A086"), accentSecondary: rgb("EED9D3"), success: rgb("83D8B0"),
+        surfaceContainerLowest: rgb("1B1513"), surfaceContainerLow: rgb("261E1C"),
+        surfaceContainer: rgb("2C2320"), surfaceContainerHigh: rgb("382D29"),
+        surfaceContainerHighest: rgb("443631"), accent: rgb("F3A086"), accentSecondary: rgb("EED9D3"), success: rgb("83D8B0"),
         warning: rgb("F6C879"), danger: rgb("F68B84"), textPrimary: rgb("F3F2F1"), textSecondary: rgb("D2C9C6"),
         textTertiary: rgb("B7A59F"), outline: rgb("655049"), divider: rgb("41342F"), widgetSurface: rgb("211A18"),
         widgetOverlay: rgb("F3A086"), cardBorder: rgb("655049"), widgetBorder: rgb("655049"),
@@ -282,7 +360,9 @@ struct AppPalette {
 
     static let deepBlueLight = AppPalette(
         backgroundTop: rgb("F0F1F5"), background: rgb("E0E2EB"), surface: rgb("F6F6F9"), surfaceTop: rgb("FFFFFF"),
-        surfaceContainerLow: rgb("F0F1F5"), accent: rgb("274ECE"), accentSecondary: rgb("EAEDF5"), success: rgb("2D8F62"),
+        surfaceContainerLowest: rgb("FFFFFF"), surfaceContainerLow: rgb("F0F1F5"),
+        surfaceContainer: rgb("EAEBF1"), surfaceContainerHigh: rgb("DADCE7"),
+        surfaceContainerHighest: rgb("CED1DE"), accent: rgb("274ECE"), accentSecondary: rgb("EAEDF5"), success: rgb("2D8F62"),
         warning: rgb("B1740B"), danger: rgb("DA1E10"), textPrimary: rgb("2D2F39"), textSecondary: rgb("4E515F"),
         textTertiary: rgb("5E6378"), outline: rgb("A9AEC6"), divider: rgb("D4D7E2"), widgetSurface: rgb("F6F6F9"),
         widgetOverlay: rgb("274ECE"), cardBorder: rgb("B6BACE"), widgetBorder: rgb("A3A8C2"),
@@ -291,7 +371,9 @@ struct AppPalette {
 
     static let graphiteLight = AppPalette(
         backgroundTop: rgb("F2F2F3"), background: rgb("E4E5E7"), surface: rgb("F7F7F8"), surfaceTop: rgb("FFFFFF"),
-        surfaceContainerLow: rgb("F2F2F3"), accent: rgb("4F5359"), accentSecondary: rgb("E8E9EB"), success: rgb("2F9364"),
+        surfaceContainerLowest: rgb("FFFFFF"), surfaceContainerLow: rgb("F2F2F3"),
+        surfaceContainer: rgb("ECEDEE"), surfaceContainerHigh: rgb("DFE0E2"),
+        surfaceContainerHighest: rgb("D4D6D8"), accent: rgb("4F5359"), accentSecondary: rgb("E8E9EB"), success: rgb("2F9364"),
         warning: rgb("B1740B"), danger: rgb("DA1E10"), textPrimary: rgb("2D3139"), textSecondary: rgb("4E545F"),
         textTertiary: rgb("5E6778"), outline: rgb("B4B6BB"), divider: rgb("DADBDD"), widgetSurface: rgb("F7F7F8"),
         widgetOverlay: rgb("4F5359"), cardBorder: rgb("BFC1C5"), widgetBorder: rgb("AFB1B6"),
@@ -300,7 +382,9 @@ struct AppPalette {
 
     static let warmSandLight = AppPalette(
         backgroundTop: rgb("F3F3F1"), background: rgb("E7E6E4"), surface: rgb("F8F8F7"), surfaceTop: rgb("FFFFFF"),
-        surfaceContainerLow: rgb("F3F3F1"), accent: rgb("7F611F"), accentSecondary: rgb("F4F1EB"), success: rgb("2F9364"),
+        surfaceContainerLowest: rgb("FFFFFF"), surfaceContainerLow: rgb("F3F3F1"),
+        surfaceContainer: rgb("EEEEEC"), surfaceContainerHigh: rgb("E3E1DE"),
+        surfaceContainerHighest: rgb("D9D7D3"), accent: rgb("7F611F"), accentSecondary: rgb("F4F1EB"), success: rgb("2F9364"),
         warning: rgb("B1740B"), danger: rgb("DA1E10"), textPrimary: rgb("39352D"), textSecondary: rgb("5F5A4E"),
         textTertiary: rgb("6D6555"), outline: rgb("BDB9B3"), divider: rgb("DEDCD9"), widgetSurface: rgb("F8F8F7"),
         widgetOverlay: rgb("7F611F"), cardBorder: rgb("C6C3BE"), widgetBorder: rgb("B8B4AD"),
@@ -309,7 +393,9 @@ struct AppPalette {
 
     static let oceanBlueLight = AppPalette(
         backgroundTop: rgb("EFF3F5"), background: rgb("E0E7EB"), surface: rgb("F6F8F9"), surfaceTop: rgb("FFFFFF"),
-        surfaceContainerLow: rgb("EFF3F5"), accent: rgb("216E92"), accentSecondary: rgb("EBF1F5"), success: rgb("2F9364"),
+        surfaceContainerLowest: rgb("FFFFFF"), surfaceContainerLow: rgb("EFF3F5"),
+        surfaceContainer: rgb("E9EEF1"), surfaceContainerHigh: rgb("DAE3E7"),
+        surfaceContainerHighest: rgb("CDD9DF"), accent: rgb("216E92"), accentSecondary: rgb("EBF1F5"), success: rgb("2F9364"),
         warning: rgb("B1740B"), danger: rgb("DA1E10"), textPrimary: rgb("2D3539"), textSecondary: rgb("4E5A5F"),
         textTertiary: rgb("58676F"), outline: rgb("A8BDC7"), divider: rgb("D3DEE3"), widgetSurface: rgb("F6F8F9"),
         widgetOverlay: rgb("216E92"), cardBorder: rgb("B4C6CF"), widgetBorder: rgb("A2B8C3"),
@@ -318,7 +404,9 @@ struct AppPalette {
 
     static let irisLight = AppPalette(
         backgroundTop: rgb("F2F0F5"), background: rgb("E6E1EA"), surface: rgb("F7F6F9"), surfaceTop: rgb("FFFFFF"),
-        surfaceContainerLow: rgb("F2F0F5"), accent: rgb("6427CE"), accentSecondary: rgb("EEEAF5"), success: rgb("2D8F62"),
+        surfaceContainerLowest: rgb("FFFFFF"), surfaceContainerLow: rgb("F2F0F5"),
+        surfaceContainer: rgb("EDEAF0"), surfaceContainerHigh: rgb("E0DBE6"),
+        surfaceContainerHighest: rgb("D6CFDE"), accent: rgb("6427CE"), accentSecondary: rgb("EEEAF5"), success: rgb("2D8F62"),
         warning: rgb("B1740B"), danger: rgb("DA1E10"), textPrimary: rgb("332D39"), textSecondary: rgb("574E5F"),
         textTertiary: rgb("6E607B"), outline: rgb("B8ABC4"), divider: rgb("DBD5E2"), widgetSurface: rgb("F7F6F9"),
         widgetOverlay: rgb("6427CE"), cardBorder: rgb("C2B7CD"), widgetBorder: rgb("B2A5C0"),
@@ -327,7 +415,9 @@ struct AppPalette {
 
     static let clayLight = AppPalette(
         backgroundTop: rgb("F4F1F0"), background: rgb("EAE3E1"), surface: rgb("F9F7F6"), surfaceTop: rgb("FFFFFF"),
-        surfaceContainerLow: rgb("F4F1F0"), accent: rgb("A6482B"), accentSecondary: rgb("F4EDEB"), success: rgb("2F9364"),
+        surfaceContainerLowest: rgb("FFFFFF"), surfaceContainerLow: rgb("F4F1F0"),
+        surfaceContainer: rgb("F0ECEA"), surfaceContainerHigh: rgb("E5DEDC"),
+        surfaceContainerHighest: rgb("DDD3D0"), accent: rgb("A6482B"), accentSecondary: rgb("F4EDEB"), success: rgb("2F9364"),
         warning: rgb("B1740B"), danger: rgb("DA1E10"), textPrimary: rgb("39302D"), textSecondary: rgb("5F524E"),
         textTertiary: rgb("75625C"), outline: rgb("C3B2AC"), divider: rgb("E1D8D6"), widgetSurface: rgb("F9F7F6"),
         widgetOverlay: rgb("A6482B"), cardBorder: rgb("CCBDB8"), widgetBorder: rgb("BFACA6"),
@@ -336,18 +426,18 @@ struct AppPalette {
 
     // 最终（等价 Android palette()）色板：懒加载一次并缓存，避免每次
     // AppTheme.adaptive 求值都重复做 HSL/WCAG 计算。
-    private static let deepBlueDerived = deepBlue.derived()
-    private static let graphiteDerived = graphite.derived()
-    private static let warmSandDerived = warmSand.derived()
-    private static let oceanBlueDerived = oceanBlue.derived()
-    private static let irisDerived = iris.derived()
-    private static let clayDerived = clay.derived()
-    private static let deepBlueLightDerived = deepBlueLight.derived()
-    private static let graphiteLightDerived = graphiteLight.derived()
-    private static let warmSandLightDerived = warmSandLight.derived()
-    private static let oceanBlueLightDerived = oceanBlueLight.derived()
-    private static let irisLightDerived = irisLight.derived()
-    private static let clayLightDerived = clayLight.derived()
+    private static let deepBlueDerived = deepBlue.derived(mode: .dark)
+    private static let graphiteDerived = graphite.derived(mode: .dark)
+    private static let warmSandDerived = warmSand.derived(mode: .dark)
+    private static let oceanBlueDerived = oceanBlue.derived(mode: .dark)
+    private static let irisDerived = iris.derived(mode: .dark)
+    private static let clayDerived = clay.derived(mode: .dark)
+    private static let deepBlueLightDerived = deepBlueLight.derived(mode: .light)
+    private static let graphiteLightDerived = graphiteLight.derived(mode: .light)
+    private static let warmSandLightDerived = warmSandLight.derived(mode: .light)
+    private static let oceanBlueLightDerived = oceanBlueLight.derived(mode: .light)
+    private static let irisLightDerived = irisLight.derived(mode: .light)
+    private static let clayLightDerived = clayLight.derived(mode: .light)
 
     static func resolve(_ settings: AppearanceSettings, mode: ThemeMode = .dark) -> AppPalette {
         if mode == .light {
@@ -525,9 +615,8 @@ struct AppearanceBackgroundView: View {
                             .blur(radius: CGFloat(settings.blurRadius))
                             .frame(width: proxy.size.width, height: proxy.size.height)
                             .clipped()
-                        mode == .light
-                            ? Color.white.opacity(DesignTokens.Opacity.scrimImageLight)
-                            : Color.black.opacity(DesignTokens.Opacity.scrimImage)
+                        (mode == .light ? Color.white : Color.black)
+                            .opacity(settings.backgroundScrim)
                     }
                 }
             }

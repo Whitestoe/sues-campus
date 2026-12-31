@@ -81,13 +81,12 @@ final class AppStore: ObservableObject {
     private static let ujingPhoneKey = "ios-ujing-phone-masked"
     private static let pageKey = "ios-app-page"
 
-    /// 与 Android 首页默认布局一致：校园卡、学习通、下一节课、U净、考试。
-    /// 宽卡放在第二行，避免 iOS 没有「校园快递」组件时右侧留出空洞。
+    /// 与 Android 首页默认布局一致：下一节课（宽卡）、校园卡、U净、学习通、考试。
     static let defaultWidgetOrder: [HomeWidgetKind] = [
-        .campusCardCompact,
-        .learningCompact,
         .nextClassWide,
+        .campusCardCompact,
         .ujingCompact,
+        .learningCompact,
         .examCompact
     ]
 
@@ -97,6 +96,15 @@ final class AppStore: ObservableObject {
         .learningCompact,
         .ujingCompact,
         .nextClassWide,
+        .examCompact
+    ]
+
+    /// 上一版默认顺序（宽卡在第二行），同样在启动时迁移到当前默认顺序。
+    static let previousDefaultWidgetOrder: [HomeWidgetKind] = [
+        .campusCardCompact,
+        .learningCompact,
+        .nextClassWide,
+        .ujingCompact,
         .examCompact
     ]
 
@@ -130,10 +138,12 @@ final class AppStore: ObservableObject {
         let storedWidgets = UserDefaults.standard.stringArray(forKey: "ios-home-widgets-v1")
         let parsed = (storedWidgets ?? []).compactMap(HomeWidgetKind.init(rawValue:))
         // 只有“从未存储过”才回填默认布局；用户显式删空（[]）时保持为空。
+        let needsDefaultWidgetMigration = parsed == Self.legacyWidgetOrder ||
+            parsed == Self.previousDefaultWidgetOrder
         homeWidgets = storedWidgets == nil ? Self.defaultWidgetOrder : (
-            parsed == Self.legacyWidgetOrder ? Self.defaultWidgetOrder : parsed
+            needsDefaultWidgetMigration ? Self.defaultWidgetOrder : parsed
         )
-        if storedWidgets != nil, parsed == Self.legacyWidgetOrder {
+        if storedWidgets != nil, needsDefaultWidgetMigration {
             UserDefaults.standard.set(Self.defaultWidgetOrder.map(\.rawValue), forKey: "ios-home-widgets-v1")
         }
         ujingSession = Self.loadUjingSession(secureStore: secureStore)
@@ -584,8 +594,7 @@ final class AppStore: ObservableObject {
                   ujingSession?.token == session.token,
                   ujingSession?.savedAt == session.savedAt else { return }
             let runningState = result.runningState
-            let history = result.history
-            guard runningState != .unknown || history != nil else {
+            guard runningState != .unknown || result.hasHistory else {
                 ujingStatus = L10n.text("U净数据未能确认，已保留旧缓存")
                 return
             }
@@ -803,11 +812,24 @@ final class AppStore: ObservableObject {
         campusLoggedIn = false
         campusStatus = L10n.text("已退出完美校园")
         let removedSession = secureStore.remove("perfect-campus.session")
-        snapshot.card.needsLogin = true
-        let saved = updatePersistedSnapshot { $0.card.needsLogin = true }
+        // 与 Android 退出语义一致：清空余额、卡号与交易缓存（内存与盘上真实快照），
+        // 仅保留需要重新登录的标记，避免退出后仍展示旧卡片数据。
+        snapshot.card = Self.loggedOutCampusCard
+        let saved = updatePersistedSnapshot { $0.card = Self.loggedOutCampusCard }
         if !removedSession || !saved {
             report(L10n.text("已退出完美校园，但本机数据保存失败"), severity: .failure)
         }
+    }
+
+    /// 完美校园退出/鉴权失效后的空卡片状态；不发请求、不写演示数据。
+    private static var loggedOutCampusCard: CampusCardSnapshot {
+        CampusCardSnapshot(
+            balance: 0,
+            cardNumber: nil,
+            transactions: [],
+            fetchedAt: .distantPast,
+            needsLogin: true
+        )
     }
 
     func clearAllData() {
@@ -971,8 +993,8 @@ final class AppStore: ObservableObject {
         perfectSession = nil
         campusLoggedIn = false
         let removedSession = secureStore.remove("perfect-campus.session")
-        snapshot.card.needsLogin = true
-        let saved = updatePersistedSnapshot { $0.card.needsLogin = true }
+        snapshot.card = Self.loggedOutCampusCard
+        let saved = updatePersistedSnapshot { $0.card = Self.loggedOutCampusCard }
         return removedSession && saved
     }
 

@@ -91,23 +91,16 @@
     <string name="str_0094">正在处理图片…</string>
     <string name="str_0095">主题预览</string>
     <string name="str_0096">主题</string>
-    <string name="str_0097">左右滑动查看更多；首页统一跟随主题。</string>
     <string name="str_0098">明暗模式</string>
     <string name="str_0099">跟随系统</string>
     <string name="str_0100">浅色</string>
     <string name="str_0101">深色</string>
     <string name="str_0102">图片背景</string>
-    <string name="str_0103">选择照片后可自由裁切；图片只保存在本机。</string>
     <string name="str_0104">删除图片</string>
     <string name="str_0105">正在准备图片…</string>
-    <string name="str_0106">当前使用自定义图片</string>
-    <string name="str_0107">当前使用主题背景</string>
     <string name="str_0108">背景模糊</string>
-    <string name="str_0109">0 为清晰，数值越高背景越柔和；仅在 Android 12 及以上生效。</string>
-    <string name="str_0110">添加图片背景后可调节模糊度。</string>
     <string name="str_0111">组件玻璃</string>
     <string name="str_0112">透明度</string>
-    <string name="str_0113">数值越低组件越通透，最低可设置为 50%。</string>
     <string name="str_0114">VPN 连接超时，未打开网站</string>
     <string name="str_0115">便捷入口</string>
     <string name="str_0116">点击图标编辑，长按图标拖动排序，点击右上角 × 删除。</string>
@@ -452,6 +445,7 @@
     <string name="str_0459">本地数据已清空</string>
     <string name="str_0460">暂无进行中的 U净订单</string>
     <string name="str_0461">U净订单运行中</string>
+    <string name="str_ujing_partial">U净部分数据未能更新，已保留旧缓存</string>
     <string name="str_0462">完美校园登录已失效，正在显示上次缓存</string>
     <string name="str_0463">校园卡更新失败，正在显示上次缓存</string>
     <string name="str_0464">完美校园登录已失效，请重新登录</string>
@@ -504,6 +498,7 @@
     <string name="str_0525">验证学习通登录状态</string>
     <string name="str_0526">学习通登录已失效，请重新登录</string>
     <string name="str_0527">学习通信息已更新</string>
+    <string name="str_learning_partial">学习通已更新，部分数据未能获取，已保留旧缓存</string>
     <string name="str_0528">学习通登录已失效，请重新登录</string>
     <string name="str_0529">学习通要求完成安全验证，完成后会自动继续更新</string>
     <string name="str_0530">学习通同步失败</string>
@@ -826,7 +821,6 @@
     <string name="str_0733">跟随系统</string>
     <string name="str_0734">简体中文</string>
     <string name="str_0735">English</string>
-    <string name="str_0736">切换后界面会立即刷新；选择“跟随系统”时使用系统语言。</string>
     <string name="str_0737">调整背景范围</string>
     <string name="str_0738">教务</string>
     <string name="str_0739">裁切框比例固定；拖动图片调整位置，双指缩放图片</string>
@@ -906,7 +900,6 @@
     <string name="str_0801">另有 %1$d 条历史取件记录</string>
     <string name="str_0802">距开课</string>
     <string name="str_0803">取件码</string>
-    <string name="str_0804">隐私号</string>
     <string name="str_0821">待确认</string>
     <string name="str_0822">确认无误</string>
     <string name="str_0823">待补充取件码</string>
@@ -918,5 +911,12 @@
     <string name="appearance_widget_preview">外观预览</string>
     <string name="appearance_background_preview">背景预览</string>
     <string name="appearance_scrim_label">背景遮罩</string>
-    <string name="appearance_scrim_hint" formatted="false">为保证文字清晰，最低 85%；100% 完全遮盖照片。</string>
+    <string name="reminder_save_failed">提醒设置保存或排程失败，原设置未更改。请稍后重试。</string>
+    <string name="notification_permission_denied">未授予通知权限，提醒尚未开启。可在通知设置中允许后重试。</string>
+    <string name="sms_permission_denied">未授予短信权限，快递解析未开启。可在应用设置中允许短信权限后重试。</string>
+    <string name="open_app_permission_settings">打开应用设置</string>
+    <string name="permission_required_title">需要系统权限</string>
+    <string name="battery_optimization_title">电池优化</string>
+    <string name="battery_optimization_allowed">已允许后台运行</string>
+    <string name="battery_optimization_restricted">可能限制后台提醒，点此设置</string>
 </resources>

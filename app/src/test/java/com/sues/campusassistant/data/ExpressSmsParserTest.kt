@@ -99,19 +99,28 @@ class ExpressSmsParserTest {
     }
 
     @Test
-    fun parsesPrivacyNumberPickupCode() {
-        val parcel = requireNotNull(
+    fun ignoresPrivacyNumberAsPickupCredential() {
+        assertNull(
             ExpressSmsParser.parse(
                 body = "【取件通知】您的中通快递75600000000001已到菜鸟驿站工技大三期菜鸟登灵超市旁沿河，请凭隐私号13800000000取件",
+                receivedAt = 1_800_000_000_000L,
+            ),
+        )
+    }
+
+    @Test
+    fun keepsActualPickupCodeWhenPrivacyNumberIsAlsoPresent() {
+        val parcel = requireNotNull(
+            ExpressSmsParser.parse(
+                body = "【菜鸟驿站】您的包裹已到工技大三期菜鸟驿站，取件码：11-1-1101，隐私号13800000000。",
                 receivedAt = 1_800_000_000_000L,
             )
         )
 
-        assertEquals("13800000000", parcel.pickupCode)
-        assertEquals(ExpressCodeType.PRIVACY_NUMBER, parcel.codeType)
+        assertEquals("11-1-1101", parcel.pickupCode)
+        assertEquals(ExpressCodeType.PICKUP_CODE, parcel.codeType)
+        assertEquals("工技大三期菜鸟驿站", parcel.location)
         assertEquals("", parcel.shelfCode)
-        assertEquals("中通快递", parcel.courier)
-        assertEquals("菜鸟驿站工技大三期菜鸟登灵超市旁沿河", parcel.location)
     }
 
     @Test
@@ -178,7 +187,7 @@ class ExpressSmsParserTest {
     }
 
     @Test
-    fun doesNotTurnPrivacyNumbersWithoutPickupContextIntoParcels() {
+    fun privacyNumbersAreNeverPickupCredentials() {
         val incompleteMessages = listOf(
             "【菜鸟驿站】您的中通快递已到工技大三期菜鸟驿站，隐私号13800000000已绑定，取件请咨询工作人员。",
             "【菜鸟驿站】您的中通快递已到工技大三期菜鸟驿站，请凭隐私号13800000000联系工作人员，取件请咨询。",
@@ -337,13 +346,13 @@ class ExpressSmsParserTest {
         assertEquals(ExpressEntityStatus.KNOWN, oversizedParcel.locationStatus)
 
         val withTrackingNumber = "【取件通知】您的中通快递75600000000099已到" +
-            "菜鸟驿站工技大三期驿站75600000000099，请凭隐私号13800000000取件"
+            "菜鸟驿站工技大三期驿站75600000000099，请凭11-1-2102取件"
         val trackingParcel = requireNotNull(
             ExpressSmsParser.parseAll(withTrackingNumber, 1_800_000_000_002L).singleOrNull()
         )
         assertEquals("工技大三期菜鸟驿站", trackingParcel.location)
-        assertEquals("13800000000", trackingParcel.pickupCode)
-        assertEquals(ExpressCodeType.PRIVACY_NUMBER, trackingParcel.codeType)
+        assertEquals("11-1-2102", trackingParcel.pickupCode)
+        assertEquals(ExpressCodeType.SHELF_CODE, trackingParcel.codeType)
         assertFalse(trackingParcel.needsConfirmation)
 
         val withPickupCodeInLocation = "【菜鸟驿站】您的包裹已到" +

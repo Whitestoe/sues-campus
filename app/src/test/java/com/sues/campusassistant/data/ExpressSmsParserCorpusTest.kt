@@ -28,7 +28,7 @@ class ExpressSmsParserCorpusTest {
         assertEquals(40, samples.count { it.isParcel })
         assertEquals(3, samples.count { !it.isParcel })
         assertEquals(
-            2,
+            3,
             samples.count { it.isParcel && it.pickupCode.isNullOrEmpty() },
         )
         assertEquals(12, samples.map { it.templateGroup }.toSet().size)

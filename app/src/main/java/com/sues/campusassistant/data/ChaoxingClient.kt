@@ -31,6 +31,7 @@ import kotlin.coroutines.resumeWithException
 class ChaoxingSessionExpiredException(message: String) : Exception(message)
 class ChaoxingVerificationRequiredException(val verifyUrl: String) :
     Exception("学习通要求完成安全验证")
+class ChaoxingDataUnavailableException(message: String) : Exception(message)
 
 data class ChaoxingCourse(
     val courseId: String,
@@ -40,6 +41,51 @@ data class ChaoxingCourse(
     val retired: Boolean,
     val pageUrl: String = "",
 )
+
+/** 一次成功拉取的 (课程, 类型) 范围；只有该范围内的旧数据才允许被替换。 */
+data class ChaoxingScope(
+    val course: String,
+    val kind: LearningItemKind,
+)
+
+/**
+ * 一次学习通抓取的可信结果。未知/失败的范围没有进入 [trustedScopes]，
+ * 合并时必须保留旧缓存，而不能当成“确实为空”。
+ */
+data class ChaoxingFetchResult(
+    val displayName: String,
+    val items: List<LearningItem>,
+    val trustedScopes: Set<ChaoxingScope>,
+    val attemptedCourses: Set<String>,
+    val isCourseListComplete: Boolean,
+    val hasUnknownScopes: Boolean,
+) {
+    fun mergedSnapshot(
+        existing: LearningSnapshot?,
+        now: Long = System.currentTimeMillis(),
+    ): LearningSnapshot {
+        val mergedItems = buildList {
+            existing?.items
+                ?.filterNot { item ->
+                    ChaoxingScope(item.course, item.kind) in trustedScopes ||
+                        (isCourseListComplete && item.course !in attemptedCourses)
+                }
+                ?.let(::addAll)
+            addAll(items)
+        }
+            .distinctBy { listOf(it.kind, it.id, it.course, it.title) }
+            .sortedWith(
+                compareBy<LearningItem> { if (it.active) 0 else 1 }
+                    .thenBy { it.kind.ordinal }
+                    .thenByDescending { it.detail }
+            )
+        return LearningSnapshot(
+            displayName = displayName.ifBlank { existing?.displayName.orEmpty() },
+            items = mergedItems,
+            fetchedAt = now,
+        )
+    }
+}
 
 class ChaoxingClient(
     private val http: OkHttpClient,
@@ -54,25 +100,44 @@ class ChaoxingClient(
         courses: List<ChaoxingCourse>? = null,
         homeworkUrls: Map<String, String> = emptyMap(),
         onProgress: (String) -> Unit = {},
-    ): LearningSnapshot {
+    ): ChaoxingFetchResult {
         onProgress("验证学习通登录状态")
         val displayName = fetchDisplayName()
         onProgress("读取学习通课程")
-        val activeCourses = (courses ?: fetchCourses())
-            .filterNot(ChaoxingCourse::retired)
-            .take(20)
+        val allCourses = (courses ?: fetchCourses()).filterNot(ChaoxingCourse::retired)
+        val activeCourses = allCourses.take(20)
+        val attemptedCourses = activeCourses.map { it.name }.toSet()
+        // 旧快照里未被尝试的课程，只有在课程列表完整时才说明它们已不在当前课程中。
+        val isCourseListComplete = allCourses.size <= 20
+        val trustedScopes = mutableSetOf<ChaoxingScope>()
+        var unknownCount = 0
         val items = mutableListOf<LearningItem>()
+        fun record(courseName: String, kind: LearningItemKind, fetched: List<LearningItem>?) {
+            if (fetched == null) {
+                unknownCount += 1
+            } else {
+                trustedScopes += ChaoxingScope(courseName, kind)
+                items += fetched
+            }
+        }
         activeCourses.forEachIndexed { index, course ->
             currentCoroutineContext().ensureActive()
             val prefix = "[${index + 1}/${activeCourses.size}] ${course.name}"
             onProgress("$prefix · 作业")
-            items += perCourse(course.name) { fetchHomework(course, homeworkUrls[course.identityKey()]) }
+            record(
+                course.name,
+                LearningItemKind.HOMEWORK,
+                perCourse(course.name) { fetchHomework(course, homeworkUrls[course.identityKey()]) },
+            )
             onProgress("$prefix · 考试")
-            items += perCourse(course.name) { fetchExams(course) }
+            record(course.name, LearningItemKind.EXAM, perCourse(course.name) { fetchExams(course) })
             onProgress("$prefix · 签到")
-            items += perCourse(course.name) { fetchSignIns(course) }
+            record(course.name, LearningItemKind.SIGN_IN, perCourse(course.name) { fetchSignIns(course) })
         }
-        return LearningSnapshot(
+        if (activeCourses.isEmpty() || trustedScopes.isEmpty()) {
+            throw ChaoxingDataUnavailableException("学习通返回的数据无法识别")
+        }
+        return ChaoxingFetchResult(
             displayName = displayName,
             items = items
                 .distinctBy { listOf(it.kind, it.id, it.course, it.title) }
@@ -81,7 +146,10 @@ class ChaoxingClient(
                         .thenBy { it.kind.ordinal }
                         .thenByDescending { it.detail }
                 ),
-            fetchedAt = System.currentTimeMillis(),
+            trustedScopes = trustedScopes.toSet(),
+            attemptedCourses = attemptedCourses,
+            isCourseListComplete = isCourseListComplete,
+            hasUnknownScopes = unknownCount > 0,
         )
     }
 
@@ -127,12 +195,13 @@ class ChaoxingClient(
         return ChaoxingParser.parseCourses(root)
     }
 
-    private suspend fun fetchHomework(course: ChaoxingCourse, resolvedUrl: String?): List<LearningItem> {
+    private suspend fun fetchHomework(course: ChaoxingCourse, resolvedUrl: String?): List<LearningItem>? {
         val candidates = buildList {
             resolvedUrl?.takeIf(String::isNotBlank)?.let(::add)
             add(workListUrl("https://mooc1.chaoxing.com/mooc2/work/list", course, true))
             add(workListUrl("https://mooc1.chaoxing.com/work/list", course, false))
         }.distinct()
+        var confirmedEmpty = false
         for (url in candidates) {
             val html = try {
                 get(url, referer = course.pageUrl.ifBlank { courseReferer(course) })
@@ -147,27 +216,37 @@ class ChaoxingClient(
                 Log.w("ChaoxingClient", "作业列表入口不可用：$url", error)
                 continue
             }
-            val items = ChaoxingParser.parseHomework(
+            if (html.contains("passport2.chaoxing.com")) {
+                throw ChaoxingSessionExpiredException("学习通登录已失效，请重新登录")
+            }
+            val items = ChaoxingParser.parseHomeworkOrNull(
                 html = html,
                 courseName = course.name,
                 baseUrl = url,
             )
-            if (items.isNotEmpty()) return items
+            if (items != null) {
+                if (items.isNotEmpty()) return items
+                // 至少有一个入口被确认解析为空；其余入口失败时仍可相信为空。
+                confirmedEmpty = true
+            }
         }
-        return emptyList()
+        return if (confirmedEmpty) emptyList() else null
     }
 
-    private suspend fun fetchExams(course: ChaoxingCourse): List<LearningItem> {
+    private suspend fun fetchExams(course: ChaoxingCourse): List<LearningItem>? {
         val url = courseUrl("https://mooc1.chaoxing.com/exam-ans/mooc2/exam/exam-list", course)
         val html = get(url, referer = courseReferer(course))
-        return ChaoxingParser.parseExams(
+        if (html.contains("passport2.chaoxing.com")) {
+            throw ChaoxingSessionExpiredException("学习通登录已失效，请重新登录")
+        }
+        return ChaoxingParser.parseExamsOrNull(
             html = html,
             courseName = course.name,
             baseUrl = url,
         )
     }
 
-    private suspend fun fetchSignIns(course: ChaoxingCourse): List<LearningItem> {
+    private suspend fun fetchSignIns(course: ChaoxingCourse): List<LearningItem>? {
         val url = "https://mobilelearn.chaoxing.com/v2/apis/active/student/activelist"
             .toHttpUrl()
             .newBuilder()
@@ -177,7 +256,9 @@ class ChaoxingClient(
             .addQueryParameter("_", System.currentTimeMillis().toString())
             .build()
         val root = JSONObject(get(url.toString(), referer = courseReferer(course)))
-        if (root.optInt("result") != 1) return emptyList()
+        if (root.optInt("result") != 1) return null
+        val data = root.optJSONObject("data") ?: return null
+        if (data.optJSONArray("activeList") == null) return null
         return ChaoxingParser.parseSignIns(root, course.name)
     }
 
@@ -317,8 +398,8 @@ class ChaoxingClient(
 
     private suspend fun perCourse(
         courseName: String,
-        block: suspend () -> List<LearningItem>,
-    ): List<LearningItem> =
+        block: suspend () -> List<LearningItem>?,
+    ): List<LearningItem>? =
         try {
             block()
         } catch (error: CancellationException) {
@@ -330,7 +411,7 @@ class ChaoxingClient(
         } catch (error: Exception) {
             // 单门课程的解析失败不应拖垮整轮同步，但要留下可诊断的日志。
             Log.w("ChaoxingClient", "课程「$courseName」拉取失败，已跳过", error)
-            emptyList()
+            null
         }
 
     private companion object {
@@ -398,10 +479,17 @@ object ChaoxingParser {
     }
 
     fun parseHomework(html: String, courseName: String, baseUrl: String): List<LearningItem> =
-        parseListRows(html, LearningItemKind.HOMEWORK, courseName, baseUrl)
+        parseHomeworkOrNull(html, courseName, baseUrl).orEmpty()
 
     fun parseExams(html: String, courseName: String, baseUrl: String): List<LearningItem> =
-        parseListRows(html, LearningItemKind.EXAM, courseName, baseUrl)
+        parseExamsOrNull(html, courseName, baseUrl).orEmpty()
+
+    /** 列表无法识别时返回 null（未知），与“确认没有待办”的空列表区分。 */
+    fun parseHomeworkOrNull(html: String, courseName: String, baseUrl: String): List<LearningItem>? =
+        parseListRowsOrNull(html, LearningItemKind.HOMEWORK, courseName, baseUrl)
+
+    fun parseExamsOrNull(html: String, courseName: String, baseUrl: String): List<LearningItem>? =
+        parseListRowsOrNull(html, LearningItemKind.EXAM, courseName, baseUrl)
 
     fun parseCourseListHtml(
         html: String,
@@ -505,21 +593,23 @@ object ChaoxingParser {
         }
     }
 
-    private fun parseListRows(
+    private fun parseListRowsOrNull(
         html: String,
         kind: LearningItemKind,
         courseName: String,
         baseUrl: String,
-    ): List<LearningItem> {
-        if (html.isBlank() || html.contains("passport2.chaoxing.com")) return emptyList()
+    ): List<LearningItem>? {
+        if (html.isBlank() || html.contains("passport2.chaoxing.com")) return null
         val listPattern = Regex("""<li\b([^>]*)>([\s\S]*?)</li>""", RegexOption.IGNORE_CASE)
         val titleClass = if (kind == LearningItemKind.HOMEWORK) "overHidden2" else "right-content"
-        return listPattern.findAll(html).mapNotNull { match ->
+        var recognized = false
+        val items = listPattern.findAll(html).mapNotNull { match ->
             val attributes = match.groupValues[1]
             val body = match.groupValues[2]
             if (!body.contains(titleClass, ignoreCase = true) && !body.contains("bottomList", ignoreCase = true)) {
                 return@mapNotNull null
             }
+            recognized = true
             val title = firstNonBlank(
                 captureText(body, Regex("""<p[^>]*class=["'][^"']*overHidden2[^"']*["'][^>]*>([\s\S]*?)</p>""", RegexOption.IGNORE_CASE)),
                 captureText(body, Regex("""<p[^>]*title=["']([^"']+)["'][^>]*>""", RegexOption.IGNORE_CASE)),
@@ -563,6 +653,7 @@ object ChaoxingParser {
         }.distinctBy { listOf(it.title, it.course, it.url) }
             .take(40)
             .toList()
+        return if (recognized) items else null
     }
 
     private fun captureText(value: String, pattern: Regex): String =

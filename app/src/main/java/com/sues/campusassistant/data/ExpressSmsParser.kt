@@ -50,15 +50,6 @@ object ExpressSmsParser {
             ),
             ExpressCodeType.SHELF_CODE,
         ),
-        // 部分驿站用“凭隐私号<数字>取件”代替传统货架码。
-        // 只接受紧跟取件动作的 6–15 位数字，避免把运单号、验证码误当成取件码。
-        PickupCodeRule(
-            Regex(
-                """(?:请)?凭\s*隐私号\s*[:：]?\s*(\d{6,15})\s*(?=到|前往|领取|取件|自取)""",
-                RegexOption.IGNORE_CASE,
-            ),
-            ExpressCodeType.PRIVACY_NUMBER,
-        ),
     )
     // 同一个取件指令后面跟多个取件码，例如“取件码：11-1-1001、11-1-1002”。
     private val pickupCodeListPattern = Regex(
@@ -69,21 +60,21 @@ object ExpressSmsParser {
         """货架(?:号|码)?\s*(?:分别)?\s*(?:为|是)?\s*[:：]?\s*($CODE_LIST)""",
         RegexOption.IGNORE_CASE,
     )
-    // “请凭11-1-1001、11-1-1002取件”以及带“取件码/隐私号”前缀的同类写法。
+    // “请凭11-1-1001、11-1-1002取件”以及带“取件码/货架号”前缀的同类写法。
     private val pickupContextListPattern = Regex(
-        """(?:请)?凭\s*(?:((?:取(?:件|货)(?:码|号))|隐私号|货架(?:号|码)?)\s*[:：]?\s*)?($CODE_LIST)\s*(?=到|前往|领取|取件|自取)""",
+        """(?:请)?凭\s*(?:((?:取(?:件|货)(?:码|号))|货架(?:号|码)?)\s*[:：]?\s*)?($CODE_LIST)\s*(?=到|前往|领取|取件|自取)""",
         RegexOption.IGNORE_CASE,
     )
     private val sourcePattern = Regex("""【([^】]+)】""")
     private val deadlinePattern = Regex("""请(?:于|在)\s*(\d{1,2}:\d{2})\s*前""")
     private val arrivalLocationPattern = Regex(
-        """(?:已到达|已到(?!账)|已放至|已放到|已存放至|已存放于|已送到|已送至|已上架|已入库)\s*(?:代收点)?\s*(.+?)(?=，|,|。|\.|；|;|！|!|请于|请凭|凭|取件码|取货码|取件号|货架号|货架码|隐私号|取(?:件|货)(?!(?:点|站|处|中心|码|号|柜))|领取|自取|地址|查询|联系|\d{10,}|\z)"""
+        """(?:已到达|已到(?!账)|已放至|已放到|已存放至|已存放于|已送到|已送至|已上架|已入库)\s*(?:代收点)?\s*(.+?)(?=，|,|。|\.|；|;|！|!|请于|请凭|凭|取件码|取货码|取件号|货架号|货架码|取(?:件|货)(?!(?:点|站|处|中心|码|号|柜))|领取|自取|地址|查询|联系|\d{10,}|\z)"""
     )
     private val collectionLocationPattern = Regex(
         """代收\s*[-—:：]\s*(.+?)(?=，|,|。|\.|；|;|！|!|取(?:件|货)(?!(?:点|站|处|中心|码|号|柜))|领取|自取|货架|查询|联系|\d{10,}|\z)"""
     )
     private val destinationLocationPattern = Regex(
-        """(?:请)?凭\s*(?:取(?:件|货)(?:码|号)\s*[:：]?)?\s*$CODE_LIST\s*(?:到|至|前往)\s*(.+?)(?=取(?:件|货)(?!(?:点|站|处|中心|码|号|柜))|领取|自取|，|,|。|\.|；|;|！|!|请于|凭|取件码|取货码|取件号|货架号|货架码|隐私号|地址|\z)""",
+        """(?:请)?凭\s*(?:取(?:件|货)(?:码|号)\s*[:：]?)?\s*$CODE_LIST\s*(?:到|至|前往)\s*(.+?)(?=取(?:件|货)(?!(?:点|站|处|中心|码|号|柜))|领取|自取|，|,|。|\.|；|;|！|!|请于|凭|取件码|取货码|取件号|货架号|货架码|地址|\z)""",
         RegexOption.IGNORE_CASE,
     )
     private val negativeMessagePattern = Regex(
@@ -92,14 +83,6 @@ object ExpressSmsParser {
     // 强快递锚点：用于未知取件点的准入判断；“货架/取件码/代收点/取件点”不算。
     private val strongCourierAnchorPattern = Regex(
         """快递|快件|包裹|物流|快运|速运|速递|承运|运单|驿站|快递柜|快递站|快递点|快递中心|快递员"""
-    )
-    // 非快递服务明确出现时，只有“包裹”还不够，必须出现物流/驿站等更强的证据。
-    private val nonParcelOverridePattern = Regex(
-        """快递|快件|物流|快运|速运|速递|承运|运单|驿站|快递柜|快递站|快递点|快递中心|快递员"""
-    )
-    // 仅作为“明确生活服务词”情况下的安全保护，不参与正常快递短信的识别。
-    private val nonParcelServicePattern = Regex(
-        """外卖|餐品|餐食|取餐|洗衣|干洗|洗护|洗鞋|衣物|衣服|图书|借阅|药品|药房|药店|取药|挂号|就诊|病历|体检|行李寄存|寄存行李|维修|家政|保洁|酒店|民宿|门票|电影票|演出票|车票|机票|登机|值机"""
     )
     // 到站/上架或取件动作；“取件码/取件号/货架号”等凭证标签本身不算动作。
     private val pickupActionPattern = Regex(
@@ -120,7 +103,7 @@ object ExpressSmsParser {
     )
     private val longDigitPattern = Regex("""\d{10,}""")
     private val pickupNumberLabelPattern = Regex("""取(?:件|货)(?:码|号)""")
-    private val pickupLabelPattern = Regex("""取(?:件|货)(?:码|号)|货架(?:码|号)?|隐私号""")
+    private val pickupLabelPattern = Regex("""取(?:件|货)(?:码|号)|货架(?:码|号)?""")
     private val recipientSuffixPattern = Regex(
         """(?:(?<!运单)(?<!快递)尾号|手机号后[四4]位|手机尾号|收件人尾号)\s*[:：]?\s*(\d{4})(?!\d)"""
     )
@@ -146,12 +129,6 @@ object ExpressSmsParser {
             .replace(Regex("""\s+"""), " ")
             .trim()
         if (normalized.isBlank()) return emptyList()
-        if (
-            nonParcelServicePattern.containsMatchIn(normalized) &&
-            !nonParcelOverridePattern.containsMatchIn(normalized)
-        ) {
-            return emptyList()
-        }
         if (negativeMessagePattern.containsMatchIn(normalized)) return emptyList()
         val source = sourcePattern.find(normalized)?.groupValues?.getOrNull(1)
             ?.trim()
@@ -165,7 +142,7 @@ object ExpressSmsParser {
 
         fun addCode(value: String, type: ExpressCodeType, start: Int, validate: Boolean) {
             if (value.isBlank()) return
-            if (validate && !isPlausibleListToken(value, type)) return
+            if (validate && !isPlausibleListToken(value)) return
             val key = value.lowercase()
             val previous = detectedCodes[key]
             if (previous == null || codeTypePriority(type) > codeTypePriority(previous.type)) {
@@ -195,7 +172,6 @@ object ExpressSmsParser {
         pickupContextListPattern.findAll(normalized).forEach { match ->
             val keyword = match.groups[1]?.value.orEmpty()
             val type = when {
-                keyword == "隐私号" -> ExpressCodeType.PRIVACY_NUMBER
                 keyword.startsWith("货架") -> ExpressCodeType.SHELF_CODE
                 keyword.startsWith("取") -> ExpressCodeType.PICKUP_CODE
                 else -> ExpressCodeType.SHELF_CODE
@@ -287,16 +263,12 @@ object ExpressSmsParser {
     }
 
     private fun codeTypePriority(type: ExpressCodeType): Int = when (type) {
-        ExpressCodeType.PRIVACY_NUMBER -> 3
         ExpressCodeType.PICKUP_CODE -> 2
         ExpressCodeType.SHELF_CODE -> 1
         ExpressCodeType.UNKNOWN -> 0
     }
 
-    private fun isPlausibleListToken(value: String, type: ExpressCodeType): Boolean {
-        if (type == ExpressCodeType.PRIVACY_NUMBER) {
-            return value.length in 6..15 && value.all(Char::isDigit)
-        }
+    private fun isPlausibleListToken(value: String): Boolean {
         if (value.length < 3 || value.none(Char::isDigit)) return false
         // 手机号、运单号通常有 10 位以上纯数字；取件码/货架码多为 3–8 位纯数字或带字母/连字符。
         return !value.all(Char::isDigit) || value.length <= 8

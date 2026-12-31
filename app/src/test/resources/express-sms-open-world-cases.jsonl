@@ -4,7 +4,7 @@
 {"id":"ow-04","category":"known_template","disposition":"ready","body":"【韵达快递】您的包裹已送到工技大三期菜鸟驿站，取货码：7777，请前往领取。","courier":"韵达快递","location":"工技大三期菜鸟驿站","code":"7777","codeType":"PICKUP_CODE","deadline":""}
 {"id":"ow-05","category":"known_template","disposition":"ready","body":"【极兔速递】请凭取件码 K-8899 到工程大北门快递服务中心取件","courier":"极兔速递","location":"工程大北门快递服务中心","code":"K-8899","codeType":"PICKUP_CODE","deadline":""}
 {"id":"ow-06","category":"known_template","disposition":"ready","body":"【京东物流】您的包裹已到达工程大三期十一号楼顺丰站点，请凭取件码 12345 取件。","courier":"京东物流","location":"工程大三期十一号楼顺丰站点","code":"12345","codeType":"PICKUP_CODE","deadline":""}
-{"id":"ow-07","category":"known_template","disposition":"ready","body":"【中国邮政】您的邮政快递包裹已存放于菜鸟驿站工技大三期菜鸟登灵超市旁沿河，请凭隐私号13912345678取件。","courier":"中国邮政","location":"菜鸟驿站工技大三期菜鸟登灵超市旁沿河","code":"13912345678","codeType":"PRIVACY_NUMBER","deadline":""}
+{"id":"ow-07","category":"incomplete_known_station","disposition":"incomplete","body":"【中国邮政】您的邮政快递包裹已存放于菜鸟驿站工技大三期菜鸟登灵超市旁沿河，请凭隐私号13912345678取件。","courier":"中国邮政","location":"菜鸟驿站工技大三期菜鸟登灵超市旁沿河","code":"","codeType":"UNKNOWN","deadline":""}
 {"id":"ow-08","category":"new_carrier_and_station","disposition":"ready","body":"【德邦快递】您的包裹已到达工程大东区新驿站，请凭A1-2001取件。","courier":"德邦快递","location":"工程大东区新驿站","code":"A1-2001","codeType":"SHELF_CODE","deadline":""}
 {"id":"ow-09","category":"new_carrier_and_station","disposition":"ready","body":"【极风快运】您的极风快运包裹已到工技大南区菜鸟驿站，取件码：6-3-2101。","courier":"极风快运","location":"工技大南区菜鸟驿站","code":"6-3-2101","codeType":"PICKUP_CODE","deadline":""}
 {"id":"ow-10","category":"unknown_carrier_new_station","disposition":"ready","body":"【快宝驿站】您有1个包裹已到工程大东区快递柜，请凭取件码Q-3301取件。","courier":"未知快递","location":"工程大东区快递柜","code":"Q-3301","codeType":"PICKUP_CODE","deadline":""}

@@ -22,12 +22,20 @@ object LaundryReminderScheduler {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean(KEY_ENABLED, false)
 
-    fun setEnabled(context: Context, enabled: Boolean, order: LaundryOrder?) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .edit()
-            .putBoolean(KEY_ENABLED, enabled)
-            .apply()
-        if (enabled && order?.running == true) schedule(context, order) else cancel(context)
+    fun setEnabled(context: Context, enabled: Boolean, order: LaundryOrder?): Boolean {
+        val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val previous = preferences.getBoolean(KEY_ENABLED, false)
+        if (!preferences.edit().putBoolean(KEY_ENABLED, enabled).commit()) return false
+        return try {
+            if (enabled && order?.running == true) schedule(context, order) else cancel(context)
+            true
+        } catch (_: Exception) {
+            runCatching { preferences.edit().putBoolean(KEY_ENABLED, previous).commit() }
+            runCatching {
+                if (previous && order?.running == true) schedule(context, order) else cancel(context)
+            }
+            false
+        }
     }
 
     fun schedule(context: Context, order: LaundryOrder) {

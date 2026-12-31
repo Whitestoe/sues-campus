@@ -24,7 +24,8 @@ enum ReminderScheduleOutcome: Equatable, Sendable {
 
 /// 与 Android 三个 ReminderScheduler 对齐：
 /// 课程未来 14 天最多 80 条、考试/学习通考试提前 2 小时、学习通作业按截止时间、
-/// U净按预计结束时间；四类开关默认关闭。
+/// U净按预计结束时间；候选生成沿用各分类上限。四类开关默认关闭。
+/// iOS 只保留约 64 条待发本地通知，因此真正提交前必须再做一次全局选择。
 enum NotificationScheduler {
     static func authorizationGranted() async -> Bool {
         let settings = await withCheckedContinuation {
@@ -131,35 +132,25 @@ enum NotificationScheduler {
         let center = UNUserNotificationCenter.current()
         let now = Date()
 
-        var requests: [UNNotificationRequest] = []
-        if isEnabled(Key.course) {
-            requests += courseRequests(snapshot: snapshot, now: now)
-        }
-        if isEnabled(Key.exam) {
-            requests += examRequests(snapshot: snapshot, now: now)
-            requests += learningExamRequests(snapshot: snapshot, now: now)
-        }
-        if isEnabled(Key.learning) {
-            requests += learningHomeworkRequests(snapshot: snapshot, now: now)
-        }
-        if isEnabled(Key.laundry),
-           let order = snapshot.runningLaundry,
-           order.estimatedEnd > now {
-            requests.append(request(
-                id: "laundry-\(order.orderId)",
-                title: laundryTitle(order.kind),
-                body: L10n.format("%@ · %@\n已到预计结束时间，请及时取出衣物。", order.storeName, order.deviceNo),
-                fireDate: order.estimatedEnd
-            ))
+        let requests = buildRequests(
+            snapshot: snapshot,
+            now: now,
+            courseEnabled: isEnabled(Key.course),
+            examEnabled: isEnabled(Key.exam),
+            learningEnabled: isEnabled(Key.learning),
+            laundryEnabled: isEnabled(Key.laundry)
+        )
+        let selected = selectRequestsForDelivery(requests)
+
+        // 先移除本轮不再需要的旧请求，再写入新快照。反过来先加后删会在旧、新
+        // 请求同时达到 64 条时误触系统上限，导致本可成功的新提醒被拒绝。
+        let keep = Set(selected.map(\.identifier))
+        let pendingBefore = await center.pendingNotificationRequests()
+        let stale = pendingBefore.map(\.identifier).filter { !keep.contains($0) }
+        if !stale.isEmpty {
+            center.removePendingNotificationRequests(withIdentifiers: stale)
         }
 
-        // iOS 最多只保留 64 条待发通知，超出部分会被系统静默丢弃。
-        // 与 Android 的「按时间排序后只排最近的提醒」一致：按触发时间取最近 56 条，
-        // App 每次回前台都会重排，窗口随时间自然前移。
-        let selected = prioritized(requests)
-
-        // 先把能加的成功加入，再清理本轮没有生成的旧请求：
-        // 逐条 add 失败（权限被撤销、超过 64 条上限）时不会把已有提醒全部清空。
         var failed = 0
         for request in selected {
             do {
@@ -176,22 +167,79 @@ enum NotificationScheduler {
         if failed > 0 {
             NSLog("通知排期：\(failed)/\(selected.count) 条失败")
         }
-
         if requests.count > selected.count {
-            NSLog(
-                "通知排期：共 %d 条，超过上限，只排了最近的 %d 条",
-                requests.count,
-                selected.count
-            )
-        }
-
-        let keep = Set(selected.map(\.identifier))
-        let pending = await center.pendingNotificationRequests()
-        let stale = pending.map(\.identifier).filter { !keep.contains($0) }
-        if !stale.isEmpty {
-            center.removePendingNotificationRequests(withIdentifiers: stale)
+            NSLog("通知排期候选 \(requests.count) 条，按 iOS 待发上限保留 \(selected.count) 条")
         }
         return .scheduled(count: selected.count, failed: failed)
+    }
+
+    /// 纯候选构建入口，供排期与单测复用。类别上限与 Android 三个 ReminderScheduler 一致：
+    /// 课程 80、考试 40、学习通考试 40、学习通作业 80、U净运行中订单 1。
+    /// 返回值可能超过 iOS 系统容量，提交前必须传入 `selectRequestsForDelivery`。
+    static func buildRequests(
+        snapshot: AppSnapshot,
+        now: Date,
+        courseEnabled: Bool,
+        examEnabled: Bool,
+        learningEnabled: Bool,
+        laundryEnabled: Bool
+    ) -> [UNNotificationRequest] {
+        var requests: [UNNotificationRequest] = []
+        if courseEnabled {
+            requests += courseRequests(snapshot: snapshot, now: now)
+        }
+        if examEnabled {
+            requests += examRequests(snapshot: snapshot, now: now)
+            requests += learningExamRequests(snapshot: snapshot, now: now)
+        }
+        if learningEnabled {
+            requests += learningHomeworkRequests(snapshot: snapshot, now: now)
+        }
+        if laundryEnabled,
+           let order = snapshot.runningLaundry,
+           order.estimatedEnd > now {
+            requests.append(request(
+                id: "laundry-\(order.orderId)",
+                title: laundryTitle(order.kind),
+                body: L10n.format("%@ · %@\n已到预计结束时间，请及时取出衣物。", order.storeName, order.deviceNo),
+                fireDate: order.estimatedEnd
+            ))
+        }
+        return requests
+    }
+
+    /// iOS 最多保留约 64 条待发通知；留 4 条余量，防止旧版本排期、系统合并或
+    /// 并发刷新时触发静默丢弃。超出时按触发时间保留最近的请求，并始终为正在
+    /// 运行的 U净订单保留一个位置，避免两周内的课程提醒把它挤出窗口。
+    static let maxPendingRequests = 60
+
+    static func selectRequestsForDelivery(
+        _ candidates: [UNNotificationRequest]
+    ) -> [UNNotificationRequest] {
+        let reserved = candidates.filter { $0.identifier.hasPrefix("laundry-") }.prefix(1)
+        let remaining = candidates.filter { !$0.identifier.hasPrefix("laundry-") }
+        let sortedRemaining = remaining.sorted(by: comesBefore)
+        let capacity = max(0, maxPendingRequests - reserved.count)
+        let selected = Array(reserved) + sortedRemaining.prefix(capacity)
+        return selected.sorted(by: comesBefore)
+    }
+
+    private static func comesBefore(
+        _ lhs: UNNotificationRequest,
+        _ rhs: UNNotificationRequest
+    ) -> Bool {
+        let left = fireDate(of: lhs)
+        let right = fireDate(of: rhs)
+        if left != right { return left < right }
+        return lhs.identifier < rhs.identifier
+    }
+
+    private static func fireDate(of request: UNNotificationRequest) -> Date {
+        guard let trigger = request.trigger as? UNCalendarNotificationTrigger,
+              let date = Calendar.current.date(from: trigger.dateComponents) else {
+            return .distantFuture
+        }
+        return date
     }
 
     // MARK: - 课程（未来 14 天，最多 80 条，提前 15 分钟）
@@ -325,22 +373,6 @@ enum NotificationScheduler {
         formatter.locale = Locale(identifier: "zh_CN")
         formatter.dateFormat = "MM-dd HH:mm"
         return formatter.string(from: date)
-    }
-
-    /// iOS 64 条上限内按触发时间保留最近的一批。
-    private static let maxPendingRequests = 56
-
-    private static func prioritized(_ requests: [UNNotificationRequest]) -> [UNNotificationRequest] {
-        let sorted = requests.sorted { fireDate(of: $0) < fireDate(of: $1) }
-        return Array(sorted.prefix(maxPendingRequests))
-    }
-
-    private static func fireDate(of request: UNNotificationRequest) -> Date {
-        guard let trigger = request.trigger as? UNCalendarNotificationTrigger,
-              let date = Calendar.current.date(from: trigger.dateComponents) else {
-            return .distantFuture
-        }
-        return date
     }
 
     private static func request(

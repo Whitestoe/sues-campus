@@ -39,14 +39,14 @@ object GeneratedDesignTokens {
         val Card = 24.dp
         val Sheet = 28.dp
         val Pill = 999.dp
-        val AccentBar = 2.dp
+        val AccentBar = 4.dp
         val Chip = 8.dp
         val Control = 12.dp
         val SidebarItem = 12.dp
         val EntryTile = 16.dp
         val IconContainer = 16.dp
-        val SectionCard = 24.dp
-        val WidgetCard = 24.dp
+        val SectionCard = 18.dp
+        val WidgetCard = 18.dp
     }
     object Typography {
         val PageTitle = 19.sp
@@ -104,7 +104,7 @@ object GeneratedDesignTokens {
         const val StateSelected = 0.14f
     }
     object Touch {
-        val MinTarget = 44.dp
+        val MinTarget = 48.dp
     }
     object Layout {
         const val SidebarBreakpoint = 840

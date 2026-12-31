@@ -2,7 +2,7 @@ import PhotosUI
 import SwiftUI
 
 /// 外观设置：inset grouped 分组列表 + 真实主题 9:16 迷你手机预览。
-/// 主题、明暗模式、图片背景（大图预览 + 模糊滑杆）、组件透明度、重置各自成组；
+/// 主题、明暗模式、图片背景（大图预览 + 遮罩/模糊滑杆）、组件透明度、重置各自成组；
 /// 保留照片选取/裁剪/删除/恢复默认/错误处理与导入中的进度遮罩。
 struct AppearanceSettingsView: View {
     @EnvironmentObject private var store: AppStore
@@ -83,7 +83,7 @@ struct AppearanceSettingsView: View {
             }
             Button("取消", role: .cancel) {}
         } message: {
-            Text("主题、模糊度和组件透明度会恢复默认；自定义图片背景会保留。")
+            Text("主题、背景遮罩和组件透明度会恢复默认；自定义图片背景会保留。")
         }
     }
 
@@ -120,8 +120,6 @@ struct AppearanceSettingsView: View {
             .appListRow()
         } header: {
             SettingsSectionHeader(title: L10n.text("主题"))
-        } footer: {
-            SettingsSectionFooter(text: L10n.text("首页、设置页和组件统一跟随主题。点击预览即可切换；预览下方标注当前明暗模式。"))
         }
     }
 
@@ -137,8 +135,6 @@ struct AppearanceSettingsView: View {
             .appListRow()
         } header: {
             SettingsSectionHeader(title: L10n.text("明暗模式"))
-        } footer: {
-            SettingsSectionFooter(text: L10n.text("跟随系统时，主题预览与标签会随系统深浅外观变化。"))
         }
     }
 
@@ -183,6 +179,16 @@ struct AppearanceSettingsView: View {
             }
 
             labeledSlider(
+                L10n.text("背景遮罩"),
+                value: appearance.binding(for: \.backgroundScrim),
+                range: AppearanceSettings.minimumBackgroundScrim...1,
+                format: "%.0f",
+                multiplier: 100,
+                suffix: "%"
+            )
+            .appListRow()
+
+            labeledSlider(
                 L10n.text("背景模糊"),
                 value: appearance.binding(for: \.blurRadius),
                 range: 0...24,
@@ -192,13 +198,6 @@ struct AppearanceSettingsView: View {
             .appListRow()
         } header: {
             SettingsSectionHeader(title: L10n.text("图片背景"))
-        } footer: {
-            SettingsSectionFooter(
-                text: L10n.format(
-                    "选择照片后可自由调整裁切范围；图片只保存在本机。当前%@。",
-                    appearance.settings.backgroundMode == .IMAGE ? L10n.text("使用自定义图片") : L10n.text("使用主题背景")
-                )
-            )
         }
     }
 
@@ -220,12 +219,6 @@ struct AppearanceSettingsView: View {
             .appListRow()
         } header: {
             SettingsSectionHeader(title: L10n.text("组件玻璃"))
-        } footer: {
-            SettingsSectionFooter(
-                text: usesImageBackground
-                    ? L10n.text("自定义图片模式下组件保持不透明，以确保任意照片上的文字可读；切回主题背景后可继续调节。")
-                    : L10n.text("数值越低组件越通透，最低可设置为 50%。")
-            )
         }
     }
 
@@ -235,7 +228,6 @@ struct AppearanceSettingsView: View {
         Section {
             SettingsDestructiveRow(
                 title: L10n.text("恢复默认外观"),
-                subtitle: L10n.text("主题、模糊度和组件透明度恢复默认；自定义图片背景会保留。"),
                 systemImage: "arrow.counterclockwise"
             ) {
                 confirmingReset = true
@@ -339,22 +331,11 @@ private struct BackgroundPreview: View {
                             .blur(radius: CGFloat(appearance.settings.blurRadius))
                             .frame(width: proxy.size.width, height: proxy.size.height)
                             .clipped()
-                        mode == .light
-                            ? Color.white.opacity(DesignTokens.Opacity.scrimImageLight)
-                            : Color.black.opacity(DesignTokens.Opacity.scrimImage)
+                        (mode == .light ? Color.white : Color.black)
+                            .opacity(appearance.settings.backgroundScrim)
                     }
                 }
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text("当前外观预览")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(palette.textPrimary.color)
-                Text(usesImage ? L10n.text("自定义图片背景") : L10n.text("主题背景"))
-                    .font(.system(size: 11))
-                    .foregroundStyle(palette.textSecondary.color)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
-            .padding(12)
         }
         .frame(maxWidth: .infinity)
         .frame(height: 188)

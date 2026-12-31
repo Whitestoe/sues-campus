@@ -4,8 +4,14 @@ import Foundation
 final class NavigationPreferencesStore: ObservableObject {
     static let shared = NavigationPreferencesStore()
 
-    /// 沿用原先 iOS 侧栏：首页 → 各功能页 → 工具箱/账户。
+    /// 与 Android 导航顺序对齐（去掉 iOS 不支持的「校园快递」入口）：
+    /// 首页 → 校园卡 → 课表 → 成绩 → 考试 → 学习通 → 常用网站 → U净 → 工具箱/账户。
     static let defaultOrder: [AppPage] = [
+        .home, .campusCard, .schedule, .grades, .exams,
+        .learning, .quickLinks, .ujing, .toolbox, .account
+    ]
+    /// 上一版 iOS 默认顺序，仅用于启动时迁移到与 Android 对齐的顺序。
+    private static let legacyDefaultOrder: [AppPage] = [
         .home, .campusCard, .schedule, .exams, .grades,
         .learning, .ujing, .quickLinks, .toolbox, .account
     ]
@@ -112,7 +118,11 @@ final class NavigationPreferencesStore: ObservableObject {
         let restoredHidden = defaultOrder.filter {
             !fixedPages.contains($0) && hiddenRawValues.contains($0.rawValue)
         }
-        return (normalizedOrder(from: payload.order), restoredHidden)
+        let isLegacyDefault = payload.order == legacyDefaultOrder.map(\.rawValue)
+        return (
+            isLegacyDefault ? defaultOrder : normalizedOrder(from: payload.order),
+            restoredHidden
+        )
     }
 
     private static func normalizedOrder(from rawValues: [String]) -> [AppPage] {

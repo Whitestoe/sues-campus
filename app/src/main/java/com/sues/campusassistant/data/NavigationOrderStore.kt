@@ -7,13 +7,7 @@ class NavigationOrderStore(context: Context) {
     private val preferences = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     fun read(): List<String> {
-        val raw = preferences.getString(KEY_ORDER, null)
-            ?: return DEFAULT_ORDER
-        val names = runCatching {
-            val array = JSONArray(raw)
-            List(array.length()) { array.optString(it) }
-        }.getOrDefault(emptyList())
-        return normalize(names)
+        return decode(preferences.getString(KEY_ORDER, null))
     }
 
     fun write(order: List<String>) {
@@ -74,6 +68,16 @@ class NavigationOrderStore(context: Context) {
                         it !in known
                 } +
                 listOf("TOOLBOX", "ACCOUNT")
+        }
+
+        /** null 或损坏时回退默认；合法空数组按既有规则也恢复默认顺序。 */
+        fun decode(raw: String?): List<String> {
+            if (raw == null) return DEFAULT_ORDER
+            val names = runCatching {
+                val array = JSONArray(raw)
+                List(array.length()) { array.optString(it) }
+            }.getOrNull() ?: return DEFAULT_ORDER
+            return normalize(names)
         }
     }
 }

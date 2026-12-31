@@ -25,9 +25,11 @@ import com.sues.campusassistant.data.ChaoxingSessionPolicy
 import androidx.activity.ComponentActivity
 import com.sues.campusassistant.data.ChaoxingClient
 import com.sues.campusassistant.data.ChaoxingCourse
+import com.sues.campusassistant.data.ChaoxingFetchResult
 import com.sues.campusassistant.data.ChaoxingSessionExpiredException
 import com.sues.campusassistant.data.ChaoxingVerificationRequiredException
 import com.sues.campusassistant.data.LearningCommitDecision
+import com.sues.campusassistant.data.LearningCommitOutcome
 import com.sues.campusassistant.data.LearningStore
 import com.sues.campusassistant.data.LearningStoreStamp
 import com.sues.campusassistant.data.LearningSessionStore
@@ -190,14 +192,14 @@ class LearningWebActivity : ComponentActivity() {
                     scope.launch {
                         try {
                             if (isFinishing || isDestroyed) return@launch
-                            val snapshot = withContext(Dispatchers.IO) {
+                            val fetchResult = withContext(Dispatchers.IO) {
                                 client.fetch(courses, homeworkUrls) { message ->
                                     runOnUiThread {
                                         if (!isFinishing && !isDestroyed) statusText.text = message
                                     }
                                 }
                             }
-                            saveAndFinish(snapshot, courses, homeworkUrls, started)
+                            saveAndFinish(fetchResult, courses, homeworkUrls, started)
                         } catch (error: CancellationException) {
                             throw error
                         } catch (error: Exception) {
@@ -349,7 +351,7 @@ class LearningWebActivity : ComponentActivity() {
     }
 
     private suspend fun saveAndFinish(
-        snapshot: LearningSnapshot,
+        result: ChaoxingFetchResult,
         courses: List<ChaoxingCourse>,
         homeworkUrls: Map<String, String>,
         started: LearningStoreStamp,
@@ -359,39 +361,51 @@ class LearningWebActivity : ComponentActivity() {
         val outcome = withContext(Dispatchers.IO) {
             coroutineContext.ensureActive()
             if (destroyed || isFinishing || isDestroyed) {
-                return@withContext LearningCommitDecision.BLOCKED
+                return@withContext LearningCommitOutcome(LearningCommitDecision.BLOCKED)
             }
-            val decision = store.commit(
-                snapshot = snapshot,
+            val committed = store.commitMerged(
                 started = started,
                 requireSameRevision = false,
-            ) { !destroyed && !isFinishing && !isDestroyed }
-            if (
-                decision == LearningCommitDecision.OWNER_CHANGED ||
-                decision == LearningCommitDecision.BLOCKED
-            ) {
-                return@withContext decision
+                canCommit = { !destroyed && !isFinishing && !isDestroyed },
+            ) { existing -> result.mergedSnapshot(existing) }
+            if (committed.decision != LearningCommitDecision.COMMITTED) {
+                return@withContext committed
             }
             // 写会话路由前再确认没有退出/清空，避免旧会话复活。
             if (store.readState().stamp.ownerEpoch != started.ownerEpoch) {
-                return@withContext LearningCommitDecision.OWNER_CHANGED
+                return@withContext LearningCommitOutcome(LearningCommitDecision.OWNER_CHANGED)
             }
             LearningSessionStore(applicationContext).write(
-                displayName = snapshot.displayName,
+                displayName = committed.snapshot?.displayName
+                    ?.takeIf { it.isNotBlank() }
+                    ?: result.displayName,
                 courses = courses,
                 homeworkUrls = homeworkUrls,
             )
-            decision
+            committed
         }
         if (isFinishing || isDestroyed) return
         // 同步期间用户已退出学习通/清空本地数据：旧结果作废，直接关闭页面避免停在进度遮罩。
-        if (outcome == LearningCommitDecision.OWNER_CHANGED) {
+        if (outcome.decision == LearningCommitDecision.OWNER_CHANGED) {
             finish()
             return
         }
-        if (outcome == LearningCommitDecision.BLOCKED) return
+        if (outcome.decision == LearningCommitDecision.BLOCKED) return
+        if (outcome.decision != LearningCommitDecision.COMMITTED) {
+            Toast.makeText(this@LearningWebActivity, L10n.str(R.string.str_0530), Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
         CookieManager.getInstance().flush()
-        Toast.makeText(this@LearningWebActivity, L10n.str(R.string.str_0527), Toast.LENGTH_SHORT).show()
+        if (result.hasUnknownScopes) {
+            Toast.makeText(
+                this@LearningWebActivity,
+                L10n.str(R.string.str_learning_partial),
+                Toast.LENGTH_LONG,
+            ).show()
+        } else {
+            Toast.makeText(this@LearningWebActivity, L10n.str(R.string.str_0527), Toast.LENGTH_SHORT).show()
+        }
         setResult(RESULT_OK)
         finish()
     }

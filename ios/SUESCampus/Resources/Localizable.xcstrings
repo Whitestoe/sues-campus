@@ -1881,12 +1881,12 @@
         }
       }
     },
-    "主题、模糊度和组件透明度会恢复默认；自定义图片背景会保留。": {
+    "主题、背景遮罩和组件透明度会恢复默认；自定义图片背景会保留。": {
       "localizations": {
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Theme, blur, and widget opacity will be reset to defaults. A custom photo background will be kept."
+            "value": "Theme, background dimming, and widget opacity will be reset to defaults. A custom photo background will be kept."
           }
         }
       }
@@ -4817,6 +4817,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Background blur"
+          }
+        }
+      }
+    },
+    "背景遮罩": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background dimming"
           }
         }
       }
